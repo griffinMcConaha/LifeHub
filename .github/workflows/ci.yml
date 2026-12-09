@@ -56,3 +56,12 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  restore:
+    name: Backup and restore (compose)
+    runs-on: ubuntu-latest
+    needs: build-test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Back up, wipe, restore, compare
+        run: deploy/test-restore.sh

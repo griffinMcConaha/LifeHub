@@ -492,3 +492,5 @@ deploy/.env
 deploy/secrets/
 node_modules/
 .proxy-ca.crt
+deploy/backups/
+deploy/rclone/

@@ -66,6 +66,29 @@ services:
       retries: 10
     networks: [internal]
 
+  backup:
+    build: ./backup
+    image: lifehub-backup:latest
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-UTC}
+      BACKUP_TIME: ${BACKUP_TIME:-02:00}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      # An rclone remote such as "offsite:lifehub" (see deploy/README.md). Empty = server only.
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+      RCLONE_CONFIG: /config/rclone.conf
+    secrets:
+      - postgres_password
+    volumes:
+      - app_data:/data
+      - ${BACKUP_HOST_DIR:-./backups}:/backups
+      - ${RCLONE_CONFIG_DIR:-./rclone}:/config
+    depends_on:
+      db:
+        condition: service_healthy
+    # Needs the database and, for the off-server copy, the internet.
+    networks: [internal, edge]
+
 secrets:
   postgres_password:
     file: ./secrets/postgres_password

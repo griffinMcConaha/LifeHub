@@ -1,0 +1,168 @@
+# Deploying LifeHub
+
+This guide puts LifeHub on a free Oracle Cloud ARM VM, reachable only over HTTPS and only
+after sign-in. It costs nothing. Allow about an hour the first time.
+
+The stack (`docker-compose.yml`):
+
+| Service | What it does | Reachable from |
+| --- | --- | --- |
+| `caddy` | HTTPS with automatic Let's Encrypt certificates, security headers | The internet (80/443) |
+| `app` | LifeHub | Caddy only |
+| `db` | Postgres 17 | The app and the backup job only (no internet route) |
+| `backup` | Nightly `pg_dump` + covers/photos archive, kept on the server and copied off it | — |
+
+Nothing personal is in the image or the repo: your data lives in Docker volumes, your
+secrets in `deploy/secrets/` and `deploy/.env` (both git-ignored).
+
+## 1. A free VM
+
+1. Create an Oracle Cloud account (a card is needed for identity checks; Always Free
+   resources are never charged).
+2. **Compute → Instances → Create instance.**
+   - Image: **Ubuntu 24.04** (or Oracle Linux; commands below assume Ubuntu).
+   - Shape: **VM.Standard.A1.Flex** (Ampere ARM), 1 OCPU and 6 GB memory is plenty.
+   - Add your SSH public key.
+3. In the instance's **subnet → security list**, add ingress rules for TCP 80 and 443 from
+   `0.0.0.0/0`. Leave 22 as it is. Nothing else.
+4. On the VM, open the same ports in the host firewall (Oracle's Ubuntu images ship with
+   iptables rules that block them):
+
+   ```bash
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+
+5. Install Docker:
+
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker $USER   # then log out and back in
+   ```
+
+## 2. A domain name
+
+**DuckDNS (simplest):** sign in at duckdns.org, create a subdomain such as
+`my-lifehub.duckdns.org`, and set its IP to the VM's public IP. Caddy gets a certificate for
+it on first start.
+
+**Cloudflare Tunnel (alternative):** if you'd rather not open ports 80/443 at all, or the VM
+has no public IP, run `cloudflared` instead of exposing Caddy. Create a tunnel in the
+Cloudflare Zero Trust dashboard pointing your hostname at `http://caddy:80`, remove the
+`ports:` block from the `caddy` service, add a `cloudflared` service with
+`command: tunnel run` and the tunnel token as a Docker secret, and change the Caddyfile's
+site address to `http://{$LIFEHUB_DOMAIN}` (Cloudflare terminates HTTPS). This needs a
+domain on Cloudflare (free plan).
+
+## 3. Configure
+
+```bash
+git clone https://github.com/griffinMcConaha/LifeHub.git lifehub
+cd lifehub/deploy
+cp .env.example .env            # then edit it
+mkdir -p secrets && chmod 700 secrets
+openssl rand -base64 32 | tr -d '/+=' > secrets/postgres_password
+printf '%s' 'YOUR_DISCOGS_TOKEN' > secrets/discogs_token   # or leave the file empty
+chmod 600 secrets/*
+```
+
+- The Discogs token is a free personal access token (Discogs → Settings → Developers). It
+  stays on the server as a Docker secret and is never sent to the browser. Without one, the
+  Discogs features are hidden with a note.
+- `MUSICBRAINZ_CONTACT` is sent in the User-Agent, as MusicBrainz asks of API clients.
+
+## 4. Start
+
+```bash
+docker compose up -d --build
+docker compose logs app | grep -A1 "first-run setup"
+```
+
+Open `https://<your domain>/setup`, enter the setup code from the log, and create your
+account. The setup page disappears once the account exists.
+
+To update later:
+
+```bash
+git pull && docker compose up -d --build
+```
+
+Migrations run on start. A backup before updating is a good habit: Settings → **Back up now**.
+
+## 5. Backups
+
+The `backup` service runs at `BACKUP_TIME` (default 02:00, in `TZ`) and whenever you press
+**Back up now** in Settings. Each run writes `deploy/backups/<date_time>/` with:
+
+- `db.dump`: the whole database (`pg_dump` custom format)
+- `data.tar.gz`: covers, photos and the keys that keep you signed in
+- `SHA256SUMS`
+
+The newest `BACKUP_KEEP` (default 14) stay on the server. Each run is recorded and shown in
+Settings → Backups, marked Overdue if the last success is more than 36 hours old and red if the last run failed.
+
+### Off-server copy (strongly recommended)
+
+A backup on the same disk doesn't survive losing the VM. The job uses
+[rclone](https://rclone.org), so any free storage works. Two good options:
+
+- **Oracle Object Storage** (20 GB free; same account, different service). Create a bucket
+  `lifehub-backups`, then **Profile → Customer secret keys → Generate**. The endpoint is
+  `https://<namespace>.compat.objectstorage.<region>.oraclecloud.com`.
+- **Backblaze B2** (10 GB free; a different company, so it survives losing the Oracle
+  account). Create a private bucket and an application key limited to it.
+
+Write `deploy/rclone/rclone.conf`. Wrap the bucket in a `crypt` remote so the copy is
+encrypted before it leaves the server:
+
+```ini
+[oracle]
+type = s3
+provider = Other
+endpoint = https://<namespace>.compat.objectstorage.<region>.oraclecloud.com
+region = <region>
+access_key_id = <key>
+secret_access_key = <secret>
+
+[offsite]
+type = crypt
+remote = oracle:lifehub-backups
+password = <run: docker compose run --rm --entrypoint rclone backup obscure 'a long passphrase'>
+```
+
+Then set `RCLONE_REMOTE=offsite:` in `.env`, `chmod 600 rclone/rclone.conf`, and
+`docker compose up -d backup`. Keep the passphrase somewhere other than the server (a password
+manager): without it the off-server copy can't be read. Set a retention rule on the bucket
+(for example, delete after 60 days).
+
+### Restoring
+
+```bash
+deploy/restore.sh latest          # or a date: deploy/restore.sh 2026-12-09
+```
+
+It stops the app, checks the checksums, restores the database and the covers/photos volume,
+and starts the app again. On a **new** VM: do steps 1–3 with the same `.env`,
+`rclone.conf` and passphrase, then run `restore.sh`. If the backup isn't on the machine,
+it's fetched from the off-server copy. You'll need a new Postgres password file; that's fine,
+since the restore doesn't depend on the old one.
+
+CI runs `deploy/test-restore.sh` on every push: it starts a throwaway stack, takes a backup
+through the same trigger the Settings button uses, deletes the database schema and every
+file, restores, and checks that records and file hashes match. Practise a real restore on
+a spare VM once in a while anyway.
+
+## 6. Demo mode
+
+`LIFEHUB_DEMO=true` runs a public demo: fictional sample data, offline fake clients, the
+Shortcuts API off, a banner that says so, and a nightly reset. Never point a demo at your
+real database.
+
+## Security notes
+
+- Everything requires sign-in; there is one account, locked for a while after five wrong
+  passwords.
+- Only Caddy publishes ports. Postgres has no route to the internet.
+- Caddy sends HSTS, a strict Content-Security-Policy and other headers (see `Caddyfile`).
+- iPhone Shortcuts use revocable tokens (Settings → iPhone Shortcuts), never your password.
