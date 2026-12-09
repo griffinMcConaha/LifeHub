@@ -1,0 +1,111 @@
+@page "/lifeos/habits"
+@inject LifeOsService Life
+
+<PageTitle>Habits · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Habits" Current="NavRegistry.LifeOsHabits" Subtitle="Rolling rates, no streaks to lose. A missed day lowers the rate a little; nothing resets." />
+
+    @if (_habits is { } habits)
+    {
+        var today = Life.Today;
+        var views = habits.Select(h => LifeOsViews.Habit(h, today)).ToList();
+        var selected = views.FirstOrDefault(v => v.Habit.Id == _selected) ?? views.FirstOrDefault();
+
+        <section class="card" aria-labelledby="habit-list-title">
+            <h2 class="card-title" id="habit-list-title"><Icon Path="@Icons.Material.Rounded.Repeat" />Your habits</h2>
+            @if (views.Count == 0) { <p class="muted">No habits yet. Add the first one below.</p> }
+            <div class="lo-habits" role="group" aria-label="Choose a habit to see its history">
+                @foreach (var v in views)
+                {
+                    <button type="button" class="lo-habit" aria-pressed="@(selected == v ? "true" : "false")" @onclick="() => _selected = v.Habit.Id">
+                        <span class="lo-task-title">@v.Habit.Name</span>
+                        <span class="subtle num">@v.DoneLast7 of last 7 · @v.Rate30% over 30 days</span>
+                        <span class="lo-seg" aria-hidden="true">@foreach (var d in v.Last7) { <i class="@(d ? "lo-h1" : "lo-h0")"></i> }</span>
+                        @if (v.Habit.TargetPerWeek < 7) { <span class="subtle">Aim: @v.Habit.TargetPerWeek days a week</span> }
+                    </button>
+                }
+            </div>
+
+            @if (selected is { } s)
+            {
+                var done84 = s.Last84.Count(d => d);
+                <h3>@s.Habit.Name · last 12 weeks</h3>
+                <div class="lo-heat" role="img" aria-label="@($"{s.Habit.Name}: done {done84} of the last 84 days")">
+                    @for (var i = 0; i < s.Last84.Count; i++)
+                    {
+                        var ago = s.Last84.Count - 1 - i;
+                        <i class="@(s.Last84[i] ? "lo-h1" : "lo-h0")" title="@(ago == 0 ? "Today" : today.AddDays(-ago).ToString("ddd MMM d", CultureInfo.InvariantCulture)): @(s.Last84[i] ? "done" : "not done")"></i>
+                    }
+                </div>
+                <div class="lo-legend"><span><i class="lo-h1"></i>Done</span><span><i class="lo-h0"></i>Not done</span><span>Columns are weeks, oldest on the left</span></div>
+                <div class="row">
+                    <button type="button" class="btn @(s.DoneToday ? null : "btn-primary")" @onclick="() => ToggleAsync(s.Habit)">@(s.DoneToday ? "Undo today" : $"Log {s.Habit.Name} for today")</button>
+                    <button type="button" class="btn btn-ghost" @onclick="() => _archive = s.Habit">Stop tracking…</button>
+                </div>
+            }
+            <p class="visually-hidden" role="status">@_status</p>
+        </section>
+
+        <section class="card" aria-labelledby="add-habit-title">
+            <h2 class="card-title" id="add-habit-title"><Icon Path="@Icons.Material.Rounded.AddCircleOutline" />Add a habit</h2>
+            <form class="lo-block-form" @onsubmit="AddAsync">
+                <label class="field lo-grow"><span>Habit</span><input class="input" @bind="_name" maxlength="200" placeholder="e.g. Walk 20 minutes" required /></label>
+                <label class="field"><span>Days a week</span>
+                    <select class="input" @bind="_target">@for (var i = 7; i >= 1; i--) { <option value="@i">@i</option> }</select>
+                </label>
+                <button type="submit" class="btn btn-primary">Add habit</button>
+            </form>
+        </section>
+    }
+</section>
+
+<Sheet Open="_archive is not null" Title="Stop tracking this habit?" OnClose="() => _archive = null">
+    @if (_archive is { } h)
+    {
+        <p><strong>@h.Name</strong> leaves your lists. Its history is kept, so nothing you logged is lost.</p>
+        <div class="row">
+            <button type="button" class="btn btn-danger" @onclick="ArchiveAsync">Stop tracking</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _archive = null">Keep it</button>
+        </div>
+    }
+</Sheet>
+
+@code {
+    private List<Habit>? _habits;
+    private int? _selected;
+    private Habit? _archive;
+    private string? _name;
+    private int _target = 7;
+    private string? _status;
+
+    protected override async Task OnInitializedAsync() => _habits = await Life.HabitsAsync();
+
+    private async Task ToggleAsync(Habit h)
+    {
+        var done = await Life.ToggleHabitAsync(h.Id, Life.Today);
+        _status = done ? $"Logged {h.Name} for today." : $"Took back today's {h.Name}.";
+        _selected = h.Id;
+        _habits = await Life.HabitsAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name)) return;
+        var h = await Life.AddHabitAsync(_name, _target);
+        _status = $"Added {h.Name}.";
+        _selected = h.Id;
+        _name = null;
+        _habits = await Life.HabitsAsync();
+    }
+
+    private async Task ArchiveAsync()
+    {
+        if (_archive is not { } h) return;
+        await Life.ArchiveHabitAsync(h.Id);
+        _status = $"Stopped tracking {h.Name}.";
+        _archive = null;
+        _selected = null;
+        _habits = await Life.HabitsAsync();
+    }
+}

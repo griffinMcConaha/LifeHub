@@ -1,0 +1,113 @@
+@page "/lifeos/timeline"
+@inject LifeOsService Life
+
+<PageTitle>Timeline · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Timeline" Current="NavRegistry.LifeOsTimeline" Subtitle="Your day's blocks in order, with a line for now." />
+
+    <section class="card" aria-labelledby="day-title">
+        <div class="row-between">
+            <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Previous day" @onclick="() => MoveAsync(-1)"><Icon Path="@Icons.Material.Rounded.ChevronLeft" /></button>
+            <h2 class="card-title" id="day-title">@_day.ToString("dddd, MMM d", CultureInfo.InvariantCulture)@(_day == Life.Today ? " · today" : "")</h2>
+            <span class="row">
+                @if (_day != Life.Today) { <button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(0)">Today</button> }
+                <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Next day" @onclick="() => MoveAsync(1)"><Icon Path="@Icons.Material.Rounded.ChevronRight" /></button>
+            </span>
+        </div>
+
+        @{
+            var items = LifeOsViews.Timeline(_blocks, _day, Life.Zone, Life.NowUtc);
+            var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(Life.NowUtc, Life.Zone);
+            var showNow = _day == Life.Today;
+            var nowShown = false;
+        }
+        @if (items.Count == 0)
+        {
+            <p class="muted">Nothing scheduled. Add a block below.</p>
+        }
+        <ol class="lo-timeline">
+            @foreach (var item in items)
+            {
+                @if (showNow && !nowShown && item.StartLocal > nowLocal)
+                {
+                    nowShown = true;
+                    <li class="lo-now-line"><span class="num">@nowLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span><span>Now</span></li>
+                }
+                <li class="@(item.Past ? "lo-past" : null)">
+                    <span class="num lo-time">@item.StartLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
+                    <div class="lo-block">
+                        <span class="lo-task-title">@item.Title</span>
+                        <span class="subtle">@item.Kind · @LifeOsViews.Duration((int)(item.EndLocal - item.StartLocal).TotalMinutes)@(item.Past ? " · past" : "")</span>
+                        @if (item.Detail is not null) { <span class="subtle lo-focus">@item.Detail</span> }
+                    </div>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemoveAsync(item.BlockId!.Value)">Remove<span class="visually-hidden"> @item.Title</span></button>
+                </li>
+            }
+            @if (showNow && !nowShown && items.Count > 0)
+            {
+                <li class="lo-now-line"><span class="num">@nowLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span><span>Now</span></li>
+            }
+        </ol>
+        <p class="visually-hidden" role="status">@_status</p>
+    </section>
+
+    <section class="card" aria-labelledby="add-block-title">
+        <h2 class="card-title" id="add-block-title"><Icon Path="@Icons.Material.Rounded.AddCircleOutline" />Add a block</h2>
+        <form class="lo-block-form" @onsubmit="AddAsync">
+            <label class="field lo-grow"><span>What</span><input class="input" @bind="_title" maxlength="300" required /></label>
+            <label class="field"><span>Starts</span><input type="time" class="input" @bind="_start" required /></label>
+            <label class="field"><span>Ends</span><input type="time" class="input" @bind="_end" required /></label>
+            <label class="field"><span>Kind</span>
+                <select class="input" @bind="_kind">
+                    @foreach (var k in Enum.GetValues<BlockKind>()) { <option value="@k">@LifeOsViews.KindLabel(k)</option> }
+                </select>
+            </label>
+            <button type="submit" class="btn btn-primary">Add to @_day.ToString("ddd", CultureInfo.InvariantCulture)</button>
+        </form>
+        @if (_problem is not null) { <p class="fin-problem-inline" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p> }
+    </section>
+</section>
+
+@code {
+    private DateOnly _day;
+    private List<ScheduleBlock> _blocks = [];
+    private string? _title;
+    private TimeOnly _start = new(9, 0);
+    private TimeOnly _end = new(10, 0);
+    private BlockKind _kind = BlockKind.DeepWork;
+    private string? _status;
+    private string? _problem;
+
+    protected override Task OnInitializedAsync()
+    {
+        _day = Life.Today;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync() => _blocks = await Life.BlocksAsync(_day.AddDays(-1), _day.AddDays(1));
+
+    private Task MoveAsync(int days)
+    {
+        _day = days == 0 ? Life.Today : _day.AddDays(days);
+        return LoadAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        _problem = null;
+        if (string.IsNullOrWhiteSpace(_title)) return;
+        if (_end <= _start) { _problem = "The block has to end after it starts."; return; }
+        await Life.AddBlockAsync(_title, _day, _start, _end, _kind);
+        _status = $"Added {_title}.";
+        _title = null;
+        await LoadAsync();
+    }
+
+    private async Task RemoveAsync(int id)
+    {
+        await Life.RemoveBlockAsync(id);
+        _status = "Block removed.";
+        await LoadAsync();
+    }
+}

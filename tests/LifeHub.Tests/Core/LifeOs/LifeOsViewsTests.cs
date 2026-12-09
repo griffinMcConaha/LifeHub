@@ -134,4 +134,12 @@ public sealed class LifeOsViewsTests
         var q = LifeOsViews.ParseQuick(text);
         Assert.Equal((title, minutes), (q.Title, q.Minutes));
     }
+
+    [Theory]
+    [InlineData("2026-12-09", "2026-11-30")] // Wednesday: last week
+    [InlineData("2026-12-07", "2026-11-30")] // Monday: last week
+    [InlineData("2026-12-12", "2026-12-07")] // Saturday: this week
+    [InlineData("2026-12-13", "2026-12-07")] // Sunday: this week
+    public void The_review_looks_back_on_the_right_week(string today, string monday) =>
+        Assert.Equal(DateOnly.Parse(monday, System.Globalization.CultureInfo.InvariantCulture), LifeOsViews.ReviewWeek(DateOnly.Parse(today, System.Globalization.CultureInfo.InvariantCulture)));
 }

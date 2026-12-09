@@ -1,0 +1,90 @@
+@* The morning check-in: four quick answers that set today's capacity. For planning, not diagnosis. *@
+@inject LifeOsService Life
+
+<section class="card lo-checkin" aria-labelledby="checkin-title" id="check-in">
+    <div class="row-between">
+        <h2 class="card-title" id="checkin-title"><Icon Path="@Icons.Material.Rounded.Bolt" />Check-in</h2>
+        @if (CheckIn is not null && !_editing)
+        {
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="Edit">Change</button>
+        }
+    </div>
+    @if (CheckIn is { } c && !_editing)
+    {
+        <dl class="lo-checkin-summary">
+            <div><dt>Energy</dt><dd class="num">@Show(c.Energy)</dd></div>
+            <div><dt>Mood</dt><dd class="num">@Show(c.Mood)</dd></div>
+            <div><dt>Sleep</dt><dd class="num">@(c.SleepHours is { } h ? h.ToString("0.#", CultureInfo.InvariantCulture) + "h" : "—")@(c.SleepQuality is { } q ? $" · {q} of 5" : "")</dd></div>
+            <div><dt>Movement</dt><dd class="num">@(c.MovementMinutes is { } m ? m + " min" : "—")</dd></div>
+        </dl>
+    }
+    else
+    {
+        <p class="subtle">Honest 1–5 answers. Energy sets today's capacity.</p>
+        @foreach (var (label, key) in Scales)
+        {
+            <fieldset class="lo-scale">
+                <legend>@label</legend>
+                <div class="fin-seg">
+                    @for (var i = 1; i <= 5; i++)
+                    {
+                        var v = i;
+                        <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(Get(key) == v ? "true" : "false")" aria-label="@($"{label} {v} of 5")" @onclick="() => Set(key, v)">@v</button>
+                    }
+                </div>
+            </fieldset>
+        }
+        <div class="lo-checkin-fields">
+            <label class="field"><span>Sleep (hours)</span><input type="number" class="input" min="0" max="24" step="0.5" inputmode="decimal" @bind="_draft.SleepHours" /></label>
+            <label class="field"><span>Movement (minutes)</span><input type="number" class="input" min="0" max="1440" step="5" inputmode="numeric" @bind="_draft.MovementMinutes" /></label>
+        </div>
+        <div class="row">
+            <button type="button" class="btn btn-primary" @onclick="SaveAsync">Save check-in</button>
+            @if (_editing) { <button type="button" class="btn btn-ghost" @onclick="() => _editing = false">Cancel</button> }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public CheckIn? CheckIn { get; set; }
+    [Parameter, EditorRequired] public DateOnly Day { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private static readonly (string, string)[] Scales = [("Energy", "energy"), ("Mood", "mood"), ("Sleep quality", "sleep")];
+    private CheckIn _draft = new();
+    private bool _editing;
+
+    protected override void OnParametersSet()
+    {
+        if (!_editing) _draft = new CheckIn { Date = Day };
+    }
+
+    private void Edit()
+    {
+        var c = CheckIn!;
+        _draft = new CheckIn { Date = Day, Energy = c.Energy, Mood = c.Mood, SleepQuality = c.SleepQuality, SleepHours = c.SleepHours, MovementMinutes = c.MovementMinutes };
+        _editing = true;
+    }
+
+    private int? Get(string key) => key switch { "energy" => _draft.Energy, "mood" => _draft.Mood, _ => _draft.SleepQuality };
+
+    private void Set(string key, int v)
+    {
+        switch (key)
+        {
+            case "energy": _draft.Energy = v; break;
+            case "mood": _draft.Mood = v; break;
+            default: _draft.SleepQuality = v; break;
+        }
+    }
+
+    private static string Show(int? v) => v is null ? "—" : $"{v} of 5";
+
+    private async Task SaveAsync()
+    {
+        _draft.Date = Day;
+        await Life.SaveCheckInAsync(_draft);
+        _editing = false;
+        await OnSaved.InvokeAsync();
+    }
+}

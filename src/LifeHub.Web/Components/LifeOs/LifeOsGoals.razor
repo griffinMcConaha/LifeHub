@@ -1,0 +1,140 @@
+@page "/lifeos/goals"
+@inject LifeOsService Life
+@inject LifeHub.Infrastructure.Finance.FinanceStore Finance
+
+<PageTitle>Goals · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Goals and projects" Current="NavRegistry.LifeOsGoals" Subtitle="Progress is worked out from what you log and the steps you finish." />
+
+    @if (_goals is { } goals && _projects is { } projects)
+    {
+        var today = Life.Today;
+        <div class="lo-goal-grid">
+            @foreach (var g in goals)
+            {
+                var finance = g.FinanceGoal is { } name ? _financeGoals.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)) : null;
+                var p = LifeOsViews.Progress(g, today, finance is null ? null : (finance.Allocated, finance.Target));
+                var pct = Math.Round(p.Ratio * 100);
+                <section class="card lo-goal" aria-labelledby="goal-@g.Id">
+                    <div class="row-between">
+                        <span class="fin-tag">@(g.Area ?? "Goal")</span>
+                        <span class="subtle">@Cadence(g)</span>
+                    </div>
+                    <h2 class="lo-goal-title" id="goal-@g.Id">@g.Name</h2>
+                    <span class="fin-bar" role="progressbar" aria-labelledby="goal-@g.Id" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@pct"><span style="width:@pct.ToString(CultureInfo.InvariantCulture)%"></span></span>
+                    <p class="subtle num">
+                        @if (finance is not null) { <text>$@finance.Allocated.ToString("N0", CultureInfo.InvariantCulture) of $@finance.Target.ToString("N0", CultureInfo.InvariantCulture) · from Finance</text> }
+                        else if (g.FinanceGoal is not null) { <text>Waiting for Finance: no goal named "@g.FinanceGoal" on the sheet.</text> }
+                        else { @p.Summary }
+                        @(p.Ratio >= 1 ? " · reached" : "")
+                    </p>
+                    @if (g.Project is null && g.FinanceGoal is null)
+                    {
+                        <div class="row">
+                            <button type="button" class="btn btn-sm" @onclick="() => LogAsync(g, 1)">+1<span class="visually-hidden"> @g.Name</span></button>
+                            @if (g.Entries.Any(e => e.Date == today))
+                            {
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => UndoAsync(g)">Undo today's<span class="visually-hidden"> @g.Name</span></button>
+                            }
+                        </div>
+                    }
+                    else if (g.Project is { } gp)
+                    {
+                        <p class="subtle">Measured by the steps of <a href="#project-@gp.Id">@gp.Name</a>.</p>
+                    }
+                </section>
+            }
+        </div>
+        @if (goals.Count == 0) { <p class="muted">No goals yet. Import them from the Command Center in Settings, or add them later.</p> }
+
+        <h2 class="lo-section">Projects</h2>
+        @foreach (var project in projects.Where(p => p.State is ProjectState.Active or ProjectState.Paused))
+        {
+            var (done, total) = LifeOsViews.ProjectProgress(project);
+            <section class="card lo-project" id="project-@project.Id" aria-labelledby="project-title-@project.Id">
+                <div class="row-between">
+                    <h3 class="card-title" id="project-title-@project.Id">@project.Name</h3>
+                    <span class="subtle num">@done of @total steps@(project.State == ProjectState.Paused ? " · paused" : "")@(project.TargetDate is { } td ? " · target " + td.ToString("MMM d", CultureInfo.InvariantCulture) : "")</span>
+                </div>
+                @if (project.Outcome is not null) { <p class="muted">@project.Outcome</p> }
+                <span class="fin-bar" aria-hidden="true"><span style="width:@(total == 0 ? 0 : done * 100 / total)%"></span></span>
+                @if (total > 0)
+                {
+                    <details class="lo-steps" open="@(done < total)">
+                        <summary>Steps</summary>
+                        <ul class="lo-tasks">
+                            @foreach (var step in project.Steps.OrderBy(s => s.Sequence).ThenBy(s => s.Id))
+                            {
+                                <li class="lo-task @(step.State == StepState.Done ? "lo-done" : null)">
+                                    <label class="lo-check">
+                                        <input type="checkbox" class="checkbox" checked="@(step.State == StepState.Done)" @onchange="e => StepAsync(step, e.Value is true)" />
+                                        <span class="lo-task-text"><span class="lo-task-title">@step.Title</span>
+                                            <span class="subtle">@string.Join(" · ", new[] { step.Phase, step.State == StepState.Doing ? "In progress" : step.State == StepState.Next ? "Next" : null, step.EstimatedHours is { } eh ? eh.ToString("0.#", CultureInfo.InvariantCulture) + "h" : null }.OfType<string>())</span></span>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </section>
+        }
+        var someday = projects.Where(p => p.State == ProjectState.Someday).ToList();
+        @if (someday.Count > 0)
+        {
+            <details class="card lo-parked">
+                <summary><h3 class="card-title">Someday <span class="badge num">@someday.Count</span></h3></summary>
+                <ul class="fin-list">@foreach (var p in someday) { <li><span><span class="fin-strong">@p.Name</span><span class="subtle">@p.Outcome</span></span></li> }</ul>
+            </details>
+        }
+        @if (projects.Count == 0) { <p class="muted">No projects yet.</p> }
+        <p class="visually-hidden" role="status">@_status</p>
+    }
+</section>
+
+@code {
+    private List<Goal>? _goals;
+    private List<Project>? _projects;
+    private IReadOnlyList<LifeHub.Core.Finance.FinanceGoal> _financeGoals = [];
+    private string? _status;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (_goals!.Any(g => g.FinanceGoal is not null))
+            _financeGoals = (await Finance.GetAsync(CancellationToken.None)).Goals;
+    }
+
+    private async Task LoadAsync()
+    {
+        _goals = await Life.GoalsAsync();
+        _projects = await Life.ProjectsAsync();
+    }
+
+    private static string Cadence(Goal g) => g.Cadence switch
+    {
+        GoalCadence.ByDate => g.DueDate is { } d ? "By " + d.ToString("MMM d, yyyy", CultureInfo.InvariantCulture) : "",
+        _ => g.Cadence.ToString(),
+    };
+
+    private async Task LogAsync(Goal g, decimal amount)
+    {
+        await Life.LogGoalAsync(g.Id, Life.Today, amount);
+        _status = $"Logged one for {g.Name}.";
+        await LoadAsync();
+    }
+
+    private async Task UndoAsync(Goal g)
+    {
+        await Life.UndoGoalAsync(g.Id, Life.Today);
+        _status = $"Took back one for {g.Name}.";
+        await LoadAsync();
+    }
+
+    private async Task StepAsync(ProjectStep step, bool done)
+    {
+        await Life.SetStepStateAsync(step.Id, done ? StepState.Done : StepState.Next);
+        _status = $"{step.Title}: {(done ? "done" : "reopened")}.";
+        await LoadAsync();
+    }
+}

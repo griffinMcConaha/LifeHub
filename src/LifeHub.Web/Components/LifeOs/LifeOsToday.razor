@@ -1,0 +1,176 @@
+@page "/lifeos"
+@inject LifeOsService Life
+
+<PageTitle>Today · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Today" Current="NavRegistry.LifeOsToday" Subtitle="@Subtitle()" />
+
+    @if (_tasks is null)
+    {
+        <div class="card"><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:120px;margin-top:12px"></div></div>
+    }
+    else
+    {
+        var today = Life.Today;
+        var list = LifeOsViews.Today(_tasks, today, Life.Zone);
+        var capacity = LifeOsViews.Capacity(list, _capacity, _checkIn);
+        var pct = Math.Min(100, capacity.Ratio * 100);
+
+        <ol class="lo-week" aria-label="This week">
+            @foreach (var day in LifeOsViews.Week(today))
+            {
+                var count = _tasks.Count(t => t.IsOpen && t.PlannedFor == day);
+                <li class="@(day == today ? "lo-now" : null)" aria-current="@(day == today ? "date" : null)">
+                    <span>@day.ToString("ddd", CultureInfo.InvariantCulture)</span>
+                    <b class="num">@day.Day</b>
+                    <span class="subtle num">@(count == 0 ? "" : count == 1 ? "1 task" : $"{count} tasks")</span>
+                </li>
+            }
+        </ol>
+
+        <div class="lo-grid">
+            <section class="card" aria-labelledby="tasks-title">
+                <div class="row-between">
+                    <h2 class="card-title" id="tasks-title"><Icon Path="@Icons.Material.Rounded.TaskAlt" />Tasks</h2>
+                    <span class="num @(capacity.Over ? "lo-over" : capacity.Near ? "lo-near" : "subtle")">
+                        @if (capacity.Over || capacity.Near) { <Icon Path="@(capacity.Over ? Icons.Material.Rounded.ErrorOutline : Icons.Material.Rounded.Schedule)" /> }
+                        @LifeOsViews.Duration(capacity.PlannedMinutes) planned of @LifeOsViews.Duration(capacity.CapacityMinutes)@(capacity.Over ? " · over capacity" : "")
+                    </span>
+                </div>
+                <div class="lo-meter @(capacity.Over ? "lo-meter-over" : capacity.Near ? "lo-meter-near" : null)" role="meter" aria-label="Planned time"
+                     aria-valuemin="0" aria-valuemax="@capacity.CapacityMinutes" aria-valuenow="@Math.Min(capacity.PlannedMinutes, capacity.CapacityMinutes)"
+                     aria-valuetext="@($"{LifeOsViews.Duration(capacity.PlannedMinutes)} of {LifeOsViews.Duration(capacity.CapacityMinutes)}")">
+                    <span style="width:@pct.ToString("0.#", CultureInfo.InvariantCulture)%"></span>
+                </div>
+                <p class="subtle lo-basis">@capacity.Basis. <a href="/lifeos#check-in">@(_checkIn is null ? "Check in" : "Update your check-in")</a> to adjust.</p>
+
+                @if (list.Count == 0)
+                {
+                    <p class="muted">Nothing planned. Add a task below, or pull one in from the <a href="/lifeos/board">board</a>.</p>
+                }
+                <ul class="lo-tasks">
+                    @foreach (var t in list) { <TaskRow Task="t" Today="today" OnToggle="ToggleAsync" /> }
+                </ul>
+
+                <form class="lo-add" @onsubmit="AddAsync">
+                    <label class="visually-hidden" for="new-task">New task for today</label>
+                    <input id="new-task" class="input" placeholder="Add a task, e.g. Call mom 15m" @bind="_newTask" @bind:event="oninput" maxlength="500" autocomplete="off" />
+                    <button type="submit" class="btn">Add</button>
+                </form>
+                <p class="visually-hidden" role="status">@_status</p>
+
+                @{
+                    var tomorrow = today.AddDays(1);
+                    var next = _tasks.Where(t => t.IsOpen && t.PlannedFor == tomorrow).ToList();
+                }
+                <div class="lo-tomorrow">
+                    <h3>Tomorrow</h3>
+                    <p class="subtle">@(next.Count == 0 && _tomorrowBlocks.Count == 0 ? "Nothing planned yet." : string.Join(" · ", _tomorrowBlocks.Select(b => $"{Time(b.StartUtc)} {b.Title}").Concat(next.Select(t => t.Title)).Take(5)))</p>
+                </div>
+            </section>
+
+            <div class="lo-side">
+                <CheckInCard CheckIn="_checkIn" Day="today" OnSaved="LoadAsync" />
+
+                <section class="card" aria-labelledby="habits-title">
+                    <div class="row-between">
+                        <h2 class="card-title" id="habits-title"><Icon Path="@Icons.Material.Rounded.Repeat" />Habits today</h2>
+                        <a class="btn btn-sm btn-ghost" href="/lifeos/habits">All habits</a>
+                    </div>
+                    @if (_habits.Count == 0)
+                    {
+                        <p class="muted">No habits yet. <a href="/lifeos/habits">Add one</a>.</p>
+                    }
+                    <ul class="lo-tasks">
+                        @foreach (var h in _habits.Select(h => LifeOsViews.Habit(h, today)))
+                        {
+                            <li class="lo-task">
+                                <label class="lo-check">
+                                    <input type="checkbox" class="checkbox" checked="@h.DoneToday" @onchange="() => ToggleHabitAsync(h.Habit.Id)" />
+                                    <span class="lo-task-text"><span class="lo-task-title">@h.Habit.Name</span><span class="subtle num">@h.DoneLast7 of last 7 days</span></span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                </section>
+
+                <section class="card" aria-labelledby="review-title">
+                    <h2 class="card-title" id="review-title"><Icon Path="@Icons.Material.Rounded.EventNote" />Weekly review</h2>
+                    @if (_review is { } r)
+                    {
+                        <p class="subtle">@(r.Skipped ? "Skipped" : "Done") for the week of @r.WeekOf.ToString("MMM d", CultureInfo.InvariantCulture).</p>
+                        @if (!r.Skipped && r.Priority1 is not null)
+                        {
+                            <ol class="lo-top3">@foreach (var p in new[] { r.Priority1, r.Priority2, r.Priority3 }.OfType<string>()) { <li>@p</li> }</ol>
+                        }
+                    }
+                    else
+                    {
+                        <p class="subtle">About five minutes: what got done, what slipped, routines, money, and next week's top three. Skip any part.</p>
+                        <a class="btn btn-primary" href="/lifeos/review">Start review</a>
+                    }
+                </section>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    private List<LifeTask>? _tasks;
+    private List<Habit> _habits = [];
+    private List<ScheduleBlock> _tomorrowBlocks = [];
+    private CheckIn? _checkIn;
+    private WeeklyReview? _review;
+    private int _capacity = LifeOsService.DefaultCapacity;
+    private string? _newTask;
+    private string? _status;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var today = Life.Today;
+        _tasks = await Life.TasksAsync();
+        _habits = await Life.HabitsAsync();
+        _checkIn = await Life.CheckInAsync(today);
+        _capacity = await Life.CapacityMinutesAsync();
+        _review = await Life.ReviewAsync(LifeOsViews.ReviewWeek(today));
+        _tomorrowBlocks = (await Life.BlocksAsync(today.AddDays(1), today.AddDays(1))).Where(b => b.Kind is BlockKind.Anchor or BlockKind.Event).ToList();
+    }
+
+    private string Subtitle()
+    {
+        var today = Life.Today;
+        var head = today.ToString("dddd, MMM d", CultureInfo.InvariantCulture);
+        if (_tasks is null) return head;
+        var list = LifeOsViews.Today(_tasks, today, Life.Zone);
+        return $"{head} · {list.Count(t => !t.IsOpen)} of {list.Count} done";
+    }
+
+    private string Time(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Life.Zone).ToString("h:mm tt", CultureInfo.InvariantCulture);
+
+    private async Task ToggleAsync((LifeTask Task, bool Done) e)
+    {
+        await Life.SetTaskStateAsync(e.Task.Id, e.Done ? TaskState.Done : TaskState.Next);
+        _status = e.Done ? $"Done: {e.Task.Title}" : $"Reopened: {e.Task.Title}";
+        await LoadAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newTask)) return;
+        var quick = LifeOsViews.ParseQuick(_newTask);
+        await Life.AddTaskAsync(quick.Title, quick.Minutes, Life.Today);
+        _status = $"Added {quick.Title}" + (quick.Minutes is { } m ? $", {LifeOsViews.Duration(m)}" : "");
+        _newTask = null;
+        await LoadAsync();
+    }
+
+    private async Task ToggleHabitAsync(int id)
+    {
+        await Life.ToggleHabitAsync(id, Life.Today);
+        await LoadAsync();
+    }
+}

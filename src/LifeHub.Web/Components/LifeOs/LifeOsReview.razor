@@ -1,0 +1,211 @@
+@page "/lifeos/review"
+@inject LifeOsService Life
+@inject LifeHub.Infrastructure.Finance.FinanceStore Finance
+
+<PageTitle>Weekly review · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Weekly review" Current="NavRegistry.LifeOsReview" Subtitle="@($"The week of {_week.ToString("MMM d", CultureInfo.InvariantCulture)}. About five minutes; skip any part.")" />
+
+    @if (_tasks is null) { }
+    else if (_saved is { } saved)
+    {
+        <section class="card">
+            <h2 class="card-title"><Icon Path="@Icons.Material.Rounded.TaskAlt" />@(saved.Skipped ? "Skipped this week" : "Review done")</h2>
+            @if (!saved.Skipped && saved.Priority1 is not null)
+            {
+                <h3>Next week's top three</h3>
+                <ol class="lo-top3">@foreach (var p in new[] { saved.Priority1, saved.Priority2, saved.Priority3 }.OfType<string>()) { <li>@p</li> }</ol>
+            }
+            <div class="row"><a class="btn btn-primary" href="/lifeos">Back to today</a><button type="button" class="btn btn-ghost" @onclick="() => _saved = null">Go through it again</button></div>
+        </section>
+    }
+    else
+    {
+        var end = _week.AddDays(7);
+        var until = Life.Today < end ? Life.Today : end;
+        var done = LifeOsViews.DoneInWeek(_tasks, _week, Life.Zone);
+        var slipped = LifeOsViews.Slipped(_tasks, _week, until);
+
+        <section class="card lo-review" aria-labelledby="step-title">
+            <ol class="lo-steps-bar" aria-label="Steps">
+                @for (var i = 0; i < Steps.Length; i++)
+                {
+                    <li class="@(i < _step ? "lo-step-done" : i == _step ? "lo-step-now" : null)" aria-current="@(i == _step ? "step" : null)">@Steps[i]</li>
+                }
+            </ol>
+
+            @switch (_step)
+            {
+                case 0:
+                    <h2 id="step-title">What got done</h2>
+                    <p class="subtle">From your task list, @_week.ToString("MMM d", CultureInfo.InvariantCulture)–@_week.AddDays(6).ToString("MMM d", CultureInfo.InvariantCulture).</p>
+                    <p class="fin-big num">@done.Count @(done.Count == 1 ? "task" : "tasks")</p>
+                    <ul class="lo-plain">@foreach (var t in done.Take(12)) { <li><Icon Path="@Icons.Material.Rounded.CheckCircle" Class="lo-ok" />@t.Title</li> }</ul>
+                    break;
+                case 1:
+                    <h2 id="step-title">What slipped</h2>
+                    <p class="subtle">Decide once, then let it go. Nothing here counts against you. Changes happen when you finish.</p>
+                    @if (slipped.Count == 0) { <p class="muted"><Icon Path="@Icons.Material.Rounded.TaskAlt" Class="lo-ok" /> Nothing slipped.</p> }
+                    @foreach (var t in slipped)
+                    {
+                        <div class="lo-slip">
+                            <span class="lo-grow">@t.Title</span>
+                            <div class="fin-seg" role="group" aria-label="@t.Title">
+                                @foreach (var d in Enum.GetValues<SlipDecision>())
+                                {
+                                    <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(_slips.GetValueOrDefault(t.Id) == d && _slips.ContainsKey(t.Id) ? "true" : "false")" @onclick="() => _slips[t.Id] = d">@SlipLabel(d)</button>
+                                }
+                            </div>
+                        </div>
+                    }
+                    break;
+                case 2:
+                    <h2 id="step-title">Routines</h2>
+                    <p class="subtle">Days done that week. Rolling rates, no streaks.</p>
+                    @foreach (var h in _habits)
+                    {
+                        var days = Enumerable.Range(0, 7).Select(i => h.Logs.Any(l => l.Date == _week.AddDays(i))).ToList();
+                        <div class="lo-routine">
+                            <span class="lo-grow lo-task-title">@h.Name</span>
+                            <span class="num subtle">@days.Count(x => x) of 7@(h.TargetPerWeek < 7 ? $" (aim {h.TargetPerWeek})" : "")</span>
+                            <span class="lo-seg" aria-hidden="true">@foreach (var d in days) { <i class="@(d ? "lo-h1" : "lo-h0")"></i> }</span>
+                        </div>
+                    }
+                    @if (_habits.Count == 0) { <p class="muted">No habits tracked yet.</p> }
+                    break;
+                case 3:
+                    <h2 id="step-title">Money</h2>
+                    <p class="subtle">From Finance@(Finance.Source.IsSample ? " (sample figures)" : "").</p>
+                    @if (_money is { } m)
+                    {
+                        <dl class="lo-money">
+                            <div><dt>Spent in @m.Month</dt><dd class="num">@LifeHub.Web.Finance.Cash.Whole(m.Spent)</dd></div>
+                            <div><dt>Bills in the next 7 days</dt><dd class="num">@m.BillsDue</dd></div>
+                            <div><dt>Waiting for a category</dt><dd class="num">@m.ToCategorize</dd></div>
+                        </dl>
+                        @if (m.ToCategorize > 0) { <a class="btn btn-sm" href="/finance#to-review">Categorize in Finance</a> }
+                    }
+                    break;
+                case 4:
+                    <h2 id="step-title">Next week's top three</h2>
+                    <p class="subtle">Pick up to three. Ideas come from what slipped, your high-priority tasks and each project's next step.</p>
+                    <div class="chips" role="group" aria-label="Ideas">
+                        @foreach (var idea in _ideas)
+                        {
+                            <button type="button" class="chip" aria-pressed="@(_top.Contains(idea) ? "true" : "false")" disabled="@(!_top.Contains(idea) && _top.Count >= 3)" @onclick="() => Pick(idea)">@idea</button>
+                        }
+                    </div>
+                    <form class="lo-add" @onsubmit="AddOwn">
+                        <label class="visually-hidden" for="own-top">Add your own priority</label>
+                        <input id="own-top" class="input" placeholder="Or write your own" @bind="_own" @bind:event="oninput" maxlength="300" disabled="@(_top.Count >= 3)" />
+                        <button type="submit" class="btn" disabled="@(_top.Count >= 3)">Add</button>
+                    </form>
+                    <p class="subtle num" role="status">@_top.Count of 3 picked</p>
+                    break;
+                default:
+                    <h2 id="step-title">Wrap up</h2>
+                    <div class="lo-wrap">
+                        <p><span class="lo-label">From your logs</span> @done.Count done, @slipped.Count slipped@(SlipSummary()). @string.Join(", ", _habits.Select(h => $"{h.Name} {Enumerable.Range(0, 7).Count(i => h.Logs.Any(l => l.Date == _week.AddDays(i)))} of 7")).</p>
+                    </div>
+                    <h3>Next week's top three</h3>
+                    @if (_top.Count == 0) { <p class="muted">None picked. That's fine.</p> }
+                    <ol class="lo-top3">@foreach (var t in _top) { <li>@t</li> }</ol>
+                    <label class="field"><span>Notes for yourself (optional)</span><textarea class="input" rows="3" maxlength="4000" @bind="_notes"></textarea></label>
+                    break;
+            }
+
+            <div class="row lo-review-nav">
+                @if (_step > 0) { <button type="button" class="btn" @onclick="() => _step--">Back</button> }
+                @if (_step < Steps.Length - 1)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => _step++">Next</button>
+                    <button type="button" class="btn btn-ghost" @onclick="() => _step++">Skip this part</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-primary" @onclick="FinishAsync" disabled="@_busy">Finish review</button>
+                }
+                <button type="button" class="btn btn-ghost lo-push" @onclick="SkipWeekAsync" disabled="@_busy">Skip this week</button>
+            </div>
+        </section>
+    }
+</section>
+
+@code {
+    private static readonly string[] Steps = ["Done", "Slipped", "Routines", "Money", "Next week", "Wrap up"];
+    private DateOnly _week;
+    private int _step;
+    private List<LifeTask>? _tasks;
+    private List<Habit> _habits = [];
+    private IReadOnlyList<string> _ideas = [];
+    private readonly Dictionary<int, SlipDecision> _slips = [];
+    private readonly List<string> _top = [];
+    private string? _own;
+    private string? _notes;
+    private bool _busy;
+    private WeeklyReview? _saved;
+    private MoneyWeek? _money;
+
+    private sealed record MoneyWeek(string Month, decimal Spent, int BillsDue, int ToCategorize);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = Life.Today;
+        _week = LifeOsViews.ReviewWeek(today);
+        _tasks = await Life.TasksAsync();
+        _habits = await Life.HabitsAsync();
+        _ideas = LifeOsViews.TopThreeIdeas(_tasks, await Life.ProjectsAsync(), _week, today < _week.AddDays(7) ? today : _week.AddDays(7));
+        _saved = await Life.ReviewAsync(_week);
+        var s = await Finance.GetAsync(CancellationToken.None);
+        if (s.Problems.Count == 0)
+        {
+            var month = LifeHub.Core.Finance.FinanceViews.Month(s, today);
+            _money = new(month.Month.ToString("MMMM", CultureInfo.InvariantCulture), month.Spent,
+                LifeHub.Core.Finance.FinanceViews.BillsDue(s, today, 7).Count, s.Transactions.Count(t => t.NeedsCategory));
+        }
+    }
+
+    private static string SlipLabel(SlipDecision d) => d switch { SlipDecision.NextWeek => "Next week", SlipDecision.Someday => "Someday", _ => "Drop" };
+
+    private string SlipSummary()
+    {
+        var moved = _slips.Count(s => s.Value == SlipDecision.NextWeek);
+        return moved == 0 ? "" : $" ({moved} moved to next week)";
+    }
+
+    private void Pick(string idea)
+    {
+        if (!_top.Remove(idea) && _top.Count < 3) _top.Add(idea);
+    }
+
+    private void AddOwn()
+    {
+        if (string.IsNullOrWhiteSpace(_own) || _top.Count >= 3) return;
+        _top.Add(_own.Trim());
+        _own = null;
+    }
+
+    private async Task FinishAsync()
+    {
+        _busy = true;
+        try
+        {
+            foreach (var (id, decision) in _slips) await Life.DecideSlippedAsync(id, decision);
+            await Life.SaveReviewAsync(_week, false, _top, _notes);
+            _saved = await Life.ReviewAsync(_week);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SkipWeekAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Life.SaveReviewAsync(_week, true, [], null);
+            _saved = await Life.ReviewAsync(_week);
+        }
+        finally { _busy = false; }
+    }
+}

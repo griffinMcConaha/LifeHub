@@ -1,0 +1,109 @@
+@page "/lifeos/board"
+@inject LifeOsService Life
+
+<PageTitle>Board · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Board" Current="NavRegistry.LifeOsBoard" Subtitle="Every open task. Move them with the buttons; plan one for today." />
+
+    @if (_tasks is { } all)
+    {
+        var today = Life.Today;
+        var weekStart = LifeOsViews.WeekStart(today);
+        var columns = new (string Title, string Id, IReadOnlyList<LifeTask> Items)[]
+        {
+            ("To do", "todo", all.Where(t => t.State is TaskState.Inbox or TaskState.Next or TaskState.Scheduled).OrderBy(t => t.Priority).ThenBy(t => t.DueDate ?? DateOnly.MaxValue).ToList()),
+            ("In progress", "doing", all.Where(t => t.State == TaskState.Doing).ToList()),
+            ("Done this week", "done", LifeOsViews.DoneInWeek(all, weekStart, Life.Zone)),
+        };
+        <div class="lo-board">
+            @foreach (var col in columns)
+            {
+                <section class="card lo-col" aria-labelledby="col-@col.Id">
+                    <div class="row-between"><h2 class="card-title" id="col-@col.Id">@col.Title</h2><span class="badge num">@col.Items.Count</span></div>
+                    @if (col.Items.Count == 0) { <p class="muted">Nothing here.</p> }
+                    <ul class="lo-cards">
+                        @foreach (var t in col.Items)
+                        {
+                            <li class="lo-card">
+                                <span class="lo-task-title">@t.Title</span>
+                                <span class="subtle">@Meta(t, today)</span>
+                                <span class="row lo-card-actions">
+                                    @switch (t.State)
+                                    {
+                                        case TaskState.Doing:
+                                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Back<span class="visually-hidden"> to to do: @t.Title</span></button>
+                                            <button type="button" class="btn btn-sm" @onclick="() => MoveAsync(t, TaskState.Done)">Done<span class="visually-hidden">: @t.Title</span></button>
+                                            break;
+                                        case TaskState.Done:
+                                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Doing)">Reopen<span class="visually-hidden">: @t.Title</span></button>
+                                            break;
+                                        default:
+                                            @if (t.PlannedFor != today)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => PlanTodayAsync(t)">Today<span class="visually-hidden">: plan @t.Title</span></button>
+                                            }
+                                            <button type="button" class="btn btn-sm" @onclick="() => MoveAsync(t, TaskState.Doing)">Start<span class="visually-hidden">: @t.Title</span></button>
+                                            break;
+                                    }
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+
+        var parked = all.Where(t => t.State is TaskState.Waiting or TaskState.Someday).ToList();
+        @if (parked.Count > 0)
+        {
+            <details class="card lo-parked">
+                <summary><h2 class="card-title">Waiting and someday <span class="badge num">@parked.Count</span></h2></summary>
+                <ul class="lo-cards">
+                    @foreach (var t in parked)
+                    {
+                        <li class="lo-card">
+                            <span class="lo-task-title">@t.Title</span>
+                            <span class="subtle">@(t.State == TaskState.Waiting ? "Waiting" + (t.WaitingOn is null ? "" : " on " + t.WaitingOn) : "Someday")@(t.Area is null ? "" : " · " + t.Area)</span>
+                            <span class="row lo-card-actions"><button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Move to to do<span class="visually-hidden">: @t.Title</span></button></span>
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+        <p class="visually-hidden" role="status">@_status</p>
+    }
+</section>
+
+@code {
+    private List<LifeTask>? _tasks;
+    private string? _status;
+
+    protected override async Task OnInitializedAsync() => _tasks = await Life.TasksAsync();
+
+    private static string Meta(LifeTask t, DateOnly today)
+    {
+        var parts = new List<string>();
+        if (t.Priority is TaskPriority.Top3 or TaskPriority.High) parts.Add(LifeOsViews.PriorityLabel(t.Priority));
+        if (t.Project is { } p) parts.Add(p.Name); else if (t.Area is { } a) parts.Add(a);
+        if (t.State == TaskState.Inbox) parts.Add("Inbox");
+        if (t.DueDate is { } d) parts.Add((d < today ? "Overdue " : "Due ") + d.ToString("MMM d", CultureInfo.InvariantCulture));
+        else if (t.PlannedFor is { } pf) parts.Add(pf == today ? "Today" : "Planned " + pf.ToString("ddd MMM d", CultureInfo.InvariantCulture));
+        if (t.EstimateMinutes is { } m) parts.Add(LifeOsViews.Duration(m));
+        return string.Join(" · ", parts);
+    }
+
+    private async Task MoveAsync(LifeTask t, TaskState state)
+    {
+        await Life.SetTaskStateAsync(t.Id, state);
+        _status = $"{t.Title}: {LifeOsViews.StateLabel(state)}";
+        _tasks = await Life.TasksAsync();
+    }
+
+    private async Task PlanTodayAsync(LifeTask t)
+    {
+        await Life.PlanTaskAsync(t.Id, Life.Today);
+        _status = $"{t.Title} is planned for today.";
+        _tasks = await Life.TasksAsync();
+    }
+}

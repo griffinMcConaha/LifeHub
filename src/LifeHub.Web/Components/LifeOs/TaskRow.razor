@@ -1,0 +1,41 @@
+@* One task with a real checkbox: the whole row is the label, so it's an easy target. *@
+<li class="lo-task @(Task.IsOpen ? null : "lo-done")">
+    <label class="lo-check">
+        <input type="checkbox" class="checkbox" checked="@(!Task.IsOpen)" @onchange="e => OnToggle.InvokeAsync((Task, e.Value is true))" />
+        <span class="lo-task-text">
+            <span class="lo-task-title">@Task.Title</span>
+            <span class="subtle">@Meta()</span>
+        </span>
+    </label>
+    @if (Late is { } late)
+    {
+        <span class="lo-late"><Icon Path="@Icons.Material.Rounded.Schedule" />@late</span>
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public LifeTask Task { get; set; } = default!;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter] public EventCallback<(LifeTask, bool)> OnToggle { get; set; }
+
+    private string Meta()
+    {
+        var parts = new List<string>();
+        if (Task.Priority == TaskPriority.Top3) parts.Add("Top 3");
+        if (Task.Project is { } p) parts.Add(p.Name);
+        else if (Task.Area is { } a) parts.Add(a);
+        parts.Add(LifeOsViews.Duration(Task.EstimateMinutes ?? LifeOsViews.DefaultEstimate) + (Task.EstimateMinutes is null ? " (guess)" : ""));
+        return string.Join(" · ", parts);
+    }
+
+    private string? Late
+    {
+        get
+        {
+            if (!Task.IsOpen) return null;
+            if (Task.DueDate is { } due && due <= Today) return due == Today ? "Due today" : "Overdue since " + due.ToString("MMM d", CultureInfo.InvariantCulture);
+            if (Task.PlannedFor is { } p && p < Today) return "Carried over from " + p.ToString("ddd", CultureInfo.InvariantCulture);
+            return null;
+        }
+    }
+}

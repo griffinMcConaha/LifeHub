@@ -32,6 +32,13 @@ public static partial class LifeOsViews
 
     public static DateOnly WeekStart(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
+    /// <summary>
+    /// The week a review looks back on: this week from Saturday, otherwise the week just finished
+    /// (Monday's review covers the week before).
+    /// </summary>
+    public static DateOnly ReviewWeek(DateOnly today) =>
+        today.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? WeekStart(today) : WeekStart(today).AddDays(-7);
+
     public static IReadOnlyList<DateOnly> Week(DateOnly day)
     {
         var start = WeekStart(day);
