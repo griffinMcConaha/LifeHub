@@ -1,0 +1,104 @@
+@page "/media/bulk"
+@using LifeHub.Infrastructure.MediaVault.Bulk
+@inject LibraryQueries Queries
+@inject ShelfSessions Sessions
+@inject DiscogsImporter Discogs
+
+<PageTitle>Bulk add · MediaVault</PageTitle>
+
+<section class="page">
+    <header class="page-header">
+        <div>
+            <h1>Bulk add</h1>
+            <p>Catalogue a lot at once. Every method shows you what it found before anything is added.</p>
+        </div>
+    </header>
+
+    @if (_snapshot is null)
+    {
+        <div class="card" aria-hidden="true"><div class="skeleton skeleton-line" style="width:30%"></div><div class="skeleton" style="height:12px;margin-top:16px"></div></div>
+    }
+    else
+    {
+        var s = _snapshot;
+        var pct = s.CollectionTarget <= 0 ? 0 : Math.Min(100, s.RecordCount * 100 / s.CollectionTarget);
+        <article class="card progress-card" aria-labelledby="progress-title">
+            <div class="row-between">
+                <h2 class="card-title" id="progress-title"><Icon Path="@Icons.Material.Rounded.Insights" />Progress</h2>
+                <a class="btn btn-sm btn-ghost" href="/settings#collection">Change target</a>
+            </div>
+            <p class="value-range"><span class="num">@s.RecordCount</span> <span class="muted progress-of">of <span class="num">@s.CollectionTarget</span> records</span></p>
+            <div class="target-bar target-bar-wide" role="progressbar" aria-label="Records catalogued" aria-valuemin="0" aria-valuemax="@s.CollectionTarget" aria-valuenow="@Math.Min(s.RecordCount, s.CollectionTarget)"><span style="width:@(pct)%"></span></div>
+            <div class="row progress-facts">
+                <span class="num">@pct%</span>
+                @if (s.NeedsGradingCount > 0)
+                {
+                    <a class="status status-warning" href="/media"><Icon Path="@Icons.Material.Rounded.Schedule" /><span><span class="num">@s.NeedsGradingCount</span> need grading</span></a>
+                }
+                @if (s.MatchLaterCount > 0)
+                {
+                    <a class="status status-warning" href="/media/match-later"><Icon Path="@Icons.Material.Rounded.Schedule" /><span><span class="num">@s.MatchLaterCount</span> in Match later</span></a>
+                }
+            </div>
+        </article>
+
+        @if (_active is { } active)
+        {
+            <article class="card session-banner">
+                <p class="status status-success"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Shelf session on <strong>@active.Shelf</strong>: <span class="num">@active.CopyCount</span> added</p>
+                <a class="btn btn-primary btn-sm" href="/media/add?session=@active.Id">Continue scanning</a>
+            </article>
+        }
+
+        <div class="method-grid">
+            <a class="card method-card" href="/media/bulk/discogs">
+                <Icon Path="@Icons.Material.Rounded.CloudDownload" Class="method-icon" />
+                <h2>From Discogs</h2>
+                <p class="muted">Import your Discogs collection with its grades. You see every record first and untick any you don't want.</p>
+                @if (!Discogs.CanImport)
+                {
+                    <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />Needs a Discogs token and username in Settings</span>
+                }
+            </a>
+            <a class="card method-card" href="/media/bulk/shelf">
+                <Icon Path="@Icons.Material.Rounded.ViewWeek" Class="method-icon" />
+                <h2>Shelf session</h2>
+                <p class="muted">Work along one shelf: set the shelf and default grades once, then scan record after record.</p>
+            </a>
+            <a class="card method-card" href="/media/bulk/paste">
+                <Icon Path="@Icons.Material.Rounded.ContentPaste" Class="method-icon" />
+                <h2>Paste a list</h2>
+                <p class="muted">One "Artist – Title" per line. Each line is checked against your library and the catalogues.</p>
+            </a>
+        </div>
+
+        @if (_recent.Count > 0)
+        {
+            <section aria-labelledby="sessions-title">
+                <h2 class="section-title" id="sessions-title">Recent shelf sessions</h2>
+                <ul class="plain-list">
+                    @foreach (var r in _recent)
+                    {
+                        <li class="row-between list-row">
+                            <span><strong>@r.Shelf</strong> <span class="subtle num">@r.StartedAt.ToLocalTime().ToString("MMM d, HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span></span>
+                            <span class="num">@r.CopyCount added@(r.IsActive ? " · in progress" : "")</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</section>
+
+@code {
+    private LibrarySnapshot? _snapshot;
+    private ShelfSessionInfo? _active;
+    private IReadOnlyList<ShelfSessionInfo> _recent = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _snapshot = await Queries.LoadAsync();
+        _active = await Sessions.ActiveAsync();
+        _recent = await Sessions.RecentAsync(5);
+    }
+}

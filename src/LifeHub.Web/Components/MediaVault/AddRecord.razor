@@ -2,12 +2,14 @@
 @using LifeHub.Core.MediaVault.Lookup
 @using LifeHub.Core.MediaVault.Storage
 @using LifeHub.Infrastructure.MediaVault.Lookup
+@using LifeHub.Infrastructure.MediaVault.Bulk
 @using Microsoft.AspNetCore.Components.Forms
 @implements IAsyncDisposable
 @inject LookupCoordinator Lookup
 @inject LibraryWriter Writer
 @inject LibraryQueries Queries
 @inject MatchQueue Queue
+@inject ShelfSessions Sessions
 @inject ShellState Shell
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -26,6 +28,15 @@
             <button type="button" class="btn btn-ghost" @onclick="StartOver"><Icon Path="@Icons.Material.Rounded.Close" />Start over</button>
         }
     </header>
+
+    @if (_session is { } session)
+    {
+        <div class="card session-banner" role="status">
+            <p class="status status-success"><Icon Path="@Icons.Material.Rounded.ViewWeek" />Shelf session · <strong>@session.Shelf</strong> · <span class="num">@session.CopyCount</span> added</p>
+            <span class="subtle">Defaults: @(session.DefaultMedia is { } dm ? Grades.Info(dm).Abbreviation : "ungraded") / @(session.DefaultSleeve is { } ds ? Grades.Info(ds).Abbreviation : "ungraded")@(session.CheckRunout ? " · runout checked" : "")</span>
+            <button type="button" class="btn btn-sm" @onclick="EndSessionAsync">End session</button>
+        </div>
+    }
 
     <ol class="stepper" aria-label="Steps">
         @foreach (var (step, label) in Steps)
@@ -319,6 +330,10 @@
     [SupplyParameterFromQuery(Name = "release")] public int? ReleaseId { get; set; }
     /// <summary>Resolving a Match later entry.</summary>
     [SupplyParameterFromQuery(Name = "match")] public int? MatchId { get; set; }
+    /// <summary>A running shelf session: its shelf and default grades fill in each copy.</summary>
+    [SupplyParameterFromQuery(Name = "session")] public int? SessionId { get; set; }
+
+    private ShelfSessionInfo? _session;
 
     private sealed class Reading { public required string Side { get; init; } public string Text { get; set; } = ""; }
 
@@ -381,6 +396,12 @@
     protected override async Task OnParametersSetAsync()
     {
         _shelves = await Queries.ShelvesAsync();
+        if (SessionId is { } sid)
+        {
+            _session = await Sessions.GetAsync(sid);
+            if (_session is { IsActive: false }) _session = null;
+            ApplySessionDefaults();
+        }
         if (ReleaseId is { } id)
         {
             var group = await Queries.LoadGroupAsync($"release:{id}");
@@ -517,7 +538,8 @@
             _picked = details;
             _ownership = match.Ownership;
             var siblingsWithRunouts = AddFlow.RunoutSiblings(match.Candidate, _results);
-            if (AddFlow.OffersRunoutCheck(details) || siblingsWithRunouts.Count > 1)
+            var runoutWanted = _session is null || _session.CheckRunout;
+            if (runoutWanted && (AddFlow.OffersRunoutCheck(details) || siblingsWithRunouts.Count > 1))
             {
                 var sides = details.Media.Count > 0 ? Math.Max(2, details.Media.Count * 2) : 2;
                 _readings = Enumerable.Range(0, Math.Min(sides, 8)).Select(i => new Reading { Side = ((char)('A' + i)).ToString() }).ToList();
@@ -592,7 +614,8 @@
         Store = _draftStore,
         PurchaseDate = _draftDate,
         Notes = _draftNotes,
-        Source = _lastQuery?.Kind == LookupKind.Barcode ? CopySource.Scan : CopySource.Manual,
+        Source = _session is not null ? CopySource.ShelfSession : _lastQuery?.Kind == LookupKind.Barcode ? CopySource.Scan : CopySource.Manual,
+        ShelfSessionId = _session?.Id,
         RunoutReadings = _readings.Where(r => !string.IsNullOrWhiteSpace(r.Text)).Select(r => new RunoutReading(r.Side, r.Text.Trim())).ToList(),
     };
 
@@ -605,6 +628,7 @@
                 ? await Writer.AddCopyToExistingAsync(_existing.Id, Draft())
                 : await Writer.AddCopyAsync(_picked!, Draft());
             if (MatchId is { } m) await Queue.SetStatusAsync(m, MatchStatus.Resolved);
+            if (_session is not null) _session = await Sessions.GetAsync(_session.Id);
             var group = await Queries.LoadGroupAsync($"release:{_added.ReleaseId}");
             _addedHref = MediaUrls.Item(group.FirstOrDefault()?.GroupKey ?? $"release:{_added.ReleaseId}");
             Shell.NotifyDataChanged();
@@ -631,6 +655,7 @@
     {
         if (_added is null) return;
         await Writer.UndoAddAsync(_added.CopyId);
+        if (_session is not null) _session = await Sessions.GetAsync(_session.Id);
         if (MatchId is { } m) await Queue.SetStatusAsync(m, MatchStatus.Waiting);
         Shell.NotifyDataChanged();
         Snackbar.Add($"Removed {_added.Title}", Severity.Info);
@@ -653,8 +678,27 @@
         _matchPhoto = null;
         _added = null;
         _draftMedia = null; _draftSleeve = null; _draftPaid = null; _draftDate = null; _draftNotes = null; _draftStore = null;
-        // The shelf usually stays the same between records.
-        if (ReleaseId is not null || MatchId is not null || InitialQuery is not null) Nav.NavigateTo("/media/add");
+        ApplySessionDefaults();
+        if (ReleaseId is not null || MatchId is not null || InitialQuery is not null)
+        {
+            Nav.NavigateTo(_session is null ? "/media/add" : $"/media/add?session={_session.Id}");
+        }
+    }
+
+    private void ApplySessionDefaults()
+    {
+        if (_session is null) return;
+        _draftShelf = _session.Shelf;
+        _draftMedia = _session.DefaultMedia;
+        _draftSleeve = _session.DefaultSleeve;
+    }
+
+    private async Task EndSessionAsync()
+    {
+        if (_session is null) return;
+        await Sessions.EndAsync(_session.Id);
+        Snackbar.Add($"Shelf session ended: {_session.CopyCount} added to {_session.Shelf}", Severity.Info);
+        Nav.NavigateTo("/media/bulk");
     }
 
     private static string SourceIcon(SourceState s) => s switch

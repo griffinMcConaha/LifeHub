@@ -1,0 +1,227 @@
+@page "/media/bulk/paste"
+@using LifeHub.Core.MediaVault.Lookup
+@using LifeHub.Infrastructure.MediaVault.Bulk
+@using LifeHub.Infrastructure.MediaVault.Lookup
+@inject ListImporter Importer
+@inject LookupCoordinator Lookup
+@inject LibraryWriter Writer
+@inject MatchQueue Queue
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+
+<PageTitle>Paste a list · MediaVault</PageTitle>
+
+<section class="page">
+    <header class="page-header">
+        <div>
+            <h1>Paste a list</h1>
+            <p>One record per line as "Artist – Title". An en dash, em dash or a spaced hyphen all work.</p>
+        </div>
+        <a class="btn btn-ghost" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Bulk add</a>
+    </header>
+
+    @if (_rows is null)
+    {
+        <form class="card stack" @onsubmit="ResolveAsync" @onsubmit:preventDefault>
+            <div class="field">
+                <label for="paste">Your list</label>
+                <textarea id="paste" class="input paste-area" @bind="_text" @bind:event="oninput" spellcheck="false" placeholder="The Lantern Choir – Harbour Lights&#10;Juniper Vale – Kettle Pond&#10;Mira Okafor - Salt & Static"></textarea>
+                <span class="field-hint num">@LineCount lines</span>
+            </div>
+            <div class="row">
+                <button type="submit" class="btn btn-primary" disabled="@(_resolving || LineCount == 0)"><Icon Path="@Icons.Material.Rounded.Search" />Check the list</button>
+            </div>
+            @if (_resolving)
+            {
+                <p role="status" class="muted">Checking line <span class="num">@_resolved</span> of <span class="num">@LineCount</span>…</p>
+                <div class="target-bar target-bar-wide" aria-hidden="true"><span style="width:@(LineCount == 0 ? 0 : _resolved * 100 / LineCount)%"></span></div>
+            }
+        </form>
+    }
+    else
+    {
+        <div class="row-between import-toolbar">
+            <p>
+                @foreach (var g in _rows.GroupBy(r => r.Match.Kind).OrderBy(g => g.Key))
+                {
+                    <span class="summary-pill"><span class="num">@g.Count()</span> @KindText(g.Key)</span>
+                }
+            </p>
+            <div class="row">
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => { _rows = null; }">Edit the list</button>
+                @if (_rows.Any(r => r.Match.Kind == ListMatchKind.OneMatch && r.State == RowState.Open))
+                {
+                    <button type="button" class="btn btn-sm" @onclick="ConfirmAllSingles">Tick all single matches</button>
+                }
+            </div>
+        </div>
+
+        <ul class="paste-rows">
+            @foreach (var row in _rows)
+            {
+                var m = row.Match;
+                <li class="paste-row paste-@m.Kind.ToString().ToLowerInvariant()">
+                    <div class="paste-line">
+                        <span class="subtle num">@m.Line.LineNumber</span>
+                        <span class="paste-raw">@m.Line.Raw</span>
+                    </div>
+                    <div class="paste-result">
+                        @switch (row.State)
+                        {
+                            case RowState.Added:
+                                <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />@row.Note</span>
+                                break;
+                            case RowState.Queued:
+                                <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />Saved to Match later</span>
+                                break;
+                            case RowState.Busy:
+                                <span class="skeleton skeleton-line" style="width:140px" aria-label="Working"></span>
+                                break;
+                            default:
+                                @switch (m.Kind)
+                                {
+                                    case ListMatchKind.InLibrary:
+                                        <span class="status status-success"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />In library</span>
+                                        <button type="button" class="btn btn-sm" @onclick="() => AddCopyAsync(row)">Add a copy</button>
+                                        break;
+                                    case ListMatchKind.OneMatch:
+                                        var c = m.Candidates[0];
+                                        <label class="checkbox paste-confirm">
+                                            <input type="checkbox" checked="@row.Confirmed" @onchange="e => row.Confirmed = (bool)e.Value!" />
+                                            <span><span class="paste-match">@c.ArtistDisplay – @c.Title</span> <span class="subtle">@AddFlow.Describe(c)</span></span>
+                                        </label>
+                                        break;
+                                    case ListMatchKind.SeveralPressings:
+                                        <span class="paste-several">
+                                            <span class="muted">@m.Label: pick yours</span>
+                                            <select class="input" aria-label="Pressing for line @m.Line.LineNumber" @bind="row.PickedKey">
+                                                <option value="">Choose a pressing…</option>
+                                                @foreach (var cand in m.Candidates) { <option value="@cand.Key">@AddFlow.Describe(cand)</option> }
+                                            </select>
+                                        </span>
+                                        break;
+                                    case ListMatchKind.NoMatch:
+                                        <span class="muted">No match</span>
+                                        <button type="button" class="btn btn-sm" @onclick="() => QueueAsync(row)">Match later</button>
+                                        break;
+                                    default:
+                                        <span class="status status-danger"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@m.Line.Error</span>
+                                        break;
+                                }
+                                break;
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+
+        <div class="sticky-actions">
+            <button type="button" class="btn btn-primary" disabled="@(ReadyCount == 0 || _adding)" @onclick="AddReadyAsync">
+                <Icon Path="@Icons.Material.Rounded.Add" />Add @ReadyCount ticked or picked
+            </button>
+            <span class="field-hint">Only lines you tick or pick are added. Grades start as "Needs grading".</span>
+        </div>
+    }
+</section>
+
+@code {
+    private enum RowState { Open, Busy, Added, Queued }
+
+    private sealed class Row(ListMatch match)
+    {
+        public ListMatch Match { get; } = match;
+        public RowState State { get; set; }
+        public bool Confirmed { get; set; }
+        public string? PickedKey { get; set; }
+        public string? Note { get; set; }
+
+        public ReleaseCandidate? Chosen => Match.Kind switch
+        {
+            ListMatchKind.OneMatch when Confirmed => Match.Candidates[0],
+            ListMatchKind.SeveralPressings when !string.IsNullOrEmpty(PickedKey) => Match.Candidates.FirstOrDefault(c => c.Key == PickedKey),
+            _ => null,
+        };
+    }
+
+    private string _text = "";
+    private List<Row>? _rows;
+    private bool _resolving, _adding;
+    private int _resolved;
+
+    private int LineCount => ListParser.Parse(_text).Count;
+    private int ReadyCount => _rows?.Count(r => r.State == RowState.Open && r.Chosen is not null) ?? 0;
+
+    private static string KindText(ListMatchKind k) => k switch
+    {
+        ListMatchKind.InLibrary => "in library",
+        ListMatchKind.OneMatch => "one match",
+        ListMatchKind.SeveralPressings => "several pressings",
+        ListMatchKind.NoMatch => "no match",
+        _ => "unreadable",
+    };
+
+    private async Task ResolveAsync()
+    {
+        _resolving = true;
+        _resolved = 0;
+        try
+        {
+            var progress = new Progress<int>(n => InvokeAsync(() => { _resolved = n; StateHasChanged(); }));
+            var matches = await Importer.ResolveAsync(_text, progress);
+            _rows = matches.Select(m => new Row(m)).ToList();
+        }
+        finally { _resolving = false; }
+    }
+
+    private void ConfirmAllSingles()
+    {
+        foreach (var r in _rows!.Where(r => r.Match.Kind == ListMatchKind.OneMatch && r.State == RowState.Open)) r.Confirmed = true;
+    }
+
+    private async Task AddCopyAsync(Row row)
+    {
+        row.State = RowState.Busy;
+        var result = await Writer.AddCopyToExistingAsync(row.Match.Owned!.Id, new CopyDraft { Source = CopySource.List });
+        row.State = RowState.Added;
+        row.Note = $"Added another copy of {result.Title}";
+        Shell.NotifyDataChanged();
+    }
+
+    private async Task QueueAsync(Row row)
+    {
+        await Queue.SaveAsync(MatchKind.Text, row.Match.Line.Raw.Trim(), null, null);
+        row.State = RowState.Queued;
+        Shell.NotifyDataChanged();
+    }
+
+    private async Task AddReadyAsync()
+    {
+        _adding = true;
+        var added = 0;
+        try
+        {
+            foreach (var row in _rows!.Where(r => r.State == RowState.Open && r.Chosen is not null).ToList())
+            {
+                row.State = RowState.Busy;
+                StateHasChanged();
+                var details = await Lookup.GetDetailsAsync(row.Chosen!);
+                if (details is null)
+                {
+                    row.State = RowState.Open;
+                    Snackbar.Add($"Couldn't load line {row.Match.Line.LineNumber} just now. It's still ticked; try again.", Severity.Warning);
+                    continue;
+                }
+                var result = await Writer.AddCopyAsync(details, new CopyDraft { Source = CopySource.List });
+                row.State = RowState.Added;
+                row.Note = result.AddedAnotherCopy ? $"Added another copy of {result.Title}" : $"Added {result.Title}";
+                added++;
+            }
+        }
+        finally { _adding = false; }
+        if (added > 0)
+        {
+            Shell.NotifyDataChanged();
+            Snackbar.Add(added == 1 ? "Added 1 record" : $"Added {added} records", Severity.Success);
+        }
+    }
+}

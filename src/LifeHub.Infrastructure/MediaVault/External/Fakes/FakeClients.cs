@@ -23,7 +23,7 @@ internal static class FixtureSearch
     private static IEnumerable<FixturePressing> TextSearch(string text)
     {
         var tokens = TextNormalizer.Fold(text).Split([' ', '–', '—', '-'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(TextNormalizer.LooseKey).Where(t => t.Length > 0).ToList();
+            .Select(TextNormalizer.LooseKey).Where(t => t.Length > 0 && t != "THE").ToList(); // LooseKey drops a leading "The" from the haystack
         if (tokens.Count == 0) return [];
         return FixtureCatalog.Pressings.Where(p =>
         {

@@ -24,6 +24,9 @@ public static class MediaVaultServices
         services.AddSingleton<SampleData>();
         services.AddSingleton<MatchQueue>();
         services.AddSingleton<LookupCoordinator>();
+        services.AddSingleton<Bulk.DiscogsImporter>();
+        services.AddSingleton<Bulk.ListImporter>();
+        services.AddSingleton<Bulk.ShelfSessions>();
         // Every metadata client is also an IMetadataSource for the coordinator.
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IMusicBrainzClient>());
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IDiscogsClient>());

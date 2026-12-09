@@ -1,0 +1,62 @@
+@page "/media/bulk/shelf"
+@using LifeHub.Infrastructure.MediaVault.Bulk
+@inject ShelfSessions Sessions
+@inject LibraryQueries Queries
+@inject NavigationManager Nav
+
+<PageTitle>Shelf session · MediaVault</PageTitle>
+
+<section class="page">
+    <header class="page-header">
+        <div>
+            <h1>Shelf session</h1>
+            <p>Set these once, then scan along the shelf. You still pick the pressing for every record.</p>
+        </div>
+        <a class="btn btn-ghost" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Bulk add</a>
+    </header>
+
+    <form class="card stack session-form" @onsubmit="StartAsync" @onsubmit:preventDefault>
+        <div class="form-grid">
+            <div class="field">
+                <label for="s-shelf">Shelf</label>
+                <input id="s-shelf" class="input" @bind="_shelf" @bind:event="oninput" list="s-shelves" required placeholder="Shelf 3" />
+                <datalist id="s-shelves">@foreach (var s in _shelves) { <option value="@s"></option> }</datalist>
+            </div>
+            <div class="field">
+                <label for="s-media">Default record grade</label>
+                <select id="s-media" class="input" @bind="_media">
+                    <option value="">Needs grading</option>
+                    @foreach (var g in Grades.MediaScale) { <option value="@g">@Grades.Info(g).Display</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="s-sleeve">Default sleeve grade</label>
+                <select id="s-sleeve" class="input" @bind="_sleeve">
+                    <option value="">Needs grading</option>
+                    @foreach (var g in Grades.SleeveScale) { <option value="@g">@Grades.Info(g).Display</option> }
+                </select>
+            </div>
+        </div>
+        <label class="checkbox"><input type="checkbox" @bind="_checkRunout" />Check the runout for every record (slower, more certain)</label>
+        <p class="field-hint">Defaults can be changed on each record before it's added. Leaving grades empty is fine: grade them later from the Needs grading filter.</p>
+        <div class="row">
+            <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_shelf)"><Icon Path="@Icons.Material.Rounded.PlayArrow" />Start scanning</button>
+        </div>
+    </form>
+</section>
+
+@code {
+    private string _shelf = "";
+    private MediaCondition? _media;
+    private SleeveCondition? _sleeve;
+    private bool _checkRunout;
+    private IReadOnlyList<string> _shelves = [];
+
+    protected override async Task OnInitializedAsync() => _shelves = await Queries.ShelvesAsync();
+
+    private async Task StartAsync()
+    {
+        var id = await Sessions.StartAsync(_shelf, _media, _sleeve, _checkRunout);
+        Nav.NavigateTo($"/media/add?session={id}");
+    }
+}

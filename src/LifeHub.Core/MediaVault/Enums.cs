@@ -77,6 +77,7 @@ public enum CopySource
     DiscogsImport,
     List,
     Manual,
+    ShelfSession,
 }
 
 public enum PlaySource

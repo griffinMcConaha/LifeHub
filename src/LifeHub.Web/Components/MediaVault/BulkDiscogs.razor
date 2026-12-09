@@ -1,0 +1,139 @@
+@page "/media/bulk/discogs"
+@using LifeHub.Core.MediaVault.Lookup
+@using LifeHub.Infrastructure.MediaVault.Bulk
+@inject DiscogsImporter Importer
+@inject ShellState Shell
+
+<PageTitle>Import from Discogs · MediaVault</PageTitle>
+
+<section class="page">
+    <header class="page-header">
+        <div>
+            <h1>Import from Discogs</h1>
+            <p>@(Importer.Username is { } u ? $"Collection of {u}." : "Your Discogs collection.") Grades and the date you added each record come along.</p>
+        </div>
+        <a class="btn btn-ghost" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Bulk add</a>
+    </header>
+
+    @if (!Importer.CanImport)
+    {
+        <div class="card empty-state">
+            <Icon Path="@Icons.Material.Rounded.Key" Class="empty-icon" />
+            <h2>Connect Discogs first</h2>
+            <p class="muted">Importing needs your free personal Discogs token and your username. The token stays on the server and is never sent to the browser.</p>
+            <a class="btn btn-primary" href="/settings#discogs">Open Discogs settings</a>
+        </div>
+    }
+    else if (_summary is { } done)
+    {
+        <div class="card done-card stack" role="status">
+            <p class="status status-success done-title"><Icon Path="@Icons.Material.Rounded.CheckCircle" />Imported <span class="num">@done.Added</span> @(done.Added == 1 ? "record" : "records")</p>
+            @if (done.AddedAsCopies > 0)
+            {
+                <p class="muted"><span class="num">@done.AddedAsCopies</span> joined albums you already had, as extra copies.</p>
+            }
+            @if (done.Failed.Count > 0)
+            {
+                <p class="status status-danger"><Icon Path="@Icons.Material.Rounded.ErrorOutline" /><span><span class="num">@done.Failed.Count</span> couldn't be loaded from Discogs. Run the import again later: already imported records are skipped.</span></p>
+            }
+            <div class="row"><a class="btn btn-primary" href="/media">Open the library</a><a class="btn" href="/media/bulk">Bulk add</a></div>
+        </div>
+    }
+    else if (_progress is { } p)
+    {
+        var pct = p.Total == 0 ? 0 : p.Done * 100 / p.Total;
+        <div class="card stack" role="status" aria-live="polite">
+            <h2>Importing <span class="num">@p.Done</span> of <span class="num">@p.Total</span></h2>
+            <div class="target-bar target-bar-wide" role="progressbar" aria-label="Import progress" aria-valuemin="0" aria-valuemax="@p.Total" aria-valuenow="@p.Done"><span style="width:@(pct)%"></span></div>
+            <p class="muted">@p.Current</p>
+        </div>
+    }
+    else if (_items is null)
+    {
+        <ul class="candidates" aria-hidden="true">
+            @for (var i = 0; i < 5; i++)
+            {
+                <li class="candidate candidate-static"><span class="skeleton" style="width:22px;height:22px"></span><span class="stack-sm" style="flex:1"><span class="skeleton skeleton-line" style="width:45%"></span><span class="skeleton skeleton-line" style="width:65%"></span></span></li>
+            }
+        </ul>
+        <p class="visually-hidden" role="status">Loading your Discogs collection</p>
+    }
+    else
+    {
+        var importable = _items.Where(i => i.State != ImportItemState.AlreadyImported).ToList();
+        <div class="row-between import-toolbar">
+            <p><span class="num">@_items.Count</span> in your Discogs collection · <span class="num">@importable.Count(i => _chosen.Contains(i.Item.InstanceId))</span> selected</p>
+            <div class="row">
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => { foreach (var i in importable) _chosen.Add(i.Item.InstanceId); }">Select all</button>
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _chosen.Clear()">Select none</button>
+            </div>
+        </div>
+        <fieldset class="candidates-fieldset">
+            <legend class="visually-hidden">Records to import</legend>
+            <ul class="candidates">
+                @foreach (var item in _items)
+                {
+                    var c = item.Item.Release;
+                    var id = $"imp-{item.Item.InstanceId}";
+                    var skipped = item.State == ImportItemState.AlreadyImported;
+                    <li class="candidate candidate-static @(skipped ? "candidate-muted" : null)">
+                        <input type="checkbox" id="@id" class="import-check" disabled="@skipped" checked="@(!skipped && _chosen.Contains(item.Item.InstanceId))" @onchange="e => Toggle(item.Item.InstanceId, (bool)e.Value!)" />
+                        <label for="@id" class="candidate-text">
+                            <span class="candidate-title">@c.ArtistDisplay – @c.Title</span>
+                            <span class="subtle candidate-meta">@AddFlow.Describe(c)</span>
+                            <span class="candidate-meta">
+                                @(item.Item.MediaCondition is { } m ? Grades.Info(m).Abbreviation : "Needs grading") / @(item.Item.SleeveCondition is { } sl ? Grades.Info(sl).Abbreviation : "—")
+                            </span>
+                        </label>
+                        @switch (item.State)
+                        {
+                            case ImportItemState.AlreadyImported:
+                                <span class="status subtle"><Icon Path="@Icons.Material.Rounded.Check" />Already imported</span>
+                                break;
+                            case ImportItemState.AddsCopy:
+                                <span class="status status-success"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />Adds another copy</span>
+                                break;
+                            default:
+                                <span class="badge">New</span>
+                                break;
+                        }
+                    </li>
+                }
+            </ul>
+        </fieldset>
+        <div class="sticky-actions">
+            <button type="button" class="btn btn-primary" disabled="@(_chosen.Count == 0)" @onclick="ImportAsync">
+                <Icon Path="@Icons.Material.Rounded.CloudDownload" />Import @_chosen.Count @(_chosen.Count == 1 ? "record" : "records")
+            </button>
+        </div>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<ImportItem>? _items;
+    private readonly HashSet<int> _chosen = [];
+    private ImportProgress? _progress;
+    private ImportSummary? _summary;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Importer.CanImport) return;
+        _items = await Importer.PreviewAsync();
+        // Everything new starts ticked; the owner unticks what they don't want. Nothing is added yet.
+        foreach (var i in _items.Where(i => i.State != ImportItemState.AlreadyImported)) _chosen.Add(i.Item.InstanceId);
+    }
+
+    private void Toggle(int instanceId, bool on)
+    {
+        if (on) _chosen.Add(instanceId); else _chosen.Remove(instanceId);
+    }
+
+    private async Task ImportAsync()
+    {
+        var chosen = _items!.Where(i => _chosen.Contains(i.Item.InstanceId) && i.State != ImportItemState.AlreadyImported).Select(i => i.Item).ToList();
+        _progress = new ImportProgress(0, chosen.Count, null, 0);
+        var progress = new Progress<ImportProgress>(p => InvokeAsync(() => { _progress = p; StateHasChanged(); }));
+        _summary = await Importer.ImportAsync(chosen, progress);
+        Shell.NotifyDataChanged();
+    }
+}

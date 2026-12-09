@@ -108,3 +108,23 @@ Per copy: low = the release's latest lowest-listing price; high = the latest sug
 that copy's media grade. If only one exists, the range is that single figure. Copies with no grade
 or no price are listed as "not valued". If snapshots ever mix currencies, only the majority
 currency is summed.
+
+## 014 · How bulk methods honour "propose, don't execute"
+
+- **Discogs import** shows the whole collection first, with what importing each item would do
+  (new, adds another copy, already imported). New items start ticked, because the owner already
+  curated that list on Discogs; nothing is added until they press Import, and they can untick
+  anything. A Discogs collection item (instance id) is never imported twice; the same release
+  under a different instance id adds another copy, as the duplicate rule requires.
+- **Paste a list** resolves every line but adds nothing on its own. A single match must be ticked
+  (there is a "Tick all single matches" shortcut, still an explicit action); several pressings need
+  a pick from a dropdown; owned lines offer "Add a copy"; no match offers "Match later".
+- **Shelf session** pre-fills the shelf and default grades for each copy and, unless the session
+  asks for it, skips the runout step. The owner still picks the pressing for every record.
+  Copies added in a session have `CopySource.ShelfSession`.
+
+## 015 · Search result covers are not shown before adding
+
+Candidate lists show a format icon, not the source's thumbnail: showing it would mean hot-linking
+(or downloading covers for records that may never be added). The cover is downloaded once, when the
+owner adds the release.
