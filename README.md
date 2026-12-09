@@ -31,6 +31,7 @@ src/LifeHub.Web             Blazor app: shell, pages, components, wwwroot (token
 src/LifeHub.Core            Entities, enums, domain services (pure C#)
 src/LifeHub.Infrastructure  EF Core DbContext + migrations, external API clients, file storage, backups
 tests/LifeHub.Tests         Unit tests for Core, Infrastructure and Web helpers
+tests/a11y                  Accessibility audit (axe-core, 44px targets, visible focus), run in CI
 deploy/                     docker-compose.yml, Caddyfile, backup + restore scripts, deploy guide
 docs/                       decisions.md (why things are the way they are), development notes
 ```
@@ -59,6 +60,22 @@ to the project) and the offline fake metadata clients.
 
 ```bash
 dotnet test
+```
+
+### Run the accessibility audit
+
+The audit signs in to a demo instance and checks every screen at desktop and phone size: axe-core's
+WCAG 2.2 AA rules (contrast included), 44×44 px touch targets, and a visible focus indicator on
+everything Tab reaches. CI runs it on every push. Locally, start the demo in one terminal:
+
+```bash
+LifeHub__Demo=true "ConnectionStrings__LifeHub=Data Source=demo.db" LifeHub__StoragePath=demo-storage dotnet run --project src/LifeHub.Web
+```
+
+and run the audit in another:
+
+```bash
+cd tests/a11y && npm ci && npx playwright install chromium && npm run audit
 ```
 
 ## Configuration

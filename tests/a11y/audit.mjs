@@ -1,0 +1,189 @@
+// Accessibility audit for LifeHub, run against a demo instance (sample data, shared sign-in).
+//   BASE_URL=http://localhost:5249 node audit.mjs
+// Checks, on every screen at desktop and phone size:
+//   1. axe-core, WCAG 2.0–2.2 A and AA rules (contrast included);
+//   2. touch targets: every visible control is at least 44×44 px (links inside running text excepted,
+//      as WCAG 2.5.8 allows);
+//   3. keyboard: every element reachable with Tab shows a visible focus indicator.
+// Exits 1 if anything fails, and prints each problem with the screen and element.
+import { chromium } from 'playwright';
+import { AxeBuilder } from '@axe-core/playwright';
+
+const BASE = (process.env.BASE_URL ?? 'http://localhost:5249').replace(/\/$/, '');
+const EMAIL = 'demo@lifehub.example';
+const PASSWORD = 'vinyl-demo-2026';
+const MIN_TARGET = 44;
+const MAX_TABS = 120;
+
+const viewports = [
+  { name: 'desktop', viewport: { width: 1280, height: 900 } },
+  { name: 'phone', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+];
+
+// Screens are paths, or functions that bring the page into a state (an open dialog, search results).
+const screens = [
+  { name: 'Sign in', path: '/account/login', signedOut: true },
+  { name: 'Home', path: '/' },
+  { name: 'Library', path: '/media' },
+  { name: 'Record', path: '/media', then: async p => { await p.locator('a[href^="/media/item/"]').first().click(); await settle(p); } },
+  { name: 'Add', path: '/media/add' },
+  { name: 'Add, results', path: '/media/add', then: async p => { await p.fill('#add-query', 'a'); await p.press('#add-query', 'Enter'); await settle(p, 2500); } },
+  { name: 'Bulk add', path: '/media/bulk' },
+  { name: 'Bulk paste', path: '/media/bulk/paste' },
+  { name: 'Bulk shelf', path: '/media/bulk/shelf' },
+  { name: 'Discogs import', path: '/media/bulk/discogs' },
+  { name: 'Wishlist', path: '/media/wishlist' },
+  { name: 'Match later', path: '/media/match-later' },
+  { name: 'Played', path: '/media/played' },
+  { name: 'Insights', path: '/insights' },
+  { name: 'Calendar', path: '/calendar' },
+  { name: 'Finance', path: '/finance' },
+  { name: 'LifeOS', path: '/lifeos' },
+  { name: 'Settings', path: '/settings' },
+  { name: 'Not found', path: '/not-found' },
+  { name: 'Command palette', path: '/', then: async p => { await p.keyboard.press('Control+k'); await p.locator('[role=dialog]').waitFor(); await p.keyboard.type('a'); await settle(p, 600); }, scope: '[role=dialog]' },
+  { name: 'Notifications', path: '/', then: async p => { await p.getByRole('button', { name: /notifications/i }).first().click(); await settle(p, 600); } },
+];
+
+const failures = [];
+const fail = (where, kind, detail) => failures.push({ where, kind, detail });
+
+async function settle(page, ms = 900) {
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(ms);
+}
+
+async function signIn(page) {
+  await page.goto(BASE + '/account/login');
+  await page.fill('#email', EMAIL);
+  await page.fill('#password', PASSWORD);
+  await page.click('button[type=submit]');
+  await page.waitForURL(u => !u.pathname.startsWith('/account/login'), { timeout: 20000 });
+  await settle(page);
+}
+
+async function axe(page, where, scope) {
+  let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
+  if (scope) builder = builder.include(scope);
+  const { violations } = await builder.analyze();
+  for (const v of violations) {
+    for (const node of v.nodes) fail(where, `axe ${v.id} (${v.impact})`, `${node.target.join(' ')} — ${node.failureSummary?.split('\n').slice(1).join(' ').trim() || v.help}`);
+  }
+}
+
+// Controls smaller than 44×44. A link inside a sentence is exempt; so are controls hidden or
+// clipped off-screen (skip links until focused) and native inputs wrapped by a bigger label.
+async function targets(page, where, scope) {
+  const small = await page.evaluate(({ min, scope }) => {
+    const root = scope ? document.querySelector(scope) : document;
+    if (!root) return [];
+    const sel = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=checkbox], [tabindex]:not([tabindex="-1"])';
+    const out = [];
+    for (const el of root.querySelectorAll(sel)) {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      if (r.width === 0 || r.height === 0 || style.visibility === 'hidden' || style.display === 'none') continue;
+      if (r.right < 0 || r.bottom < 0 || r.left > innerWidth + 1 && r.top > 0) continue; // off-screen
+      if (el.closest('[aria-hidden=true], [inert]')) continue;
+      // A <label> for a checkbox or radio is part of its target (clicking it toggles the input).
+      const label = el.closest('label') ?? (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
+      const labelBox = label?.getBoundingClientRect();
+      // An absolutely positioned ::after on the control itself widens the hit area (".btn-sm::after").
+      const hit = (() => {
+        const a = getComputedStyle(el, '::after');
+        if (a.content === 'none' || a.content === 'normal' || a.position !== 'absolute' || a.pointerEvents === 'none') return r;
+        // The layer is placed against the nearest positioned box: the control, or a row around it.
+        let cb = el;
+        while (cb && cb !== document.body && getComputedStyle(cb).position === 'static') cb = cb.parentElement;
+        const c = (cb ?? document.body).getBoundingClientRect();
+        const px = v => (v.endsWith('px') ? parseFloat(v) : 0);
+        const top = c.top + px(a.top), left = c.left + px(a.left);
+        const bottom = c.bottom - px(a.bottom), right = c.right - px(a.right);
+        return { width: Math.max(r.width, right - left), height: Math.max(r.height, bottom - top) };
+      })();
+      const big = b => b && b.width >= min - 0.5 && b.height >= min - 0.5;
+      if (big(hit) || big(labelBox)) continue;
+      const box = hit;
+      // Inline links in running text are exempt (WCAG 2.5.8 "inline").
+      if (el.tagName === 'A' && style.display === 'inline') {
+        const block = el.parentElement?.closest('p, li, td, dd, figcaption, small');
+        if (block && block.textContent.trim().length > el.textContent.trim().length + 10) continue;
+      }
+      const name = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || el.getAttribute('name') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      out.push(`<${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}> "${name}" ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    return out;
+  }, { min: MIN_TARGET, scope });
+  for (const s of small) fail(where, 'target < 44px', s);
+}
+
+// Tab through the page; each focused element must look different from its unfocused self
+// (outline, box-shadow, border or background).
+async function keyboard(page, where) {
+  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+  await page.locator('body').focus().catch(() => {});
+  const seen = new Set();
+  for (let i = 0; i < MAX_TABS; i++) {
+    await page.keyboard.press('Tab');
+    const info = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const key = el.id || el.outerHTML.slice(0, 120);
+      const look = e => { const s = getComputedStyle(e); return [s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 ? `${s.outlineWidth} ${s.outlineColor}` : '', s.boxShadow, s.borderColor, s.backgroundColor, s.textDecorationLine].join('|'); };
+      const focused = look(el);
+      // Compare with the same element unfocused.
+      el.blur();
+      const plain = look(el);
+      el.focus({ preventScroll: true });
+      const name = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      return { key, visible: focused !== plain, label: `<${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}> "${name}"` };
+    });
+    if (!info) continue;
+    if (seen.has(info.key)) break; // wrapped around
+    seen.add(info.key);
+    if (!info.visible) fail(where, 'no visible focus', info.label);
+  }
+  if (seen.size === 0) fail(where, 'keyboard', 'Tab reaches nothing');
+}
+
+const browser = await chromium.launch();
+try {
+  for (const vp of viewports) {
+    const context = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    page.on('pageerror', e => fail(`${vp.name}`, 'page error', e.message));
+    let signedIn = false;
+    for (const screen of screens) {
+      const where = `${screen.name} (${vp.name})`;
+      try {
+        if (screen.signedOut) {
+          const fresh = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch });
+          const p = await fresh.newPage();
+          await p.goto(BASE + screen.path); await settle(p);
+          await axe(p, where); await targets(p, where); await keyboard(p, where);
+          await fresh.close();
+          continue;
+        }
+        if (!signedIn) { await signIn(page); signedIn = true; }
+        await page.goto(BASE + screen.path); await settle(page);
+        if (screen.then) await screen.then(page);
+        await axe(page, where, screen.scope);
+        await targets(page, where, screen.scope);
+        if (!screen.scope) await keyboard(page, where);
+        console.log(`checked ${where}`);
+      } catch (e) {
+        fail(where, 'could not check', e.message.split('\n')[0]);
+      }
+    }
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+
+if (failures.length) {
+  console.log(`\n${failures.length} accessibility problem(s):`);
+  for (const f of failures) console.log(`  ${f.where} · ${f.kind} · ${f.detail}`);
+  process.exit(1);
+}
+console.log('\nNo accessibility problems found.');

@@ -486,6 +486,7 @@ $RECYCLE.BIN/
 *.db-shm
 *.db-wal
 /storage/
+/demo-storage/
 src/LifeHub.Web/storage/
 appsettings.Local.json
 deploy/.env
