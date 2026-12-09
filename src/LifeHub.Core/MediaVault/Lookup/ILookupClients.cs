@@ -65,6 +65,6 @@ public interface IDiscogsClient : IMetadataSource
 
     Task<DiscogsMarketStats?> GetMarketStatsAsync(int releaseId, CancellationToken cancellationToken);
 
-    /// <summary>Adds a release to the user's collection (folder 1, "Uncategorized").</summary>
-    Task<bool> AddToCollectionAsync(int releaseId, CancellationToken cancellationToken);
+    /// <summary>Adds a release to the user's collection (folder 1, "Uncategorized"). Returns the new instance id, or null if it failed.</summary>
+    Task<int?> AddToCollectionAsync(int releaseId, CancellationToken cancellationToken);
 }

@@ -6,6 +6,7 @@
 @inject LookupCoordinator Lookup
 @inject LibraryWriter Writer
 @inject MatchQueue Queue
+@inject LifeHub.Infrastructure.MediaVault.Discogs.DiscogsSync Sync
 @inject ShellState Shell
 @inject ISnackbar Snackbar
 
@@ -212,6 +213,7 @@
                     continue;
                 }
                 var result = await Writer.AddCopyAsync(details, new CopyDraft { Source = CopySource.List });
+                await Sync.PushAsync(result.CopyId);
                 row.State = RowState.Added;
                 row.Note = result.AddedAnotherCopy ? $"Added another copy of {result.Title}" : $"Added {result.Title}";
                 added++;

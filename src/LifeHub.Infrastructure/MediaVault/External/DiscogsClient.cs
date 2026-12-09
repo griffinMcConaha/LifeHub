@@ -98,11 +98,14 @@ public sealed partial class DiscogsClient(HttpClient http, IMemoryCache cache, I
         return new DiscogsMarketStats(lowest, currency, forSale);
     }
 
-    public async Task<bool> AddToCollectionAsync(int releaseId, CancellationToken cancellationToken)
+    public async Task<int?> AddToCollectionAsync(int releaseId, CancellationToken cancellationToken)
     {
-        if (!HasToken || ConfiguredUsername is not { } user) return false;
+        if (!HasToken || ConfiguredUsername is not { } user) return null;
         using var response = await http.PostAsync($"users/{Uri.EscapeDataString(user)}/collection/folders/1/releases/{releaseId}", content: null, cancellationToken);
-        return response.IsSuccessStatusCode;
+        if (!response.IsSuccessStatusCode) return null;
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return doc.RootElement.TryGetProperty("instance_id", out var id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : null;
     }
 
     private async Task<JsonDocument?> GetJsonAsync(string url, CancellationToken ct, bool allowForbidden = false)

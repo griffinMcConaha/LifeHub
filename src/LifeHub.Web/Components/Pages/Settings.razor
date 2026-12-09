@@ -8,6 +8,7 @@
 @inject PlatformSettings Platform
 @inject ApiTokens Tokens
 @inject IDiscogsClient Discogs
+@inject LifeHub.Infrastructure.MediaVault.Discogs.DiscogsSync Sync
 @inject SampleData Samples
 @inject LibraryQueries Queries
 @inject IOptions<LifeHubOptions> Options
@@ -117,8 +118,17 @@
                             }
                         </dd>
                     </div>
-                    <div><dt>Prices checked</dt><dd class="num">@(_pricesChecked is { } pc ? When(pc) : "Not yet")</dd></div>
+                    <div><dt>Prices checked</dt><dd class="num">@(_pricesChecked is { } pc ? When(pc) : "Not yet")@(_priceStatus is { Length: > 0 } ps ? $" · {ps}" : "")</dd></div>
                 </dl>
+                @if (Discogs.HasToken && !Options.Value.UseFakeClients)
+                {
+                    <div class="row">
+                        <button type="button" class="btn btn-sm" @onclick="CheckPricesAsync" disabled="@_checkingPrices">
+                            <Icon Path="@Icons.Material.Rounded.Refresh" />@(_checkingPrices ? "Checking prices…" : "Check prices now")
+                        </button>
+                        <span class="subtle">Runs weekly on its own. About a second per record.</span>
+                    </div>
+                }
                 <label class="check-row">
                     <input type="checkbox" checked="@_pushToDiscogs" disabled="@(!Discogs.HasToken)" @onchange="e => SetPushAsync(e.Value is true)" />
                     <span>Add new records to my Discogs collection too <span class="subtle">(keeps an outside copy)</span></span>
@@ -221,6 +231,8 @@
     private IReadOnlyList<BackupRun> _backups = [];
     private DateTime? _backupRequested;
     private DateTime? _pricesChecked;
+    private string? _priceStatus;
+    private bool _checkingPrices;
     private bool _pushToDiscogs;
     private int _target;
     private int _copyCount;
@@ -235,6 +247,7 @@
         _backups = await Platform.RecentBackupsAsync(3);
         _backupRequested = await Platform.GetDateAsync(SettingKeys.BackupRequestedAt);
         _pricesChecked = await Platform.GetDateAsync(SettingKeys.PriceRefreshLastRun);
+        _priceStatus = await Platform.GetAsync(SettingKeys.PriceRefreshStatus);
         _pushToDiscogs = await Platform.GetPushToDiscogsAsync();
         _target = await Queries.GetCollectionTargetAsync();
         _copyCount = (await Queries.LoadAsync()).Copies.Count();
@@ -256,6 +269,20 @@
                 ? ("status-warning", Icons.Material.Rounded.Schedule, "Overdue")
                 : ("status-success", Icons.Material.Rounded.CheckCircle, "Healthy");
         }
+    }
+
+    private async Task CheckPricesAsync()
+    {
+        _checkingPrices = true;
+        try
+        {
+            var result = await Sync.RefreshPricesAsync();
+            _pricesChecked = await Platform.GetDateAsync(SettingKeys.PriceRefreshLastRun);
+            _priceStatus = await Platform.GetAsync(SettingKeys.PriceRefreshStatus);
+            Shell.NotifyDataChanged();
+            Snackbar.Add(result.Failed == 0 ? $"Prices checked for {result.Checked} records" : $"Prices checked; {result.Failed} records didn't answer", result.Failed == 0 ? Severity.Success : Severity.Warning);
+        }
+        finally { _checkingPrices = false; }
     }
 
     private async Task BackUpNowAsync()

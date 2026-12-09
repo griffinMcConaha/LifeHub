@@ -127,8 +127,12 @@ public sealed class FakeDiscogsClient(TimeSpan? latency = null) : IDiscogsClient
             ? new DiscogsMarketStats(Math.Round(p.BasePrice * 0.72m, 2), "USD", 4 + p.DiscogsId % 9)
             : null);
 
-    public Task<bool> AddToCollectionAsync(int releaseId, CancellationToken cancellationToken) =>
-        Task.FromResult(_addedToCollection.Add(releaseId) || _addedToCollection.Contains(releaseId));
+    /// <summary>Offline: nothing is sent; a stable fake instance id comes back.</summary>
+    public Task<int?> AddToCollectionAsync(int releaseId, CancellationToken cancellationToken)
+    {
+        _addedToCollection.Add(releaseId);
+        return Task.FromResult<int?>(90_000_000 + releaseId % 10_000_000);
+    }
 
     internal static decimal ConditionFactor(MediaCondition g) => g switch
     {

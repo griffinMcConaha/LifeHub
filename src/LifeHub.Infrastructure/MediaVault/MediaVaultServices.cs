@@ -27,6 +27,7 @@ public static class MediaVaultServices
         services.AddSingleton<Bulk.DiscogsImporter>();
         services.AddSingleton<Bulk.ListImporter>();
         services.AddSingleton<Bulk.ShelfSessions>();
+        services.AddSingleton<Discogs.DiscogsSync>();
         // Every metadata client is also an IMetadataSource for the coordinator.
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IMusicBrainzClient>());
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IDiscogsClient>());
@@ -40,6 +41,8 @@ public static class MediaVaultServices
         else
         {
             services.AddRealMetadataClients(configuration);
+            // Weekly price check, only against the real Discogs (samples carry their own prices).
+            services.AddHostedService<Discogs.PriceRefreshService>();
         }
         return services;
     }

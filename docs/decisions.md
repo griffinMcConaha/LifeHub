@@ -161,3 +161,8 @@ Kept different on purpose:
 - **Covers.** Downloaded once, server-side, only over HTTPS from the Cover Art Archive, archive.org (where it redirects) and Discogs' image hosts. Each redirect is re-checked, non-images and files over 15 MB are refused. One quick retry only: adding a record waits for its cover, and a missing cover shouldn't hold that up. If it fails, the record is added without one.
 - **User-Agent.** "LifeHub/1.0 ( contact )" with `MusicBrainz:ContactEmail`, as MusicBrainz asks; "(self-hosted)" when it isn't set. The Discogs token is only ever set as a header on the Discogs client.
 - **Fixtures.** The MusicBrainz tests run against real recorded responses. The Discogs fixtures are hand-written to the documented shapes with fictional data, because no token was available while building; replace them with recorded ones once there is.
+
+## 019 · Pushing to Discogs and the weekly price check
+
+- **Push is opt-in** (Settings › Discogs, off by default). After a manual add or a list import, the release goes to the owner's "Uncategorized" folder and the copy keeps the Discogs instance id, so it is never sent twice. Copies that came from a Discogs import, sample records and MusicBrainz-only pressings are never sent. Undo in LifeHub doesn't remove it from Discogs, and the Done step says so. With the offline sample catalog nothing is sent and nothing is claimed.
+- **Prices** are checked weekly (and from Settings › Check prices now) for releases that have copies or open wishlist entries. Each check adds dated snapshots, the lowest listing plus per-grade suggestions. Values are worked out from the snapshots when shown, never stored. Records that fail are counted and noted; the rest still update.

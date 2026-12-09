@@ -10,6 +10,7 @@
 @inject LibraryQueries Queries
 @inject MatchQueue Queue
 @inject ShelfSessions Sessions
+@inject LifeHub.Infrastructure.MediaVault.Discogs.DiscogsSync Sync
 @inject ShellState Shell
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -313,6 +314,18 @@
                 <div class="card done-card stack" role="status">
                     <p class="status status-success done-title"><Icon Path="@Icons.Material.Rounded.CheckCircle" />@(added.AddedAnotherCopy ? $"Added another copy of {added.Title}" : $"Added {added.Title}")</p>
                     <p class="muted">@added.ArtistDisplay</p>
+                    @switch (_push)
+                    {
+                        case PushOutcome.Pushed:
+                            <p class="subtle"><Icon Path="@Icons.Material.Rounded.CloudDone" /> Also added to your Discogs collection. Undo here doesn't remove it there.</p>
+                            break;
+                        case PushOutcome.NotOnDiscogs:
+                            <p class="subtle">Not sent to Discogs: this pressing was found on MusicBrainz only.</p>
+                            break;
+                        case PushOutcome.Failed:
+                            <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />Couldn't add it to your Discogs collection just now. It's safe in LifeHub.</p>
+                            break;
+                    }
                     <div class="row">
                         <button type="button" class="btn btn-primary" @onclick="StartOver"><Icon Path="@Icons.Material.Rounded.QrCodeScanner" />Add another</button>
                         <a class="btn" href="@_addedHref">View record</a>
@@ -356,6 +369,7 @@
     private IReadOnlyList<string> _shelves = [];
     private StoredImage? _matchPhoto;
     private AddResult? _added;
+    private PushOutcome _push = PushOutcome.Off;
     private ElementReference _heading, _video;
     private IJSObjectReference? _module, _scanner;
     private DotNetObjectReference<AddRecord>? _self;
@@ -627,6 +641,7 @@
             _added = _existing is not null
                 ? await Writer.AddCopyToExistingAsync(_existing.Id, Draft())
                 : await Writer.AddCopyAsync(_picked!, Draft());
+            _push = await Sync.PushAsync(_added.CopyId);
             if (MatchId is { } m) await Queue.SetStatusAsync(m, MatchStatus.Resolved);
             if (_session is not null) _session = await Sessions.GetAsync(_session.Id);
             var group = await Queries.LoadGroupAsync($"release:{_added.ReleaseId}");

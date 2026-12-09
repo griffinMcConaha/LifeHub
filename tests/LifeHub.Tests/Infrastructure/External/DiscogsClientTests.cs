@@ -11,14 +11,15 @@ namespace LifeHub.Tests.Infrastructure.External;
 public sealed class DiscogsClientTests
 {
     private readonly StubHttp _http = new StubHttp()
+        // Most specific first: the collection POST path also contains "releases/9100001".
+        .Respond(u => u.AbsolutePath.Contains("collection/folders/1/releases", StringComparison.Ordinal), () => new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("""{"instance_id": 55500077, "resource_url": "https://api.discogs.com/users/collector/collection/folders/1/release/9100001/instance/55500077"}""") })
         .Json("database/search", "discogs-search.json")
         .Json("releases/9100001", "discogs-release.json")
         .Json("collection/folders/0/releases", "discogs-collection.json")
         .Json("marketplace/stats/9100001", "discogs-stats.json")
         .Json("marketplace/stats/9100002", "discogs-stats-none.json")
         .Json("price_suggestions/9100001", "discogs-price-suggestions.json")
-        .Respond(u => u.AbsolutePath.Contains("price_suggestions/9100002", StringComparison.Ordinal), () => new HttpResponseMessage(HttpStatusCode.Forbidden))
-        .Respond(u => u.AbsolutePath.Contains("collection/folders/1/releases", StringComparison.Ordinal), () => new HttpResponseMessage(HttpStatusCode.Created));
+        .Respond(u => u.AbsolutePath.Contains("price_suggestions/9100002", StringComparison.Ordinal), () => new HttpResponseMessage(HttpStatusCode.Forbidden));
 
     private DiscogsClient Client(string? token = "fixture-token", string? user = "collector") =>
         new(_http.Client(DiscogsClient.BaseUrl), new MemoryCache(new MemoryCacheOptions()), Options.Create(new DiscogsOptions { Token = token, Username = user }));
@@ -32,7 +33,7 @@ public sealed class DiscogsClientTests
         Assert.Empty(await client.SearchAsync(new LookupQuery(LookupKind.Text, "salt"), default));
         Assert.Null(await client.GetDetailsAsync("9100001", default));
         Assert.Empty(await client.GetPriceSuggestionsAsync(9100001, default));
-        Assert.False(await client.AddToCollectionAsync(9100001, default));
+        Assert.Null(await client.AddToCollectionAsync(9100001, default));
         Assert.Empty(_http.Requests);
     }
 
@@ -122,7 +123,7 @@ public sealed class DiscogsClientTests
     [Fact]
     public async Task Adding_to_the_collection_posts_to_the_uncategorized_folder()
     {
-        Assert.True(await Client().AddToCollectionAsync(9100001, default));
+        Assert.Equal(55500077, await Client().AddToCollectionAsync(9100001, default));
 
         var request = Assert.Single(_http.Requests);
         Assert.Equal(HttpMethod.Post, request.Method);
