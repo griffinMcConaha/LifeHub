@@ -413,7 +413,7 @@
                 _step = AddStep.Copy;
             }
         }
-        else if (MatchId is { } matchId && await Queue.GetAsync(matchId) is { Value: { } value })
+        else if (MatchId is { } matchId && string.IsNullOrWhiteSpace(InitialQuery) && await Queue.GetAsync(matchId) is { Value: { } value })
         {
             _query = value;
             await SearchAsync();

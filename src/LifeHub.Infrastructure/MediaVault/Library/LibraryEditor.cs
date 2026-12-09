@@ -130,4 +130,27 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
     }
 
     private static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public async Task SetWishlistPriorityAsync(int entryId, WishlistPriority priority, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await db.WishlistEntries.Where(w => w.Id == entryId).ExecuteUpdateAsync(s => s.SetProperty(w => w.Priority, priority), cancellationToken);
+    }
+
+    /// <summary>Takes a release off the wishlist; the release goes too if nothing else refers to it.</summary>
+    public async Task RemoveFromWishlistAsync(int entryId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var entry = await db.WishlistEntries.Include(w => w.Release!).ThenInclude(r => r.Copies)
+            .Include(w => w.Release!).ThenInclude(r => r.WishlistEntries)
+            .FirstOrDefaultAsync(w => w.Id == entryId, cancellationToken);
+        if (entry?.Release is null) return;
+        var release = entry.Release;
+        db.WishlistEntries.Remove(entry);
+        var orphan = release.Copies.Count == 0 && release.WishlistEntries.Count == 1
+            && !await db.Plays.AnyAsync(p => p.ReleaseId == release.Id, cancellationToken);
+        if (orphan) db.Releases.Remove(release);
+        await db.SaveChangesAsync(cancellationToken);
+        if (orphan) await storage.DeleteAsync(release.CoverPath, cancellationToken);
+    }
 }

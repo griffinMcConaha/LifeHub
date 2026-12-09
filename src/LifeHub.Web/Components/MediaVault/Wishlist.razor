@@ -1,0 +1,108 @@
+@page "/media/wishlist"
+@inject LibraryQueries Queries
+@inject LibraryEditor Editor
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+
+<PageTitle>Wishlist · MediaVault</PageTitle>
+
+<section class="page">
+    <header class="page-header">
+        <div>
+            <h1>Wishlist</h1>
+            <p>Records you're hunting for. Buying one (by any add method) closes its entry.</p>
+        </div>
+        <a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.Search" />Find a record</a>
+    </header>
+
+    @if (_entries is null)
+    {
+        <ul class="candidates" aria-hidden="true">
+            @for (var i = 0; i < 3; i++)
+            {
+                <li class="candidate candidate-static"><span class="candidate-art skeleton"></span><span class="stack-sm" style="flex:1"><span class="skeleton skeleton-line" style="width:40%"></span><span class="skeleton skeleton-line" style="width:60%"></span></span></li>
+            }
+        </ul>
+    }
+    else if (_entries.Count == 0)
+    {
+        <div class="card empty-state">
+            <Icon Path="@Icons.Material.Rounded.FavoriteBorder" Class="empty-icon" />
+            <h2>Nothing on the wishlist</h2>
+            <p class="muted">Search for a record and choose "Add to wishlist instead" on the Your copy step.</p>
+            <a class="btn btn-primary" href="/media/add">Find a record</a>
+        </div>
+    }
+    else
+    {
+        <ul class="candidates">
+            @foreach (var (entry, release) in _entries)
+            {
+                var price = release.PriceSnapshots.Where(p => p.Low is not null).OrderByDescending(p => p.CheckedAt).FirstOrDefault();
+                var owned = release.Copies.Count > 0 || OwnsAnotherPressing(release);
+                <li class="candidate candidate-static wish-row">
+                    <span class="candidate-art"><CoverArt Release="release" Decorative="true" /></span>
+                    <span class="candidate-text">
+                        <span class="candidate-title">@release.Title</span>
+                        <span class="muted">@release.ArtistDisplay</span>
+                        <span class="subtle candidate-meta">@string.Join(" · ", new[] { release.LabelName, release.CatalogNumber, release.Country, release.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) }.Where(x => x is not null))</span>
+                        @if (price is not null)
+                        {
+                            <span class="candidate-meta">From <span class="num">@Money.Format(price.Low, price.Currency)</span> <span class="subtle">· @price.Source, @price.CheckedAt.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span></span>
+                        }
+                        @if (owned)
+                        {
+                            <span class="status status-success candidate-meta"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />You own another pressing</span>
+                        }
+                    </span>
+                    <span class="wish-actions">
+                        <label class="visually-hidden" for="prio-@entry.Id">Priority for @release.Title</label>
+                        <select id="prio-@entry.Id" class="input wish-priority" value="@entry.Priority" @onchange="e => SetPriorityAsync(entry, e.Value?.ToString())">
+                            @foreach (var p in Enum.GetValues<WishlistPriority>().Reverse())
+                            {
+                                <option value="@p" selected="@(p == entry.Priority)">@p priority</option>
+                            }
+                        </select>
+                        <a class="btn btn-sm btn-primary" href="/media/add?release=@release.Id"><Icon Path="@Icons.Material.Rounded.Check" />Mark owned</a>
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemoveAsync(entry, release)" aria-label="Remove @release.Title from the wishlist"><Icon Path="@Icons.Material.Rounded.DeleteOutline" />Remove</button>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private List<(WishlistEntry Entry, Release Release)>? _entries;
+    private IReadOnlyList<Release> _all = [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var snapshot = await Queries.LoadAsync();
+        _all = snapshot.Releases;
+        _entries = snapshot.Wishlist
+            .SelectMany(r => r.WishlistEntries.Where(w => w.IsOpen).Select(w => (w, r)))
+            .OrderByDescending(x => x.w.Priority).ThenBy(x => x.w.AddedAt)
+            .ToList();
+    }
+
+    private bool OwnsAnotherPressing(Release r) =>
+        r.GroupId is not null && _all.Any(o => o.Id != r.Id && o.GroupId == r.GroupId && o.Copies.Count > 0);
+
+    private async Task SetPriorityAsync(WishlistEntry entry, string? value)
+    {
+        if (!Enum.TryParse<WishlistPriority>(value, out var p)) return;
+        await Editor.SetWishlistPriorityAsync(entry.Id, p);
+        await LoadAsync();
+    }
+
+    private async Task RemoveAsync(WishlistEntry entry, Release release)
+    {
+        await Editor.RemoveFromWishlistAsync(entry.Id);
+        await LoadAsync();
+        Shell.NotifyDataChanged();
+        Snackbar.Add($"Removed {release.Title} from the wishlist", Severity.Info);
+    }
+}

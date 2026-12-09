@@ -1,0 +1,91 @@
+@page "/media/match-later"
+@inject MatchQueue Queue
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<PageTitle>Match later · MediaVault</PageTitle>
+
+<section class="page">
+    <header class="page-header">
+        <div>
+            <h1>Match later</h1>
+            <p>Barcodes, photos and lines a lookup couldn't place. Search again when you have a moment; nothing is added until you pick.</p>
+        </div>
+    </header>
+
+    @if (_entries is null)
+    {
+        <div class="card" aria-hidden="true"><div class="skeleton skeleton-line" style="width:40%"></div></div>
+    }
+    else if (_entries.Count == 0)
+    {
+        <div class="card empty-state">
+            <Icon Path="@Icons.Material.Rounded.TaskAlt" Class="empty-icon" />
+            <h2>Queue is empty</h2>
+            <p class="muted">When a scan finds nothing, choose "Save to Match later" and it waits here.</p>
+        </div>
+    }
+    else
+    {
+        <ul class="candidates">
+            @foreach (var e in _entries)
+            {
+                var text = _queries.GetValueOrDefault(e.Id) ?? "";
+                <li class="candidate candidate-static match-row">
+                    <span class="candidate-art">
+                        @if (e.PhotoPath is not null)
+                        {
+                            <img src="@MediaUrls.File(e.PhotoPath)" alt="Photo saved with this entry" />
+                        }
+                        else
+                        {
+                            <Icon Path="@(e.Kind == MatchKind.Barcode ? Icons.Material.Rounded.QrCode2 : Icons.Material.Rounded.TextSnippet)" />
+                        }
+                    </span>
+                    <span class="candidate-text">
+                        <span class="candidate-title @(e.Kind == MatchKind.Barcode ? "num" : null)">@(e.Value ?? "Photo only")</span>
+                        <span class="subtle candidate-meta">@KindText(e.Kind) · saved @e.CreatedAt.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
+                        @if (e.Note is { } note) { <span class="muted candidate-meta">@note</span> }
+                    </span>
+                    <form class="match-actions" @onsubmit="() => Search(e)" @onsubmit:preventDefault>
+                        <label class="visually-hidden" for="mq-@e.Id">Search for this entry</label>
+                        <input id="mq-@e.Id" class="input" placeholder="@(e.Value ?? "Artist – Title from the photo")" value="@text" @oninput="ev => _queries[e.Id] = ev.Value?.ToString()" />
+                        <button type="submit" class="btn btn-sm btn-primary"><Icon Path="@Icons.Material.Rounded.Search" />Search</button>
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => DismissAsync(e)">Dismiss</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<MatchQueueEntry>? _entries;
+    private readonly Dictionary<int, string?> _queries = [];
+
+    protected override async Task OnInitializedAsync() => _entries = await Queue.WaitingAsync();
+
+    private static string KindText(MatchKind k) => k switch
+    {
+        MatchKind.Barcode => "Barcode",
+        MatchKind.Photo => "Photo",
+        _ => "Text",
+    };
+
+    private void Search(MatchQueueEntry e)
+    {
+        var q = _queries.GetValueOrDefault(e.Id);
+        if (string.IsNullOrWhiteSpace(q)) q = e.Value;
+        if (string.IsNullOrWhiteSpace(q)) return;
+        Nav.NavigateTo($"/media/add?match={e.Id}&q={Uri.EscapeDataString(q)}");
+    }
+
+    private async Task DismissAsync(MatchQueueEntry e)
+    {
+        await Queue.SetStatusAsync(e.Id, MatchStatus.Dismissed);
+        _entries = await Queue.WaitingAsync();
+        Shell.NotifyDataChanged();
+        Snackbar.Add("Dismissed", Severity.Info);
+    }
+}
