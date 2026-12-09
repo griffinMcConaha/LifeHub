@@ -225,3 +225,11 @@ Asked and answered with the owner:
 - **Messages carry the title, the time, the notes and a link back** (`Reminders:PublicUrl`, set from `LIFEHUB_DOMAIN`). The reminder text is never written to logs. On the public ntfy.sh server anyone who knows the topic can read it, so the deploy guide says to use a long random topic or your own server.
 - **The public demo never sends**: the dispatcher isn't registered and the test buttons are hidden.
 - **Shortcuts can't attach links** when creating a reminder, so a token can't plant a link that opens somewhere else.
+
+## 027 · Insight cards are rules over your own data, worked out on every load
+
+- **Rules, not a model.** Each card is a plain rule in `InsightRules` with a minimum amount of data before it speaks: sleep against tasks done (14+ check-ins in 60 days, 5+ on each side), planning past capacity (3 of the last 7 days), tasks lingering over a week (Someday and Waiting don't count), habit trends (habits 4+ weeks old), spending pace by category (day 5 onward, 125%+ of the usual pace and $50+ over), net worth trend (4+ snapshots), goal pace, records owned 180+ days with no play in a year, and this month's listening.
+- **Every card shows its basis**: the numbers it came from, in words, plus a link to the rows behind it. Its tone is written out ("Worth a look", "Going well", "Good to know"); color is only a second cue.
+- **Nothing derived is stored.** Cards are worked out on every visit. The one thing stored is a dismissal (`in_dismissed`): a key that includes the period ("finance.pace.dining out.2026-12"), so a card you put away comes back when the pattern shows up in a new month. "Show them again" clears them.
+- **No finance cards from sample figures.** With no budget sheet connected (outside the demo), the Finance rules are skipped rather than describing made-up money.
+- **Demo history:** the demo seeds 40 days of check-ins and done tasks, and older habits, so the cards have something to say there.

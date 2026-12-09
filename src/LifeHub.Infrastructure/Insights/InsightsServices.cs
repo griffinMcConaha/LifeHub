@@ -9,6 +9,7 @@ public static class InsightsServices
     public static IServiceCollection AddInsights(this IServiceCollection services, IConfiguration configuration, bool demo)
     {
         services.AddSingleton<ReminderService>();
+        services.AddSingleton<InsightService>();
 
         services.Configure<ReminderDeliveryOptions>(configuration.GetSection(ReminderDeliveryOptions.SectionName));
         services.AddHttpClient(NtfyChannel.ClientName, http => http.Timeout = TimeSpan.FromSeconds(15));

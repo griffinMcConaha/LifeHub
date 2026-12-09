@@ -98,6 +98,7 @@
 
 @code {
     [SupplyParameterFromQuery(Name = "month")] public string? Month { get; set; }
+    [SupplyParameterFromQuery(Name = "category")] public string? Category { get; set; }
 
     private FinanceSnapshot? _snapshot;
     private bool _busy;
@@ -108,7 +109,12 @@
     private bool _onlyNeeds;
     private int _shown = 200;
 
-    protected override Task OnInitializedAsync() => LoadAsync(false);
+    protected override Task OnInitializedAsync()
+    {
+        // A link from an insight card can open the list already filtered to one category.
+        if (!string.IsNullOrWhiteSpace(Category)) _category = Category;
+        return LoadAsync(false);
+    }
 
     private async Task LoadAsync(bool refresh)
     {

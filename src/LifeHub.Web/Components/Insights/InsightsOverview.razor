@@ -1,12 +1,37 @@
 @page "/insights"
-@* Insights home. For now: what's due and what's coming this week. Insight cards and Ask join it. *@
+@* Insights home: patterns across modules, then what's due and coming this week. *@
 @inject ReminderService Reminders
+@inject InsightService Insights
 
 <PageTitle>Insights · LifeHub</PageTitle>
 
 <section class="page insights">
-    <InsightsHeader Title="Insights" Current="NavRegistry.InsightsOverview" Subtitle="Reminders and patterns from across LifeHub." />
+    <InsightsHeader Title="Insights" Current="NavRegistry.InsightsOverview" Subtitle="Patterns from across LifeHub, worked out from your own data, plus your reminders." />
     <p class="visually-hidden" role="status">@_status</p>
+
+    <section aria-labelledby="ov-cards" class="ins-section">
+        <h2 id="ov-cards" class="visually-hidden">Patterns</h2>
+        @if (_cards is null)
+        {
+            <p class="muted">Looking across your data…</p>
+        }
+        else if (_cards.Count == 0)
+        {
+            <div class="card">
+                <p class="muted">Nothing stands out right now. Cards appear once there's enough to go on: two weeks of check-ins for sleep, two months of spending for pace, a year of plays for records left on the shelf.</p>
+            </div>
+        }
+        else
+        {
+            <ul class="ins-grid">
+                @foreach (var c in _cards) { <InsightCardView @key="c.Key" Card="c" OnDismiss="DismissAsync" /> }
+            </ul>
+        }
+        @if (_dismissed > 0)
+        {
+            <p class="subtle ins-restore">@(_dismissed == 1 ? "1 card" : $"{_dismissed} cards") put away. <button type="button" class="btn btn-sm btn-ghost" @onclick="RestoreAsync">Show them again</button></p>
+        }
+    </section>
 
     @if (_list is { } list)
     {
@@ -37,7 +62,30 @@
     private List<Reminder>? _list;
     private string? _status;
 
-    protected override async Task OnInitializedAsync() => _list = await Reminders.OpenAsync();
+    private IReadOnlyList<InsightCard>? _cards;
+    private int _dismissed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _list = await Reminders.OpenAsync();
+        await LoadCardsAsync();
+    }
+
+    private async Task LoadCardsAsync() => (_cards, _dismissed) = await Insights.CardsAsync();
+
+    private async Task DismissAsync(InsightCard card)
+    {
+        await Insights.DismissAsync(card.Key);
+        _status = $"Put away: {card.Title}. It comes back if it still holds next period.";
+        await LoadCardsAsync();
+    }
+
+    private async Task RestoreAsync()
+    {
+        await Insights.RestoreAllAsync();
+        _status = "Put-away cards are back.";
+        await LoadCardsAsync();
+    }
 
     private async Task ChangedAsync(string message)
     {

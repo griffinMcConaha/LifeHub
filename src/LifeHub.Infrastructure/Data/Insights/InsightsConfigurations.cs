@@ -19,3 +19,13 @@ internal sealed class ReminderConfiguration : IEntityTypeConfiguration<Reminder>
         b.HasIndex(x => new { x.DoneAt, x.Date });
     }
 }
+
+internal sealed class DismissedInsightConfiguration : IEntityTypeConfiguration<DismissedInsight>
+{
+    public void Configure(EntityTypeBuilder<DismissedInsight> b)
+    {
+        b.ToTable("in_dismissed");
+        b.HasKey(x => x.Key);
+        b.Property(x => x.Key).HasMaxLength(200);
+    }
+}

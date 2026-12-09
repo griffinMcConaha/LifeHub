@@ -56,6 +56,7 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
 
     // Insights
     public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<DismissedInsight> DismissedInsights => Set<DismissedInsight>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

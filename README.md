@@ -13,7 +13,9 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
 - **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and
   due tasks, goal deadlines and Finance bills, by month or week.
 - **Insights** holds reminders (one-off or repeating, with snooze) that show in the bell, on
-  Today and on the Calendar. Patterns across modules and a local, private Ask box come next.
+  Today and on the Calendar, and can go out by ntfy push, email or iPhone Shortcuts. Insight cards
+  point out patterns across modules (sleep and tasks done, spending pace, habits, records you
+  never play), each showing the numbers behind it. A local, private Ask box comes next.
 
 - **Private by default.** One owner account, HTTPS everywhere, nothing personal in the image, the
   repository or the seed data.

@@ -34,6 +34,7 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         await db.CheckIns.ExecuteDeleteAsync(ct);
         await db.WeeklyReviews.ExecuteDeleteAsync(ct);
         await db.Reminders.ExecuteDeleteAsync(ct);
+        await db.DismissedInsights.ExecuteDeleteAsync(ct);
     }
 
     public async Task SeedAsync(CancellationToken ct = default)
@@ -92,10 +93,14 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         var order = 0;
         foreach (var (name, target, rate) in habits)
         {
-            var habit = new Habit { Name = name, TargetPerWeek = target, SortOrder = ++order, CreatedAt = now };
+            var habit = new Habit { Name = name, TargetPerWeek = target, SortOrder = ++order, CreatedAt = now.AddDays(-90) };
             // A steady, believable pattern rather than random noise, so the demo looks the same each day.
+            // Reading picks up over the last two weeks, so Insights has a trend to show.
             for (var i = 1; i < 84; i++)
-                if ((i * 37 + order * 11) % 100 < rate * 100) habit.Logs.Add(new HabitLog { Date = today.AddDays(-i) });
+            {
+                var r = order == 2 ? (i <= 14 ? 0.85 : 0.35) : rate;
+                if ((i * 37 + order * 11) % 100 < r * 100) habit.Logs.Add(new HabitLog { Date = today.AddDays(-i) });
+            }
             if (order <= 2) habit.Logs.Add(new HabitLog { Date = today });
             db.Habits.Add(habit);
         }
@@ -123,6 +128,25 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         db.CheckIns.AddRange(
             new CheckIn { Date = today.AddDays(-2), SleepHours = 6.5m, SleepQuality = 3, Energy = 3, Mood = 3, MovementMinutes = 25 },
             new CheckIn { Date = today.AddDays(-1), SleepHours = 7.5m, SleepQuality = 4, Energy = 4, Mood = 4, MovementMinutes = 40 });
+
+        // Earlier weeks (15 to 40 days ago, clear of this week's board and review): check-ins and the
+        // small tasks finished on those days, so Insights has enough history to compare.
+        string[] chores = ["Tidy the desk", "Clear the inbox", "Meal prep", "Laundry", "Pay a bill", "Call a friend", "Water the plants"];
+        for (var i = 15; i <= 40; i++)
+        {
+            var day = today.AddDays(-i);
+            var rested = i % 3 != 0;
+            db.CheckIns.Add(new CheckIn { Date = day, SleepHours = rested ? 7.5m : 6m, SleepQuality = rested ? 4 : 2, Energy = rested ? 4 : 2, Mood = rested ? 4 : 3, MovementMinutes = rested ? 35 : 10 });
+            var done = rested ? 2 + i % 2 : 1;
+            for (var n = 0; n < done; n++)
+            {
+                db.LifeTasks.Add(new LifeTask
+                {
+                    Title = chores[(i + n) % chores.Length], Area = "Home", State = TaskState.Done, EstimateMinutes = 20,
+                    CreatedAt = At(day, 8), CompletedAt = At(day, 10 + n * 3),
+                });
+            }
+        }
 
         db.Reminders.AddRange(
             new Reminder { Title = "Take the recycling out", Date = today, Time = new TimeOnly(7, 30), Repeat = ReminderRepeat.Weekly, CreatedAt = now },

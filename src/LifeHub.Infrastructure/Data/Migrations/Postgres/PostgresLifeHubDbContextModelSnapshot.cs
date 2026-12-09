@@ -22,6 +22,20 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LifeHub.Core.Insights.DismissedInsight", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("DismissedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("in_dismissed", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.Insights.Reminder", b =>
                 {
                     b.Property<int>("Id")

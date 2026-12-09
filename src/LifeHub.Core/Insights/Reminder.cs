@@ -30,6 +30,13 @@ public class Reminder
 
 public enum ReminderStatus { Upcoming, Due, Snoozed, Done }
 
+/// <summary>An insight card the owner put away. Its key carries the period, so a new period can show it again.</summary>
+public class DismissedInsight
+{
+    public string Key { get; set; } = "";
+    public DateTime DismissedAt { get; set; }
+}
+
 /// <summary>Rules over stored reminders. Nothing here is stored.</summary>
 public static class ReminderRules
 {

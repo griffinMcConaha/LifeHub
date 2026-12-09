@@ -1,0 +1,37 @@
+@* One insight: what kind it is in words, the finding, what it was worked out from, and a way to act or put it away. *@
+<li class="card ins-card ins-@Card.Tone.ToString().ToLowerInvariant()" data-module="@Card.Module">
+    <span class="ins-tone"><Icon Path="@ToneIcon" />@ToneLabel · @ModuleLabel</span>
+    <h3 class="ins-title">@Card.Title</h3>
+    <p>@Card.Body</p>
+    <p class="subtle ins-basis">@Card.Basis</p>
+    <span class="row ins-actions">
+        <a class="btn btn-sm" href="@Card.Href">@Card.LinkText<span class="visually-hidden">: @Card.Title</span></a>
+        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => OnDismiss.InvokeAsync(Card)">Put away<span class="visually-hidden">: @Card.Title</span></button>
+    </span>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public InsightCard Card { get; set; } = default!;
+    [Parameter] public EventCallback<InsightCard> OnDismiss { get; set; }
+
+    private string ToneLabel => Card.Tone switch
+    {
+        InsightTone.Watch => "Worth a look",
+        InsightTone.Good => "Going well",
+        _ => "Good to know",
+    };
+
+    private string ToneIcon => Card.Tone switch
+    {
+        InsightTone.Watch => Icons.Material.Rounded.Visibility,
+        InsightTone.Good => Icons.Material.Rounded.TrendingUp,
+        _ => Icons.Material.Rounded.Lightbulb,
+    };
+
+    private string ModuleLabel => Card.Module switch
+    {
+        InsightRules.Finance => "Finance",
+        InsightRules.Media => "MediaVault",
+        _ => "LifeOS",
+    };
+}

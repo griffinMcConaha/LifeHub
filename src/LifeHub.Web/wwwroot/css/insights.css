@@ -30,3 +30,17 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .settings-channels li:first-child { border-top: 0; }
 .settings-channel-name { font-weight: 600; min-width: 9rem; }
 .settings-channels code { overflow-wrap: anywhere; }
+
+/* ---------- Insight cards ---------- */
+.ins-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.ins-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--space-3); }
+.ins-card { display: flex; flex-direction: column; gap: var(--space-2); border-top: 3px solid var(--accent); }
+.ins-card p { margin: 0; }
+.ins-tone { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--font-size-xs); font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.ins-tone svg { width: 16px; height: 16px; fill: currentColor; }
+.ins-watch .ins-tone { color: var(--status-warning); }
+.ins-good .ins-tone { color: var(--status-success); }
+.ins-title { margin: 0; font-size: var(--font-size-lg); }
+.ins-basis { font-size: var(--font-size-sm); }
+.ins-actions { margin-top: auto; padding-top: var(--space-1); flex-wrap: wrap; }
+.ins-restore { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: 0; }

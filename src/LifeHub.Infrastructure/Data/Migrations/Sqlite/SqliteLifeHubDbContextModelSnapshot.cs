@@ -17,6 +17,20 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("LifeHub.Core.Insights.DismissedInsight", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DismissedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("in_dismissed", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.Insights.Reminder", b =>
                 {
                     b.Property<int>("Id")

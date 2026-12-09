@@ -19,9 +19,12 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
     // ---------- Tasks ----------
 
     /// <summary>Open tasks, plus those finished in the last five weeks (enough for reviews and the board).</summary>
-    public async Task<List<LifeTask>> TasksAsync(CancellationToken ct = default)
+    public Task<List<LifeTask>> TasksAsync(CancellationToken ct = default) => TasksAsync(35, ct);
+
+    /// <summary>Open tasks, plus those finished in the last <paramref name="doneDays"/> days.</summary>
+    public async Task<List<LifeTask>> TasksAsync(int doneDays, CancellationToken ct = default)
     {
-        var since = NowUtc.AddDays(-35);
+        var since = NowUtc.AddDays(-doneDays);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.LifeTasks.AsNoTracking().Include(t => t.Project)
             .Where(t => (t.State != TaskState.Done && t.State != TaskState.Dropped) || t.CompletedAt >= since)
