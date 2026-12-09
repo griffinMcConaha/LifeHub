@@ -1,0 +1,25 @@
+/* Insights: reminders, insight cards, Ask. Tokens only. */
+.rem-list { list-style: none; margin: 0; padding: 0; }
+.rem-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-2) var(--space-3); align-items: center;
+  padding: var(--space-2) 0; border-top: 1px solid var(--border-decorative);
+}
+.rem-row:first-child { border-top: 0; }
+.rem-icon svg { width: 20px; height: 20px; fill: currentColor; display: block; }
+.rem-due .rem-icon { color: var(--status-warning); }
+.rem-done .rem-icon { color: var(--status-success); }
+.rem-upcoming .rem-icon, .rem-snoozed .rem-icon { color: var(--text-muted); }
+.rem-text { display: flex; flex-direction: column; min-width: 0; }
+.rem-title { font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align-self: flex-start; }
+.rem-done .rem-title { text-decoration: line-through; color: var(--text-muted); }
+.rem-notes { white-space: pre-line; }
+.rem-actions { flex-wrap: wrap; justify-content: flex-end; }
+.rem-snooze { grid-column: 2 / -1; flex-wrap: wrap; }
+.rem-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.rem-form .field { margin: 0; }
+.rem-when { flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; }
+@media (max-width: 640px) {
+  .rem-row { grid-template-columns: auto 1fr; }
+  .rem-actions { grid-column: 2; justify-content: flex-start; }
+}

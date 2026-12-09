@@ -1,0 +1,47 @@
+@page "/insights"
+@* Insights home. For now: what's due and what's coming this week. Insight cards and Ask join it. *@
+@inject ReminderService Reminders
+
+<PageTitle>Insights · LifeHub</PageTitle>
+
+<section class="page insights">
+    <InsightsHeader Title="Insights" Current="NavRegistry.InsightsOverview" Subtitle="Reminders and patterns from across LifeHub." />
+    <p class="visually-hidden" role="status">@_status</p>
+
+    @if (_list is { } list)
+    {
+        var now = Reminders.NowLocal;
+        var today = DateOnly.FromDateTime(now);
+        var due = list.Where(r => ReminderRules.IsDue(r, now)).OrderBy(ReminderRules.When).ToList();
+        var week = list.Where(r => ReminderRules.Status(r, now) == ReminderStatus.Upcoming && r.Date <= today.AddDays(7)).OrderBy(ReminderRules.When).ToList();
+        <section class="card rem-group" aria-labelledby="ov-reminders">
+            <div class="row-between">
+                <h2 class="card-title" id="ov-reminders"><Icon Path="@Icons.Material.Rounded.NotificationsActive" />Reminders</h2>
+                <a class="btn btn-sm btn-ghost" href="/insights/reminders">All reminders</a>
+            </div>
+            @if (due.Count == 0 && week.Count == 0)
+            {
+                <p class="muted">Nothing due this week. <a href="/insights/reminders">Add a reminder</a>.</p>
+            }
+            else
+            {
+                <ul class="rem-list">
+                    @foreach (var r in due.Concat(week)) { <ReminderRow @key="r.Id" Reminder="r" Now="now" OnChanged="ChangedAsync" /> }
+                </ul>
+            }
+        </section>
+    }
+</section>
+
+@code {
+    private List<Reminder>? _list;
+    private string? _status;
+
+    protected override async Task OnInitializedAsync() => _list = await Reminders.OpenAsync();
+
+    private async Task ChangedAsync(string message)
+    {
+        _status = message;
+        _list = await Reminders.OpenAsync();
+    }
+}

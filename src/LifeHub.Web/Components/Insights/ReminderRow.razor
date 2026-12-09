@@ -1,0 +1,106 @@
+@* One reminder with its actions. Used on the Reminders page, Insights overview and LifeOS Today. *@
+@inject ReminderService Reminders
+
+@{
+    var status = ReminderRules.Status(Reminder, Now);
+}
+<li class="rem-row rem-@status.ToString().ToLowerInvariant()">
+    <span class="rem-icon" aria-hidden="true"><Icon Path="@IconFor(status)" /></span>
+    <span class="rem-text">
+        @if (Reminder.Link is { } link)
+        {
+            <a class="rem-title" href="@link" target="@(link.StartsWith('/') ? null : "_blank")" rel="@(link.StartsWith('/') ? null : "noopener noreferrer")">@Reminder.Title</a>
+        }
+        else
+        {
+            <span class="rem-title">@Reminder.Title</span>
+        }
+        <span class="subtle">@StatusText(status) · @When()@(Reminder.Repeat != ReminderRepeat.None ? " · " + ReminderRules.RepeatLabel(Reminder.Repeat, Reminder.Date) : "")</span>
+        @if (ShowNotes && Reminder.Notes is { } notes) { <span class="subtle rem-notes">@notes</span> }
+    </span>
+    <span class="row rem-actions">
+        @if (status == ReminderStatus.Done)
+        {
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="ReopenAsync">Reopen<span class="visually-hidden">: @Reminder.Title</span></button>
+        }
+        else
+        {
+            <button type="button" class="btn btn-sm" @onclick="DoneAsync">@(Reminder.Repeat == ReminderRepeat.None ? "Done" : "Done for now")<span class="visually-hidden">: @Reminder.Title</span></button>
+            @if (status == ReminderStatus.Due)
+            {
+                <button type="button" class="btn btn-sm btn-ghost" aria-expanded="@(_snoozing ? "true" : "false")" @onclick="() => _snoozing = !_snoozing">Snooze<span class="visually-hidden">: @Reminder.Title</span></button>
+            }
+        }
+        @if (OnEdit.HasDelegate)
+        {
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => OnEdit.InvokeAsync(Reminder)">Edit<span class="visually-hidden">: @Reminder.Title</span></button>
+        }
+    </span>
+    @if (_snoozing && status == ReminderStatus.Due)
+    {
+        <span class="row rem-snooze" role="group" aria-label="Snooze @Reminder.Title until">
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => SnoozeAsync(SnoozeFor.Hour)">1 hour</button>
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => SnoozeAsync(SnoozeFor.Evening)">This evening</button>
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => SnoozeAsync(SnoozeFor.Tomorrow)">Tomorrow 9:00</button>
+        </span>
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public Reminder Reminder { get; set; } = default!;
+    [Parameter, EditorRequired] public DateTime Now { get; set; }
+    [Parameter] public bool ShowNotes { get; set; }
+    [Parameter] public EventCallback<string> OnChanged { get; set; }
+    [Parameter] public EventCallback<Reminder> OnEdit { get; set; }
+
+    private async Task DoneAsync()
+    {
+        await Reminders.DoneAsync(Reminder.Id);
+        await OnChanged.InvokeAsync(Reminder.Repeat == ReminderRepeat.None ? $"Done: {Reminder.Title}." : $"{Reminder.Title} moves to its next date.");
+    }
+
+    private async Task ReopenAsync()
+    {
+        await Reminders.ReopenAsync(Reminder.Id);
+        await OnChanged.InvokeAsync($"Reopened {Reminder.Title}.");
+    }
+
+    private bool _snoozing;
+
+    private async Task SnoozeAsync(SnoozeFor snooze)
+    {
+        _snoozing = false;
+        var until = await Reminders.SnoozeAsync(Reminder.Id, snooze);
+        await OnChanged.InvokeAsync($"Snoozed {Reminder.Title} until {Format(until)}.");
+    }
+
+    private string When()
+    {
+        if (Reminder.SnoozedUntil is { } s && s > Now) return "until " + Format(s);
+        var today = DateOnly.FromDateTime(Now);
+        var day = Reminder.Date == today ? "Today" : Reminder.Date == today.AddDays(1) ? "Tomorrow" : Reminder.Date == today.AddDays(-1) ? "Yesterday"
+            : Reminder.Date.ToString(Reminder.Date.Year == today.Year ? "ddd MMM d" : "MMM d, yyyy", CultureInfo.InvariantCulture);
+        return Reminder.Time is { } t ? $"{day} {t.ToString("HH:mm", CultureInfo.InvariantCulture)}" : day;
+    }
+
+    private string Format(DateTime local) =>
+        DateOnly.FromDateTime(local) == DateOnly.FromDateTime(Now)
+            ? local.ToString("HH:mm", CultureInfo.InvariantCulture)
+            : local.ToString("ddd HH:mm", CultureInfo.InvariantCulture);
+
+    private static string StatusText(ReminderStatus s) => s switch
+    {
+        ReminderStatus.Due => "Due",
+        ReminderStatus.Snoozed => "Snoozed",
+        ReminderStatus.Done => "Done",
+        _ => "Upcoming",
+    };
+
+    private static string IconFor(ReminderStatus s) => s switch
+    {
+        ReminderStatus.Due => Icons.Material.Rounded.NotificationsActive,
+        ReminderStatus.Snoozed => Icons.Material.Rounded.Snooze,
+        ReminderStatus.Done => Icons.Material.Rounded.TaskAlt,
+        _ => Icons.Material.Rounded.Schedule,
+    };
+}

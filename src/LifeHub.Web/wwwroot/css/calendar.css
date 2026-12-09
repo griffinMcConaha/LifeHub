@@ -1,10 +1,11 @@
 /* Calendar: month and week views over every module's dated rows. Tokens only.
    Kind colors are a second cue: each item also says what it is in words. */
-.cal { --k-block: var(--module-lifeos); --k-task: var(--module-media); --k-bill: var(--module-finance); --k-goal: var(--status-warning); }
+.cal { --k-block: var(--module-lifeos); --k-task: var(--module-media); --k-bill: var(--module-finance); --k-goal: var(--status-warning); --k-reminder: var(--text-muted); }
 .cal-k-block { --k: var(--k-block); }
 .cal-k-task { --k: var(--k-task); }
 .cal-k-bill { --k: var(--k-bill); }
 .cal-k-goal { --k: var(--k-goal); }
+.cal-k-reminder { --k: var(--k-reminder); }
 
 .cal-nav { margin-bottom: var(--space-3); flex-wrap: wrap; gap: var(--space-2); }
 .cal-range { margin: 0; font-size: var(--font-size-lg); min-width: 12ch; text-align: center; }

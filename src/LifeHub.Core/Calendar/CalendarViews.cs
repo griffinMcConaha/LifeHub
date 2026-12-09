@@ -1,10 +1,11 @@
 using LifeHub.Core.Finance;
+using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
 
 namespace LifeHub.Core.Calendar;
 
 /// <summary>What kind of thing sits on a day. Shown as words, never by color alone.</summary>
-public enum EntryKind { Block, Planned, TaskDue, Bill, Goal }
+public enum EntryKind { Block, Planned, TaskDue, Bill, Goal, Reminder }
 
 /// <summary>
 /// One dated thing from any module. <see cref="Start"/> and <see cref="End"/> are local times for
@@ -30,6 +31,7 @@ public static class CalendarViews
 {
     public const string LifeOs = "lifeos";
     public const string Finance = "finance";
+    public const string Insights = "insights";
 
     /// <summary>The days a month view shows: whole Monday-to-Sunday weeks covering the month.</summary>
     public static IReadOnlyList<DateOnly> MonthGrid(DateOnly anyDayInMonth)
@@ -56,7 +58,8 @@ public static class CalendarViews
         IEnumerable<UpcomingBill> bills,
         TimeZoneInfo zone,
         DateOnly from,
-        DateOnly to)
+        DateOnly to,
+        IEnumerable<Reminder>? reminders = null)
     {
         ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(tasks);
@@ -107,6 +110,16 @@ public static class CalendarViews
             list.Add(new(d, null, null, b.Name, EntryKind.Bill, Finance, b.Type, "/finance/recurring", b.Paid, b.Amount));
         }
 
+        foreach (var r in reminders ?? [])
+        {
+            foreach (var d in ReminderRules.Occurrences(r, from, to))
+            {
+                var repeat = r.Repeat == ReminderRepeat.None ? null : ReminderRules.RepeatLabel(r.Repeat, r.Date);
+                list.Add(new(d, r.Time, r.Time, r.Title, EntryKind.Reminder, Insights, repeat,
+                    r.Link is { } l && l.StartsWith('/') ? l : "/insights/reminders", false));
+            }
+        }
+
         return [.. list.OrderBy(e => e.Date).ThenBy(e => e.Start is null ? 0 : 1).ThenBy(e => e.Start).ThenBy(e => e.Kind).ThenBy(e => e.Title, StringComparer.Ordinal)];
     }
 
@@ -117,6 +130,7 @@ public static class CalendarViews
         EntryKind.TaskDue => "Due",
         EntryKind.Bill => "Bill",
         EntryKind.Goal => "Goal",
+        EntryKind.Reminder => "Reminder",
         _ => kind.ToString(),
     };
 }

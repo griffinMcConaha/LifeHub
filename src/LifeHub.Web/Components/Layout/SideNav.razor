@@ -51,10 +51,25 @@
         {
             var active = NavRegistry.IsActive(item, _path);
             <li>
-                <a href="@item.Href" class="nav-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)" title="@(Collapsed ? item.Title : null)">
+                <a href="@item.Href" class="nav-link @(active ? "active" : null)" aria-current="@(active && item.Children.Count == 0 ? "page" : null)" title="@(Collapsed ? item.Title : null)">
                     <Icon Path="@item.Icon" />
                     <span class="nav-label">@item.Title</span>
                 </a>
+                @if (active && item.Children.Count > 0)
+                {
+                    <ul class="nav-sub" aria-label="@item.Title">
+                        @foreach (var child in item.Children)
+                        {
+                            var childActive = IsChildActive(item, child);
+                            <li>
+                                <a href="@child.Href" class="nav-link @(childActive ? "active" : null)" aria-current="@(childActive ? "page" : null)">
+                                    <Icon Path="@child.Icon" />
+                                    <span class="nav-label">@child.Title</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
             </li>
         }
     </ul>

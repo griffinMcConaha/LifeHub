@@ -1,5 +1,6 @@
 using LifeHub.Core.Calendar;
 using LifeHub.Core.Finance;
+using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
 
 namespace LifeHub.Tests.Core.Calendar;
@@ -89,5 +90,22 @@ public sealed class CalendarViewsTests
         };
         var tasks = new[] { new LifeTask { Title = "Due", DueDate = new(2026, 12, 9), State = TaskState.Next } };
         Assert.Equal(["Due", "Early", "Late"], Build(blocks: blocks, tasks: tasks).Select(e => e.Title));
+    }
+
+    [Fact]
+    public void Reminders_show_on_each_date_they_fall_on()
+    {
+        var reminders = new[]
+        {
+            new Reminder { Title = "Recycling", Date = new DateOnly(2026, 11, 30), Time = new TimeOnly(7, 30), Repeat = ReminderRepeat.Weekly },
+            new Reminder { Title = "Done one", Date = new DateOnly(2026, 12, 5), DoneAt = DateTime.UtcNow },
+            new Reminder { Title = "Passport", Date = new DateOnly(2026, 12, 20), Link = "https://example.com" },
+        };
+        var list = CalendarViews.Build([], [], [], [], NewYork, From, To, reminders);
+        Assert.Equal(4, list.Count(e => e.Title == "Recycling"));   // Mondays 7, 14, 21 and 28; Nov 30 is before the range
+        Assert.DoesNotContain(list, e => e.Title == "Done one");
+        var passport = Assert.Single(list, e => e.Title == "Passport");
+        Assert.Equal("/insights/reminders", passport.Href);                          // outside links stay off the calendar
+        Assert.Equal(EntryKind.Reminder, passport.Kind);
     }
 }

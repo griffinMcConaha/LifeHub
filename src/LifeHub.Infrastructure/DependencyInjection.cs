@@ -1,3 +1,4 @@
+using LifeHub.Infrastructure.Insights;
 using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Finance;
 using LifeHub.Infrastructure.LifeOs;
@@ -65,6 +66,7 @@ public static class DependencyInjection
         services.AddMediaVault(configuration, options);
         services.AddFinance(configuration, options);
         services.AddLifeOs(configuration);
+        services.AddInsights();
         return services;
     }
 }

@@ -1,3 +1,4 @@
+using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
 using LifeHub.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,7 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         await db.ScheduleBlocks.ExecuteDeleteAsync(ct);
         await db.CheckIns.ExecuteDeleteAsync(ct);
         await db.WeeklyReviews.ExecuteDeleteAsync(ct);
+        await db.Reminders.ExecuteDeleteAsync(ct);
     }
 
     public async Task SeedAsync(CancellationToken ct = default)
@@ -121,6 +123,14 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         db.CheckIns.AddRange(
             new CheckIn { Date = today.AddDays(-2), SleepHours = 6.5m, SleepQuality = 3, Energy = 3, Mood = 3, MovementMinutes = 25 },
             new CheckIn { Date = today.AddDays(-1), SleepHours = 7.5m, SleepQuality = 4, Energy = 4, Mood = 4, MovementMinutes = 40 });
+
+        db.Reminders.AddRange(
+            new Reminder { Title = "Take the recycling out", Date = today, Time = new TimeOnly(7, 30), Repeat = ReminderRepeat.Weekly, CreatedAt = now },
+            new Reminder { Title = "Check the car insurance renewal", Date = today.AddDays(-1), Link = "/finance/recurring", Notes = "Compare against the quote from the call.", CreatedAt = now },
+            new Reminder { Title = "Water the herbs", Date = today.AddDays(1), Time = new TimeOnly(8, 0), Repeat = ReminderRepeat.Daily, CreatedAt = now },
+            new Reminder { Title = "Pay rent", Date = new DateOnly(today.Year, today.Month, 1).AddMonths(1), Time = new TimeOnly(9, 0), Repeat = ReminderRepeat.Monthly, Link = "/finance/recurring", CreatedAt = now },
+            new Reminder { Title = "Book club: bring the book back", Date = today.AddDays(3), Time = new TimeOnly(18, 30), CreatedAt = now },
+            new Reminder { Title = "Order a birthday card for Sam", Date = today.AddDays(-3), CreatedAt = now, DoneAt = now.AddDays(-2) });
 
         await db.SaveChangesAsync(ct);
     }

@@ -1,0 +1,159 @@
+@page "/insights/reminders"
+@inject ReminderService Reminders
+
+<PageTitle>Reminders · Insights</PageTitle>
+
+<section class="page insights">
+    <InsightsHeader Title="Reminders" Current="NavRegistry.InsightsReminders" Subtitle="@Summary()">
+        <Actions>
+            <button type="button" class="btn btn-primary" @onclick="New"><Icon Path="@Icons.Material.Rounded.Add" />New reminder</button>
+        </Actions>
+    </InsightsHeader>
+
+    <p class="visually-hidden" role="status">@_status</p>
+
+    @if (_list is null)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else
+    {
+        var now = Reminders.NowLocal;
+        var groups = new (string Title, string Id, ReminderStatus Status, string Empty)[]
+        {
+            ("Due now", "due", ReminderStatus.Due, "Nothing due. Nice."),
+            ("Snoozed", "snoozed", ReminderStatus.Snoozed, ""),
+            ("Upcoming", "upcoming", ReminderStatus.Upcoming, "Nothing coming up. Add one with New reminder."),
+            ("Done in the last 30 days", "done", ReminderStatus.Done, ""),
+        };
+        @foreach (var g in groups)
+        {
+            var matching = _list.Where(r => ReminderRules.Status(r, now) == g.Status);
+            var items = (g.Status == ReminderStatus.Done ? matching.OrderByDescending(r => r.DoneAt) : matching.OrderBy(ReminderRules.When)).ToList();
+            if (items.Count == 0 && g.Empty.Length == 0) continue;
+            <section class="card rem-group" aria-labelledby="rem-@g.Id">
+                <h2 class="card-title" id="rem-@g.Id">@g.Title <span class="badge num">@items.Count</span></h2>
+                @if (items.Count == 0) { <p class="muted">@g.Empty</p> }
+                else
+                {
+                    <ul class="rem-list">
+                        @foreach (var r in items)
+                        {
+                            <ReminderRow @key="r.Id" Reminder="r" Now="now" ShowNotes OnChanged="ChangedAsync" OnEdit="Edit" />
+                        }
+                    </ul>
+                }
+            </section>
+        }
+    }
+</section>
+
+<Sheet Open="_editing" Title="@(_id is null ? "New reminder" : "Edit reminder")" OnClose="Close">
+    <form class="rem-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <label class="field"><span>Remind me to</span><input id="rem-title" class="input" @bind="_title" @bind:event="oninput" maxlength="300" required autocomplete="off" /></label>
+        <div class="row rem-when">
+            <label class="field"><span>Date</span><input type="date" class="input" @bind="_date" required /></label>
+            <label class="field"><span>Time <span class="subtle">(optional)</span></span><input type="time" class="input" @bind="_time" /></label>
+            <label class="field">
+                <span>Repeat</span>
+                <select class="input" @bind="_repeat">
+                    @foreach (var r in Enum.GetValues<ReminderRepeat>()) { <option value="@r">@ReminderRules.RepeatLabel(r, _date)</option> }
+                </select>
+            </label>
+        </div>
+        <label class="field"><span>Link <span class="subtle">(optional: a LifeHub page like /finance/recurring, or an https address)</span></span><input class="input" @bind="_link" maxlength="1000" autocomplete="off" inputmode="url" /></label>
+        <label class="field"><span>Notes <span class="subtle">(optional)</span></span><textarea class="input" rows="2" maxlength="4000" @bind="_notes"></textarea></label>
+        @if (_error is not null) { <p class="fin-problem-inline" role="alert">@_error</p> }
+        <div class="row-between">
+            @if (_id is not null)
+            {
+                @if (_confirmDelete)
+                {
+                    <span class="row">
+                        <button type="button" class="btn btn-danger" @onclick="DeleteAsync">Yes, delete</button>
+                        <button type="button" class="btn btn-ghost" @onclick="() => _confirmDelete = false">Keep it</button>
+                    </span>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-ghost" @onclick="() => _confirmDelete = true">Delete</button>
+                }
+            }
+            else { <span></span> }
+            <button type="submit" class="btn btn-primary">@(_id is null ? "Add reminder" : "Save")</button>
+        </div>
+    </form>
+</Sheet>
+
+@code {
+    private List<Reminder>? _list;
+    private string? _status;
+
+    private bool _editing, _confirmDelete;
+    private int? _id;
+    private string? _title, _link, _notes, _error;
+    private DateOnly _date;
+    private TimeOnly? _time;
+    private ReminderRepeat _repeat;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync() => _list = await Reminders.ListAsync();
+
+    private async Task ChangedAsync(string message)
+    {
+        _status = message;
+        await LoadAsync();
+    }
+
+    private string? Summary()
+    {
+        if (_list is null) return null;
+        var now = Reminders.NowLocal;
+        var due = _list.Count(r => ReminderRules.IsDue(r, now));
+        var open = _list.Count(r => r.IsOpen);
+        return open == 0 ? "Nothing set. Reminders show in the bell, on Today and on the Calendar."
+            : $"{due} due · {open - due} coming up. They show in the bell, on Today and on the Calendar.";
+    }
+
+    private void New()
+    {
+        _id = null; _title = null; _link = null; _notes = null; _error = null; _confirmDelete = false;
+        _date = Reminders.Today; _time = null; _repeat = ReminderRepeat.None;
+        _editing = true;
+    }
+
+    private void Edit(Reminder r)
+    {
+        _id = r.Id; _title = r.Title; _link = r.Link; _notes = r.Notes; _error = null; _confirmDelete = false;
+        _date = r.Date; _time = r.Time; _repeat = r.Repeat;
+        _editing = true;
+    }
+
+    private void Close() => _editing = false;
+
+    private async Task SaveAsync()
+    {
+        var input = new ReminderInput(_title ?? "", _date, _time, _repeat, _link, _notes);
+        try
+        {
+            if (_id is { } id) await Reminders.UpdateAsync(id, input);
+            else await Reminders.AddAsync(input);
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex.Message.Split(" (Parameter", 2)[0];
+            return;
+        }
+        _editing = false;
+        await ChangedAsync(_id is null ? $"Added {input.Title.Trim()}." : $"Saved {input.Title.Trim()}.");
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_id is not { } id) return;
+        await Reminders.DeleteAsync(id);
+        _editing = false;
+        await ChangedAsync($"Deleted {_title}.");
+    }
+}

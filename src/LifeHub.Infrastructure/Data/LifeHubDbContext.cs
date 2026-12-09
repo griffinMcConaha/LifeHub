@@ -1,3 +1,4 @@
+using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.Platform;
@@ -52,6 +53,9 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
     public DbSet<CheckIn> CheckIns => Set<CheckIn>();
     public DbSet<WeeklyReview> WeeklyReviews => Set<WeeklyReview>();
+
+    // Insights
+    public DbSet<Reminder> Reminders => Set<Reminder>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

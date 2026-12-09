@@ -204,3 +204,14 @@ Kept different on purpose:
 - **Month and Week.** Month cells are single buttons with a spoken summary ("December, Wednesday: 3 items, today"), not an ARIA grid, because a grid promises arrow-key navigation; Tab and the Previous/Next buttons cover it. Week shows seven columns only on wide screens and stacks the days otherwise.
 - **Kinds are words first.** Each item says Schedule, Planned, Due, Bill or Goal; the colored bar beside it is a second cue, never the only one.
 - **No Google Calendar sync** for now: it would need OAuth for a personal account, and propose-don't-execute would mean confirming every write. Bills come from the budget sheet only when it's connected (or in the demo), so sample bills never appear on someone's real calendar.
+
+## 025 · Insights: reminders first, then cards, then a local Ask
+
+Asked and answered with the owner:
+
+- **Order:** reminders, then insight cards across modules, then **Ask**, a question box over your own data.
+- **Reminders live in LifeHub** (`in_reminders`). A reminder is a local date, an optional time and a repeat (daily, weekdays, weekly, monthly, yearly). Times are wall-clock in the server's time zone, so "Mondays at 9" stays at 9 across daylight-saving changes. Monthly on the 31st falls back to the month's last day and returns to the 31st after. Marking a repeating reminder done moves it to its next date after today; a one-off one is stamped done and can be reopened.
+- **Where they show:** the bell (due ones), LifeOS Today (due and later today), the Calendar (every date a repeat falls on), and Insights. Snooze offers an hour, this evening (18:00) or tomorrow 9:00. It's a button that shows the choices, not a dropdown that acts as soon as it changes.
+- **Links** are a LifeHub path or an https address; anything else is refused when saving. Outside links open in a new tab and aren't used as notification targets.
+- **Delivery beyond the app** (ntfy push, email, iPhone Shortcuts) comes next, each optional and off until set up. `SentFor` records which occurrence went out so each goes out once.
+- **Ask runs a local model** (Ollama, optional in compose) with a rule-based fallback, so it still works when the model is off and in the public demo. It answers by calling LifeHub's own read-only queries rather than guessing numbers. It may draft a task or reminder, but nothing is saved until the owner confirms. No hosted AI.

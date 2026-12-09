@@ -8,6 +8,7 @@
 @using LifeHub.Infrastructure.LifeOs
 @using LifeHub.Web.Finance
 @inject LifeOsService Life
+@inject LifeHub.Infrastructure.Insights.ReminderService Reminders
 @inject FinanceStore Finance
 @inject IOptions<LifeHubOptions> AppOptions
 
@@ -17,7 +18,7 @@
     <header class="page-header">
         <div>
             <h1>Calendar</h1>
-            <p class="muted">Everything with a date, from LifeOS and Finance.</p>
+            <p class="muted">Everything with a date, from LifeOS, Finance and your reminders.</p>
         </div>
         <div class="row">
             <div class="fin-seg" role="group" aria-label="View">
@@ -158,6 +159,7 @@
         ("Tasks", [EntryKind.Planned, EntryKind.TaskDue]),
         ("Goals", [EntryKind.Goal]),
         ("Bills", [EntryKind.Bill]),
+        ("Reminders", [EntryKind.Reminder]),
     ];
 
     private IReadOnlyList<CalendarEntry>? _entries;
@@ -199,7 +201,7 @@
             bills = snapshot.Bills;
             if (snapshot.Problems.Count > 0) _problem = "Bills may be incomplete: " + snapshot.Problems[0];
         }
-        _entries = CalendarViews.Build(blocks, tasks, goals, bills, Life.Zone, from, to);
+        _entries = CalendarViews.Build(blocks, tasks, goals, bills, Life.Zone, from, to, await Reminders.OpenAsync());
     }
 
     private async Task SetViewAsync(bool week)
@@ -257,13 +259,14 @@
         EntryKind.Bill => "cal-k-bill",
         EntryKind.Block => "cal-k-block",
         EntryKind.Goal => "cal-k-goal",
+        EntryKind.Reminder => "cal-k-reminder",
         _ => "cal-k-task",
     };
 
     private RenderFragment Entry(CalendarEntry e, bool full = false) => __builder =>
     {
         <li class="cal-item @Swatch(e.Kind) @(e.Done ? "cal-done" : null)">
-            <span class="cal-when num">@(e.Start is { } s ? $"{s.ToString("HH:mm", CultureInfo.InvariantCulture)}–{e.End!.Value.ToString("HH:mm", CultureInfo.InvariantCulture)}" : "All day")</span>
+            <span class="cal-when num">@(e.Start is not { } s ? "All day" : e.End is { } end && end != s ? $"{s.ToString("HH:mm", CultureInfo.InvariantCulture)}–{end.ToString("HH:mm", CultureInfo.InvariantCulture)}" : s.ToString("HH:mm", CultureInfo.InvariantCulture))</span>
             <span class="cal-what">
                 <a href="@e.Href">@e.Title</a>
                 <span class="subtle">
