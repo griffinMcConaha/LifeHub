@@ -128,3 +128,19 @@ currency is summed.
 Candidate lists show a format icon, not the source's thumbnail: showing it would mean hot-linking
 (or downloading covers for records that may never be added). The cover is downloaded once, when the
 owner adds the release.
+
+## 016 — Matching the "LifeHub prototype" artifact
+
+The clickable prototype (Dec 8) is the visual reference; the earlier "LifeHub screens" canvas (Dec 2) is older and was used only where the prototype is silent.
+
+Adopted from the prototype:
+- Neutral shell chrome. The sidebar, top bar and palette no longer use blue; each module shows its colour as a dot beside its name, and the logo is the three module colours in one mark. Active items keep background + weight + marker, so state is never colour alone.
+- Breadcrumb starts at "LifeHub". Quick add is an icon-only outlined button (labelled "Quick add" for screen readers); the search reads "Search or run a command".
+- Sidebar footer shows the signed-in account. It reads the name from sign-in, never from config or seed files.
+- Library: collection value is a full-width card with the three most valuable copies, followed by Tonight's pick and Match later. Tabs carry icons. The "All" tab offers only the Needs grading filter (format and genre chips appear inside each tab). Tiles show star ratings. "All" ends with a wishlist summary with the latest lowest prices and Mark owned.
+
+Kept different on purpose:
+- Covers are the real cover images from our own storage, not the prototype's gradient placeholders.
+- The prototype's flip-open detail overlay stays a separate page (/media/item/…) with a View Transition, so it has a URL, works with Back, and needs no server round trip for the animation.
+- The prototype's wishlist total and value card use whole-dollar min–max; ours shows "from" the lowest listing, since that's the only price Discogs gives without guessing.
+- Finance, LifeOS, the assistant drawer and the overview cards are outside this build's scope (MediaVault first).

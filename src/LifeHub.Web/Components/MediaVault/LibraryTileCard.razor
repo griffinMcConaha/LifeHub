@@ -21,6 +21,10 @@
                 <span aria-hidden="true">·</span>
                 <span>@FormatText</span>
             </span>
+            @if (Tile.Rating is int stars and > 0)
+            {
+                <span class="stars" role="img" aria-label="Rated @stars of 5"><span aria-hidden="true">@(new string('★', stars))<span class="stars-off">@(new string('☆', 5 - stars))</span></span></span>
+            }
             @if (Tile.NeedsGrading)
             {
                 <span class="status status-warning tile-grading"><Icon Path="@Icons.Material.Rounded.Schedule" />Needs grading</span>

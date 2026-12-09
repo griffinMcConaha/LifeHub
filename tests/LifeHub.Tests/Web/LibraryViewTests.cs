@@ -31,13 +31,14 @@ public class LibraryViewTests
     [Fact]
     public void Chips_of_one_kind_widen_and_different_kinds_narrow()
     {
-        var view = new LibraryView();
+        var view = new LibraryView { Tab = LibraryTab.Music };
         var tiles = Tiles();
         var chips = view.ChipsFor(tiles);
 
         view.Toggle(chips.Single(c => c.Label == "Vinyl"));
         view.Toggle(chips.Single(c => c.Label == "CD"));
         Assert.Equal(3, view.Filter(tiles).Count());
+        Assert.DoesNotContain(new LibraryView().ChipsFor(tiles), c => c.Kind != ChipKind.NeedsGrading); // "All" offers only the grading filter
 
         view.Toggle(chips.Single(c => c.Label == "Rock"));
         Assert.Equal(["Alpha", "Charlie"], view.Filter(tiles).Select(t => t.Primary.Title).Order());

@@ -145,7 +145,8 @@ public sealed class SampleData(
 
         foreach (var (title, svgKey) in new[] { (game, "starfall"), (book, "cartographer") })
         {
-            var svg = FixtureImageFetcher.Svg(title.Title, title.ArtistDisplay, svgKey == "starfall" ? "#12304A" : "#3A2412", svgKey == "starfall" ? "#75A9FF" : "#F2B45C", title.Id * 37);
+            var svg = FixtureImageFetcher.Svg(title.Title, title.ArtistDisplay, svgKey == "starfall" ? "#12304A" : "#3A2412", svgKey == "starfall" ? "#75A9FF" : "#F2B45C", title.Id * 37,
+                width: 600, height: svgKey == "starfall" ? 840 : 900);
             title.CoverPath = await storage.SaveCoverAsync(title.Id, new StoredImage(System.Text.Encoding.UTF8.GetBytes(svg), "image/svg+xml"), null, ct);
         }
         await db.SaveChangesAsync(ct);

@@ -1,0 +1,46 @@
+@* The end of the "All" library: what's still wanted, with the latest lowest prices. Derived each render, never stored. *@
+<section class="card wishlist-summary" aria-labelledby="wish-summary-title">
+    <div class="row-between">
+        <h2 class="card-title" id="wish-summary-title"><Icon Path="@Icons.Material.Rounded.FavoriteBorder" />Wishlist</h2>
+        @if (Total is { } total)
+        {
+            <span class="subtle num">From @Money.Format(total.Amount, total.Currency) total</span>
+        }
+    </div>
+    <p class="muted card-note">Prices are the lowest Discogs listing at the last check. Nothing is bought or added until you mark it owned.</p>
+    <ul class="value-top">
+        @foreach (var r in Releases)
+        {
+            var price = LowestPrice(r);
+            var priority = r.WishlistEntries.FirstOrDefault(w => w.IsOpen)?.Priority;
+            <li>
+                <span class="value-top-art"><CoverArt Release="r" Decorative="true" /></span>
+                <span class="value-top-text">
+                    <span class="value-top-title">@r.Title</span>
+                    <span class="subtle">@r.ArtistDisplay@(priority is { } p ? $" · {p} priority" : "")</span>
+                </span>
+                <span class="num value-top-range">@(price is null ? "No price yet" : "From " + Money.Format(price.Low, price.Currency))</span>
+                <a class="btn btn-sm" href="/media/add?release=@r.Id" aria-label="Mark @r.Title as owned">Mark owned</a>
+            </li>
+        }
+    </ul>
+    <div class="row card-actions"><a class="btn btn-sm btn-ghost" href="/media/wishlist">Open wishlist</a></div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Release> Releases { get; set; } = [];
+
+    private static PriceSnapshot? LowestPrice(Release r) =>
+        r.PriceSnapshots.Where(p => p.Low is not null).OrderByDescending(p => p.CheckedAt).FirstOrDefault();
+
+    /// <summary>Only summed when every priced entry shares one currency; otherwise no total is shown.</summary>
+    private (decimal Amount, string? Currency)? Total
+    {
+        get
+        {
+            var prices = Releases.Select(LowestPrice).OfType<PriceSnapshot>().ToList();
+            if (prices.Count == 0 || prices.Select(p => p.Currency).Distinct().Count() > 1) return null;
+            return (prices.Sum(p => p.Low!.Value), prices[0].Currency);
+        }
+    }
+}

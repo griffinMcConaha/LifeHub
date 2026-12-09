@@ -54,6 +54,53 @@
     else
     {
         var snapshot = _snapshot;
+        @if (_view.Tab == LibraryTab.All)
+        {
+            <article class="card value-card value-wide" aria-labelledby="value-title">
+                <h2 class="card-title" id="value-title"><Icon Path="@Icons.Material.Rounded.Sell" />Collection value</h2>
+                @if (_value is { HasAny: true } v)
+                {
+                    <p class="value-range num">@Money.Range(v.Low, v.High, v.Currency)</p>
+                    <p class="muted card-note">
+                        Estimate for <span class="num">@v.Valued.Count</span> of <span class="num">@(v.Valued.Count + v.NotValued.Count)</span> copies,
+                        from @string.Join(", ", v.Sources), checked @When(v.NewestCheck).
+                    </p>
+                    @if (v.NotValued.Count > 0)
+                    {
+                        <p class="subtle card-note">
+                            Not valued:
+                            @NotValuedText(v)
+                            @if (v.NotValued.Any(n => n.Reason == NotValuedReason.NeedsGrading))
+                            {
+                                <button type="button" class="link-button" @onclick="ShowNeedsGrading">Show the ones that need grading</button>
+                            }
+                        </p>
+                    }
+                    <ul class="value-top">
+                        @foreach (var top in v.TopValuable(3))
+                        {
+                            var rel = top.Copy.Release;
+                            <li>
+                                @if (rel is not null)
+                                {
+                                    <span class="value-top-art"><CoverArt Release="rel" Decorative="true" /></span>
+                                    <span class="value-top-text">
+                                        <a href="@MediaUrls.Item(rel.GroupKey)">@rel.Title</a>
+                                        <span class="subtle">@rel.ArtistDisplay@(top.Copy.MediaCondition is { } g ? " · " + Grades.Info(g).Abbreviation : "")</span>
+                                    </span>
+                                }
+                                <span class="num value-top-range">@Money.Range(top.Low, top.High, top.Currency)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="muted card-note">No prices yet. With a Discogs token, prices are checked weekly and shown here as a range, never a single guess.</p>
+                    <div class="row card-actions"><a class="btn btn-sm" href="/settings#discogs">Discogs settings</a></div>
+                }
+            </article>
+        }
         <div class="library-cards">
             @if (_pick is { } pick)
             {
@@ -84,29 +131,7 @@
                 </article>
             }
 
-            <article class="card value-card" aria-labelledby="value-title">
-                <h2 class="card-title" id="value-title"><Icon Path="@Icons.Material.Rounded.Sell" />Collection value</h2>
-                @if (_value is { HasAny: true } v)
-                {
-                    <p class="value-range num">@Money.Range(v.Low, v.High, v.Currency)</p>
-                    <p class="muted card-note">
-                        Estimate for <span class="num">@v.Valued.Count</span> of <span class="num">@(v.Valued.Count + v.NotValued.Count)</span> copies,
-                        from @string.Join(", ", v.Sources), checked @When(v.NewestCheck).
-                    </p>
-                    @if (v.NotValued.Count > 0)
-                    {
-                        <p class="subtle card-note">
-                            Not valued:
-                            @NotValuedText(v)
-                        </p>
-                    }
-                }
-                else
-                {
-                    <p class="muted card-note">No prices yet. With a Discogs token, prices are checked weekly and shown here as a range, never a single guess.</p>
-                    <div class="row card-actions"><a class="btn btn-sm" href="/settings#discogs">Discogs settings</a></div>
-                }
-            </article>
+
         </div>
 
         <nav class="library-tabs" aria-label="Library sections">
@@ -114,7 +139,7 @@
             {
                 var count = LibraryView.CountFor(tab, snapshot.Tiles, snapshot.Wishlist.Count);
                 <a href="@TabHref(tab)" class="library-tab" aria-current="@(_view.Tab == tab ? "page" : null)">
-                    @LibraryView.TabLabel(tab) <span class="tab-count num">@count</span>
+                    <Icon Path="@TabIcon(tab)" />@LibraryView.TabLabel(tab) <span class="tab-count num">@count</span>
                 </a>
             }
         </nav>
@@ -223,6 +248,11 @@
                     </section>
                 }
             </div>
+
+            @if (_view.Tab == LibraryTab.All && snapshot.Wishlist.Count > 0)
+            {
+                <WishlistSummary Releases="snapshot.Wishlist" />
+            }
         }
     }
 </section>
@@ -299,6 +329,24 @@
         await LoadAsync();
         StateHasChanged();
     });
+
+    private static string TabIcon(LibraryTab tab) => tab switch
+    {
+        LibraryTab.Music => Icons.Material.Rounded.Album,
+        LibraryTab.Games => Icons.Material.Rounded.SportsEsports,
+        LibraryTab.Books => Icons.Material.Rounded.MenuBook,
+        LibraryTab.Movies => Icons.Material.Rounded.Movie,
+        LibraryTab.Wishlist => Icons.Material.Rounded.FavoriteBorder,
+        _ => Icons.Material.Rounded.GridView,
+    };
+
+    private void ShowNeedsGrading()
+    {
+        if (_snapshot is null) return;
+        _view.SelectedChips.Clear();
+        var chip = _view.ChipsFor(_snapshot.Tiles).FirstOrDefault(c => c.Kind == ChipKind.NeedsGrading);
+        if (chip is not null) _view.Toggle(chip);
+    }
 
     private static string TabHref(LibraryTab tab) => tab == LibraryTab.All ? "/media" : $"/media?tab={tab.ToString().ToLowerInvariant()}";
 

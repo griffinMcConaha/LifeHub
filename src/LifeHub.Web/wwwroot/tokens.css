@@ -29,6 +29,7 @@
   --slate-500: #6B7585;
   --slate-400: #8B95A7;
   --slate-300: #9AA6B8;
+  --slate-200: #C9D2DF;
   --slate-50: #F1F5FA;
 
   --green: #3FD18B;
@@ -109,8 +110,12 @@
   --shell-border: var(--border-decorative);
   --shell-text: var(--text-primary);
   --shell-text-muted: var(--text-muted);
-  --shell-accent: var(--blue-300);
-  --shell-active-bg: rgb(117 169 255 / .12);
+  /* Neutral chrome: the shell never takes a module's colour; modules show theirs as a dot. */
+  --shell-accent: var(--slate-200);
+  --shell-active-bg: var(--slate-800);
+  --module-finance: var(--blue-500);
+  --module-lifeos: var(--teal-500);
+  --module-media: var(--purple-400);
   --shell-sidebar-width: 248px;
   --shell-sidebar-collapsed-width: 72px;
   --shell-topbar-height: 60px;

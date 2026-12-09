@@ -7,11 +7,15 @@
     <nav class="breadcrumbs" aria-label="Breadcrumb">
         <ol>
             @{ var trail = NavRegistry.TrailFor(_path); }
-            @if (trail.Count == 0)
+            @if (trail.Count == 0 || trail[0].Href == "/")
             {
                 <li><span aria-current="page">LifeHub</span></li>
             }
-            @for (var i = 0; i < trail.Count; i++)
+            else
+            {
+                <li><a href="/">LifeHub</a></li>
+            }
+            @for (var i = trail.Count > 0 && trail[0].Href == "/" ? 1 : 0; i < trail.Count; i++)
             {
                 var item = trail[i];
                 var last = i == trail.Count - 1;
@@ -32,14 +36,13 @@
     <div class="topbar-actions">
         <button type="button" class="search-button" @onclick="() => Shell.Open(ShellOverlay.Palette)" aria-label="Search and commands" aria-keyshortcuts="Control+K Meta+K">
             <Icon Path="@Icons.Material.Rounded.Search" />
-            <span class="search-label">Search or jump to…</span>
+            <span class="search-label">Search or run a command</span>
             <span class="kbd" aria-hidden="true">Ctrl/⌘ K</span>
         </button>
 
-        <button type="button" class="btn btn-quickadd" @onclick="() => Shell.Open(ShellOverlay.QuickAdd)"
+        <button type="button" class="btn btn-icon btn-quickadd" aria-label="Quick add" @onclick="() => Shell.Open(ShellOverlay.QuickAdd)"
                 aria-haspopup="dialog" aria-expanded="@(Shell.Overlay == ShellOverlay.QuickAdd ? "true" : "false")" aria-keyshortcuts="Alt+N">
             <Icon Path="@Icons.Material.Rounded.Add" />
-            <span>Add</span>
         </button>
 
         <div class="popover-anchor">

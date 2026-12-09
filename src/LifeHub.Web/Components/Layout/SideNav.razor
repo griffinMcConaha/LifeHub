@@ -4,7 +4,7 @@
 <nav class="sidenav" aria-label="Main">
     <div class="sidenav-brand">
         <a class="logo" href="/" aria-label="LifeHub overview">
-            <span class="logo-mark" aria-hidden="true">LH</span>
+            <span class="logo-mark" aria-hidden="true"></span>
             <span class="logo-text">LifeHub</span>
         </a>
         <button type="button" class="btn btn-ghost btn-icon" @onclick="OnToggle"
@@ -21,6 +21,10 @@
                 <a href="@item.Href" class="nav-link @(active ? "active" : null)" aria-current="@(active && item.Children.Count == 0 ? "page" : null)" title="@(Collapsed ? item.Title : null)">
                     <Icon Path="@item.Icon" />
                     <span class="nav-label">@item.Title</span>
+                    @if (item.Module is not null)
+                    {
+                        <span class="nav-dot" data-module-dot="@item.Module" aria-hidden="true"></span>
+                    }
                 </a>
                 @if (active && item.Children.Count > 0)
                 {
@@ -54,6 +58,16 @@
             </li>
         }
     </ul>
+
+    <AuthorizeView>
+        <div class="sidenav-user">
+            <span class="avatar" aria-hidden="true">@Initials(context.User.Identity?.Name)</span>
+            <span class="nav-label">
+                <span class="sidenav-user-name">@context.User.Identity?.Name</span>
+                <span class="sidenav-user-sub">Self-hosted · private</span>
+            </span>
+        </div>
+    </AuthorizeView>
 </nav>
 
 @code {
@@ -61,6 +75,13 @@
     [Parameter] public EventCallback OnToggle { get; set; }
 
     private string _path = "";
+
+    private static string Initials(string? name)
+    {
+        var letters = (name ?? "").Split([' ', '@', '.', '_', '-'], StringSplitOptions.RemoveEmptyEntries).Select(p => char.ToUpperInvariant(p[0])).Take(2);
+        var text = string.Concat(letters);
+        return text.Length > 0 ? text : "?";
+    }
 
     protected override void OnInitialized()
     {

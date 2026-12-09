@@ -159,20 +159,26 @@ public sealed class FixtureImageFetcher : IImageFetcher
         return Task.FromResult<StoredImage?>(p is null ? null : new StoredImage(Encoding.UTF8.GetBytes(Svg(p.Title, p.Artist, p.Palette.A, p.Palette.B, p.Master)), "image/svg+xml"));
     }
 
-    public static string Svg(string title, string artist, string a, string b, int seed)
+    /// <summary>A placeholder cover drawn at the item's own shape (square for music, portrait for games and books), so nothing is cropped.</summary>
+    public static string Svg(string title, string artist, string a, string b, int seed, int width = 600, int height = 600)
     {
         var t = WebUtility.HtmlEncode(title);
         var ar = WebUtility.HtmlEncode(artist);
-        var cx = 120 + seed % 260;
-        var cy = 140 + seed * 7 % 220;
+        var cx = 120 + seed % (width - 340);
+        var cy = 140 + seed * 7 % Math.Max(60, height - 380);
+        // Long titles shrink to fit the width instead of running off the edge.
+        var titleSize = Math.Min(44, (width - 80) * 1.9 / Math.Max(1, title.Length));
+        var artistSize = Math.Min(26, (width - 80) * 1.9 / Math.Max(1, artist.Length));
+        var ts = titleSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        var asz = artistSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
         return $"""
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}">
               <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="#0B0D12"/></linearGradient></defs>
-              <rect width="600" height="600" fill="url(#g)"/>
+              <rect width="{width}" height="{height}" fill="url(#g)"/>
               <circle cx="{cx}" cy="{cy}" r="150" fill="{b}" opacity=".85"/>
               <circle cx="{cx + 60}" cy="{cy + 40}" r="70" fill="none" stroke="#F1F5FA" stroke-width="3" opacity=".6"/>
-              <text x="40" y="500" font-family="Inter, sans-serif" font-size="44" font-weight="800" fill="#F1F5FA">{t}</text>
-              <text x="40" y="548" font-family="Inter, sans-serif" font-size="26" font-weight="500" fill="#F1F5FA" opacity=".85">{ar}</text>
+              <text x="40" y="{height - 100}" font-family="Inter, sans-serif" font-size="{ts}" font-weight="800" fill="#F1F5FA">{t}</text>
+              <text x="40" y="{height - 52}" font-family="Inter, sans-serif" font-size="{asz}" font-weight="500" fill="#F1F5FA" opacity=".85">{ar}</text>
             </svg>
             """;
     }

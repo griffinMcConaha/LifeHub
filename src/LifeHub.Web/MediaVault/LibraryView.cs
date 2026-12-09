@@ -61,9 +61,16 @@ public sealed class LibraryView
     {
         var inTab = InTab(tiles).ToList();
         var chips = new List<Chip>();
-        if (Tab is LibraryTab.All or LibraryTab.Music)
+        var ungraded = inTab.Count(t => t.NeedsGrading);
+        // "All" stays quiet: tabs already split by kind, so only the to-do filter is offered there.
+        if (Tab == LibraryTab.All)
         {
-            chips.AddRange(inTab.Where(t => Tab == LibraryTab.All || t.Primary.MediaType == MediaType.Music)
+            if (ungraded > 0) chips.Add(new Chip(ChipKind.NeedsGrading, "", "Needs grading", ungraded));
+            return chips;
+        }
+        if (Tab == LibraryTab.Music)
+        {
+            chips.AddRange(inTab.Where(t => t.Primary.MediaType == MediaType.Music)
                 .GroupBy(t => t.Primary.Format).OrderBy(g => FormatOrder(g.Key))
                 .Select(g => new Chip(ChipKind.Format, g.Key.ToString(), FormatLabel(g.Key), g.Count())));
         }
@@ -76,7 +83,6 @@ public sealed class LibraryView
             .GroupBy(x => x.Genre, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
             .Select(g => new Chip(ChipKind.Genre, g.Key, g.Key, g.Count())));
-        var ungraded = inTab.Count(t => t.NeedsGrading);
         if (ungraded > 0) chips.Add(new Chip(ChipKind.NeedsGrading, "", "Needs grading", ungraded));
         return chips;
     }

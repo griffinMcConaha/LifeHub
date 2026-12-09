@@ -439,3 +439,19 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
   .wish-actions, .match-actions { width: 100%; justify-content: flex-start; }
   .match-actions .input { width: 100%; }
 }
+
+/* ---------- Prototype alignment: value card, tab icons, stars, wishlist summary ---------- */
+.value-wide { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+.value-top { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-direction: column; }
+.value-top li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-decorative); flex-wrap: wrap; }
+.value-top li:first-child { border-top: 0; }
+.value-top-art { width: 44px; flex: none; }
+.value-top-art .cover { border-radius: 6px; }
+.value-top-text { flex: 1 1 160px; display: flex; flex-direction: column; min-width: 0; font-size: var(--font-size-sm); }
+.value-top-text a, .value-top-title { color: var(--text-primary); font-weight: 650; text-decoration: none; }
+.value-top-text a:hover { text-decoration: underline; }
+.value-top-range { font-weight: 600; white-space: nowrap; }
+.library-tab svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.stars { color: var(--amber); font-size: var(--font-size-xs); letter-spacing: 1px; line-height: 1; }
+.stars-off { color: var(--text-subtle); }
+.wishlist-summary { margin-top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); }
