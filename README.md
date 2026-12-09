@@ -15,7 +15,8 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
 - **Insights** holds reminders (one-off or repeating, with snooze) that show in the bell, on
   Today and on the Calendar, and can go out by ntfy push, email or iPhone Shortcuts. Insight cards
   point out patterns across modules (sleep and tasks done, spending pace, habits, records you
-  never play), each showing the numbers behind it. A local, private Ask box comes next.
+  never play), each showing the numbers behind it. **Ask** answers plain questions about your data
+  and drafts tasks or reminders for you to confirm, with built-in rules or a small local model.
 
 - **Private by default.** One owner account, HTTPS everywhere, nothing personal in the image, the
   repository or the seed data.
@@ -117,6 +118,8 @@ empty values. **Never commit real values.**
 | `Reminders:Ntfy:Token` | Access token for a protected ntfy topic (Docker secret). Server-side only | — |
 | `Reminders:Email:Host` / `:Port` / `:Username` / `:From` / `:To` | SMTP for reminder emails (STARTTLS). Empty host = off | port `587` |
 | `Reminders:Email:Password` | SMTP or app password (Docker secret). Server-side only | — |
+| `Ask:OllamaUrl` | A local Ollama server for Insights → Ask. Empty = built-in rules only; never used in the demo | — |
+| `Ask:Model` / `Ask:TimeoutSeconds` | The Ollama model, and how long to wait before the rules answer instead | `llama3.2:3b` / `30` |
 | `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
 
 Development secrets:

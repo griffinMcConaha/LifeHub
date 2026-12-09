@@ -1,3 +1,4 @@
+using LifeHub.Infrastructure.Insights.Ask;
 using LifeHub.Infrastructure.Insights.Delivery;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,12 @@ public static class InsightsServices
         services.AddSingleton<ReminderDispatcher>();
         // The public demo never sends anything anywhere.
         if (!demo) services.AddHostedService<ReminderDispatchService>();
+
+        // Ask: built-in rules always; a local Ollama model only when Ask:OllamaUrl is set.
+        services.Configure<AskOptions>(configuration.GetSection(AskOptions.SectionName));
+        services.AddHttpClient(OllamaInterpreter.ClientName, http => http.Timeout = TimeSpan.FromMinutes(5));
+        services.AddSingleton<OllamaInterpreter>();
+        services.AddSingleton<AskService>();
         return services;
     }
 }

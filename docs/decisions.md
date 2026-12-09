@@ -233,3 +233,12 @@ Asked and answered with the owner:
 - **Nothing derived is stored.** Cards are worked out on every visit. The one thing stored is a dismissal (`in_dismissed`): a key that includes the period ("finance.pace.dining out.2026-12"), so a card you put away comes back when the pattern shows up in a new month. "Show them again" clears them.
 - **No finance cards from sample figures.** With no budget sheet connected (outside the demo), the Finance rules are skipped rather than describing made-up money.
 - **Demo history:** the demo seeds 40 days of check-ins and done tasks, and older habits, so the cards have something to say there.
+
+## 028 · Ask: a model may read the question, only LifeHub states the answer
+
+- **Two readers, one set of answers.** A question goes either to the built-in rules (`AskRules`: keywords, dates like "tomorrow at 5" or "last month", and the owner's own category and artist names) or, if set up, to a local Ollama model. Both produce the same thing: one of a fixed set of read-only queries (spending, net worth, bills, tasks due, sleep, reminders, plays) or a draft. `AskAnswers` runs the query on the owner's rows and writes the sentence. A model never writes a number, so it can't make one up.
+- **The model is local and optional.** Ollama runs as a compose service under the `ask` profile, with no published port. It is told the question, today's date and the budget category names, and nothing else (no transactions, tasks or titles). Its reply has to fit a JSON schema; anything else, a timeout (30 s), or a shrug that the rules can answer, falls back to the rules. The question is never logged. The public demo never calls a model.
+- **Llama 3.2 3B by default**: free, runs on a CPU in about 3 GB of memory, and is good at picking one option from a list. It can be swapped with `Ask:Model`.
+- **Draft, you confirm** (the owner's choice). "Remind me to…" and "Add a task to…" come back as a draft with every field editable. Only Save writes, through the same services the rest of LifeHub uses. Discard leaves nothing behind.
+- **Every answer says how it was read** ("Looked up: Spending on Dining out, this month · read by built-in rules") and links to the rows behind it, so a misread question is easy to spot.
+- **No chat history is stored.** Answers live on the page until it is closed (the last 20). They are derived values, so there is no reason to keep them.

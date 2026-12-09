@@ -1,0 +1,193 @@
+using System.Globalization;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using LifeHub.Core.Insights.Ask;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace LifeHub.Infrastructure.Insights.Ask;
+
+/// <summary>Bound from the "Ask" section. Empty <see cref="OllamaUrl"/> = built-in rules only.</summary>
+public sealed class AskOptions
+{
+    public const string SectionName = "Ask";
+
+    /// <summary>Your own Ollama server, e.g. http://ollama:11434 from the optional compose service.</summary>
+    public string? OllamaUrl { get; set; }
+
+    /// <summary>A small model that follows instructions well; it only picks a query, it never writes numbers.</summary>
+    public string Model { get; set; } = "llama3.2:3b";
+
+    /// <summary>How long to wait for the model before answering with the built-in rules instead.</summary>
+    public int TimeoutSeconds { get; set; } = 30;
+
+    public Uri? OllamaUri =>
+        Uri.TryCreate(OllamaUrl?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? u : null;
+}
+
+/// <summary>
+/// Asks a local Ollama model which one of Ask's queries a question means, as JSON that has to fit a
+/// schema. The model sees the question, today's date and the budget category names; it answers with
+/// a query, and LifeHub's own code runs it. Anything unreadable comes back as null and the rules take over.
+/// </summary>
+public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptions> options, ILogger<OllamaInterpreter> logger)
+{
+    public const string ClientName = "ollama";
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    public bool IsConfigured => options.Value.OllamaUri is not null;
+    public string Model => options.Value.Model;
+
+    private static readonly string[] Tools = ["help", "spending", "net_worth", "bills", "tasks_due", "sleep", "reminders", "plays", "draft_task", "draft_reminder"];
+    private static readonly string[] Periods = ["none", "today", "yesterday", "tomorrow", "this_week", "last_week", "next_week", "this_month", "last_month", "this_year", "last_year", "last_7_days", "last_30_days", "next_7_days", "next_30_days", "month"];
+
+    public async Task<AskRequest?> InterpretAsync(string question, AskContext context, CancellationToken ct)
+    {
+        if (options.Value.OllamaUri is not { } root) return null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 3, 300)));
+        try
+        {
+            var body = new JsonObject
+            {
+                ["model"] = options.Value.Model,
+                ["stream"] = false,
+                ["keep_alive"] = "15m",
+                ["format"] = Schema(),
+                ["options"] = new JsonObject { ["temperature"] = 0 },
+                ["messages"] = new JsonArray
+                {
+                    new JsonObject { ["role"] = "system", ["content"] = SystemPrompt(context) },
+                    new JsonObject { ["role"] = "user", ["content"] = question },
+                },
+            };
+            using var response = await http.CreateClient(ClientName).PostAsJsonAsync(new Uri(root, "/api/chat"), body, timeout.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                logger.LogWarning("Ask: the local model answered {Status}; using the built-in rules.", (int)response.StatusCode);
+                return null;
+            }
+            var reply = await response.Content.ReadFromJsonAsync<JsonObject>(timeout.Token);
+            var content = reply?["message"]?["content"]?.GetValue<string>();
+            return content is null ? null : Read(content, context);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Ask: the local model took longer than {Seconds}s; using the built-in rules.", options.Value.TimeoutSeconds);
+            return null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or NotSupportedException)
+        {
+            // The question itself is never logged.
+            logger.LogWarning("Ask: the local model couldn't be used ({Error}); using the built-in rules.", ex.GetType().Name);
+            return null;
+        }
+    }
+
+    public static string SystemPrompt(AskContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var categories = context.Categories.Count == 0 ? "(none)" : string.Join(", ", context.Categories.Take(80));
+        return $"""
+            You route one question about the user's own personal data to exactly one query. You never answer the question yourself.
+            Today is {context.Today.ToString("dddd, yyyy-MM-dd", Us)}.
+
+            Queries:
+            - spending: money spent, optionally in one budget category, over a period.
+            - net_worth: net worth, assets and debts.
+            - bills: unpaid bills coming due.
+            - tasks_due: tasks due or planned (to-dos, what's on today).
+            - sleep: how the user slept.
+            - reminders: reminders coming up.
+            - plays: records/music played, optionally by one artist.
+            - draft_task: the user asks to add a task. Put the task in "title" without the date words; put any date in "date".
+            - draft_reminder: the user asks to be reminded. Put what to remember in "title" without date or time words; "date" and "time" if given.
+            - help: anything else.
+
+            Budget categories (use one exactly as written, or ""): {categories}
+            "period" is the time span asked about; use "month" with "month" = "YYYY-MM" for a named month, "none" when no span is given.
+            "date" is YYYY-MM-DD and "time" is HH:MM (24-hour), or "". Leave any field that doesn't apply as "".
+            """;
+    }
+
+    private static JsonObject Schema()
+    {
+        static JsonObject Str() => new() { ["type"] = "string" };
+        static JsonObject Enum(string[] values) => new() { ["type"] = "string", ["enum"] = new JsonArray([.. values.Select(v => (JsonNode)v)]) };
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = new JsonObject
+            {
+                ["tool"] = Enum(Tools),
+                ["period"] = Enum(Periods),
+                ["month"] = Str(),
+                ["category"] = Str(),
+                ["artist"] = Str(),
+                ["title"] = Str(),
+                ["date"] = Str(),
+                ["time"] = Str(),
+            },
+            ["required"] = new JsonArray("tool", "period", "month", "category", "artist", "title", "date", "time"),
+        };
+    }
+
+    /// <summary>Checks the model's JSON and turns it into a request; null when it doesn't hold together.</summary>
+    public static AskRequest? Read(string json, AskContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        JsonObject? o;
+        try { o = JsonNode.Parse(json) as JsonObject; }
+        catch (JsonException) { return null; }
+        if (o is null) return null;
+        string S(string key) => o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim() : "";
+
+        var tool = S("tool") switch
+        {
+            "spending" => AskTool.Spending, "net_worth" => AskTool.NetWorth, "bills" => AskTool.Bills,
+            "tasks_due" => AskTool.TasksDue, "sleep" => AskTool.Sleep, "reminders" => AskTool.Reminders,
+            "plays" => AskTool.Plays, "draft_task" => AskTool.DraftTask, "draft_reminder" => AskTool.DraftReminder,
+            "help" => AskTool.Help, _ => (AskTool?)null,
+        };
+        if (tool is null) return null;
+
+        var category = S("category") is { Length: > 0 } c
+            ? context.Categories.FirstOrDefault(x => string.Equals(x, c, StringComparison.OrdinalIgnoreCase)) ?? AskRules.MatchCategory(c, context.Categories)
+            : null;
+        var artist = S("artist") is { Length: > 1 } a ? AskRules.MatchArtist(a, context.Artists) ?? a : null;
+        var title = S("title") is { Length: > 0 } t ? t[..Math.Min(t.Length, 300)] : null;
+        DateOnly? date = DateOnly.TryParseExact(S("date"), "yyyy-MM-dd", Us, DateTimeStyles.None, out var d) && Math.Abs(d.DayNumber - context.Today.DayNumber) <= 3660 ? d : null;
+        TimeOnly? time = TimeOnly.TryParseExact(S("time"), ["HH:mm", "H:mm"], Us, DateTimeStyles.None, out var tm) ? tm : null;
+
+        if (tool is AskTool.DraftTask or AskTool.DraftReminder && string.IsNullOrWhiteSpace(title)) return null;
+        if (tool == AskTool.DraftReminder) date ??= context.Today;
+        return new AskRequest(tool.Value, Period(S("period"), S("month"), context.Today), category, artist, title, date, time);
+    }
+
+    private static AskRange? Period(string period, string month, DateOnly today)
+    {
+        var week = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var first = new DateOnly(today.Year, today.Month, 1);
+        return period switch
+        {
+            "today" => new(today, today, "today"),
+            "yesterday" => new(today.AddDays(-1), today.AddDays(-1), "yesterday"),
+            "tomorrow" => new(today.AddDays(1), today.AddDays(1), "tomorrow"),
+            "this_week" => new(week, week.AddDays(6), "this week"),
+            "last_week" => new(week.AddDays(-7), week.AddDays(-1), "last week"),
+            "next_week" => new(week.AddDays(7), week.AddDays(13), "next week"),
+            "this_month" => AskDates.MonthOf(today, today),
+            "last_month" => AskDates.MonthOf(first.AddMonths(-1), today),
+            "this_year" => new(new DateOnly(today.Year, 1, 1), new DateOnly(today.Year, 12, 31), "this year"),
+            "last_year" => new(new DateOnly(today.Year - 1, 1, 1), new DateOnly(today.Year - 1, 12, 31), "last year"),
+            "last_7_days" => new(today.AddDays(-6), today, "the last 7 days"),
+            "last_30_days" => new(today.AddDays(-29), today, "the last 30 days"),
+            "next_7_days" => new(today, today.AddDays(6), "the next 7 days"),
+            "next_30_days" => new(today, today.AddDays(29), "the next 30 days"),
+            "month" when DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", Us, DateTimeStyles.None, out var m)
+                && Math.Abs(m.Year - today.Year) <= 10 => AskDates.MonthOf(m, today),
+            _ => null,
+        };
+    }
+}

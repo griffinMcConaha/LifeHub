@@ -50,6 +50,9 @@ services:
       Reminders__Email__Username: ${SMTP_USERNAME:-}
       Reminders__Email__From: ${REMINDER_EMAIL_FROM:-}
       Reminders__Email__To: ${REMINDER_EMAIL_TO:-}
+      # Insights → Ask. Empty = built-in rules only. With the "ask" profile: http://ollama:11434
+      Ask__OllamaUrl: ${ASK_OLLAMA_URL:-}
+      Ask__Model: ${ASK_MODEL:-llama3.2:3b}
       # "Today" for bills and the spending month.
       TZ: ${TZ:-UTC}
     secrets:
@@ -111,6 +114,17 @@ services:
     # Needs the database and, for the off-server copy, the internet.
     networks: [internal, edge]
 
+  # Optional local model for Insights → Ask (see deploy/README.md). Off unless started with
+  # `docker compose --profile ask up -d`. No port is published: only LifeHub talks to it.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ask]
+    restart: unless-stopped
+    volumes:
+      - ollama_models:/root/.ollama
+    # The internet is only needed to download a model; questions stay on this server.
+    networks: [internal, edge]
+
 secrets:
   postgres_password:
     file: ./secrets/postgres_password
@@ -128,6 +142,7 @@ volumes:
   caddy_config:
   app_data:
   pg_data:
+  ollama_models:
 
 networks:
   edge:

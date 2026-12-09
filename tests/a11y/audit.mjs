@@ -41,6 +41,11 @@ const screens = [
   { name: 'Calendar add block', path: '/calendar', then: async p => { await p.locator('.cal-add summary').click(); await settle(p, 300); } },
   { name: 'Insights overview', path: '/insights' },
   { name: 'Reminders', path: '/insights/reminders' },
+  { name: 'Ask', path: '/insights/ask' },
+  { name: 'Ask answers and a draft', path: '/insights/ask', then: async p => {
+    for (const q of ['How much did I spend on dining out this month?', 'Remind me to call the dentist tomorrow at 9am']) {
+      await p.fill('#ask-input', q); await p.press('#ask-input', 'Enter'); await settle(p, 600);
+    } } },
   { name: 'Reminder snooze choices', path: '/insights/reminders', then: async p => { await p.getByRole('button', { name: /^Snooze/ }).first().click(); await settle(p, 300); } },
   { name: 'New reminder sheet', path: '/insights/reminders', then: async p => { await p.getByRole('button', { name: 'New reminder' }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Finance', path: '/finance' },

@@ -129,6 +129,24 @@ Reminders always show in LifeHub. To also get each one when it goes off (all-day
 
 Settings → Reminders shows which channels are on and has a **Send a test** button for each.
 
+### Ask with a local model (optional, free)
+
+Insights → Ask answers questions about your own data ("how much did I spend on groceries last
+month?", "remind me to call the dentist tomorrow at 9"). It works out of the box with built-in
+rules. A small local model understands more ways of asking. It runs in a container on this
+server, so nothing goes to a hosted AI:
+
+```bash
+docker compose --profile ask up -d
+docker compose exec ollama ollama pull llama3.2:3b
+```
+
+Then set `ASK_OLLAMA_URL=http://ollama:11434` in `.env` and run `docker compose up -d` again.
+The model needs about 3 GB of memory; on a small server, leave it off. The model only decides
+which question you asked. LifeHub looks the numbers up itself, so the model can't get a figure
+wrong, and anything it drafts waits for you to press Save. If it's slow (over 30 s) or unsure,
+the built-in rules answer instead.
+
 ## 4. Start
 
 ```bash

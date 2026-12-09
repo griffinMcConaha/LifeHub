@@ -41,8 +41,9 @@ public static class NavRegistry
     public static readonly NavItem Calendar = new("Calendar", "/calendar", Icons.Material.Rounded.CalendarMonth);
     public static readonly NavItem InsightsOverview = new("Overview", "/insights", Icons.Material.Rounded.AutoGraph, Keywords: "patterns trends stats");
     public static readonly NavItem InsightsReminders = new("Reminders", "/insights/reminders", Icons.Material.Rounded.NotificationsActive, Keywords: "remind alarm nudge repeat snooze");
+    public static readonly NavItem InsightsAsk = new("Ask", "/insights/ask", Icons.Material.Rounded.QuestionAnswer, Keywords: "question assistant ai search chat how much");
     public static readonly NavItem Insights = new("Insights", "/insights", Icons.Material.Rounded.Insights,
-        Children: [InsightsOverview, InsightsReminders], Keywords: "stats reminders");
+        Children: [InsightsOverview, InsightsReminders, InsightsAsk], Keywords: "stats reminders");
     public static readonly NavItem Settings = new("Settings", "/settings", Icons.Material.Rounded.Settings, Keywords: "backup export discogs token sign out");
 
     public static IReadOnlyList<NavItem> Modules { get; } = [Overview, Finance, LifeOs, MediaVault];

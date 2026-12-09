@@ -1,0 +1,72 @@
+@* A drafted task or reminder. Every field can be changed; nothing is saved until Save. *@
+@inject AskService Ask
+
+@if (_saved is not null)
+{
+    <p class="status status-success ask-saved">
+        <Icon Path="@Icons.Material.Rounded.CheckCircle" />@_saved
+        <a href="@(Draft.Kind == AskDraftKind.Task ? "/lifeos" : "/insights/reminders")">@(Draft.Kind == AskDraftKind.Task ? "Open Today" : "Open Reminders")</a>
+    </p>
+}
+else if (_discarded)
+{
+    <p class="subtle">Discarded. Nothing was saved.</p>
+}
+else
+{
+    <form class="ask-draft" @onsubmit="SaveAsync" @onsubmit:preventDefault aria-label="@(IsTask ? "Draft task" : "Draft reminder")">
+        <p class="ins-tone"><Icon Path="@(IsTask ? Icons.Material.Rounded.TaskAlt : Icons.Material.Rounded.NotificationsActive)" />@(IsTask ? "Draft task" : "Draft reminder") · not saved yet</p>
+        <label class="field"><span>@(IsTask ? "Task" : "Remind me to")</span><input class="input" @bind="_title" @bind:event="oninput" maxlength="300" required autocomplete="off" /></label>
+        <div class="row rem-when">
+            <label class="field"><span>@(IsTask ? "Plan for" : "Date") @if (IsTask) { <span class="subtle">(optional)</span> }</span><input type="date" class="input" @bind="_date" required="@(!IsTask)" /></label>
+            @if (!IsTask)
+            {
+                <label class="field"><span>Time <span class="subtle">(optional)</span></span><input type="time" class="input" @bind="_time" /></label>
+            }
+        </div>
+        @if (_error is not null) { <p class="fin-problem-inline" role="alert">@_error</p> }
+        <div class="row">
+            <button type="submit" class="btn btn-primary">@(IsTask ? "Save task" : "Save reminder")</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _discarded = true">Discard</button>
+        </div>
+    </form>
+}
+
+@code {
+    [Parameter, EditorRequired] public AskDraft Draft { get; set; } = default!;
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+
+    private bool IsTask => Draft.Kind == AskDraftKind.Task;
+    private string _title = "";
+    private DateOnly? _date;
+    private TimeOnly? _time;
+    private string? _saved;
+    private string? _error;
+    private bool _discarded;
+    private bool _saving;
+
+    protected override void OnInitialized()
+    {
+        _title = Draft.Title;
+        _date = Draft.Date;
+        _time = Draft.Time;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving) return;
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_title)) { _error = "Add a title first."; return; }
+        if (!IsTask && _date is null) { _error = "Pick a date for the reminder."; return; }
+        _saving = true;
+        try
+        {
+            _saved = await Ask.SaveDraftAsync(Draft with { Title = _title.Trim(), Date = _date, Time = IsTask ? null : _time });
+            await OnSaved.InvokeAsync(_saved);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

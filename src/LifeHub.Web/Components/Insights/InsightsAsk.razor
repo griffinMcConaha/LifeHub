@@ -1,0 +1,109 @@
+@page "/insights/ask"
+@* Ask: a question box over your own data. Answers come from LifeHub's queries; drafts wait for Save. *@
+@inject AskService Ask
+
+<PageTitle>Ask · Insights</PageTitle>
+
+<section class="page insights">
+    <InsightsHeader Title="Ask" Current="NavRegistry.InsightsAsk" Subtitle="@Subtitle" />
+    <p class="visually-hidden" role="status">@_status</p>
+
+    <section class="card ask-box" aria-labelledby="ask-label">
+        <form class="ask-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+            <label class="field ask-field">
+                <span id="ask-label">Ask about your data</span>
+                <input id="ask-input" class="input" @bind="_question" @bind:event="oninput" maxlength="@AskService.MaxQuestionLength"
+                       autocomplete="off" placeholder="How much did I spend on groceries this month?" />
+            </label>
+            <button type="submit" class="btn btn-primary"><Icon Path="@Icons.Material.Rounded.Send" />Ask</button>
+        </form>
+        <div class="ask-examples">
+            <span class="subtle" id="ask-try">Try:</span>
+            <ul class="chips" aria-labelledby="ask-try">
+                @foreach (var e in AskAnswers.Examples)
+                {
+                    <li><button type="button" class="chip" @onclick="() => AskAsync(e)">@e</button></li>
+                }
+            </ul>
+        </div>
+    </section>
+
+    @if (_busy)
+    {
+        <p class="muted" aria-hidden="true">Looking that up…</p>
+    }
+
+    @if (_log.Count > 0)
+    {
+        <section aria-labelledby="ask-answers" class="ins-section">
+            <h2 id="ask-answers" class="visually-hidden">Answers, newest first</h2>
+            <ol class="ask-log">
+                @foreach (var entry in _log)
+                {
+                    var a = entry.Result.Answer;
+                    <li @key="entry.Id" class="card ask-entry">
+                        <p class="ask-question"><span class="visually-hidden">You asked: </span>@entry.Result.Question</p>
+                        <p class="ask-answer">@a.Text</p>
+                        @if (a.Details.Count > 0)
+                        {
+                            <ul class="ask-details">
+                                @foreach (var d in a.Details) { <li>@d</li> }
+                            </ul>
+                        }
+                        @if (a.Draft is not null)
+                        {
+                            <AskDraftForm Draft="a.Draft" OnSaved="msg => Saved(msg)" />
+                        }
+                        <div class="row-between ask-foot">
+                            <span class="subtle">
+                                Looked up: @entry.Result.Request.Describe() ·
+                                @(entry.Result.ByModel ? $"read by {Ask.ModelName} on your server" : "read by built-in rules")
+                            </span>
+                            @if (a.Href is not null)
+                            {
+                                <a class="btn btn-sm btn-ghost" href="@a.Href">@(a.LinkText ?? "Open")<Icon Path="@Icons.Material.Rounded.ChevronRight" /></a>
+                            }
+                        </div>
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+</section>
+
+@code {
+    private sealed record Entry(int Id, AskResult Result);
+
+    private readonly List<Entry> _log = [];
+    private string _question = "";
+    private string? _status;
+    private bool _busy;
+    private int _next;
+
+    private string Subtitle => Ask.UsesModel
+        ? $"Questions are read by a local model ({Ask.ModelName}) on your own server. Numbers come from LifeHub, not the model."
+        : "Questions are read by LifeHub's built-in rules. Nothing leaves your server.";
+
+    private Task SubmitAsync() => AskAsync(_question);
+
+    private async Task AskAsync(string question)
+    {
+        if (_busy || string.IsNullOrWhiteSpace(question)) return;
+        _busy = true;
+        _status = "Looking that up.";
+        try
+        {
+            var result = await Ask.AskAsync(question);
+            _log.Insert(0, new Entry(_next++, result));
+            if (_log.Count > 20) _log.RemoveAt(_log.Count - 1);
+            _question = "";
+            _status = result.Answer.Text;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Saved(string message) => _status = message;
+}
