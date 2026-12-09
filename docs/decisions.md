@@ -129,7 +129,7 @@ Candidate lists show a format icon, not the source's thumbnail: showing it would
 (or downloading covers for records that may never be added). The cover is downloaded once, when the
 owner adds the release.
 
-## 016 — Matching the "LifeHub prototype" artifact
+## 016 · Matching the "LifeHub prototype" artifact
 
 The clickable prototype (Dec 8) is the visual reference; the earlier "LifeHub screens" canvas (Dec 2) is older and was used only where the prototype is silent.
 
