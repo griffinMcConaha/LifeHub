@@ -1,3 +1,5 @@
+using LifeHub.Core.MediaVault.Entities;
+using LifeHub.Core.Platform;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +16,29 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     protected LifeHubDbContext(DbContextOptions options) : base(options)
     {
     }
+
+    // Platform
+    public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
+    public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+
+    // MediaVault
+    public DbSet<Artist> Artists => Set<Artist>();
+    public DbSet<Release> Releases => Set<Release>();
+    public DbSet<ReleaseArtist> ReleaseArtists => Set<ReleaseArtist>();
+    public DbSet<Genre> Genres => Set<Genre>();
+    public DbSet<ReleaseGenre> ReleaseGenres => Set<ReleaseGenre>();
+    public DbSet<ReleaseIdentifier> ReleaseIdentifiers => Set<ReleaseIdentifier>();
+    public DbSet<Medium> Media => Set<Medium>();
+    public DbSet<Track> Tracks => Set<Track>();
+    public DbSet<Copy> Copies => Set<Copy>();
+    public DbSet<CopyRunoutReading> CopyRunoutReadings => Set<CopyRunoutReading>();
+    public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
+    public DbSet<WishlistEntry> WishlistEntries => Set<WishlistEntry>();
+    public DbSet<Play> Plays => Set<Play>();
+    public DbSet<FavoriteTrack> FavoriteTracks => Set<FavoriteTrack>();
+    public DbSet<MatchQueueEntry> MatchQueue => Set<MatchQueueEntry>();
+    public DbSet<ShelfSession> ShelfSessions => Set<ShelfSession>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

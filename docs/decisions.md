@@ -65,3 +65,46 @@ script is needed.
 Auth cookies and antiforgery tokens are encrypted with ASP.NET Core data-protection keys. They are
 persisted under `<StoragePath>/keys` so a redeploy doesn't sign the owner out. That folder is part
 of the nightly backup.
+
+## 010 · Album grouping across MusicBrainz and Discogs
+
+`Release.GroupId` is a prefixed key: `discogs-master:<id>` or `mb-group:<mbid>`. When a MusicBrainz
+release group links to a Discogs master (MusicBrainz URL relationships), the Discogs master is used,
+so a record scanned via MusicBrainz and later imported from Discogs lands on the same library tile.
+Without that link, a MusicBrainz group and a Discogs master stay separate tiles: guessing by
+artist + title could wrongly merge albums like "Greatest Hits".
+
+Exact duplicates (same Discogs release id or MusicBrainz release id) reuse the existing `Release`
+and add a `Copy`; same group, different pressing creates a new `Release` that rolls up into the
+same tile. One `LibraryWriter.AddCopyAsync` path serves every add method, and the tests run it
+for Scan, Discogs import, List and Manual.
+
+## 011 · Additions to the data model
+
+- `Release.Platform` (games): the brief asks for platform chips on the Games tab but has no field
+  for it.
+- `Release.CreatedAt`, `Copy.AddedAt`, `WishlistEntry.AddedAt`: needed for "recent" sorting,
+  "added" in the CSV and undo.
+- `Copy.DiscogsInstanceId`: remembers which Discogs collection item a copy came from, so
+  importing again doesn't duplicate it.
+- `Track.Sequence`: running order (printed positions don't always sort).
+- `PlaySource.Shortcut`: plays logged from the iPhone Shortcut are labelled as such rather than
+  "Manual".
+- `ApiToken` and `AppSetting` (platform tables) for Shortcut tokens and owner settings.
+
+Tables are prefixed `mv_` (MediaVault) so later modules share the database without clashes.
+Enums are stored as text.
+
+## 012 · Images without a server-side image library
+
+Covers come pre-sized from the sources (Cover Art Archive `front-250` / `front-1200`; Discogs
+`uri150` / `uri`), so there is no resizing on the server. The owner's own photos are resized in the
+browser (canvas) before upload, which also keeps phone uploads small. That avoids an image
+library with native dependencies on ARM.
+
+## 013 · Valuation reads Discogs' two price signals
+
+Per copy: low = the release's latest lowest-listing price; high = the latest suggested price for
+that copy's media grade. If only one exists, the range is that single figure. Copies with no grade
+or no price are listed as "not valued". If snapshots ever mix currencies, only the majority
+currency is summed.
