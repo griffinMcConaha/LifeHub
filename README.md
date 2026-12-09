@@ -69,7 +69,7 @@ WCAG 2.2 AA rules (contrast included), 44×44 px touch targets, and a visible fo
 everything Tab reaches. CI runs it on every push. Locally, start the demo in one terminal:
 
 ```bash
-LifeHub__Demo=true "ConnectionStrings__LifeHub=Data Source=demo.db" LifeHub__StoragePath=demo-storage dotnet run --project src/LifeHub.Web
+LifeHub__Demo=true ConnectionStrings__LifeHub="Data Source=demo.db" LifeHub__StoragePath=demo-storage dotnet run --project src/LifeHub.Web
 ```
 
 and run the audit in another:

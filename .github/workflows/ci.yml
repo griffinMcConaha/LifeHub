@@ -83,14 +83,15 @@ jobs:
       - name: Build
         run: dotnet build src/LifeHub.Web -c Release
       - name: Start the demo (sample data, shared sign-in)
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          LifeHub__Demo: "true"
         run: |
           mkdir -p "$RUNNER_TEMP/demo"
+          export ConnectionStrings__LifeHub="Data Source=$RUNNER_TEMP/demo/demo.db"
+          export LifeHub__StoragePath="$RUNNER_TEMP/demo/storage"
           cd src/LifeHub.Web
-          ASPNETCORE_ENVIRONMENT=Development \
-          LifeHub__Demo=true \
-          "ConnectionStrings__LifeHub=Data Source=$RUNNER_TEMP/demo/demo.db" \
-          LifeHub__StoragePath="$RUNNER_TEMP/demo/storage" \
-            nohup dotnet run -c Release --no-build --no-launch-profile --urls http://localhost:5249 > "$RUNNER_TEMP/app.log" 2>&1 &
+          nohup dotnet run -c Release --no-build --no-launch-profile --urls http://localhost:5249 > "$RUNNER_TEMP/app.log" 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:5249/healthz && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/app.log"; exit 1
       - name: Install audit tools
