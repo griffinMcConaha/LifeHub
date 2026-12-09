@@ -25,7 +25,12 @@ secrets:
 YAML
 export COMPOSE_FILES="-f docker-compose.yml -f $tmp/override.yml"
 dc() { docker compose $COMPOSE_FILES "$@"; }
-cleanup() { dc down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$tmp"; }
+cleanup() {
+  dc down -v --remove-orphans >/dev/null 2>&1 || true
+  # The backup job writes as root; remove its files the same way.
+  docker run --rm -v "$tmp:/t" --entrypoint sh lifehub-backup:latest -c 'rm -rf /t/*' >/dev/null 2>&1 || true
+  rm -rf "$tmp" 2>/dev/null || true
+}
 trap cleanup EXIT
 
 psqlq() { dc exec -T db psql -U lifehub -d lifehub -X -t -A -c "$1"; }
@@ -69,4 +74,6 @@ after=$(fingerprint)
 echo "after:  $after"
 [[ "$before" == "$after" ]] || { echo "restore did not bring everything back" >&2; exit 1; }
 [[ "$(psqlq "select count(*) from backup_runs where \"Status\"='Running'")" == 0 ]] || { echo "a backup run was left Running" >&2; exit 1; }
+mode=$(dc run --rm --no-deps --entrypoint sh backup -c 'stat -c %a /backups/*/db.dump' | tail -1 | tr -d '\r')
+[[ "$mode" == 600 ]] || { echo "backup files should be private (600), got $mode" >&2; exit 1; }
 echo "Restore test passed."

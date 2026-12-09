@@ -82,7 +82,7 @@ public sealed partial class LookupCoordinator(IEnumerable<IMetadataSource> sourc
 
     private static string UnavailableMessage(LookupSource source) => source switch
     {
-        LookupSource.Discogs => "Add a Discogs token in Settings to search Discogs too.",
+        LookupSource.Discogs => "Discogs needs your free personal token on the server to search. See Settings › Discogs.",
         _ => "Not configured.",
     };
 

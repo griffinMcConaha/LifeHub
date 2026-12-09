@@ -1,0 +1,28 @@
+{
+  "pagination": { "page": 1, "pages": 1, "per_page": 25, "items": 2, "urls": {} },
+  "results": [
+    {
+      "id": 9100001, "type": "release", "master_id": 600001,
+      "title": "Mira Okafor (2) - Salt & Static",
+      "country": "UK", "year": "2019",
+      "format": ["Vinyl", "LP", "Album", "Reissue"],
+      "label": ["Brightmoss Records (3)", "Fixture Distribution"],
+      "catno": "BMR 042",
+      "barcode": ["5 012345 678900", "BIEM/MCPS"],
+      "genre": ["Electronic"], "style": ["Synth-pop"],
+      "thumb": "https://i.discogs.com/fixture-front-150.jpg",
+      "cover_image": "https://i.discogs.com/fixture-front.jpg",
+      "resource_url": "https://api.discogs.com/releases/9100001"
+    },
+    {
+      "id": 9100002, "type": "release", "master_id": 0,
+      "title": "Mira Okafor (2) - Salt & Static",
+      "country": "Europe", "year": "",
+      "format": ["CD", "Album"],
+      "label": ["Brightmoss Records (3)"],
+      "catno": "none",
+      "barcode": [],
+      "resource_url": "https://api.discogs.com/releases/9100002"
+    }
+  ]
+}

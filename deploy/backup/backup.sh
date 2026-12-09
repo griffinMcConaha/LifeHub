@@ -4,6 +4,8 @@
 #   /backups/<YYYY-MM-DD_HHMM>/data.tar.gz covers, photos, data-protection keys
 #   /backups/<YYYY-MM-DD_HHMM>/SHA256SUMS
 set -eu
+# Dumps hold everything: readable by root only.
+umask 077
 export PGHOST="${PGHOST:-db}" PGUSER="${PGUSER:-lifehub}" PGDATABASE="${PGDATABASE:-lifehub}"
 export PGPASSWORD="$(cat "${PGPASSWORD_FILE:-/run/secrets/postgres_password}")"
 DATA_DIR="${DATA_DIR:-/data}"

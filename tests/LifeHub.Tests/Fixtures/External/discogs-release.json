@@ -1,0 +1,44 @@
+{
+  "id": 9100001,
+  "status": "Accepted",
+  "year": 2019,
+  "resource_url": "https://api.discogs.com/releases/9100001",
+  "uri": "https://www.discogs.com/release/9100001-Mira-Okafor-Salt-Static",
+  "artists": [
+    { "name": "Mira Okafor (2)", "anv": "", "join": "&", "role": "", "tracks": "", "id": 700001, "resource_url": "https://api.discogs.com/artists/700001" },
+    { "name": "The Lantern Choir", "anv": "", "join": "", "role": "", "tracks": "", "id": 700002, "resource_url": "https://api.discogs.com/artists/700002" }
+  ],
+  "artists_sort": "Okafor, Mira",
+  "labels": [
+    { "name": "Brightmoss Records (3)", "catno": "BMR 042", "entity_type": "1", "entity_type_name": "Label", "id": 800001, "resource_url": "https://api.discogs.com/labels/800001" }
+  ],
+  "formats": [
+    { "name": "Vinyl", "qty": "2", "text": "180g", "descriptions": ["LP", "Album", "Reissue"] }
+  ],
+  "country": "UK",
+  "released": "2019-03-01",
+  "notes": "Fictional fixture.",
+  "master_id": 600001,
+  "master_url": "https://api.discogs.com/masters/600001",
+  "identifiers": [
+    { "type": "Barcode", "value": "5 012345 678900", "description": "Text" },
+    { "type": "Matrix / Runout", "value": "BMR 042 A1 FIXTURE", "description": "Side A, variant 1" },
+    { "type": "Matrix / Runout", "value": "BMR 042 B1 FIXTURE", "description": "Side B" },
+    { "type": "Rights Society", "value": "BIEM/MCPS" },
+    { "type": "Mastering SID Code", "value": "none" }
+  ],
+  "genres": ["Electronic", "Pop"],
+  "styles": ["Synth-pop", "Downtempo"],
+  "tracklist": [
+    { "position": "", "type_": "heading", "title": "Salt", "duration": "" },
+    { "position": "A1", "type_": "track", "title": "Low Tide", "duration": "4:12" },
+    { "position": "A2", "type_": "track", "title": "Static Bloom", "duration": "3:58" },
+    { "position": "B1", "type_": "track", "title": "Harbour Lights", "duration": "5:01" },
+    { "position": "C1", "type_": "track", "title": "Salt Flats", "duration": "6:30" },
+    { "position": "D1", "type_": "track", "title": "Static (Reprise)", "duration": "" }
+  ],
+  "images": [
+    { "type": "secondary", "uri": "https://i.discogs.com/fixture-back.jpg", "uri150": "https://i.discogs.com/fixture-back-150.jpg", "width": 600, "height": 600 },
+    { "type": "primary", "uri": "https://i.discogs.com/fixture-front.jpg", "uri150": "https://i.discogs.com/fixture-front-150.jpg", "width": 600, "height": 600 }
+  ]
+}

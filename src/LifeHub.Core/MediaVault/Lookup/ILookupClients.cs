@@ -57,7 +57,7 @@ public interface IDiscogsClient : IMetadataSource
 
     string? ConfiguredUsername { get; }
 
-    /// <summary>Folder 0 ("All"). Public collections work without a token.</summary>
+    /// <summary>Folder 0 ("All"). Needs the token: Discogs answers 401 to every unauthenticated call.</summary>
     Task<DiscogsCollectionPage> GetCollectionAsync(string username, int page, CancellationToken cancellationToken);
 
     /// <summary>Suggested prices per condition. Requires a token and filled-in seller settings; empty otherwise.</summary>

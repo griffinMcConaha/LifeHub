@@ -153,3 +153,11 @@ Kept different on purpose:
 - `POST /plays` takes a release id or a title. A Shortcut can't show a picker mid-request, so a title that matches more than one record returns 409 with the matches and logs nothing (propose, don't execute).
 - The API is off in demo mode.
 - Tested end to end through the real pipeline (`ShortcutsApiTests`).
+
+## 018 · Real MusicBrainz, Cover Art Archive and Discogs clients
+
+- **Discogs needs the token for everything.** As of December 2026 Discogs answers 401 to unauthenticated calls, release pages included. Without a token the Discogs source is shown as unavailable with a note; MusicBrainz still works on its own.
+- **Spacing and retries.** One request per second per API, shared by every caller (MusicBrainz's rule; Discogs allows 60 a minute). 429 and 5xx are retried with exponential backoff and Retry-After. Searches are cached for an hour and release details for a day, in memory.
+- **Covers.** Downloaded once, server-side, only over HTTPS from the Cover Art Archive, archive.org (where it redirects) and Discogs' image hosts. Each redirect is re-checked, non-images and files over 15 MB are refused. One quick retry only: adding a record waits for its cover, and a missing cover shouldn't hold that up. If it fails, the record is added without one.
+- **User-Agent.** "LifeHub/1.0 ( contact )" with `MusicBrainz:ContactEmail`, as MusicBrainz asks; "(self-hosted)" when it isn't set. The Discogs token is only ever set as a header on the Discogs client.
+- **Fixtures.** The MusicBrainz tests run against real recorded responses. The Discogs fixtures are hand-written to the documented shapes with fictional data, because no token was available while building; replace them with recorded ones once there is.
