@@ -255,3 +255,9 @@ Asked and answered with the owner:
 - **It reads, never writes.** The feed is rebuilt on each fetch from the same entries the Calendar page shows (30 days back, 180 ahead), so nothing derived is stored. Done items are left out.
 - **Less in it than the app shows.** Titles name what each item is ("Bill: Rent", "Due: Taxes") so the kind isn't carried by another app's color. Bill amounts, notes and details are left out, because Google Calendar and iCloud fetch subscriptions through their own servers.
 - **Any wrong address is a plain 404**, the same answer as a revoked link, the wrong scope or the demo, so the endpoint doesn't confirm which links exist. Fetches are rate-limited (30 a minute), marked `private` for caches and `noindex` for search engines.
+
+## 031 · Installable app without a service worker
+
+- **Install, don't cache.** LifeHub ships a web app manifest and icons, so it can be added to a phone's home screen or installed from Chrome and Edge as its own window, with shortcuts to Ask, Reminders, Calendar and Log a play. It has no service worker, so nothing personal is ever cached on the device for offline use. It is a live Blazor Server app, so offline pages would only be stale copies of private data.
+- **What that costs:** no offline screen beyond the browser's own, and no web push. Push already goes through ntfy (decision 026), which works with the app closed.
+- **Icons** are the favicon's "LH" tile, rendered to PNG at 192 and 512 with a full-bleed maskable version and a 180px Apple touch icon. They are public static files, like the stylesheet; they hold nothing personal.

@@ -156,6 +156,10 @@ Settings › Calendar feed makes a private link that any calendar app can subscr
 
 Anyone with the link can read the feed, so treat it like a password. If it leaks, turn it off in Settings and make a new one.
 
+### Put LifeHub on your home screen (optional)
+
+On iPhone, open your LifeHub address in Safari, tap Share, then **Add to Home Screen**. On Android or a computer, use Chrome's or Edge's **Install** option. LifeHub then opens in its own window, and a long press on the icon offers Ask, Reminders, Calendar and Log a play. Nothing is stored on the device for offline use, so it needs a connection, just like the website.
+
 ## 4. Start
 
 ```bash

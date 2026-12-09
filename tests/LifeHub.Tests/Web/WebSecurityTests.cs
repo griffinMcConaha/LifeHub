@@ -101,6 +101,27 @@ public sealed partial class WebSecurityTests : IClassFixture<ShortcutsApiTests.A
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/export/tasks.csv")).StatusCode);
     }
 
+    [Fact]
+    public async Task The_app_manifest_and_its_icons_load_without_sign_in()
+    {
+        var client = Client();
+        var manifest = await client.GetAsync("/manifest.webmanifest");
+        Assert.Equal(HttpStatusCode.OK, manifest.StatusCode);
+        Assert.Equal("application/manifest+json", manifest.Content.Headers.ContentType?.MediaType);
+
+        using var doc = System.Text.Json.JsonDocument.Parse(await manifest.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        Assert.Equal("standalone", root.GetProperty("display").GetString());
+        var icons = root.GetProperty("icons").EnumerateArray().Select(i => i.GetProperty("src").GetString()!).ToList();
+        Assert.Contains(root.GetProperty("icons").EnumerateArray(), i => i.GetProperty("purpose").GetString() == "maskable");
+        foreach (var src in icons.Append("/icons/apple-touch-icon.png"))
+        {
+            var icon = await client.GetAsync(src);
+            Assert.True(icon.StatusCode == HttpStatusCode.OK, src);
+            Assert.Equal("image/png", icon.Content.Headers.ContentType?.MediaType);
+        }
+    }
+
     private HttpClient Client() =>
         _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
