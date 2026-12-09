@@ -57,18 +57,13 @@
         var result = await SignInManager.PasswordSignInAsync(Input!.Email, Input!.Password, Input!.RememberMe, lockoutOnFailure: true);
         if (result.Succeeded)
         {
-            Nav.NavigateTo(SafeReturnUrl(ReturnUrl));
+            Nav.NavigateTo(LifeHub.Web.Startup.ReturnUrls.Safe(ReturnUrl));
             return;
         }
         _error = result.IsLockedOut
             ? "Too many failed attempts. This account is locked for 15 minutes."
             : "That email and password don't match.";
     }
-
-    private static string SafeReturnUrl(string? url) =>
-        !string.IsNullOrEmpty(url) && Uri.IsWellFormedUriString(url, UriKind.Relative) && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal)
-            ? "/" + url.TrimStart('/')
-            : "/";
 
     private sealed class LoginInput
     {

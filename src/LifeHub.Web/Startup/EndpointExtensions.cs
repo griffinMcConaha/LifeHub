@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using LifeHub.Core.MediaVault.Storage;
 using Microsoft.AspNetCore.Mvc;
@@ -12,8 +13,11 @@ public static class EndpointExtensions
     {
         endpoints.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous().ExcludeFromDescription();
 
-        endpoints.MapPost("/account/logout", async ([FromServices] SignInManager<IdentityUser> signIn) =>
+        // A plain POST with no form binding is not checked by the antiforgery middleware on its own,
+        // so check the token here: another site must not be able to sign the owner out.
+        endpoints.MapPost("/account/logout", async (HttpContext http, [FromServices] IAntiforgery antiforgery, [FromServices] SignInManager<IdentityUser> signIn) =>
         {
+            if (!await antiforgery.IsRequestValidAsync(http)) return Results.BadRequest();
             await signIn.SignOutAsync();
             return Results.LocalRedirect("/account/login");
         });
