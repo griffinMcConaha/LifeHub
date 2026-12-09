@@ -23,6 +23,8 @@ public static class PaletteCommands
 {
     public const string CommandsGroup = "Commands";
     public const string GoToGroup = "Go to";
+    /// <summary>The "Ask about this" row, always last.</summary>
+    public const string AskGroup = "Ask";
 
     /// <summary>
     /// Every command here is also reachable from a visible menu: navigation lives in the sidebar

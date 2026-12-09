@@ -25,6 +25,8 @@ public static class UiExtensions
 
         services.AddScoped<ShellState>();
         services.AddSingleton<IPaletteProvider, MediaVault.MediaVaultPaletteProvider>();
+        services.AddSingleton<IPaletteProvider, LifeOs.LifeOsPaletteProvider>();
+        services.AddSingleton<IPaletteProvider, Insights.InsightsPaletteProvider>();
         services.AddSingleton<INotificationSource, PlatformNotificationSource>();
         services.AddSingleton<INotificationSource, MediaVaultNotificationSource>();
         services.AddSingleton<INotificationSource, Finance.FinanceNotificationSource>();

@@ -159,7 +159,7 @@
 
     private int GroupOrder(string group) => string.IsNullOrWhiteSpace(_query)
         ? group switch { PaletteCommands.CommandsGroup => 0, PaletteCommands.GoToGroup => 1, _ => 2 }
-        : group switch { PaletteCommands.CommandsGroup => 1, PaletteCommands.GoToGroup => 2, _ => 0 };
+        : group switch { PaletteCommands.CommandsGroup => 1, PaletteCommands.GoToGroup => 2, PaletteCommands.AskGroup => 3, _ => 0 };
 
     private static RenderFragment Highlight(Ranked r) => builder =>
     {
