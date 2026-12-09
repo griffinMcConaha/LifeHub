@@ -15,9 +15,10 @@
             @if (_snapshot is { } s)
             {
                 <p>
-                    <span class="num">@s.RecordCount</span> of <span class="num">@s.CollectionTarget</span> records catalogued@if (s.NeedsGradingCount > 0)
+                    <span class="num">@s.RecordCount</span> of <span class="num">@s.CollectionTarget</span> records catalogued@(s.NeedsGradingCount > 0 ? ", " : "")
+                    @if (s.NeedsGradingCount > 0)
                     {
-                        <text>, </text><span class="num">@s.NeedsGradingCount</span> <text>need grading</text>
+                        <span class="num">@s.NeedsGradingCount</span> <text>need grading</text>
                     }
                 </p>
                 <div class="target-bar" role="progressbar" aria-label="Records catalogued" aria-valuemin="0" aria-valuemax="@s.CollectionTarget" aria-valuenow="@Math.Min(s.RecordCount, s.CollectionTarget)">

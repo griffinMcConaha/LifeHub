@@ -68,7 +68,7 @@
                             {
                                 <tr>
                                     <td class="num" data-label="Date">@Cash.Date(t.Date, today)</td>
-                                    <td data-label="Description">@t.Description@if (t.Notes is not null) { <span class="subtle fin-note">@t.Notes</span> }</td>
+                                    <td data-label="Description">@t.Description @if (t.Notes is not null) { <span class="subtle fin-note">@t.Notes</span> }</td>
                                     <td data-label="Category">
                                         @if (t.NeedsCategory)
                                         {
