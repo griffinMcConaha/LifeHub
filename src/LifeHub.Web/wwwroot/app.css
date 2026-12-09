@@ -188,3 +188,26 @@ textarea.input { min-height: 160px; resize: vertical; line-height: 1.6; }
 
 /* Headings receive programmatic focus after navigation (for screen readers); no ring needed there. */
 [tabindex="-1"]:focus, h1:focus { box-shadow: none; }
+
+/* ---------- Settings ---------- */
+.settings-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.settings-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.settings-card .card-title { margin: 0; }
+.settings-list { list-style: none; margin: 0; padding: 0; }
+.settings-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-height: 44px; padding: var(--space-1) 0; border-top: 1px solid var(--border-decorative); font-size: var(--font-size-sm); }
+.settings-list li:first-child { border-top: 0; }
+.settings-list li > :first-child { flex: 1 1 140px; }
+.settings-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-3); margin: 0; }
+.settings-fields dt { font-size: var(--font-size-xs); color: var(--text-subtle); }
+.settings-fields dd { margin: 2px 0 0; font-weight: 600; }
+.settings-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--text-link); font-size: var(--font-size-sm); }
+.settings-details p { margin: 0; font-size: var(--font-size-sm); }
+.settings-inline { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--font-size-sm); }
+.settings-inline .input { width: 140px; }
+.settings-danger { border-top: 1px solid var(--border-decorative); padding-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.check-row { display: flex; align-items: flex-start; gap: var(--space-3); min-height: 44px; font-size: var(--font-size-sm); cursor: pointer; }
+.check-row input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--accent); }
+.token-once { border: 1px solid var(--status-warning); border-radius: var(--control-radius); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); background: color-mix(in srgb, var(--status-warning) 8%, transparent); }
+.token-once p { margin: 0; font-size: var(--font-size-sm); }
+.token-value { display: block; padding: var(--space-2); border-radius: 6px; background: var(--surface-base); font-size: var(--font-size-sm); word-break: break-all; user-select: all; }
+.settings code { font-size: .92em; }

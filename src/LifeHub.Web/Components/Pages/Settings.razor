@@ -1,0 +1,335 @@
+@page "/settings"
+@using System.Globalization
+@using LifeHub.Core.Platform
+@using LifeHub.Core.MediaVault.Lookup
+@using LifeHub.Infrastructure.Platform
+@using LifeHub.Infrastructure.MediaVault.Seed
+@using LifeHub.Infrastructure.MediaVault.Library
+@inject PlatformSettings Platform
+@inject ApiTokens Tokens
+@inject IDiscogsClient Discogs
+@inject SampleData Samples
+@inject LibraryQueries Queries
+@inject IOptions<LifeHubOptions> Options
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+@inject TimeProvider Clock
+
+<PageTitle>Settings · LifeHub</PageTitle>
+
+<section class="page settings">
+    <header class="page-header">
+        <div>
+            <h1>Settings</h1>
+            <AuthorizeView><p>Signed in as @context.User.Identity?.Name · private instance</p></AuthorizeView>
+        </div>
+    </header>
+
+    @if (!_loaded)
+    {
+        <div class="settings-grid" aria-hidden="true">
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="card"><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:80px;margin-top:12px"></div></div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="settings-grid">
+            @* ---------- Backups ---------- *@
+            <article class="card settings-card" id="backups" aria-labelledby="backups-title">
+                <div class="row-between">
+                    <h2 class="card-title" id="backups-title"><Icon Path="@Icons.Material.Rounded.Backup" />Backups</h2>
+                    <span class="status @BackupHealth.Class"><Icon Path="@BackupHealth.Icon" />@BackupHealth.Text</span>
+                </div>
+                @if (_backups.Count == 0)
+                {
+                    <p class="muted card-note">No backups recorded yet. The backup job runs nightly at 2:00 AM and copies the database and covers off the server.</p>
+                }
+                else
+                {
+                    var last = _backups[0];
+                    <p class="card-note">Last backup <b>@When(last.StartedAt)</b>@(last.SizeBytes is { } size ? $" · {Size(size)}" : "") · @last.Destination</p>
+                    <ul class="settings-list">
+                        @foreach (var b in _backups)
+                        {
+                            <li>
+                                <span class="num">@When(b.StartedAt)</span>
+                                <span class="subtle num">@(b.SizeBytes is { } s ? Size(s) : "—")</span>
+                                @switch (b.Status)
+                                {
+                                    case BackupStatus.Succeeded:
+                                        <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />Done</span>
+                                        break;
+                                    case BackupStatus.Running:
+                                        <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />Running</span>
+                                        break;
+                                    default:
+                                        <span class="status status-danger" title="@b.Error"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />Failed</span>
+                                        break;
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                <div class="row card-actions">
+                    <button type="button" class="btn btn-sm" @onclick="BackUpNowAsync" disabled="@(_backupRequested is not null && Clock.GetUtcNow().UtcDateTime - _backupRequested < TimeSpan.FromMinutes(2))">
+                        <Icon Path="@Icons.Material.Rounded.CloudUpload" />Back up now
+                    </button>
+                    @if (_backupRequested is { } req)
+                    {
+                        <span class="subtle">Requested @When(req)</span>
+                    }
+                </div>
+                <details class="settings-details">
+                    <summary>How to restore</summary>
+                    <p class="muted">On the server, run <code>deploy/restore.sh</code> with the backup's date. It rebuilds the database and the covers and photos folder into a fresh stack; then sign in as usual. Practise once a month so it's familiar when it counts.</p>
+                </details>
+            </article>
+
+            @* ---------- Export ---------- *@
+            <article class="card settings-card" aria-labelledby="export-title">
+                <h2 class="card-title" id="export-title"><Icon Path="@Icons.Material.Rounded.Download" />Export</h2>
+                <p class="card-note">Your collection is yours to take anywhere: <span class="num">@_copyCount</span> @(_copyCount == 1 ? "copy" : "copies") with pressing, grades, shelf and price paid.</p>
+                <div class="row card-actions">
+                    <a class="btn btn-sm btn-primary" href="/export/mediavault.csv" download>Download CSV</a>
+                    <a class="btn btn-sm" href="/export/mediavault.json" download>Download full JSON</a>
+                </div>
+                <p class="subtle card-note">CSV opens in any spreadsheet. JSON has everything stored: discs, tracks, plays, wishlist and favourites.</p>
+            </article>
+
+            @* ---------- Discogs ---------- *@
+            <article class="card settings-card" id="discogs" aria-labelledby="discogs-title">
+                <h2 class="card-title" id="discogs-title"><Icon Path="@Icons.Material.Rounded.Album" />Discogs</h2>
+                <dl class="settings-fields">
+                    <div><dt>Username</dt><dd>@(Discogs.ConfiguredUsername is { Length: > 0 } u ? u : "Not set")</dd></div>
+                    <div>
+                        <dt>Token</dt>
+                        <dd>
+                            @if (Discogs.HasToken)
+                            {
+                                <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />Set on server</span>
+                            }
+                            else
+                            {
+                                <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />Not set</span>
+                            }
+                        </dd>
+                    </div>
+                    <div><dt>Prices checked</dt><dd class="num">@(_pricesChecked is { } pc ? When(pc) : "Not yet")</dd></div>
+                </dl>
+                <label class="check-row">
+                    <input type="checkbox" checked="@_pushToDiscogs" disabled="@(!Discogs.HasToken)" @onchange="e => SetPushAsync(e.Value is true)" />
+                    <span>Add new records to my Discogs collection too <span class="subtle">(keeps an outside copy)</span></span>
+                </label>
+                <p class="subtle card-note">
+                    @if (Options.Value.UseFakeClients)
+                    {
+                        <text>This instance uses the offline sample catalog, so nothing is sent to Discogs. </text>
+                    }
+                    The token lives in a server secret (<code>deploy/secrets/discogs_token</code>). It is never shown here or sent to your browser.
+                </p>
+            </article>
+
+            @* ---------- Collection ---------- *@
+            <article class="card settings-card" aria-labelledby="collection-title">
+                <h2 class="card-title" id="collection-title"><Icon Path="@Icons.Material.Rounded.LibraryMusic" />Collection</h2>
+                <form class="settings-inline" @onsubmit="SaveTargetAsync" @onsubmit:preventDefault>
+                    <label for="target">Records you expect to catalogue <span class="subtle">(the Bulk add progress bar)</span></label>
+                    <div class="row">
+                        <input id="target" class="input num" type="number" inputmode="numeric" min="1" max="@PlatformSettings.MaxCollectionTarget" @bind="_target" aria-describedby="target-help" />
+                        <button type="submit" class="btn btn-sm">Save</button>
+                    </div>
+                    <span id="target-help" class="subtle">Between 1 and 100,000.</span>
+                </form>
+                @if (_sampleCount > 0 && !Options.Value.Demo)
+                {
+                    <div class="settings-danger">
+                        <p class="card-note"><span class="num">@_sampleCount</span> sample @(_sampleCount == 1 ? "release is" : "releases are") still in the library. Your own records are not touched.</p>
+                        @if (_confirmRemoveSamples)
+                        {
+                            <div class="row">
+                                <button type="button" class="btn btn-sm btn-danger" @onclick="RemoveSamplesAsync">Yes, remove @_sampleCount</button>
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmRemoveSamples = false">Keep them</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-sm" @onclick="() => _confirmRemoveSamples = true">Remove sample data</button>
+                        }
+                    </div>
+                }
+            </article>
+
+            @* ---------- Shortcuts tokens ---------- *@
+            <article class="card settings-card" id="tokens" aria-labelledby="tokens-title">
+                <h2 class="card-title" id="tokens-title"><Icon Path="@Icons.Material.Rounded.Key" />iPhone Shortcuts</h2>
+                <p class="card-note">A token lets Shortcuts log plays and quick-add without your password. Each one can be revoked on its own.</p>
+                @if (_newToken is { } made)
+                {
+                    <div class="token-once" role="status">
+                        <p><b>Copy this token now.</b> It's shown once and stored only as a hash.</p>
+                        <code class="token-value">@made.PlainText</code>
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _newToken = null">Done, I've copied it</button>
+                    </div>
+                }
+                @{ var active = _tokens.Where(t => t.IsActive).ToList(); }
+                @if (active.Count > 0)
+                {
+                    <ul class="settings-list">
+                        @foreach (var t in active)
+                        {
+                            <li>
+                                <span><b>@t.Name</b> <span class="subtle num">@t.Prefix…</span></span>
+                                <span class="subtle">@(t.LastUsedAt is { } used ? "used " + When(used) : "never used")</span>
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RevokeAsync(t)" aria-label="Revoke token @t.Name">Revoke</button>
+                            </li>
+                        }
+                    </ul>
+                }
+                <form class="row" @onsubmit="CreateTokenAsync" @onsubmit:preventDefault>
+                    <label class="visually-hidden" for="token-name">Token name</label>
+                    <input id="token-name" class="input" type="text" maxlength="60" placeholder="Name, e.g. iPhone" @bind="_tokenName" />
+                    <button type="submit" class="btn btn-sm">Create token</button>
+                </form>
+            </article>
+
+            @* ---------- Demo + account ---------- *@
+            <article class="card settings-card" aria-labelledby="account-title">
+                <h2 class="card-title" id="account-title"><Icon Path="@Icons.Material.Rounded.Person" />Account</h2>
+                <p class="card-note">One owner. Sign-in is required everywhere, over HTTPS.</p>
+                @if (Options.Value.Demo)
+                {
+                    <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />Demo mode: sample data only, no tokens, reset nightly.</p>
+                }
+                else
+                {
+                    <p class="subtle card-note">A separate demo copy (LIFEHUB_DEMO=true) can be linked from a portfolio; it never sees this instance's data.</p>
+                }
+                <form method="post" action="/account/logout" class="card-actions">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-sm"><Icon Path="@Icons.Material.Rounded.Logout" />Sign out</button>
+                </form>
+            </article>
+        </div>
+    }
+</section>
+
+@code {
+    private bool _loaded;
+    private IReadOnlyList<BackupRun> _backups = [];
+    private DateTime? _backupRequested;
+    private DateTime? _pricesChecked;
+    private bool _pushToDiscogs;
+    private int _target;
+    private int _copyCount;
+    private int _sampleCount;
+    private bool _confirmRemoveSamples;
+    private IReadOnlyList<ApiToken> _tokens = [];
+    private string? _tokenName;
+    private NewApiToken? _newToken;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _backups = await Platform.RecentBackupsAsync(3);
+        _backupRequested = await Platform.GetDateAsync(SettingKeys.BackupRequestedAt);
+        _pricesChecked = await Platform.GetDateAsync(SettingKeys.PriceRefreshLastRun);
+        _pushToDiscogs = await Platform.GetPushToDiscogsAsync();
+        _target = await Queries.GetCollectionTargetAsync();
+        _copyCount = (await Queries.LoadAsync()).Copies.Count();
+        _sampleCount = await Samples.CountAsync();
+        _tokens = await Tokens.ListAsync();
+        _loaded = true;
+    }
+
+    private (string Class, string Icon, string Text) BackupHealth
+    {
+        get
+        {
+            var last = _backups.FirstOrDefault();
+            if (last is null) return ("status-warning", Icons.Material.Rounded.ErrorOutline, "No backups yet");
+            if (last.Status == BackupStatus.Running) return ("status-warning", Icons.Material.Rounded.Schedule, "Backing up…");
+            if (last.Status == BackupStatus.Failed) return ("status-danger", Icons.Material.Rounded.ErrorOutline, "Last backup failed");
+            var age = Clock.GetUtcNow().UtcDateTime - (last.FinishedAt ?? last.StartedAt);
+            return age > TimeSpan.FromHours(36)
+                ? ("status-warning", Icons.Material.Rounded.Schedule, "Overdue")
+                : ("status-success", Icons.Material.Rounded.CheckCircle, "Healthy");
+        }
+    }
+
+    private async Task BackUpNowAsync()
+    {
+        _backupRequested = await Platform.RequestBackupAsync();
+        Snackbar.Add("Backup requested. The backup job picks it up within a minute.", Severity.Info);
+    }
+
+    private async Task SetPushAsync(bool on)
+    {
+        _pushToDiscogs = on;
+        await Platform.SetPushToDiscogsAsync(on);
+        Snackbar.Add(on ? "New records will be added to your Discogs collection too" : "New records stay in LifeHub only", Severity.Info);
+    }
+
+    private async Task SaveTargetAsync()
+    {
+        if (await Platform.SetCollectionTargetAsync(_target))
+        {
+            Shell.NotifyDataChanged();
+            Snackbar.Add($"Target set to {_target.ToString("N0", CultureInfo.InvariantCulture)} records", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add("Pick a number between 1 and 100,000.", Severity.Warning);
+            _target = await Queries.GetCollectionTargetAsync();
+        }
+    }
+
+    private async Task RemoveSamplesAsync()
+    {
+        var removed = await Samples.RemoveAsync();
+        _confirmRemoveSamples = false;
+        _sampleCount = 0;
+        _copyCount = (await Queries.LoadAsync()).Copies.Count();
+        Shell.NotifyDataChanged();
+        Snackbar.Add($"Removed {removed} sample {(removed == 1 ? "release" : "releases")}", Severity.Success);
+    }
+
+    private async Task CreateTokenAsync()
+    {
+        if (Options.Value.Demo)
+        {
+            Snackbar.Add("Tokens are turned off in the demo.", Severity.Info);
+            return;
+        }
+        _newToken = await Tokens.CreateAsync(_tokenName ?? "");
+        _tokenName = null;
+        _tokens = await Tokens.ListAsync();
+    }
+
+    private async Task RevokeAsync(ApiToken token)
+    {
+        await Tokens.RevokeAsync(token.Id);
+        _tokens = await Tokens.ListAsync();
+        if (_newToken?.Token.Id == token.Id) _newToken = null;
+        Snackbar.Add($"Revoked {token.Name}. Shortcuts using it stop working now.", Severity.Info);
+    }
+
+    private static string When(DateTime utc)
+    {
+        var local = utc.ToLocalTime();
+        var today = DateTime.Now.Date;
+        var time = local.ToString("h:mm tt", CultureInfo.InvariantCulture);
+        if (local.Date == today) return "today " + time;
+        if (local.Date == today.AddDays(-1)) return "yesterday " + time;
+        return local.ToString("MMM d", CultureInfo.InvariantCulture) + " " + time;
+    }
+
+    private static string Size(long bytes) => bytes switch
+    {
+        >= 1024 * 1024 * 1024 => $"{bytes / (1024d * 1024 * 1024):0.0} GB",
+        >= 1024 * 1024 => $"{bytes / (1024d * 1024):0.0} MB",
+        >= 1024 => $"{bytes / 1024d:0} KB",
+        _ => $"{bytes} B",
+    };
+}

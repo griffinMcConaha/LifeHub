@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using LifeHub.Core.MediaVault.Storage;
 using Microsoft.AspNetCore.Mvc;
+using LifeHub.Core.MediaVault.Export;
+using LifeHub.Infrastructure.MediaVault.Library;
 
 namespace LifeHub.Web.Startup;
 
@@ -29,7 +31,29 @@ public static class EndpointExtensions
             return Results.Stream(file.Value.Content, file.Value.ContentType);
         }).ExcludeFromDescription();
 
+        // Exports: behind sign-in (the fallback policy), never cached, downloaded as files.
+        endpoints.MapGet("/export/mediavault.csv", async (HttpContext http, [FromServices] LibraryQueries queries, [FromServices] TimeProvider clock, CancellationToken ct) =>
+        {
+            var snapshot = await queries.LoadAsync(ct);
+            var csv = CollectionCsv.Write(snapshot.Copies);
+            http.Response.Headers.CacheControl = "no-store";
+            var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray();
+            return Results.File(bytes, "text/csv; charset=utf-8", $"mediavault-{Stamp(clock)}.csv");
+        }).ExcludeFromDescription();
+
+        endpoints.MapGet("/export/mediavault.json", async (HttpContext http, [FromServices] LibraryQueries queries, [FromServices] TimeProvider clock, CancellationToken ct) =>
+        {
+            var releases = await queries.LoadForExportAsync(ct);
+            var favorites = await queries.FavoriteTrackIdsAsync(ct);
+            var json = CollectionJson.Write(releases, favorites, clock.GetUtcNow().UtcDateTime);
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(json), "application/json; charset=utf-8", $"mediavault-{Stamp(clock)}.json");
+        }).ExcludeFromDescription();
+
         return endpoints;
     }
+
+    private static string Stamp(TimeProvider clock) =>
+        clock.GetLocalNow().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
 }

@@ -52,6 +52,8 @@ public static class DependencyInjection
         }
 
         services.AddSingleton<OwnerAccountService>();
+        services.AddSingleton<Platform.PlatformSettings>();
+        services.AddSingleton<Platform.ApiTokens>();
         options.Demo |= configuration.GetValue<bool>("LIFEHUB_DEMO");
         services.AddMediaVault(configuration, options);
         return services;

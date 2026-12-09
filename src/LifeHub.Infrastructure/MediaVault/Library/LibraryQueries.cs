@@ -69,6 +69,23 @@ public sealed class LibraryQueries(IDbContextFactory<LifeHubDbContext> dbFactory
         return releases;
     }
 
+    /// <summary>Every release with everything stored about it, for the JSON export.</summary>
+    public async Task<IReadOnlyList<Release>> LoadForExportAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var releases = await db.Releases.AsNoTracking().AsSplitQuery()
+            .Include(r => r.Copies)
+            .Include(r => r.Artists).ThenInclude(a => a.Artist)
+            .Include(r => r.Genres).ThenInclude(g => g.Genre)
+            .Include(r => r.Media).ThenInclude(m => m.Tracks)
+            .Include(r => r.Identifiers)
+            .Include(r => r.Plays)
+            .Include(r => r.WishlistEntries)
+            .ToListAsync(cancellationToken);
+        foreach (var r in releases) foreach (var c in r.Copies) c.Release = r;
+        return releases;
+    }
+
     public async Task<HashSet<int>> FavoriteTrackIdsAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
