@@ -42,7 +42,7 @@
             <article class="card settings-card" id="backups" aria-labelledby="backups-title">
                 <div class="row-between">
                     <h2 class="card-title" id="backups-title"><Icon Path="@Icons.Material.Rounded.Backup" />Backups</h2>
-                    <span class="status @BackupHealth.Class"><Icon Path="@BackupHealth.Icon" />@BackupHealth.Text</span>
+                    <span class="status @BackupHealthView.Class"><Icon Path="@BackupHealthView.Icon" />@BackupHealthView.Text</span>
                 </div>
                 @if (_backups.Count == 0)
                 {
@@ -256,20 +256,14 @@
         _loaded = true;
     }
 
-    private (string Class, string Icon, string Text) BackupHealth
+    private (string Class, string Icon, string Text) BackupHealthView => LifeHub.Core.Platform.BackupHealth.Of(_backups, Clock.GetUtcNow().UtcDateTime) switch
     {
-        get
-        {
-            var last = _backups.FirstOrDefault();
-            if (last is null) return ("status-warning", Icons.Material.Rounded.ErrorOutline, "No backups yet");
-            if (last.Status == BackupStatus.Running) return ("status-warning", Icons.Material.Rounded.Schedule, "Backing up…");
-            if (last.Status == BackupStatus.Failed) return ("status-danger", Icons.Material.Rounded.ErrorOutline, "Last backup failed");
-            var age = Clock.GetUtcNow().UtcDateTime - (last.FinishedAt ?? last.StartedAt);
-            return age > TimeSpan.FromHours(36)
-                ? ("status-warning", Icons.Material.Rounded.Schedule, "Overdue")
-                : ("status-success", Icons.Material.Rounded.CheckCircle, "Healthy");
-        }
-    }
+        BackupState.NoneYet => ("status-warning", Icons.Material.Rounded.ErrorOutline, "No backups yet"),
+        BackupState.Running => ("status-warning", Icons.Material.Rounded.Schedule, "Backing up…"),
+        BackupState.Failed => ("status-danger", Icons.Material.Rounded.ErrorOutline, "Last backup failed"),
+        BackupState.Overdue => ("status-warning", Icons.Material.Rounded.Schedule, "Overdue"),
+        _ => ("status-success", Icons.Material.Rounded.CheckCircle, "Healthy"),
+    };
 
     private async Task CheckPricesAsync()
     {

@@ -1,0 +1,68 @@
+using LifeHub.Core.Platform;
+using LifeHub.Web.Shell;
+
+namespace LifeHub.Tests.Web;
+
+public class NotificationSourceTests
+{
+    private static readonly DateTime Now = new(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc);
+
+    private static BackupRun Run(BackupStatus status, double hoursAgo) => new()
+    {
+        Destination = "server only",
+        Status = status,
+        StartedAt = Now.AddHours(-hoursAgo),
+        FinishedAt = status == BackupStatus.Running ? null : Now.AddHours(-hoursAgo).AddMinutes(2),
+    };
+
+    [Theory]
+    [InlineData(BackupStatus.Succeeded, 10, BackupState.Healthy)]
+    [InlineData(BackupStatus.Succeeded, 40, BackupState.Overdue)]
+    [InlineData(BackupStatus.Failed, 1, BackupState.Failed)]
+    [InlineData(BackupStatus.Running, 0.1, BackupState.Running)]
+    public void Backup_health(BackupStatus status, double hoursAgo, BackupState expected) =>
+        Assert.Equal(expected, BackupHealth.Of([Run(status, hoursAgo)], Now));
+
+    [Fact]
+    public void A_healthy_install_has_nothing_to_say()
+    {
+        Assert.Empty(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 10)], Now, true, "Checked 85 records", Now.AddDays(-2)));
+        Assert.Empty(MediaVaultNotificationSource.Build(0));
+    }
+
+    [Fact]
+    public void Failed_and_overdue_backups_are_raised_and_link_to_settings()
+    {
+        var failed = Assert.Single(PlatformNotificationSource.Build([Run(BackupStatus.Failed, 3)], Now, true, null, null));
+        Assert.Equal("Last backup failed", failed.Title);
+        Assert.Equal("/settings#backups", failed.Href);
+
+        var overdue = Assert.Single(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 24 * 3)], Now, true, null, null));
+        Assert.Equal("Backups are overdue", overdue.Title);
+        Assert.Contains("3 days ago", overdue.Detail);
+    }
+
+    [Fact]
+    public void No_backups_only_matters_on_a_real_server()
+    {
+        Assert.Single(PlatformNotificationSource.Build([], Now, expectBackups: true, null, null));
+        Assert.Empty(PlatformNotificationSource.Build([], Now, expectBackups: false, null, null));
+    }
+
+    [Fact]
+    public void A_partly_failed_price_check_is_raised_until_it_is_stale()
+    {
+        Assert.Single(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 1)], Now, true, "Checked 85 records, 3 failed", Now.AddDays(-1)));
+        Assert.Empty(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 1)], Now, true, "Checked 85 records, 3 failed", Now.AddDays(-9)));
+    }
+
+    [Theory]
+    [InlineData(1, "1 record to match")]
+    [InlineData(4, "4 records to match")]
+    public void Records_waiting_in_match_later(int waiting, string title)
+    {
+        var n = Assert.Single(MediaVaultNotificationSource.Build(waiting));
+        Assert.Equal(title, n.Title);
+        Assert.Equal("/media/match-later", n.Href);
+    }
+}

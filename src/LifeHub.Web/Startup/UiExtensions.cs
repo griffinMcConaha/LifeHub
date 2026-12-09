@@ -22,6 +22,8 @@ public static class UiExtensions
 
         services.AddScoped<ShellState>();
         services.AddSingleton<IPaletteProvider, MediaVault.MediaVaultPaletteProvider>();
+        services.AddSingleton<INotificationSource, PlatformNotificationSource>();
+        services.AddSingleton<INotificationSource, MediaVaultNotificationSource>();
         return services;
     }
 }
