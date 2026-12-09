@@ -1,0 +1,130 @@
+@* Settings → LifeOS: the daily capacity, and the one-time Command Center import (preview, then confirm). *@
+@inject LifeOsService Life
+@inject PccImporter Importer
+@inject IOptions<LifeHubOptions> AppOptions
+
+<article class="card settings-card" id="lifeos" aria-labelledby="lifeos-title">
+    <h2 class="card-title" id="lifeos-title"><Icon Path="@Icons.Material.Rounded.TaskAlt" />LifeOS</h2>
+
+    <form class="settings-inline" @onsubmit="SaveCapacityAsync" @onsubmit:preventDefault>
+        <label for="capacity">Hours you can plan on a normal day <span class="subtle">(Today's capacity bar)</span></label>
+        <div class="row">
+            <input id="capacity" class="input num" type="number" inputmode="decimal" min="0.5" max="16" step="0.5" @bind="_hours" aria-describedby="capacity-help" />
+            <button type="submit" class="btn btn-sm">Save</button>
+        </div>
+        <span id="capacity-help" class="subtle">Between 0.5 and 16. A low-energy check-in plans about two thirds of this.</span>
+        <span class="subtle" role="status">@_capacityStatus</span>
+    </form>
+
+    <h3 class="settings-sub">Import from the Command Center</h3>
+    @if (AppOptions.Value.Demo)
+    {
+        <p class="subtle card-note">The demo uses sample LifeOS data, so importing is off.</p>
+    }
+    else if (!Importer.Available)
+    {
+        <p class="subtle card-note">
+            To bring in actions, projects, steps, goals, schedule blocks and check-ins from your Airtable backup sheet,
+            share that sheet with the Finance service account as Viewer@(Importer.ServiceAccountEmail is { } email ? $" ({email})" : "")
+            and set <code>LifeOs__ImportSpreadsheetId</code> on the server. Nothing is imported until you confirm here.
+        </p>
+    }
+    else
+    {
+        <p class="subtle card-note">Reads the backup sheet once and adds what isn't here yet. LifeHub keeps its own copy from then on; the sheet isn't changed.</p>
+        @if (_plan is null)
+        {
+            <button type="button" class="btn btn-sm" @onclick="PreviewAsync" disabled="@_busy">@(_busy ? "Reading the sheet…" : "Preview import")</button>
+        }
+        else if (_plan.Total == 0)
+        {
+            <p class="card-note">Nothing new to import@(_plan.AlreadyImported > 0 ? $": all {_plan.AlreadyImported} records are already here" : "").</p>
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="Reset">Done</button>
+        }
+        else
+        {
+            <ul class="lo-import-counts">
+                @foreach (var (label, count) in Counts(_plan).Where(c => c.Count > 0))
+                {
+                    <li><span class="num">@count</span> @label</li>
+                }
+            </ul>
+            @if (_plan.AlreadyImported > 0)
+            {
+                <p class="subtle card-note"><span class="num">@_plan.AlreadyImported</span> already imported will be skipped.</p>
+            }
+            @if (_plan.Problems.Count > 0)
+            {
+                <details class="lo-import-problems">
+                    <summary>@_plan.Problems.Count @(_plan.Problems.Count == 1 ? "row" : "rows") will be left out</summary>
+                    <ul>@foreach (var p in _plan.Problems.Take(20)) { <li>@p</li> }</ul>
+                </details>
+            }
+            <div class="row">
+                <button type="button" class="btn btn-sm btn-primary" @onclick="ImportAsync" disabled="@_busy">Import @_plan.Total</button>
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="Reset" disabled="@_busy">Cancel</button>
+            </div>
+        }
+    }
+    @if (_problem is not null)
+    {
+        <p class="fin-problem-inline" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline"/>@_problem</p>
+    }
+    <p class="subtle" role="status">@_importStatus</p>
+</article>
+
+@code {
+    private decimal _hours;
+    private string? _capacityStatus;
+    private PccImportPlan? _plan;
+    private string? _problem;
+    private string? _importStatus;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() =>
+        _hours = await Life.CapacityMinutesAsync() / 60m;
+
+    private async Task SaveCapacityAsync()
+    {
+        var minutes = (int)Math.Round(Math.Clamp(_hours, 0.5m, 16m) * 60m);
+        await Life.SetCapacityMinutesAsync(minutes);
+        _hours = minutes / 60m;
+        _capacityStatus = $"Saved: {LifeOsViews.Duration(minutes)} a day.";
+    }
+
+    private async Task PreviewAsync()
+    {
+        _busy = true; _problem = null; _importStatus = null;
+        try
+        {
+            (_plan, _problem) = await Importer.PreviewAsync();
+            if (_plan is not null) _importStatus = $"Preview ready: {_plan.Total} to import.";
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (_plan is null) return;
+        _busy = true;
+        try
+        {
+            var result = await Importer.ImportAsync(_plan);
+            _plan = null;
+            _importStatus = $"Imported {result.Added}" + (result.Skipped > 0 ? $", skipped {result.Skipped} already here." : ".");
+        }
+        finally { _busy = false; }
+    }
+
+    private void Reset() { _plan = null; _importStatus = null; }
+
+    private static IEnumerable<(string Label, int Count)> Counts(PccImportPlan p) =>
+    [
+        (p.Projects.Count == 1 ? "project" : "projects", p.Projects.Count),
+        (p.Steps.Count == 1 ? "project step" : "project steps", p.Steps.Count),
+        (p.Tasks.Count == 1 ? "action" : "actions", p.Tasks.Count),
+        (p.Goals.Count == 1 ? "goal" : "goals", p.Goals.Count),
+        (p.Blocks.Count == 1 ? "schedule block" : "schedule blocks", p.Blocks.Count),
+        (p.CheckIns.Count == 1 ? "check-in" : "check-ins", p.CheckIns.Count),
+    ];
+}

@@ -98,6 +98,18 @@ rows, so adding rows or moving a table on a tab is fine. LifeHub writes only thr
 cell, and only when you press Confirm: a transaction's Category and Need / Want, and a bill's
 Paid box. It refuses if the row moved since you looked or the cell holds a formula.
 
+### Import your Command Center (optional, one time)
+
+LifeOS keeps its own data. To start from your Airtable Personal Command Center, use its Google
+Sheets backup (one "PCC - …" tab per table):
+
+1. Set up the service account as in the section above (the Finance key is reused).
+2. **Share** the backup sheet with the service account's email as **Viewer**.
+3. Put the sheet id in `LIFEOS_IMPORT_SPREADSHEET_ID` in `.env` and restart the app.
+4. **Settings → LifeOS → Preview import** shows what would be added and which rows would be
+   left out. Nothing is written until you press **Import**. Running it again adds only rows
+   that are new since last time, and never changes the sheet.
+
 ## 4. Start
 
 ```bash

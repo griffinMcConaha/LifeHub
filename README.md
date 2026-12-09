@@ -6,7 +6,10 @@ A self-hosted personal platform: one signed-in shell with three modules.
 - **Finance**, a new view of your Google Sheets budget. The sheet stays the master copy; LifeHub
   reads it, shows net worth, spending, bills and goals, and writes back only a category or a
   bill's Paid box after you confirm.
-- **LifeOS** is a placeholder for a later build.
+- **LifeOS**, a daily planner: Today with a capacity that follows your morning check-in, a
+  timeline, a task board, habits, goals (including Finance goals) and a guided weekly review.
+  It can import your Airtable Command Center once, from its Google Sheets backup, after you
+  confirm.
 
 - **Private by default.** One owner account, HTTPS everywhere, nothing personal in the image, the
   repository or the seed data.
@@ -39,7 +42,7 @@ deploy/                     docker-compose.yml, Caddyfile, backup + restore scri
 docs/                       decisions.md (why things are the way they are), development notes
 ```
 
-Each project has a `MediaVault` and a `Finance` folder; LifeOS will be added alongside them the same way.
+Each project has a `MediaVault`, a `Finance` and a `LifeOs` folder.
 
 ## Run it locally
 
@@ -103,6 +106,7 @@ empty values. **Never commit real values.**
 | `Finance:ServiceAccountKeyFile` | Or a path to that key file (handy in development) | — |
 | `Finance:AllowWrites` | `false` = read-only; otherwise only confirmed Category, Need / Want and Paid writes | `true` |
 | `Finance:CacheFor` | How long one read of the sheet is reused | `00:05:00` |
+| `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
 
 Development secrets:
 

@@ -39,6 +39,8 @@ services:
       # Finance reads your Google budget sheet. Empty id = sample figures, clearly labelled.
       Finance__SpreadsheetId: ${FINANCE_SPREADSHEET_ID:-}
       Finance__AllowWrites: ${FINANCE_ALLOW_WRITES:-true}
+      # LifeOS one-time import from the Command Center backup sheet. Empty = import off.
+      LifeOs__ImportSpreadsheetId: ${LIFEOS_IMPORT_SPREADSHEET_ID:-}
       # "Today" for bills and the spending month.
       TZ: ${TZ:-UTC}
     secrets:
