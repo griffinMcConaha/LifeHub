@@ -5,6 +5,7 @@
 @inject ShellState Shell
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
+@inject CoverRepair Covers
 
 <PageTitle>@(_primary?.Title ?? "Record") · MediaVault</PageTitle>
 
@@ -36,6 +37,15 @@
         <div class="detail-top">
             <div class="hero-column">
                 <DiscHero @key="_primary.Id" Release="_primary" />
+                @if (_primary.CoverPath is null && !_primary.IsSample && (_primary.DiscogsReleaseId is not null || _primary.MusicBrainzReleaseId is not null))
+                {
+                    <p class="cover-missing subtle" role="status">
+                        @(_coverNote ?? "No cover yet: the download didn't finish when this was added. LifeHub tries again daily.")
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="RetryCoverAsync" disabled="@_retryingCover">
+                            <Icon Path="@Icons.Material.Rounded.Refresh" />@(_retryingCover ? "Trying…" : "Try again now")
+                        </button>
+                    </p>
+                }
             </div>
             <div class="detail-head stack">
                 <div>
@@ -134,6 +144,32 @@
     {
         if (_attachedKey != Key) _tab = DetailTab.Tracklist;
         await ReloadAsync();
+    }
+
+    private bool _retryingCover;
+    private string? _coverNote;
+
+    private async Task RetryCoverAsync()
+    {
+        _retryingCover = true;
+        try
+        {
+            var outcome = await Covers.RetryAsync(_primary!.Id);
+            _coverNote = outcome switch
+            {
+                CoverRepairOutcome.NoCoverAtSource => "The source has no cover for this pressing.",
+                CoverRepairOutcome.NoSource => "Can't ask the source right now (for Discogs, a token is needed).",
+                CoverRepairOutcome.Failed => "Still couldn't download it. LifeHub tries again daily.",
+                _ => null,
+            };
+            if (outcome is CoverRepairOutcome.Fetched or CoverRepairOutcome.AlreadyHasCover)
+            {
+                Snackbar.Add("Cover downloaded", Severity.Success);
+                await ReloadAsync();
+                Shell.NotifyDataChanged();
+            }
+        }
+        finally { _retryingCover = false; }
     }
 
     private async Task ReloadAsync()

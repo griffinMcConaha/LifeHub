@@ -473,3 +473,6 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .played-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .played-title { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .played-tip { font-size: var(--font-size-xs); margin: 0; }
+
+/* Missing cover note under the hero */
+.cover-missing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--font-size-sm); max-width: 34ch; }
