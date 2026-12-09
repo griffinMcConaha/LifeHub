@@ -1,0 +1,8 @@
+@* Renders a MudBlazor icon path as an inline SVG. Decorative by default; pass Label to expose it. *@
+<svg viewBox="0 0 24 24" class="@Class" aria-hidden="@(Label is null ? "true" : null)" role="@(Label is null ? null : "img")" aria-label="@Label" focusable="false">@((MarkupString)Path)</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

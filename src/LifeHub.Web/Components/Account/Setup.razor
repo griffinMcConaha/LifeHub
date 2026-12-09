@@ -1,0 +1,82 @@
+@page "/setup"
+@inject OwnerAccountService Owner
+@inject UserManager<IdentityUser> Users
+@inject SignInManager<IdentityUser> SignInManager
+@inject NavigationManager Nav
+
+<PageTitle>First-run setup · LifeHub</PageTitle>
+
+<h1>Create your account</h1>
+<p class="muted">LifeHub has one account: yours. Enter the setup code from the server log (look for “LifeHub first-run setup”).</p>
+
+@if (_errors.Count > 0)
+{
+    <div role="alert" class="stack-sm">
+        @foreach (var e in _errors)
+        {
+            <p class="field-error"><Icon Path="@Icons.Material.Rounded.ErrorOutline" /> @e</p>
+        }
+    </div>
+}
+
+<EditForm Model="Input!" method="post" OnValidSubmit="CreateAsync" FormName="setup" class="stack">
+    <DataAnnotationsValidator />
+    <div class="field">
+        <label for="code">Setup code</label>
+        <InputText id="code" class="input" @bind-Value="Input!.Code" autocomplete="one-time-code" required />
+        <ValidationMessage For="() => Input!.Code" class="field-error" />
+    </div>
+    <div class="field">
+        <label for="email">Email</label>
+        <InputText id="email" class="input" @bind-Value="Input!.Email" autocomplete="username" type="email" required />
+        <ValidationMessage For="() => Input!.Email" class="field-error" />
+    </div>
+    <div class="field">
+        <label for="password">Password</label>
+        <InputText id="password" class="input" @bind-Value="Input!.Password" autocomplete="new-password" type="password" required aria-describedby="pw-hint" />
+        <span id="pw-hint" class="field-hint">At least 12 characters.</span>
+        <ValidationMessage For="() => Input!.Password" class="field-error" />
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Create account</button>
+</EditForm>
+
+@code {
+    [SupplyParameterFromForm] private SetupInput? Input { get; set; }
+    private List<string> _errors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        if (await Owner.OwnerExistsAsync())
+        {
+            Nav.NavigateTo("account/login");
+            return;
+        }
+        Owner.EnsureSetupCode();
+    }
+
+    private async Task CreateAsync()
+    {
+        _errors = [];
+        if (!Owner.IsValidSetupCode(Input!.Code))
+        {
+            _errors.Add("That setup code isn't right. Check the server log.");
+            return;
+        }
+        var result = await Owner.CreateOwnerAsync(Users, Input!.Email, Input!.Password);
+        if (!result.Succeeded)
+        {
+            _errors.AddRange(result.Errors.Select(e => e.Description));
+            return;
+        }
+        await SignInManager.PasswordSignInAsync(Input!.Email, Input!.Password, isPersistent: true, lockoutOnFailure: true);
+        Nav.NavigateTo("/");
+    }
+
+    private sealed class SetupInput
+    {
+        [Required] public string Code { get; set; } = "";
+        [Required, EmailAddress] public string Email { get; set; } = "";
+        [Required, MinLength(12)] public string Password { get; set; } = "";
+    }
+}

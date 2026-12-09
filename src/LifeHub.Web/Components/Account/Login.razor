@@ -1,0 +1,79 @@
+@page "/account/login"
+@inject SignInManager<IdentityUser> SignInManager
+@inject OwnerAccountService Owner
+@inject NavigationManager Nav
+@inject IOptions<LifeHubOptions> Options
+
+<PageTitle>Sign in · LifeHub</PageTitle>
+
+<h1>Sign in</h1>
+
+@if (Options.Value.Demo)
+{
+    <p class="muted">This is the public demo. Sign in with <strong>@DemoAccount.Email</strong> and password <strong>@DemoAccount.Password</strong>.</p>
+}
+
+@if (_error is not null)
+{
+    <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" /> @_error</p>
+}
+
+<EditForm Model="Input!" method="post" OnValidSubmit="SignInAsync" FormName="login" class="stack">
+    <DataAnnotationsValidator />
+    <div class="field">
+        <label for="email">Email</label>
+        <InputText id="email" class="input" @bind-Value="Input!.Email" autocomplete="username" type="email" required />
+        <ValidationMessage For="() => Input!.Email" class="field-error" />
+    </div>
+    <div class="field">
+        <label for="password">Password</label>
+        <InputText id="password" class="input" @bind-Value="Input!.Password" autocomplete="current-password" type="password" required />
+        <ValidationMessage For="() => Input!.Password" class="field-error" />
+    </div>
+    <label class="checkbox">
+        <InputCheckbox @bind-Value="Input!.RememberMe" /> Keep me signed in on this device
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+</EditForm>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromForm] private LoginInput? Input { get; set; }
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        if (HttpMethods.IsGet(HttpContext.Request.Method) && !await Owner.OwnerExistsAsync())
+        {
+            Nav.NavigateTo("setup");
+        }
+    }
+
+    private async Task SignInAsync()
+    {
+        var result = await SignInManager.PasswordSignInAsync(Input!.Email, Input!.Password, Input!.RememberMe, lockoutOnFailure: true);
+        if (result.Succeeded)
+        {
+            Nav.NavigateTo(SafeReturnUrl(ReturnUrl));
+            return;
+        }
+        _error = result.IsLockedOut
+            ? "Too many failed attempts. This account is locked for 15 minutes."
+            : "That email and password don't match.";
+    }
+
+    private static string SafeReturnUrl(string? url) =>
+        !string.IsNullOrEmpty(url) && Uri.IsWellFormedUriString(url, UriKind.Relative) && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal)
+            ? "/" + url.TrimStart('/')
+            : "/";
+
+    private sealed class LoginInput
+    {
+        [Required, EmailAddress] public string Email { get; set; } = "";
+        [Required] public string Password { get; set; } = "";
+        public bool RememberMe { get; set; } = true;
+    }
+}

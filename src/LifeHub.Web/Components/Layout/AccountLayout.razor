@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+@inject IOptions<LifeHubOptions> Options
+
+@if (Options.Value.Demo)
+{
+    <DemoBanner />
+}
+<main id="main" class="account-page">
+    <div class="account-card card">
+        <div class="account-brand">
+            <span class="logo-mark" aria-hidden="true">LH</span>
+            <span>LifeHub</span>
+        </div>
+        @Body
+    </div>
+</main>

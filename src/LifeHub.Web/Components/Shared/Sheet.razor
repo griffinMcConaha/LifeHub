@@ -1,0 +1,60 @@
+@* Modal panel: a bottom sheet on phones, a floating panel on desktop. Traps focus, closes on Escape. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Open)
+{
+    <div class="sheet-backdrop" @onclick="Close"></div>
+    <div class="sheet @Class" role="dialog" aria-modal="true" aria-labelledby="@_titleId" @ref="_panel">
+        <div class="sheet-handle sheet-only" aria-hidden="true"></div>
+        <div class="sheet-header">
+            <h2 id="@_titleId">@Title</h2>
+            <button type="button" class="btn btn-ghost btn-icon" @onclick="Close" aria-label="Close">
+                <Icon Path="@Icons.Material.Rounded.Close" />
+            </button>
+        </div>
+        @ChildContent
+    </div>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly string _titleId = "sheet-" + Guid.NewGuid().ToString("N")[..8];
+    private ElementReference _panel;
+    private IJSObjectReference? _js;
+    private DotNetObjectReference<Sheet>? _ref;
+    private bool _trapped;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Open && !_trapped)
+        {
+            _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/lifehub.js");
+            _ref ??= DotNetObjectReference.Create(this);
+            await _js.InvokeVoidAsync("trapFocus", _panel, _ref);
+            _trapped = true;
+        }
+        else if (!Open && _trapped)
+        {
+            _trapped = false;
+            if (_js is not null) await _js.InvokeVoidAsync("releaseFocus", _panel);
+        }
+    }
+
+    [JSInvokable]
+    public Task RequestClose() => InvokeAsync(Close);
+
+    private Task Close() => OnClose.InvokeAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_js is not null) await _js.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+        _ref?.Dispose();
+    }
+}

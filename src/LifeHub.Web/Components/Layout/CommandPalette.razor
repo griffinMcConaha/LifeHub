@@ -1,0 +1,227 @@
+@implements IAsyncDisposable
+@inject ShellState Shell
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject IEnumerable<IPaletteProvider> Providers
+
+@if (Shell.Overlay == ShellOverlay.Palette)
+{
+    <div class="palette-backdrop" @onclick="Shell.Close">
+        <div class="palette" role="dialog" aria-modal="true" aria-label="Search and commands" @onclick:stopPropagation="true">
+            <div class="palette-input-row">
+                <Icon Path="@Icons.Material.Rounded.Search" />
+                <input @ref="_input" class="palette-input" type="text" role="combobox"
+                       aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"
+                       aria-activedescendant="@(_results.Count > 0 ? OptionId(_selected) : null)"
+                       aria-label="Search commands and releases" placeholder="Search commands and your collection…"
+                       autocomplete="off" spellcheck="false" autofocus
+                       value="@_query" @oninput="OnInput" />
+                <span class="kbd" aria-hidden="true">Esc</span>
+            </div>
+
+            <ul id="palette-list" class="palette-list" role="listbox" aria-label="Results">
+                @if (_results.Count == 0)
+                {
+                    <li class="palette-empty" role="presentation">No matches for “@_query”. Try an artist, an album or a page name.</li>
+                }
+                @{ string? group = null; }
+                @for (var i = 0; i < _results.Count; i++)
+                {
+                    var index = i;
+                    var r = _results[i];
+                    if (r.Item.Group != group)
+                    {
+                        group = r.Item.Group;
+                        <li class="palette-group" role="presentation">@group</li>
+                    }
+                    <li id="@OptionId(index)" class="palette-option" role="option" aria-selected="@(index == _selected ? "true" : "false")"
+                        @onclick="() => RunAsync(index)" @onmousemove="() => Hover(index)">
+                        @if (r.Item.ImageUrl is not null)
+                        {
+                            <img src="@r.Item.ImageUrl" alt="" loading="lazy" />
+                        }
+                        else
+                        {
+                            <Icon Path="@r.Item.Icon" />
+                        }
+                        <span class="stack-sm" style="gap:0">
+                            <span>@Highlight(r)</span>
+                            @if (r.Item.Subtitle is not null)
+                            {
+                                <span class="opt-sub">@r.Item.Subtitle</span>
+                            }
+                        </span>
+                        @if (r.Item.Shortcut is not null)
+                        {
+                            <span class="kbd">@r.Item.Shortcut</span>
+                        }
+                    </li>
+                }
+            </ul>
+            <div class="palette-footer" aria-hidden="true">
+                <span>↑ ↓ to move</span><span>↵ to open</span><span>Esc to close</span>
+            </div>
+            <div class="visually-hidden" role="status" aria-live="polite">@(_results.Count) results</div>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed record Ranked(PaletteItem Item, FuzzyMatch Match);
+
+    private ElementReference _input;
+    private string _query = "";
+    private List<Ranked> _results = [];
+    private int _selected;
+    private bool _attached;
+    private IJSObjectReference? _js;
+    private DotNetObjectReference<CommandPalette>? _ref;
+    private CancellationTokenSource? _searchCts;
+
+    protected override void OnInitialized() => Shell.Changed += OnShellChanged;
+
+    private void OnShellChanged() => InvokeAsync(async () =>
+    {
+        if (Shell.Overlay == ShellOverlay.Palette)
+        {
+            _query = "";
+            _selected = 0;
+            await SearchAsync();
+        }
+        else
+        {
+            _attached = false;
+        }
+        StateHasChanged();
+    });
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Shell.Overlay == ShellOverlay.Palette && !_attached)
+        {
+            _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/lifehub.js");
+            _ref ??= DotNetObjectReference.Create(this);
+            await _js.InvokeVoidAsync("attachPalette", _input, _ref);
+            _attached = true;
+        }
+    }
+
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? "";
+        _selected = 0;
+        await SearchAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        if (_searchCts is not null) await _searchCts.CancelAsync();
+        _searchCts = new CancellationTokenSource();
+        var token = _searchCts.Token;
+
+        var candidates = new List<PaletteItem>(PaletteCommands.All);
+        if (_query.Trim().Length >= 2)
+        {
+            foreach (var provider in Providers)
+            {
+                try { candidates.AddRange(await provider.SearchAsync(_query, token)); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+        if (token.IsCancellationRequested) return;
+
+        _results = candidates
+            .Select(item => new Ranked(item, BestMatch(item)!))
+            .Where(r => r.Match is not null)
+            .OrderBy(r => GroupOrder(r.Item.Group))
+            .ThenByDescending(r => r.Match.Score)
+            .Take(30)
+            .ToList();
+        // Within the ranked list, keep groups contiguous.
+        _results = _results.GroupBy(r => r.Item.Group).SelectMany(g => g).ToList();
+    }
+
+    private FuzzyMatch? BestMatch(PaletteItem item)
+    {
+        if (string.IsNullOrWhiteSpace(_query)) return new FuzzyMatch(0, []);
+        var onTitle = FuzzyMatcher.Match(_query, item.Title);
+        if (onTitle is not null) return onTitle;
+        var hay = string.Join(' ', item.Subtitle, item.Keywords);
+        var other = FuzzyMatcher.Match(_query, hay);
+        return other is null ? null : other with { Score = other.Score / 2, MatchedIndices = [] };
+    }
+
+    private int GroupOrder(string group) => string.IsNullOrWhiteSpace(_query)
+        ? group switch { PaletteCommands.CommandsGroup => 0, PaletteCommands.GoToGroup => 1, _ => 2 }
+        : group switch { PaletteCommands.CommandsGroup => 1, PaletteCommands.GoToGroup => 2, _ => 0 };
+
+    private static RenderFragment Highlight(Ranked r) => builder =>
+    {
+        var title = r.Item.Title;
+        var set = r.Match.MatchedIndices.ToHashSet();
+        var seq = 0;
+        for (var i = 0; i < title.Length; i++)
+        {
+            if (set.Contains(i))
+            {
+                builder.OpenElement(seq++, "mark");
+                builder.AddContent(seq++, title[i].ToString());
+                builder.CloseElement();
+            }
+            else
+            {
+                builder.AddContent(seq++, title[i].ToString());
+            }
+        }
+    };
+
+    private static string OptionId(int index) => $"palette-opt-{index}";
+
+    private void Hover(int index) => _selected = index;
+
+    [JSInvokable]
+    public async Task OnPaletteKey(string key)
+    {
+        switch (key)
+        {
+            case "ArrowDown" when _results.Count > 0:
+                _selected = (_selected + 1) % _results.Count;
+                break;
+            case "ArrowUp" when _results.Count > 0:
+                _selected = (_selected - 1 + _results.Count) % _results.Count;
+                break;
+            case "Enter" when _results.Count > 0:
+                await RunAsync(_selected);
+                return;
+            case "Escape":
+                Shell.Close();
+                return;
+        }
+        StateHasChanged();
+        if (_js is not null) await _js.InvokeVoidAsync("scrollOptionIntoView", OptionId(_selected));
+    }
+
+    private Task RunAsync(int index)
+    {
+        var item = _results[index].Item;
+        if (item.OpensOverlay is { } overlay)
+        {
+            Shell.Open(overlay);
+        }
+        else if (item.Href is not null)
+        {
+            Shell.Close();
+            Nav.NavigateTo(item.Href);
+        }
+        return Task.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Shell.Changed -= OnShellChanged;
+        _searchCts?.Dispose();
+        try { if (_js is not null) await _js.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+        _ref?.Dispose();
+    }
+}

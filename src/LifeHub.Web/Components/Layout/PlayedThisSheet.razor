@@ -1,0 +1,12 @@
+@implements IDisposable
+@inject ShellState Shell
+
+<Sheet Open="@(Shell.Overlay == ShellOverlay.PlayedThis)" Title="Played this…" OnClose="Shell.Close">
+    <p class="muted">Pick what's on the turntable.</p>
+</Sheet>
+
+@code {
+    protected override void OnInitialized() => Shell.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Shell.Changed -= OnChanged;
+}

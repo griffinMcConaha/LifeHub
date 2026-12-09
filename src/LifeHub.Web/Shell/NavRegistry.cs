@@ -1,0 +1,73 @@
+using MudBlazor;
+
+namespace LifeHub.Web.Shell;
+
+/// <summary>
+/// The single source of navigation. The sidebar, the phone tab bar, breadcrumbs and the
+/// command palette all read from here, so every palette command also exists in a visible menu.
+/// </summary>
+public static class NavRegistry
+{
+    public const string MediaModule = "media";
+    public const string FinanceModule = "finance";
+    public const string LifeOsModule = "lifeos";
+
+    public static readonly NavItem Overview = new("Overview", "/", Icons.Material.Rounded.SpaceDashboard, Keywords: "home dashboard");
+    public static readonly NavItem Finance = new("Finance", "/finance", Icons.Material.Rounded.AccountBalanceWallet, FinanceModule, Keywords: "money budget");
+    public static readonly NavItem LifeOs = new("LifeOS", "/lifeos", Icons.Material.Rounded.TaskAlt, LifeOsModule, Keywords: "tasks habits");
+
+    public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums");
+    public static readonly NavItem MediaWishlist = new("Wishlist", "/media/wishlist", Icons.Material.Rounded.FavoriteBorder, MediaModule, Keywords: "want buy");
+    public static readonly NavItem MediaMatchLater = new("Match later", "/media/match-later", Icons.Material.Rounded.PendingActions, MediaModule, Keywords: "queue unmatched");
+    public static readonly NavItem MediaBulkAdd = new("Bulk add", "/media/bulk", Icons.Material.Rounded.LibraryAdd, MediaModule, Keywords: "import discogs shelf session paste list");
+    public static readonly NavItem MediaAdd = new("Add", "/media/add", Icons.Material.Rounded.AddCircleOutline, MediaModule, Keywords: "scan barcode new record");
+
+    public static readonly NavItem MediaVault = new("MediaVault", "/media", Icons.Material.Rounded.Album, MediaModule,
+        [MediaLibrary, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd], "music vinyl");
+
+    public static readonly NavItem Calendar = new("Calendar", "/calendar", Icons.Material.Rounded.CalendarMonth);
+    public static readonly NavItem Insights = new("Insights", "/insights", Icons.Material.Rounded.Insights, Keywords: "stats");
+    public static readonly NavItem Settings = new("Settings", "/settings", Icons.Material.Rounded.Settings, Keywords: "backup export discogs token sign out");
+
+    public static IReadOnlyList<NavItem> Modules { get; } = [Overview, Finance, LifeOs, MediaVault];
+    public static IReadOnlyList<NavItem> Tools { get; } = [Calendar, Insights, Settings];
+
+    /// <summary>Returns the module key for a path, used for [data-module] on the content root.</summary>
+    public static string? ModuleFor(string relativePath)
+    {
+        var path = "/" + relativePath.Split('?', '#')[0].Trim('/');
+        if (IsUnder(path, "/media")) return MediaModule;
+        if (IsUnder(path, "/finance")) return FinanceModule;
+        if (IsUnder(path, "/lifeos")) return LifeOsModule;
+        return null;
+    }
+
+    /// <summary>Breadcrumb trail for a path: module, then sub-page when there is one.</summary>
+    public static IReadOnlyList<NavItem> TrailFor(string relativePath)
+    {
+        var path = "/" + relativePath.Split('?', '#')[0].Trim('/');
+        foreach (var top in Modules.Concat(Tools))
+        {
+            if (top.Href == "/" ? path == "/" : IsUnder(path, top.Href))
+            {
+                var child = top.Children
+                    .Where(c => c.Href != top.Href && IsUnder(path, c.Href))
+                    .OrderByDescending(c => c.Href.Length)
+                    .FirstOrDefault();
+                return child is null ? [top] : [top, child];
+            }
+        }
+        return [];
+    }
+
+    public static bool IsActive(NavItem item, string relativePath, bool exact = false)
+    {
+        var path = "/" + relativePath.Split('?', '#')[0].Trim('/');
+        if (item.Href == "/") return path == "/";
+        return exact ? path == item.Href : IsUnder(path, item.Href);
+    }
+
+    private static bool IsUnder(string path, string prefix) =>
+        path.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+}

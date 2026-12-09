@@ -1,0 +1,88 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace LifeHub.Tests.Web;
+
+/// <summary>
+/// Guards the accessibility contract in tokens.css: text 4.5:1 on every surface,
+/// interactive borders and focus rings 3:1, dark text on accent fills.
+/// </summary>
+public partial class TokenContrastTests
+{
+    private static readonly Dictionary<string, string> Primitives = LoadPrimitives();
+
+    private static readonly string[] Surfaces = ["#0F1217", "#161A21", "#1D222B", "#0B0E13", "#0B0D12", "#12151B"];
+
+    [Theory]
+    [InlineData("#F1F5FA")] // text-primary
+    [InlineData("#9AA6B8")] // text-muted
+    [InlineData("#8B95A7")] // text-subtle
+    [InlineData("#75A9FF")] // text-link
+    [InlineData("#3FD18B")] // green
+    [InlineData("#F26D6D")] // red
+    [InlineData("#F2B45C")] // amber
+    [InlineData("#A68BFF")] // purple accent text
+    [InlineData("#3FBF8F")] // teal accent text
+    public void Text_colours_reach_4_5_to_1_on_every_surface(string text)
+    {
+        Assert.Contains(text, Primitives.Values, StringComparer.OrdinalIgnoreCase);
+        foreach (var surface in Surfaces)
+        {
+            Assert.True(Contrast(text, surface) >= 4.5, $"{text} on {surface} is {Contrast(text, surface):0.00}:1");
+        }
+    }
+
+    [Theory]
+    [InlineData("#6B7585")] // border-interactive
+    [InlineData("#75A9FF")] // focus ring
+    [InlineData("#A68BFF")] // media focus ring
+    public void Interactive_borders_and_focus_rings_reach_3_to_1(string colour)
+    {
+        foreach (var surface in Surfaces)
+        {
+            Assert.True(Contrast(colour, surface) >= 3, $"{colour} on {surface} is {Contrast(colour, surface):0.00}:1");
+        }
+    }
+
+    [Theory]
+    [InlineData("#4388F5")]
+    [InlineData("#A68BFF")]
+    [InlineData("#3FBF8F")]
+    [InlineData("#75A9FF")]
+    public void Accent_fills_carry_dark_text(string accent)
+    {
+        Assert.True(Contrast("#0F1217", accent) >= 4.5);
+        Assert.True(Contrast("#FFFFFF", "#4388F5") < 4.5, "white on blue-500 is the documented failure");
+    }
+
+    private static Dictionary<string, string> LoadPrimitives()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "LifeHub.sln"))) dir = Path.GetDirectoryName(dir);
+        var css = File.ReadAllText(Path.Combine(dir!, "src", "LifeHub.Web", "wwwroot", "tokens.css"));
+        return HexDeclaration().Matches(css)
+            .GroupBy(m => m.Groups[1].Value)
+            .ToDictionary(g => g.Key, g => g.First().Groups[2].Value);
+    }
+
+    private static double Contrast(string a, string b)
+    {
+        var la = Luminance(a);
+        var lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    private static double Luminance(string hex)
+    {
+        hex = hex.TrimStart('#');
+        double Channel(int i)
+        {
+            var c = int.Parse(hex.AsSpan(i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture) / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Channel(0) + 0.7152 * Channel(2) + 0.0722 * Channel(4);
+    }
+
+    [GeneratedRegex(@"(--[a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})")]
+    private static partial Regex HexDeclaration();
+}

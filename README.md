@@ -1,0 +1,117 @@
+# LifeHub
+
+A self-hosted personal platform: one signed-in shell with three modules. This build ships the shell
+and **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first.
+
+Finance and LifeOS are placeholders for later builds.
+
+- **Private by default.** One owner account, HTTPS everywhere, nothing personal in the image, the
+  repository or the seed data.
+- **No paid services, no hosted AI.** Metadata comes from MusicBrainz, the Cover Art Archive and
+  (optionally, with a free personal token) Discogs. All three have offline fakes, so the app,
+  the tests and the public demo run without network access.
+- **Propose, don't execute.** Lookups only ever *suggest* releases; you pick the pressing.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| UI | Blazor Web App (.NET 10 LTS), Interactive Server, MudBlazor restyled from design tokens |
+| Domain | `LifeHub.Core`: plain C#, no EF or HTTP |
+| Data | EF Core 10: SQLite in development, PostgreSQL in production; migrations for both |
+| Auth | ASP.NET Core Identity (single owner), revocable API tokens for iPhone Shortcuts |
+| Tests | xUnit |
+| Ops | Docker Compose (app, Postgres, Caddy, backups), GitHub Actions CI |
+
+## Repository layout
+
+```
+LifeHub.sln
+src/LifeHub.Web             Blazor app: shell, pages, components, wwwroot (tokens.css, mediavault.js)
+src/LifeHub.Core            Entities, enums, domain services (pure C#)
+src/LifeHub.Infrastructure  EF Core DbContext + migrations, external API clients, file storage, backups
+tests/LifeHub.Tests         Unit tests for Core, Infrastructure and Web helpers
+deploy/                     docker-compose.yml, Caddyfile, backup + restore scripts, deploy guide
+docs/                       decisions.md (why things are the way they are), development notes
+```
+
+Each project has a `MediaVault` folder; Finance and LifeOS will be added alongside it the same way.
+
+## Run it locally
+
+Prerequisites: the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```bash
+dotnet run --project src/LifeHub.Web
+```
+
+Open the URL it prints (http://localhost:5249). On first run there is no account yet: the server
+log prints a line like
+
+```
+LifeHub first-run setup: open /setup and enter this code: 3F9A12C0DE
+```
+
+Open `/setup`, enter the code, and create your account. Development uses SQLite (`lifehub.db` next
+to the project) and the offline fake metadata clients.
+
+### Run the tests
+
+```bash
+dotnet test
+```
+
+## Configuration
+
+Settings come from `appsettings.json`, then user-secrets (development) or environment variables
+and Docker secrets (production). `src/LifeHub.Web/appsettings.Example.json` lists every key with
+empty values. **Never commit real values.**
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| `LifeHub:Database` | `Sqlite` or `Postgres` | `Sqlite` |
+| `ConnectionStrings:LifeHub` | Database connection string | SQLite file in the content root |
+| `Postgres:Password` | Merged into the Postgres connection string (Docker secret `Postgres__Password`) | — |
+| `LifeHub:StoragePath` | Covers, photos, data-protection keys | `storage` |
+| `LifeHub:ExternalClients` | `Fake` (offline fixtures) or `Real` | `Fake` |
+| `LIFEHUB_DEMO` / `LifeHub:Demo` | Public demo mode: sample data, fake clients, nightly reset | `false` |
+| `MusicBrainz:ContactEmail` | Sent in the MusicBrainz User-Agent, as their API asks | — |
+| `Discogs:Username` | Your Discogs username | — |
+| `Discogs:Token` | Free Discogs personal access token. Server-side only, never sent to the browser | — |
+
+Development secrets:
+
+```bash
+cd src/LifeHub.Web
+dotnet user-secrets set "Discogs:Token" "<your token>"
+dotnet user-secrets set "Discogs:Username" "<your username>"
+dotnet user-secrets set "MusicBrainz:ContactEmail" "<your email>"
+dotnet user-secrets set "LifeHub:ExternalClients" "Real"
+```
+
+Without a Discogs token, Discogs-dependent features (private collection import, pricing, pushing
+records back to Discogs) are hidden with a note explaining why.
+
+## Deploying
+
+`deploy/README.md` is a step-by-step guide for an Oracle Cloud Always Free ARM VM with a DuckDNS
+domain (or a Cloudflare Tunnel), Caddy for automatic HTTPS, nightly backups to Oracle Object
+Storage, and a tested restore script.
+
+## Design system
+
+`src/LifeHub.Web/wwwroot/tokens.css` has three tiers: primitives → semantic → component.
+Components only use semantic or component tokens; each module re-points `--accent` on its root
+with `[data-module]`, and the shell uses `--shell-*` tokens so it never changes colour.
+MudBlazor's CSS variables are re-pointed at the tokens (`css/mud-overrides.css`), so it does not
+look like default Material.
+
+Accessibility contract, checked in `TokenContrastTests`: text ≥ 4.5:1; interactive borders, focus
+rings and chart marks ≥ 3:1; accent fills carry dark text. Colour is never the only signal, every
+control is keyboard-reachable with a visible focus ring, touch targets are at least 44px, and
+`prefers-reduced-motion` turns animations off.
+
+## Decisions
+
+Ambiguities in the brief, and how they were resolved, are logged in
+[`docs/decisions.md`](docs/decisions.md).

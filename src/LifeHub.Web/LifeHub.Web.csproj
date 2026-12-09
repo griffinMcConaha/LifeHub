@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>LifeHub.Web</RootNamespace>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>lifehub-web-5d1c0b7e</UserSecretsId>
+    <!-- The SDK only restores the package that ships blazor.web.js when it sees .razor files.
+         The Dockerfile restores from the .csproj alone (for layer caching), so say it explicitly. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MudBlazor" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LifeHub.Core\LifeHub.Core.csproj" />
+    <ProjectReference Include="..\LifeHub.Infrastructure\LifeHub.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LifeHub.Tests" />
+  </ItemGroup>
+</Project>

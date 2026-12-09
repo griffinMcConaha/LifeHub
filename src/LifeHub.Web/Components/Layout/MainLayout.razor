@@ -1,0 +1,102 @@
+@inherits LayoutComponentBase
+@implements IAsyncDisposable
+@inject NavigationManager Nav
+@inject ShellState Shell
+@inject IJSRuntime JS
+@inject IOptions<LifeHubOptions> Options
+
+<MudThemeProvider Theme="LifeHubTheme.Theme" IsDarkMode="true" />
+<MudPopoverProvider />
+<MudDialogProvider CloseOnEscapeKey="true" BackdropClick="true" />
+<MudSnackbarProvider />
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+@if (Options.Value.Demo)
+{
+    <DemoBanner />
+}
+
+<div class="shell" data-collapsed="@(_collapsed ? "true" : "false")">
+    <SideNav Collapsed="_collapsed" OnToggle="ToggleSidebar" />
+
+    <div class="shell-main">
+        <TopBar />
+        <main id="main" class="shell-content" tabindex="-1" data-module="@_module">
+            @Body
+        </main>
+    </div>
+
+    <TabBar />
+</div>
+
+<CommandPalette />
+<QuickAddSheet />
+<PlayedThisSheet />
+
+<div id="blazor-error-ui" role="alert">
+    Something went wrong. <a href="" class="reload">Reload</a>
+    <button type="button" class="dismiss btn btn-ghost btn-sm" aria-label="Dismiss">✕</button>
+</div>
+
+@code {
+    private bool _collapsed;
+    private string? _module;
+    private IJSObjectReference? _shellJs;
+    private IJSObjectReference? _hotkeys;
+    private DotNetObjectReference<MainLayout>? _selfRef;
+
+    protected override void OnInitialized()
+    {
+        _module = NavRegistry.ModuleFor(Nav.ToBaseRelativePath(Nav.Uri));
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _shellJs = await JS.InvokeAsync<IJSObjectReference>("import", "./js/lifehub.js");
+        _selfRef = DotNetObjectReference.Create(this);
+        _hotkeys = await _shellJs.InvokeAsync<IJSObjectReference>("registerHotkeys", _selfRef);
+        _collapsed = await _shellJs.InvokeAsync<bool>("getSidebarCollapsed");
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public Task OpenPalette() => InvokeAsync(() => Shell.Open(ShellOverlay.Palette));
+
+    [JSInvokable]
+    public Task OpenOverlay(string name) => InvokeAsync(() =>
+    {
+        if (Enum.TryParse<ShellOverlay>(name, out var overlay)) Shell.Open(overlay);
+    });
+
+    private async Task ToggleSidebar()
+    {
+        _collapsed = !_collapsed;
+        if (_shellJs is not null) await _shellJs.InvokeVoidAsync("setSidebarCollapsed", _collapsed);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        var module = NavRegistry.ModuleFor(Nav.ToBaseRelativePath(e.Location));
+        Shell.Close();
+        if (module != _module)
+        {
+            _module = module;
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        try
+        {
+            if (_hotkeys is not null) { await _hotkeys.InvokeVoidAsync("dispose"); await _hotkeys.DisposeAsync(); }
+            if (_shellJs is not null) await _shellJs.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        _selfRef?.Dispose();
+    }
+}

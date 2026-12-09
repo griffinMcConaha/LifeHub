@@ -1,0 +1,84 @@
+@implements IDisposable
+@inject NavigationManager Nav
+
+<nav class="sidenav" aria-label="Main">
+    <div class="sidenav-brand">
+        <a class="logo" href="/" aria-label="LifeHub overview">
+            <span class="logo-mark" aria-hidden="true">LH</span>
+            <span class="logo-text">LifeHub</span>
+        </a>
+        <button type="button" class="btn btn-ghost btn-icon" @onclick="OnToggle"
+                aria-label="@(Collapsed ? "Expand sidebar" : "Collapse sidebar")" aria-expanded="@(Collapsed ? "false" : "true")">
+            <Icon Path="@(Collapsed ? Icons.Material.Rounded.KeyboardDoubleArrowRight : Icons.Material.Rounded.KeyboardDoubleArrowLeft)" />
+        </button>
+    </div>
+
+    <ul>
+        @foreach (var item in NavRegistry.Modules)
+        {
+            var active = NavRegistry.IsActive(item, _path);
+            <li>
+                <a href="@item.Href" class="nav-link @(active ? "active" : null)" aria-current="@(active && item.Children.Count == 0 ? "page" : null)" title="@(Collapsed ? item.Title : null)">
+                    <Icon Path="@item.Icon" />
+                    <span class="nav-label">@item.Title</span>
+                </a>
+                @if (active && item.Children.Count > 0)
+                {
+                    <ul class="nav-sub" aria-label="@item.Title">
+                        @foreach (var child in item.Children)
+                        {
+                            var childActive = IsChildActive(item, child);
+                            <li>
+                                <a href="@child.Href" class="nav-link @(childActive ? "active" : null)" aria-current="@(childActive ? "page" : null)">
+                                    <Icon Path="@child.Icon" />
+                                    <span class="nav-label">@child.Title</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </li>
+        }
+    </ul>
+
+    <div class="nav-group-label">Tools</div>
+    <ul>
+        @foreach (var item in NavRegistry.Tools)
+        {
+            var active = NavRegistry.IsActive(item, _path);
+            <li>
+                <a href="@item.Href" class="nav-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)" title="@(Collapsed ? item.Title : null)">
+                    <Icon Path="@item.Icon" />
+                    <span class="nav-label">@item.Title</span>
+                </a>
+            </li>
+        }
+    </ul>
+</nav>
+
+@code {
+    [Parameter] public bool Collapsed { get; set; }
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    private string _path = "";
+
+    protected override void OnInitialized()
+    {
+        _path = Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    /// <summary>The library is the module root, so it is only active on an exact match.</summary>
+    private bool IsChildActive(NavItem parent, NavItem child) =>
+        child.Href == parent.Href ? NavRegistry.IsActive(child, _path, exact: true) || IsLibraryDeepLink() : NavRegistry.IsActive(child, _path);
+
+    private bool IsLibraryDeepLink() => _path.StartsWith("media/release", StringComparison.OrdinalIgnoreCase);
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _path = Nav.ToBaseRelativePath(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

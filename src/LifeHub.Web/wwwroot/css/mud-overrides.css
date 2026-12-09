@@ -1,0 +1,66 @@
+/*
+  MudBlazor restyled from LifeHub tokens. MudBlazor declares its variables on :root;
+  we re-declare them on body and on every [data-module] root so they resolve against
+  our tokens (and the current module accent) instead of default Material.
+*/
+body, [data-module] {
+  --mud-palette-primary: var(--accent);
+  --mud-palette-primary-text: var(--text-on-accent);
+  --mud-palette-primary-darken: var(--accent);
+  --mud-palette-primary-lighten: var(--accent-text);
+  --mud-palette-background: var(--surface-base);
+  --mud-palette-background-gray: var(--surface-raised);
+  --mud-palette-surface: var(--surface-card);
+  --mud-palette-text-primary: var(--text-primary);
+  --mud-palette-text-secondary: var(--text-muted);
+  --mud-palette-text-disabled: var(--text-subtle);
+  --mud-palette-lines-default: var(--border-interactive);
+  --mud-palette-lines-inputs: var(--border-interactive);
+  --mud-palette-divider: var(--border-decorative);
+  --mud-palette-action-default: var(--text-muted);
+  --mud-typography-default-family: var(--font-family-sans);
+  --mud-default-borderradius: var(--control-radius);
+}
+body { --mud-palette-primary-rgb: 67,136,245; }
+[data-module="media"] { --mud-palette-primary-rgb: 166,139,255; }
+[data-module="lifeos"] { --mud-palette-primary-rgb: 63,191,143; }
+
+/* Snackbars (toasts): raised surface, interactive border, readable action. */
+.mud-snackbar {
+  background: var(--shell-surface-raised) !important;
+  color: var(--shell-text) !important;
+  border: 1px solid var(--border-interactive);
+  border-radius: var(--card-radius) !important;
+  font-family: var(--font-family-sans);
+  min-height: 52px;
+}
+.mud-snackbar .mud-snackbar-icon { color: var(--status-success); }
+.mud-snackbar.mud-alert-text-error .mud-snackbar-icon,
+.mud-snackbar.mud-alert-filled-error .mud-snackbar-icon { color: var(--status-danger); }
+.mud-snackbar .mud-button-root { min-height: var(--control-height); color: var(--shell-accent) !important; font-weight: 700; }
+.mud-snackbar-location-bottom-center { bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }
+@media (max-width: 859.98px) {
+  .mud-snackbar-location-bottom-center { bottom: calc(var(--shell-tabbar-height) + var(--space-3) + env(safe-area-inset-bottom)); }
+}
+
+/* Dialogs */
+.mud-dialog { background: var(--surface-raised) !important; border: 1px solid var(--border-interactive); border-radius: var(--card-radius) !important; }
+.mud-overlay-dark { background: var(--surface-overlay) !important; }
+
+/* Inputs: 44px controls, interactive border. */
+.mud-input.mud-input-outlined .mud-input-outlined-border { border-color: var(--border-interactive); border-radius: var(--control-radius); }
+.mud-input-control .mud-input-slot { min-height: 28px; }
+.mud-input > input.mud-input-root, .mud-input-slot { font-family: var(--font-family-sans); }
+
+/* Slider */
+.mud-slider .mud-slider-input { accent-color: var(--accent); }
+
+/* Tooltips */
+.mud-tooltip { background: var(--shell-surface-raised) !important; color: var(--shell-text) !important; border: 1px solid var(--border-interactive); font-size: var(--font-size-xs); }
+
+/* Popovers / menus */
+.mud-popover { background: var(--shell-surface-raised) !important; border: 1px solid var(--border-interactive); border-radius: var(--card-radius) !important; }
+.mud-list-item { min-height: var(--control-height); }
+
+/* MudBlazor focus to match ours */
+.mud-button-root:focus-visible, .mud-input-slot:focus-visible { box-shadow: var(--focus-ring); }

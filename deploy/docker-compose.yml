@@ -1,0 +1,85 @@
+# LifeHub production stack. Only Caddy publishes ports (80/443); Postgres and the app
+# stay on the private network. See deploy/README.md for the step-by-step guide.
+name: lifehub
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      LIFEHUB_DOMAIN: ${LIFEHUB_DOMAIN:?set LIFEHUB_DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [edge]
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: lifehub:latest
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      LifeHub__Database: Postgres
+      LifeHub__StoragePath: /data
+      LifeHub__ExternalClients: Real
+      ConnectionStrings__LifeHub: "Host=db;Port=5432;Database=lifehub;Username=lifehub;Gss Encryption Mode=Disable"
+      MusicBrainz__ContactEmail: ${MUSICBRAINZ_CONTACT:-}
+      Discogs__Username: ${DISCOGS_USERNAME:-}
+    secrets:
+      - source: postgres_password
+        target: Postgres__Password
+      - source: discogs_token
+        target: Discogs__Token
+    volumes:
+      - app_data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [edge, internal]
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lifehub
+      POSTGRES_USER: lifehub
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifehub -d lifehub"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  discogs_token:
+    file: ./secrets/discogs_token
+
+volumes:
+  caddy_data:
+  caddy_config:
+  app_data:
+  pg_data:
+
+networks:
+  edge:
+  # The database network has no route to the outside world.
+  internal:
+    internal: true

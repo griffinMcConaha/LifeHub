@@ -1,0 +1,38 @@
+@implements IDisposable
+@inject ShellState Shell
+@inject NavigationManager Nav
+
+<Sheet Open="@(Shell.Overlay == ShellOverlay.QuickAdd)" Title="Quick add" Class="quickadd" OnClose="Shell.Close">
+    <div class="sheet-grid">
+        <button type="button" class="sheet-big-button" @onclick='() => Go("/media/add")' autofocus>
+            <Icon Path="@Icons.Material.Rounded.QrCodeScanner" />
+            <span>Scan album<br /><small>Barcode, cover or search</small></span>
+        </button>
+        <button type="button" class="sheet-big-button" @onclick="() => Shell.Open(ShellOverlay.PlayedThis)" aria-keyshortcuts="Alt+P">
+            <Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />
+            <span>Played this…<br /><small>Log a play · Alt P</small></span>
+        </button>
+        <button type="button" class="sheet-big-button" aria-disabled="true" aria-describedby="qa-coming-lifeos">
+            <Icon Path="@Icons.Material.Rounded.TaskAlt" />
+            <span>New task<br /><small id="qa-coming-lifeos">LifeOS is coming</small></span>
+        </button>
+        <button type="button" class="sheet-big-button" aria-disabled="true" aria-describedby="qa-coming-finance">
+            <Icon Path="@Icons.Material.Rounded.ReceiptLong" />
+            <span>Transaction<br /><small id="qa-coming-finance">Finance is coming</small></span>
+        </button>
+    </div>
+</Sheet>
+
+@code {
+    protected override void OnInitialized() => Shell.Changed += OnChanged;
+
+    private void Go(string href)
+    {
+        Shell.Close();
+        Nav.NavigateTo(href);
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Shell.Changed -= OnChanged;
+}

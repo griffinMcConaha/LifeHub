@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure domain: entities, enums and services. No EF Core, no HTTP. -->
+  <PropertyGroup>
+    <RootNamespace>LifeHub.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LifeHub.Tests" />
+  </ItemGroup>
+</Project>

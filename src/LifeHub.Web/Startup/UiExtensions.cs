@@ -1,0 +1,26 @@
+using LifeHub.Web.Shell;
+using MudBlazor;
+using MudBlazor.Services;
+
+namespace LifeHub.Web.Startup;
+
+public static class UiExtensions
+{
+    public static IServiceCollection AddLifeHubUi(this IServiceCollection services)
+    {
+        services.AddRazorComponents()
+            .AddInteractiveServerComponents();
+
+        services.AddMudServices(o =>
+        {
+            o.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomCenter;
+            o.SnackbarConfiguration.VisibleStateDuration = 7000;
+            o.SnackbarConfiguration.ShowCloseIcon = true;
+            o.SnackbarConfiguration.PreventDuplicates = false;
+            o.SnackbarConfiguration.SnackbarVariant = Variant.Filled;
+        });
+
+        services.AddScoped<ShellState>();
+        return services;
+    }
+}

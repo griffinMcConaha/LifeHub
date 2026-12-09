@@ -1,0 +1,122 @@
+@implements IDisposable
+@inject NavigationManager Nav
+@inject ShellState Shell
+@inject IEnumerable<INotificationSource> NotificationSources
+
+<header class="topbar">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+            @{ var trail = NavRegistry.TrailFor(_path); }
+            @if (trail.Count == 0)
+            {
+                <li><span aria-current="page">LifeHub</span></li>
+            }
+            @for (var i = 0; i < trail.Count; i++)
+            {
+                var item = trail[i];
+                var last = i == trail.Count - 1;
+                <li>
+                    @if (last)
+                    {
+                        <span aria-current="page">@item.Title</span>
+                    }
+                    else
+                    {
+                        <a href="@item.Href">@item.Title</a>
+                    }
+                </li>
+            }
+        </ol>
+    </nav>
+
+    <div class="topbar-actions">
+        <button type="button" class="search-button" @onclick="() => Shell.Open(ShellOverlay.Palette)" aria-label="Search and commands" aria-keyshortcuts="Control+K Meta+K">
+            <Icon Path="@Icons.Material.Rounded.Search" />
+            <span class="search-label">Search or jump to…</span>
+            <span class="kbd" aria-hidden="true">Ctrl/⌘ K</span>
+        </button>
+
+        <button type="button" class="btn btn-quickadd" @onclick="() => Shell.Open(ShellOverlay.QuickAdd)"
+                aria-haspopup="dialog" aria-expanded="@(Shell.Overlay == ShellOverlay.QuickAdd ? "true" : "false")" aria-keyshortcuts="Alt+N">
+            <Icon Path="@Icons.Material.Rounded.Add" />
+            <span>Add</span>
+        </button>
+
+        <div class="popover-anchor">
+            <button type="button" class="btn btn-ghost btn-icon" style="position:relative"
+                    @onclick="ToggleNotifications"
+                    aria-label="@($"Notifications, {_notifications.Count} {(_notifications.Count == 1 ? "item" : "items")}")"
+                    aria-expanded="@(Shell.Overlay == ShellOverlay.Notifications ? "true" : "false")" aria-controls="notifications-panel">
+                <Icon Path="@Icons.Material.Rounded.NotificationsNone" />
+                @if (_notifications.Count > 0)
+                {
+                    <span class="notif-dot num" aria-hidden="true">@_notifications.Count</span>
+                }
+            </button>
+            @if (Shell.Overlay == ShellOverlay.Notifications)
+            {
+                <div id="notifications-panel" class="popover-panel" role="region" aria-label="Notifications">
+                    <h2>Notifications</h2>
+                    @if (_notifications.Count == 0)
+                    {
+                        <p class="muted" style="padding: 0 12px 12px">You're all caught up.</p>
+                    }
+                    @foreach (var n in _notifications)
+                    {
+                        <a class="menu-item" href="@n.Href">
+                            <Icon Path="@n.Icon" />
+                            <span class="menu-item-text"><span>@n.Title</span><span class="menu-item-sub">@n.Detail</span></span>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</header>
+
+@code {
+    private string _path = "";
+    private IReadOnlyList<ShellNotification> _notifications = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _path = Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.LocationChanged += OnLocationChanged;
+        Shell.Changed += OnShellChanged;
+        Shell.DataChanged += OnDataChanged;
+        await LoadNotificationsAsync();
+    }
+
+    private async Task LoadNotificationsAsync()
+    {
+        var list = new List<ShellNotification>();
+        foreach (var source in NotificationSources)
+        {
+            list.AddRange(await source.GetAsync(CancellationToken.None));
+        }
+        _notifications = list;
+    }
+
+    private void ToggleNotifications()
+    {
+        if (Shell.Overlay == ShellOverlay.Notifications) Shell.Close();
+        else Shell.Open(ShellOverlay.Notifications);
+    }
+
+    private void OnShellChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnDataChanged() => InvokeAsync(async () => { await LoadNotificationsAsync(); StateHasChanged(); });
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _path = Nav.ToBaseRelativePath(e.Location);
+        InvokeAsync(async () => { await LoadNotificationsAsync(); StateHasChanged(); });
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        Shell.Changed -= OnShellChanged;
+        Shell.DataChanged -= OnDataChanged;
+    }
+}

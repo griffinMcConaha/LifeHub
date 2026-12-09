@@ -1,0 +1,43 @@
+using LifeHub.Infrastructure;
+using LifeHub.Web.Components;
+using LifeHub.Web.Startup;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Local overrides that never get committed (see appsettings.Example.json).
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+// Docker secrets: each file in /run/secrets is a key, "__" separates sections (e.g. Discogs__Token).
+builder.Configuration.AddKeyPerFile("/run/secrets", optional: true);
+
+builder.Services.AddLifeHubInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddLifeHubSecurity(builder.Environment);
+builder.Services.AddLifeHubUi();
+
+var app = builder.Build();
+
+await app.InitializeLifeHubAsync();
+
+app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+}
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+// Fonts, CSS and JS are public so the sign-in page can render; covers and photos are not
+// static files at all (they are served by an authorized endpoint).
+app.MapStaticAssets().AllowAnonymous();
+app.MapLifeHubEndpoints();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+await app.RunAsync();
+
+/// <summary>Exposed for integration tests.</summary>
+public partial class Program;

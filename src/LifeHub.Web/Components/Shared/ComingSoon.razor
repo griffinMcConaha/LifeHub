@@ -1,0 +1,22 @@
+<section class="page">
+    <header class="page-header">
+        <div>
+            <h1>@Title</h1>
+            <p>@Description</p>
+        </div>
+    </header>
+    <div class="card coming-soon">
+        <Icon Path="@IconPath" Class="coming-soon-icon" />
+        <div>
+            <h2>Coming soon</h2>
+            <p class="muted">@Title is part of a later LifeHub build. MediaVault is the first module.</p>
+            <p style="margin-top:12px"><a href="/media">Open MediaVault</a></p>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string Description { get; set; } = "";
+    [Parameter] public string IconPath { get; set; } = Icons.Material.Rounded.Construction;
+}

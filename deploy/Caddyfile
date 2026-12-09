@@ -1,0 +1,23 @@
+# Automatic HTTPS from Let's Encrypt for your DuckDNS (or own) domain.
+{
+	email {$ACME_EMAIL}
+}
+
+{$LIFEHUB_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Camera stays allowed for this origin only: barcode scanning needs it.
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
+		# MudBlazor injects theme <style> blocks, hence 'unsafe-inline' for styles only.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' wss://{$LIFEHUB_DOMAIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+	}
+
+	reverse_proxy app:8080
+}

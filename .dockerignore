@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/storage/
+**/appsettings.Local.json
+**/node_modules/
+.git/
+.github/
+.vs/
+.vscode/
+deploy/
+docs/
+tests/

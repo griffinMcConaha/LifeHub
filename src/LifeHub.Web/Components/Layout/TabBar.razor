@@ -1,0 +1,42 @@
+@implements IDisposable
+@inject NavigationManager Nav
+@inject ShellState Shell
+
+<nav class="tabbar" aria-label="Main">
+    <a href="/" class="tab-link @(Active(NavRegistry.Overview))" aria-current="@Current(NavRegistry.Overview)">
+        <Icon Path="@Icons.Material.Rounded.Home" /><span>Home</span>
+    </a>
+    <a href="/lifeos" class="tab-link @(Active(NavRegistry.LifeOs))" aria-current="@Current(NavRegistry.LifeOs)">
+        <Icon Path="@NavRegistry.LifeOs.Icon" /><span>LifeOS</span>
+    </a>
+    <button type="button" class="tab-add" @onclick="() => Shell.Open(ShellOverlay.QuickAdd)" aria-label="Quick add" aria-haspopup="dialog">
+        <Icon Path="@Icons.Material.Rounded.Add" />
+    </button>
+    <a href="/media" class="tab-link @(Active(NavRegistry.MediaVault))" aria-current="@Current(NavRegistry.MediaVault)">
+        <Icon Path="@NavRegistry.MediaVault.Icon" /><span>Media</span>
+    </a>
+    <a href="/finance" class="tab-link @(Active(NavRegistry.Finance))" aria-current="@Current(NavRegistry.Finance)">
+        <Icon Path="@NavRegistry.Finance.Icon" /><span>Finance</span>
+    </a>
+</nav>
+
+@code {
+    private string _path = "";
+
+    protected override void OnInitialized()
+    {
+        _path = Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private string? Active(NavItem item) => NavRegistry.IsActive(item, _path) ? "active" : null;
+    private string? Current(NavItem item) => NavRegistry.IsActive(item, _path) ? "page" : null;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _path = Nav.ToBaseRelativePath(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

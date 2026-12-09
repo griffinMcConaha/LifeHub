@@ -1,0 +1,20 @@
+@page "/Error"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@using System.Diagnostics
+
+<PageTitle>Error · LifeHub</PageTitle>
+
+<h1>Something went wrong</h1>
+<p class="muted">The error was logged. Try again, or go back to <a href="/">Overview</a>.</p>
+@if (!string.IsNullOrEmpty(RequestId))
+{
+    <p class="subtle">Request ID: <code>@RequestId</code></p>
+}
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private string? RequestId { get; set; }
+    protected override void OnInitialized() => RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}
