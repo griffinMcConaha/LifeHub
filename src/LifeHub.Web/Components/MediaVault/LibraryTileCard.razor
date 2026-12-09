@@ -1,0 +1,49 @@
+<li class="tile" style="--tile-delay:@(Index * 18)ms">
+    <a class="tile-link" href="@MediaUrls.Item(Tile.GroupKey)">
+        <span class="tile-art">
+            <CoverArt Release="Tile.Primary" Decorative="true" />
+            <span class="tile-badges">
+                @if (Tile.MultiDiscBadge is { } discs)
+                {
+                    <span class="badge">@discs</span>
+                }
+                @if (Tile.CopiesBadge is { } copies)
+                {
+                    <span class="badge badge-accent">@copies</span>
+                }
+            </span>
+        </span>
+        <span class="tile-text">
+            <span class="tile-title">@Tile.Primary.Title</span>
+            <span class="tile-artist">@(Tile.Primary.ArtistDisplay is { Length: > 0 } a ? a : Subtitle)</span>
+            <span class="tile-meta">
+                <span class="num">@(Tile.Primary.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—")</span>
+                <span aria-hidden="true">·</span>
+                <span>@FormatText</span>
+            </span>
+            @if (Tile.NeedsGrading)
+            {
+                <span class="status status-warning tile-grading"><Icon Path="@Icons.Material.Rounded.Schedule" />Needs grading</span>
+            }
+        </span>
+        <span class="tile-list-only tile-plays num">@PlaysText</span>
+        <span class="tile-list-only tile-shelf">@(Tile.Shelves.FirstOrDefault() ?? "—")</span>
+    </a>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public LibraryTile Tile { get; set; } = null!;
+    [Parameter] public int Index { get; set; }
+    [Parameter] public string? Subtitle { get; set; }
+
+    private string FormatText => Tile.Primary.MediaType == MediaType.Game && Tile.Primary.Platform is { } p
+        ? p
+        : LibraryView.FormatLabel(Tile.Primary.Format);
+
+    private string PlaysText => Tile.Plays.Count switch
+    {
+        0 => "No plays",
+        1 => "1 play",
+        var n => $"{n} plays",
+    };
+}

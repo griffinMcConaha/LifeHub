@@ -1,0 +1,26 @@
+@if (Releases.Count == 0)
+{
+    <div class="card empty-state">
+        <Icon Path="@Icons.Material.Rounded.FavoriteBorder" Class="empty-icon" />
+        <h2>Wishlist is empty</h2>
+        <p class="muted">Add a record you're hunting for from its search result. Buying it later closes the entry automatically.</p>
+    </div>
+}
+else
+{
+    <div class="row-between">
+        <p class="muted">Records you're looking for. Manage priorities and notes on the wishlist page.</p>
+        <a class="btn btn-sm" href="/media/wishlist">Open wishlist</a>
+    </div>
+    <ul class="tile-grid">
+        @for (var i = 0; i < Releases.Count; i++)
+        {
+            var r = Releases[i];
+            <LibraryTileCard @key="r.Id" Tile="new LibraryTile(r.GroupKey, r, [r])" Index="i" />
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Release> Releases { get; set; } = [];
+}

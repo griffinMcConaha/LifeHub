@@ -1,0 +1,35 @@
+@* A cover from our own storage, shaped by what the item is. Falls back to a lettered placeholder. *@
+<div class="cover @ShapeClass @Class">
+    @if (MediaUrls.Cover(Release, Thumbnail) is { } src)
+    {
+        <img src="@src" alt="@(Decorative ? "" : $"Cover of {Release.Title}")" loading="lazy" decoding="async" />
+    }
+    else
+    {
+        <div class="cover-placeholder" aria-hidden="true"><span>@Initials</span></div>
+        @if (!Decorative)
+        {
+            <span class="visually-hidden">No cover for @Release.Title</span>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Release Release { get; set; } = null!;
+    [Parameter] public bool Thumbnail { get; set; } = true;
+    /// <summary>True when the title is already next to the cover, so the image adds nothing for screen readers.</summary>
+    [Parameter] public bool Decorative { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    public static string ShapeFor(Release release) => release.MediaType switch
+    {
+        MediaType.Book => "cover-book",
+        MediaType.Game => "cover-game",
+        MediaType.Movie => "cover-movie",
+        _ => release.Format == ReleaseFormat.CD ? "cover-cd" : "cover-square",
+    };
+
+    private string ShapeClass => ShapeFor(Release);
+
+    private string Initials => string.Concat(Release.Title.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+}

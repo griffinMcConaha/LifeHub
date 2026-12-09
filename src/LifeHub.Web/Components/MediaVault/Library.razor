@@ -1,0 +1,339 @@
+@page "/media"
+@implements IAsyncDisposable
+@inject LibraryQueries Queries
+@inject ShellState Shell
+@inject TimeProvider Clock
+@inject IJSRuntime JS
+@inject IOptions<LifeHubOptions> Options
+
+<PageTitle>Library · MediaVault</PageTitle>
+
+<section class="page library">
+    <header class="page-header">
+        <div>
+            <h1>Library</h1>
+            @if (_snapshot is { } s)
+            {
+                <p>
+                    <span class="num">@s.RecordCount</span> of <span class="num">@s.CollectionTarget</span> records catalogued
+                    @if (s.NeedsGradingCount > 0)
+                    {
+                        <span aria-hidden="true"> · </span><span class="num">@s.NeedsGradingCount</span> <text>need grading</text>
+                    }
+                </p>
+                <div class="target-bar" role="progressbar" aria-label="Records catalogued" aria-valuemin="0" aria-valuemax="@s.CollectionTarget" aria-valuenow="@Math.Min(s.RecordCount, s.CollectionTarget)">
+                    <span style="width:@(Percent(s.RecordCount, s.CollectionTarget))%"></span>
+                </div>
+            }
+            else
+            {
+                <p><span class="skeleton skeleton-line" style="display:inline-block;width:220px"></span></p>
+            }
+        </div>
+        <div class="row">
+            <a class="btn" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.LibraryAdd" />Bulk add</a>
+            <a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.QrCodeScanner" />Add by barcode</a>
+        </div>
+    </header>
+
+    @if (_snapshot is null)
+    {
+        <div class="library-cards" aria-hidden="true">
+            @for (var i = 0; i < 3; i++)
+            {
+                <div class="card"><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:72px;margin-top:12px"></div></div>
+            }
+        </div>
+        <ul class="tile-grid" aria-hidden="true">
+            @for (var i = 0; i < 8; i++)
+            {
+                <li class="tile"><span class="tile-art"><span class="cover cover-square skeleton"></span></span><span class="skeleton skeleton-line" style="width:80%"></span><span class="skeleton skeleton-line" style="width:55%"></span></li>
+            }
+        </ul>
+    }
+    else
+    {
+        var snapshot = _snapshot;
+        <div class="library-cards">
+            @if (_pick is { } pick)
+            {
+                <article class="card pick-card" aria-labelledby="pick-title">
+                    <h2 class="card-title" id="pick-title"><Icon Path="@Icons.Material.Rounded.AutoAwesome" />Tonight's pick</h2>
+                    <div class="pick-body">
+                        <a href="@MediaUrls.Item(pick.Tile.GroupKey)" class="pick-cover" tabindex="-1" aria-hidden="true"><CoverArt Release="pick.Tile.Primary" Decorative="true" /></a>
+                        <div class="stack-sm">
+                            <a class="pick-title" href="@MediaUrls.Item(pick.Tile.GroupKey)">@pick.Tile.Primary.Title</a>
+                            <span class="muted">@pick.Tile.Primary.ArtistDisplay</span>
+                            <span class="subtle pick-reason">@pick.Reason</span>
+                        </div>
+                    </div>
+                    <div class="row card-actions">
+                        <button type="button" class="btn btn-sm" @onclick="() => Shell.Open(ShellOverlay.PlayedThis)"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="NextPick" disabled="@(snapshot.Tiles.Count < 2)">Another</button>
+                    </div>
+                </article>
+            }
+
+            @if (snapshot.MatchLaterCount > 0)
+            {
+                <article class="card" aria-labelledby="match-title">
+                    <h2 class="card-title" id="match-title"><Icon Path="@Icons.Material.Rounded.PendingActions" />Match later</h2>
+                    <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" /><span><span class="num">@snapshot.MatchLaterCount</span> waiting to be matched</span></p>
+                    <p class="muted card-note">Barcodes and photos saved when a lookup found nothing. Nothing is added until you pick a match.</p>
+                    <div class="row card-actions"><a class="btn btn-sm" href="/media/match-later">Review queue</a></div>
+                </article>
+            }
+
+            <article class="card value-card" aria-labelledby="value-title">
+                <h2 class="card-title" id="value-title"><Icon Path="@Icons.Material.Rounded.Sell" />Collection value</h2>
+                @if (_value is { HasAny: true } v)
+                {
+                    <p class="value-range num">@Money.Range(v.Low, v.High, v.Currency)</p>
+                    <p class="muted card-note">
+                        Estimate for <span class="num">@v.Valued.Count</span> of <span class="num">@(v.Valued.Count + v.NotValued.Count)</span> copies,
+                        from @string.Join(", ", v.Sources), checked @When(v.NewestCheck).
+                    </p>
+                    @if (v.NotValued.Count > 0)
+                    {
+                        <p class="subtle card-note">
+                            Not valued:
+                            @NotValuedText(v)
+                        </p>
+                    }
+                }
+                else
+                {
+                    <p class="muted card-note">No prices yet. With a Discogs token, prices are checked weekly and shown here as a range, never a single guess.</p>
+                    <div class="row card-actions"><a class="btn btn-sm" href="/settings#discogs">Discogs settings</a></div>
+                }
+            </article>
+        </div>
+
+        <nav class="library-tabs" aria-label="Library sections">
+            @foreach (var tab in Enum.GetValues<LibraryTab>())
+            {
+                var count = LibraryView.CountFor(tab, snapshot.Tiles, snapshot.Wishlist.Count);
+                <a href="@TabHref(tab)" class="library-tab" aria-current="@(_view.Tab == tab ? "page" : null)">
+                    @LibraryView.TabLabel(tab) <span class="tab-count num">@count</span>
+                </a>
+            }
+        </nav>
+
+        @if (_view.Tab == LibraryTab.Wishlist)
+        {
+            <WishlistPreview Releases="snapshot.Wishlist" />
+        }
+        else
+        {
+            var chips = _view.ChipsFor(snapshot.Tiles);
+            var sections = _view.Sections(snapshot.Tiles);
+
+            <div class="library-toolbar">
+                @if (chips.Count > 0)
+                {
+                    <div class="chips" role="group" aria-label="Filter">
+                        @foreach (var chip in chips)
+                        {
+                            var on = _view.SelectedChips.Contains(chip.Key);
+                            <button type="button" class="chip @(chip.Kind == ChipKind.NeedsGrading ? "chip-warning" : null)" aria-pressed="@(on ? "true" : "false")" @onclick="() => _view.Toggle(chip)">
+                                @if (on)
+                                {
+                                    <Icon Path="@Icons.Material.Rounded.Check" />
+                                }
+                                else if (chip.Kind == ChipKind.NeedsGrading)
+                                {
+                                    <Icon Path="@Icons.Material.Rounded.Schedule" />
+                                }
+                                @chip.Label <span class="num chip-count">@chip.Count</span>
+                            </button>
+                        }
+                        @if (_view.SelectedChips.Count > 0)
+                        {
+                            <button type="button" class="link-button" @onclick="() => _view.SelectedChips.Clear()">Clear filters</button>
+                        }
+                    </div>
+                }
+
+                <div class="view-controls">
+                    <label class="select-inline">
+                        <span>Group</span>
+                        <select class="input" @bind="_view.Grouping" @bind:after="SavePrefs">
+                            @foreach (var g in Enum.GetValues<LibraryGrouping>())
+                            {
+                                <option value="@g">@(g == LibraryGrouping.None ? "No grouping" : g.ToString())</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="select-inline">
+                        <span>Sort</span>
+                        <select class="input" @bind="_view.Sort" @bind:after="SavePrefs">
+                            <option value="@LibrarySort.Recent">Recently added</option>
+                            <option value="@LibrarySort.Artist">Artist</option>
+                            <option value="@LibrarySort.Year">Year</option>
+                            <option value="@LibrarySort.Rating">Rating</option>
+                        </select>
+                    </label>
+                    @* Cover size and grid/list are purely visual: mediavault.js handles them in the browser. *@
+                    <label class="select-inline size-slider">
+                        <span>Cover size</span>
+                        <input type="range" min="120" max="260" step="10" value="168" data-mv-size aria-label="Cover size" />
+                    </label>
+                    <div class="segmented" role="group" aria-label="Layout">
+                        <button type="button" class="btn btn-icon btn-ghost" data-mv-view="grid" aria-pressed="true" title="Grid"><Icon Path="@Icons.Material.Rounded.GridView" Label="Grid" /></button>
+                        <button type="button" class="btn btn-icon btn-ghost" data-mv-view="list" aria-pressed="false" title="List"><Icon Path="@Icons.Material.Rounded.ViewList" Label="List" /></button>
+                    </div>
+                </div>
+            </div>
+
+            <p class="visually-hidden" role="status">@ResultSummary(sections)</p>
+
+            @if (snapshot.Tiles.Count == 0)
+            {
+                <div class="card empty-state">
+                    <Icon Path="@Icons.Material.Rounded.Album" Class="empty-icon" />
+                    <h2>Nothing here yet</h2>
+                    <p class="muted">Scan a barcode, import from Discogs or paste a list. You'll always confirm the pressing before anything is added.</p>
+                    <div class="row"><a class="btn btn-primary" href="/media/add">Add by barcode</a><a class="btn" href="/media/bulk">Bulk add</a></div>
+                </div>
+            }
+            else if (sections.Count == 0)
+            {
+                <div class="card empty-state">
+                    <h2>No matches</h2>
+                    <p class="muted">Nothing in this tab matches the selected filters.</p>
+                    <div class="row"><button type="button" class="btn" @onclick="() => _view.SelectedChips.Clear()">Clear filters</button></div>
+                </div>
+            }
+
+            <div class="library-results" @ref="_results">
+                @foreach (var group in sections)
+                {
+                    <section class="tile-section" aria-label="@(group.Title.Length > 0 ? group.Title : "All items")">
+                        @if (group.Title.Length > 0)
+                        {
+                            <h2 class="section-title">@group.Title <span class="subtle num">@group.Tiles.Count</span></h2>
+                        }
+                        <div class="list-header tile-list-only" aria-hidden="true"><span></span><span>Title</span><span>Plays</span><span>Shelf</span></div>
+                        <ul class="tile-grid">
+                            @for (var i = 0; i < group.Tiles.Count; i++)
+                            {
+                                <LibraryTileCard @key="group.Tiles[i].GroupKey" Tile="group.Tiles[i]" Index="i" />
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
+
+    private LibrarySnapshot? _snapshot;
+    private ValuationResult? _value;
+    private PickSuggestion? _pick;
+    private readonly HashSet<string> _skippedPicks = new(StringComparer.Ordinal);
+    private readonly LibraryView _view = new();
+    private ElementReference _results;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _libraryHandle;
+    private bool _prefsLoaded;
+
+    protected override void OnInitialized() => Shell.DataChanged += OnDataChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _view.Tab = Enum.TryParse<LibraryTab>(TabQuery, ignoreCase: true, out var tab) ? tab : LibraryTab.All;
+        _view.SelectedChips.Clear();
+        if (_snapshot is null) await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_snapshot is null) return;
+        if (_module is null)
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/mediavault.js");
+        }
+        if (!_prefsLoaded)
+        {
+            _prefsLoaded = true;
+            var prefs = await _module.InvokeAsync<string?[]>("getLibraryPrefs");
+            var changed = false;
+            if (Enum.TryParse<LibraryGrouping>(prefs[0], out var g) && g != _view.Grouping) { _view.Grouping = g; changed = true; }
+            if (Enum.TryParse<LibrarySort>(prefs[1], out var s) && s != _view.Sort) { _view.Sort = s; changed = true; }
+            if (changed) StateHasChanged();
+        }
+        // (Re)attach the slider and layout toggle whenever the toolbar is on screen.
+        _libraryHandle ??= await _module.InvokeAsync<IJSObjectReference?>("attachLibrary", ".library");
+    }
+
+    private async Task LoadAsync()
+    {
+        _snapshot = await Queries.LoadAsync();
+        _value = CollectionValuation.Estimate(_snapshot.Copies);
+        _pick = TonightsPick.Choose(_snapshot.Tiles, Clock.GetLocalNow().DateTime, _skippedPicks);
+    }
+
+    private void NextPick()
+    {
+        if (_pick is null || _snapshot is null) return;
+        _skippedPicks.Add(_pick.Tile.GroupKey);
+        _pick = TonightsPick.Choose(_snapshot.Tiles, Clock.GetLocalNow().DateTime, _skippedPicks);
+        if (_pick is null)
+        {
+            // Went through them all: start over.
+            _skippedPicks.Clear();
+            _pick = TonightsPick.Choose(_snapshot.Tiles, Clock.GetLocalNow().DateTime);
+        }
+    }
+
+    private async Task SavePrefs()
+    {
+        if (_module is not null) await _module.InvokeVoidAsync("setLibraryPrefs", _view.Grouping.ToString(), _view.Sort.ToString());
+    }
+
+    private void OnDataChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private static string TabHref(LibraryTab tab) => tab == LibraryTab.All ? "/media" : $"/media?tab={tab.ToString().ToLowerInvariant()}";
+
+    private static int Percent(int value, int target) => target <= 0 ? 0 : Math.Min(100, value * 100 / target);
+
+    private static string When(DateTime? at) =>
+        at is null ? "—" : at.Value.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string NotValuedText(ValuationResult v)
+    {
+        var parts = new List<string>();
+        var grading = v.NotValued.Count(n => n.Reason == NotValuedReason.NeedsGrading);
+        var noPrice = v.NotValued.Count(n => n.Reason == NotValuedReason.NoPrice);
+        if (grading > 0) parts.Add($"{grading} need grading");
+        if (noPrice > 0) parts.Add($"{noPrice} without a price");
+        return string.Join(", ", parts) + ".";
+    }
+
+    private static string ResultSummary(IReadOnlyList<TileSection> sections)
+    {
+        var n = sections.Sum(s => s.Tiles.Count);
+        return n == 1 ? "1 item shown" : $"{n} items shown";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Shell.DataChanged -= OnDataChanged;
+        try
+        {
+            if (_libraryHandle is not null) { await _libraryHandle.InvokeVoidAsync("dispose"); await _libraryHandle.DisposeAsync(); }
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit already gone; nothing to clean up in the browser.
+        }
+    }
+}
