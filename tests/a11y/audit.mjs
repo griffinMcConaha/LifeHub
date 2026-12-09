@@ -42,6 +42,7 @@ const screens = [
   { name: 'Insights overview', path: '/insights' },
   { name: 'Reminders', path: '/insights/reminders' },
   { name: 'Ask', path: '/insights/ask' },
+  { name: 'Year in review', path: '/insights/year' },
   { name: 'Ask answers and a draft', path: '/insights/ask', then: async p => {
     for (const q of ['How much did I spend on dining out this month?', 'Remind me to call the dentist tomorrow at 9am']) {
       await p.fill('#ask-input', q); await p.press('#ask-input', 'Enter'); await settle(p, 600);

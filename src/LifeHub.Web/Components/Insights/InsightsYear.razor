@@ -1,0 +1,98 @@
+@page "/insights/year"
+@* Year in review: each module's year in a few sentences, then month by month. Worked out on every visit. *@
+@using System.Globalization
+@inject YearReviewService Years
+
+<PageTitle>@(_review?.Year.ToString(CultureInfo.InvariantCulture) ?? "Year") in review · Insights</PageTitle>
+
+<section class="page insights">
+    <InsightsHeader Title="Year in review" Current="NavRegistry.InsightsYear" Subtitle="Your year across LifeHub, counted from what you logged.">
+        <Actions>
+            @if (_review is { } r)
+            {
+                @if (r.Year > YearReviewService.EarliestYear)
+                {
+                    <a class="btn btn-sm btn-ghost" href="@($"/insights/year?year={r.Year - 1}")">See @(r.Year - 1)</a>
+                }
+                @if (r.Year < Years.Today.Year)
+                {
+                    <a class="btn btn-sm btn-ghost" href="@($"/insights/year?year={r.Year + 1}")">See @(r.Year + 1)</a>
+                }
+            }
+        </Actions>
+    </InsightsHeader>
+
+    @if (_review is null)
+    {
+        <p class="muted">Counting up the year…</p>
+    }
+    else
+    {
+        var r = _review;
+        <header class="year-head">
+            <h2 class="year-title">@r.Year@(r.SoFar ? ", so far" : "")</h2>
+            <p class="year-summary">@r.Summary</p>
+        </header>
+
+        @if (r.IsEmpty)
+        {
+            <p class="muted">Finish tasks, log plays, add records or connect your budget sheet, and this page fills in.</p>
+        }
+        else
+        {
+            <div class="year-sections">
+                @foreach (var s in r.Sections)
+                {
+                    <section class="year-section" aria-labelledby="@($"year-{s.Module.ToLowerInvariant()}")">
+                        <h3 id="@($"year-{s.Module.ToLowerInvariant()}")">@s.Module</h3>
+                        @foreach (var line in s.Lines) { <p>@line</p> }
+                        <a href="@s.Href">Open @s.LinkText</a>
+                    </section>
+                }
+            </div>
+
+            var showSpent = r.Months.Any(m => m.Spent is not null);
+            <section class="card year-months" aria-labelledby="year-months-title">
+                <h3 id="year-months-title">Month by month</h3>
+                <div class="fin-scroll" tabindex="0" role="region" aria-labelledby="year-months-title">
+                    <table class="fin-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Month</th>
+                                <th scope="col" class="n">Tasks finished</th>
+                                <th scope="col" class="n">Plays</th>
+                                <th scope="col" class="n">Records added</th>
+                                @if (showSpent) { <th scope="col" class="n">Spent</th> }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in r.Months)
+                            {
+                                <tr>
+                                    <th scope="row">@m.Month.ToString("MMMM", Us)</th>
+                                    <td class="n num">@m.TasksDone</td>
+                                    <td class="n num">@m.Plays</td>
+                                    <td class="n num">@m.RecordsAdded</td>
+                                    @if (showSpent)
+                                    {
+                                        <td class="n num">@if (m.Spent is { } spent) { @spent.ToString("C0", Us) } else { <span class="subtle">none logged</span> }</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    [SupplyParameterFromQuery(Name = "year")] public int? Year { get; set; }
+
+    private YearReview? _review;
+
+    protected override async Task OnParametersSetAsync() => _review = await Years.BuildAsync(Year ?? Years.Today.Year);
+}

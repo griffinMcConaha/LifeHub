@@ -99,3 +99,15 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .digest-preview { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-decorative); border-radius: var(--radius-md); }
 .digest-preview h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-md); }
 .digest-preview ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-1); }
+
+/* ---------- Year in review ---------- */
+.year-head { display: flex; flex-direction: column; gap: var(--space-2); max-width: 62ch; margin: var(--space-2) 0 var(--space-6); }
+.year-title { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); font-weight: 750; line-height: 1.05; letter-spacing: -.025em; }
+.year-summary { margin: 0; font-size: var(--font-size-lg); line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
+.year-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-6) var(--space-8); margin-bottom: var(--space-8); }
+.year-section { max-width: 62ch; }
+.year-section h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-lg); }
+.year-section p { margin: 0 0 var(--space-2); line-height: 1.6; }
+.year-section a { display: inline-flex; align-items: center; min-height: 44px; }
+.year-months h3 { margin: 0 0 var(--space-3); font-size: var(--font-size-lg); }
+.year-months tbody th { font-weight: 500; text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--border-decorative); }

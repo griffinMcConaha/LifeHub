@@ -11,6 +11,7 @@ public static class InsightsServices
     {
         services.AddSingleton<ReminderService>();
         services.AddSingleton<InsightService>();
+        services.AddSingleton<YearReviewService>();
         services.AddSingleton<Calendar.CalendarFeedService>();
 
         services.Configure<ReminderDeliveryOptions>(configuration.GetSection(ReminderDeliveryOptions.SectionName));
