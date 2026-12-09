@@ -92,6 +92,20 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/music")).StatusCode);
     }
 
+    [Fact]
+    public async Task The_demo_creates_its_shared_sign_in_and_it_cannot_be_locked()
+    {
+        await using var demo = new AppFactory(demo: true);
+        demo.CreateClient(); // starts the app
+
+        using var scope = demo.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Microsoft.AspNetCore.Identity.IdentityUser>>();
+        var user = await users.FindByEmailAsync(LifeHub.Web.Components.Shared.DemoAccount.Email);
+        Assert.NotNull(user);
+        Assert.True(await users.CheckPasswordAsync(user, LifeHub.Web.Components.Shared.DemoAccount.Password));
+        Assert.False(await users.GetLockoutEnabledAsync(user));
+    }
+
     private HttpClient Client(string? token = null)
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
