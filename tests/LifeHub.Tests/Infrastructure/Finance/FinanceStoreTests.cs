@@ -1,0 +1,89 @@
+using LifeHub.Core.Finance;
+using LifeHub.Infrastructure.Finance;
+using LifeHub.Tests.TestSupport;
+
+namespace LifeHub.Tests.Infrastructure.Finance;
+
+public sealed class FinanceStoreTests
+{
+    private sealed class CountingSource(IFinanceSource inner) : IFinanceSource
+    {
+        public int Reads { get; private set; }
+        public bool Fail { get; set; }
+        public string Name => inner.Name;
+        public bool IsSample => inner.IsSample;
+        public bool CanWrite => inner.CanWrite;
+        public async Task<FinanceSnapshot> ReadAsync(CancellationToken cancellationToken)
+        {
+            Reads++;
+            var snapshot = await inner.ReadAsync(cancellationToken);
+            return Fail ? FinanceSnapshot.Empty(Name, snapshot.ReadAt, "Couldn't reach the sheet.") : snapshot;
+        }
+        public Task<WriteResult> CategorizeAsync(FinanceTransaction transaction, string category, string? needWant, CancellationToken cancellationToken) =>
+            inner.CategorizeAsync(transaction, category, needWant, cancellationToken);
+        public Task<WriteResult> MarkBillPaidAsync(UpcomingBill bill, CancellationToken cancellationToken) =>
+            inner.MarkBillPaidAsync(bill, cancellationToken);
+    }
+
+    private static (FinanceStore Store, CountingSource Source, FixedClock Clock) Create()
+    {
+        var clock = new FixedClock(new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc));
+        var source = new CountingSource(new SampleFinanceSource(clock));
+        return (new FinanceStore(source, new FinanceOptions { CacheFor = TimeSpan.FromMinutes(5) }, clock), source, clock);
+    }
+
+    [Fact]
+    public async Task Reads_are_reused_for_a_few_minutes_then_refreshed()
+    {
+        var (store, source, clock) = Create();
+        await store.GetAsync(default);
+        await store.GetAsync(default);
+        Assert.Equal(1, source.Reads);
+        clock.Now = clock.Now.AddMinutes(6);
+        await store.GetAsync(default);
+        Assert.Equal(2, source.Reads);
+        await store.GetAsync(default, refresh: true);
+        Assert.Equal(3, source.Reads);
+    }
+
+    [Fact]
+    public async Task A_failed_read_is_tried_again_next_time()
+    {
+        var (store, source, _) = Create();
+        source.Fail = true;
+        Assert.NotEmpty((await store.GetAsync(default)).Problems);
+        source.Fail = false;
+        Assert.NotEmpty((await store.GetAsync(default)).Transactions);
+        Assert.Equal(2, source.Reads);
+    }
+
+    [Fact]
+    public async Task A_write_shows_up_on_the_next_read()
+    {
+        var (store, _, _) = Create();
+        var snapshot = await store.GetAsync(default);
+        var open = FinanceViews.ToCategorize(snapshot).First();
+        Assert.True((await store.CategorizeAsync(open.Transaction, "Groceries", "Need", default)).Ok);
+        var after = await store.GetAsync(default);
+        Assert.Equal("Groceries", after.Transactions.Single(t => t.SheetRow == open.Transaction.SheetRow).Category);
+
+        var bill = after.Bills.First(b => !b.Paid);
+        Assert.True((await store.MarkBillPaidAsync(bill, default)).Ok);
+        Assert.True((await store.GetAsync(default)).Bills.Single(b => b.SheetRow == bill.SheetRow).Paid);
+    }
+
+    [Fact]
+    public async Task Sample_data_is_complete_enough_for_every_view()
+    {
+        var (store, _, clock) = Create();
+        var s = await store.GetAsync(default);
+        Assert.Empty(s.Problems);
+        Assert.True(store.Source.IsSample);
+        var today = DateOnly.FromDateTime(clock.Now);
+        Assert.NotEmpty(FinanceViews.ToCategorize(s));
+        Assert.NotEmpty(FinanceViews.BillsDue(s, today, 30));
+        Assert.NotEmpty(FinanceViews.OpenReviewItems(s));
+        Assert.True(s.NetWorth.Count >= 3);
+        Assert.NotEmpty(FinanceViews.Month(s, new DateOnly(today.Year, today.Month, 1)).BySection);
+    }
+}

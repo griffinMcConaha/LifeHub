@@ -1,0 +1,38 @@
+namespace LifeHub.Core.Finance;
+
+public enum WriteOutcome
+{
+    Written,
+    /// <summary>The row changed in the sheet since it was shown (someone edited or sorted it).</summary>
+    RowChanged,
+    /// <summary>The cell holds a formula; LifeHub never overwrites one.</summary>
+    FormulaCell,
+    /// <summary>This source can't write (sample data, or read-only access).</summary>
+    ReadOnly,
+    Failed,
+}
+
+public sealed record WriteResult(WriteOutcome Outcome, string Message)
+{
+    public bool Ok => Outcome == WriteOutcome.Written;
+}
+
+/// <summary>Where finance data comes from: the owner's Google Sheet, or sample data.</summary>
+public interface IFinanceSource
+{
+    /// <summary>Shown under the page title ("Griffin Budget (Google Sheets)" or "Sample data").</summary>
+    string Name { get; }
+
+    bool IsSample { get; }
+
+    /// <summary>Whether confirmed writes are possible.</summary>
+    bool CanWrite { get; }
+
+    Task<FinanceSnapshot> ReadAsync(CancellationToken cancellationToken);
+
+    /// <summary>Sets Category (and Need / Want when given) on the transaction's row.</summary>
+    Task<WriteResult> CategorizeAsync(FinanceTransaction transaction, string category, string? needWant, CancellationToken cancellationToken);
+
+    /// <summary>Ticks the bill's Paid box.</summary>
+    Task<WriteResult> MarkBillPaidAsync(UpcomingBill bill, CancellationToken cancellationToken);
+}

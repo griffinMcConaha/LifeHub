@@ -1,0 +1,206 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using LifeHub.Core.Finance;
+using LifeHub.Infrastructure.Finance;
+using LifeHub.Tests.TestSupport;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace LifeHub.Tests.Infrastructure.Finance;
+
+/// <summary>The Google Sheets source against a fake Google: sign-in, reads, and every write guard.</summary>
+public sealed class SheetsFinanceSourceTests
+{
+    private const string SheetId = "sheet-123";
+
+    /// <summary>A pretend Google: a token endpoint and a workbook made of the sample grids.</summary>
+    private sealed class FakeGoogle : HttpMessageHandler
+    {
+        public Dictionary<string, List<List<string>>> Tabs { get; } = SampleBudgetWorkbook.Tabs.ToDictionary(
+            t => t.Key, t => t.Value.Select(r => r.ToList()).ToList());
+        public HashSet<string> FormulaCells { get; } = [];
+        public List<(string Method, string Url, string? Body)> Calls { get; } = [];
+        public int TokenRequests { get; private set; }
+        public HttpStatusCode SheetStatus { get; set; } = HttpStatusCode.OK;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = Uri.UnescapeDataString(request.RequestUri!.ToString());
+            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            Calls.Add((request.Method.Method, url, body));
+            if (url.StartsWith(GoogleSheetsClient.DefaultTokenUri, StringComparison.Ordinal))
+            {
+                TokenRequests++;
+                return Json(new { access_token = "token-" + TokenRequests, expires_in = 3600 });
+            }
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            if (SheetStatus != HttpStatusCode.OK) return new HttpResponseMessage(SheetStatus);
+
+            if (url.Contains("values:batchGet", StringComparison.Ordinal))
+            {
+                var ranges = request.RequestUri.Query.TrimStart('?').Split('&')
+                    .Where(p => p.StartsWith("ranges=", StringComparison.Ordinal))
+                    .Select(p => Uri.UnescapeDataString(p["ranges=".Length..]));
+                return Json(new { valueRanges = ranges.Select(r => new { range = r, values = Tabs[Tab(r)] }) });
+            }
+            var range = url.Split("/values/")[1].Split('?')[0];
+            if (request.Method == HttpMethod.Put)
+            {
+                var value = JsonDocument.Parse(body!).RootElement.GetProperty("values")[0][0];
+                Set(range, value.ValueKind == JsonValueKind.True ? "TRUE" : value.GetString()!);
+                return Json(new { });
+            }
+            var formulas = url.Contains("valueRenderOption=FORMULA", StringComparison.Ordinal);
+            var cell = Get(range);
+            if (formulas && FormulaCells.Contains(range)) cell = "=VLOOKUP(B5,Rules!A:D,4,FALSE)";
+            return Json(new { range, values = new[] { new[] { cell } } });
+        }
+
+        private static string Tab(string range) => range[..range.LastIndexOf('!')].Trim('\'');
+
+        private (List<string> Row, int Col) Locate(string range)
+        {
+            var a1 = range[(range.LastIndexOf('!') + 1)..];
+            var letters = new string(a1.TakeWhile(char.IsLetter).ToArray());
+            var row = int.Parse(a1[letters.Length..], System.Globalization.CultureInfo.InvariantCulture);
+            var col = letters.Aggregate(0, (n, c) => n * 26 + (c - 'A' + 1)) - 1;
+            var grid = Tabs[Tab(range)];
+            while (grid.Count < row) grid.Add([]);
+            var cells = grid[row - 1];
+            while (cells.Count <= col) cells.Add("");
+            return (cells, col);
+        }
+
+        private string Get(string range) { var (r, c) = Locate(range); return r[c]; }
+        private void Set(string range, string value) { var (r, c) = Locate(range); r[c] = value; }
+
+        private static HttpResponseMessage Json(object value) =>
+            new(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json") };
+    }
+
+    private static ServiceAccountKey Key()
+    {
+        using var rsa = RSA.Create(2048);
+        return new ServiceAccountKey("lifehub@example-project.iam.gserviceaccount.com", rsa.ExportPkcs8PrivateKeyPem(), null);
+    }
+
+    private static (SheetsFinanceSource Source, FakeGoogle Google, FixedClock Clock) Create(bool allowWrites = true)
+    {
+        var google = new FakeGoogle();
+        var clock = new FixedClock(new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc));
+        var client = new GoogleSheetsClient(new HttpClient(google), Key(), clock);
+        var options = new FinanceOptions { SpreadsheetId = SheetId, ServiceAccountJson = "{}", AllowWrites = allowWrites, DisplayName = "Budget" };
+        return (new SheetsFinanceSource(client, options, clock, NullLogger<SheetsFinanceSource>.Instance), google, clock);
+    }
+
+    [Fact]
+    public async Task Reads_every_tab_in_one_call_and_reuses_the_token()
+    {
+        var (source, google, clock) = Create();
+        var snapshot = await source.ReadAsync(default);
+        Assert.Equal(7, snapshot.Transactions.Count);
+        Assert.Equal(5, snapshot.Accounts.Count);
+        Assert.Empty(snapshot.Problems);
+        Assert.Single(google.Calls, c => c.Url.Contains("batchGet", StringComparison.Ordinal));
+
+        await source.ReadAsync(default);
+        Assert.Equal(1, google.TokenRequests);
+        clock.Now = clock.Now.AddMinutes(59.5);
+        await source.ReadAsync(default);
+        Assert.Equal(2, google.TokenRequests); // renewed before it expires
+    }
+
+    [Fact]
+    public void The_signed_assertion_is_a_valid_rs256_jwt_for_the_sheets_scope()
+    {
+        using var rsa = RSA.Create(2048);
+        var key = new ServiceAccountKey("svc@example.iam.gserviceaccount.com", rsa.ExportPkcs8PrivateKeyPem(), null);
+        var client = new GoogleSheetsClient(new HttpClient(), key, TimeProvider.System);
+        var parts = client.SignedAssertion(new DateTimeOffset(2026, 12, 9, 0, 0, 0, TimeSpan.Zero)).Split('.');
+        static byte[] B64(string s) => Convert.FromBase64String(s.Replace('-', '+').Replace('_', '/').PadRight(s.Length + (4 - s.Length % 4) % 4, '='));
+        var claims = JsonDocument.Parse(B64(parts[1])).RootElement;
+        Assert.Equal("svc@example.iam.gserviceaccount.com", claims.GetProperty("iss").GetString());
+        Assert.Equal("https://www.googleapis.com/auth/spreadsheets", claims.GetProperty("scope").GetString());
+        Assert.Equal(3600, claims.GetProperty("exp").GetInt64() - claims.GetProperty("iat").GetInt64());
+        Assert.True(rsa.VerifyData(Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]), B64(parts[2]), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+    }
+
+    [Fact]
+    public async Task Categorizing_writes_category_and_need_want_to_that_row_only()
+    {
+        var (source, google, _) = Create();
+        var steam = (await source.ReadAsync(default)).Transactions.Single(t => t.Description == "STEAM PURCHASE");
+        var result = await source.CategorizeAsync(steam, "Video games", "Want", default);
+        Assert.True(result.Ok, result.Message);
+
+        var puts = google.Calls.Where(c => c.Method == "PUT").Select(c => c.Url).ToList();
+        Assert.Equal(2, puts.Count);
+        Assert.Contains(puts, u => u.Contains("'Transactions'!E8?", StringComparison.Ordinal) && u.Contains("USER_ENTERED", StringComparison.Ordinal));
+        Assert.Contains(puts, u => u.Contains("'Transactions'!G8?", StringComparison.Ordinal));
+
+        var after = (await source.ReadAsync(default)).Transactions.Single(t => t.SheetRow == steam.SheetRow);
+        Assert.Equal("Video games", after.Category);
+        Assert.Equal("Want", after.NeedWant);
+    }
+
+    [Fact]
+    public async Task A_row_that_moved_since_it_was_shown_is_not_written()
+    {
+        var (source, google, _) = Create();
+        var steam = (await source.ReadAsync(default)).Transactions.Single(t => t.Description == "STEAM PURCHASE");
+        google.Tabs["Transactions"][steam.SheetRow - 1][1] = "Something else entirely"; // a sort moved another row here
+        var result = await source.CategorizeAsync(steam, "Video games", null, default);
+        Assert.Equal(WriteOutcome.RowChanged, result.Outcome);
+        Assert.DoesNotContain(google.Calls, c => c.Method == "PUT");
+    }
+
+    [Fact]
+    public async Task A_formula_cell_is_never_overwritten()
+    {
+        var (source, google, _) = Create();
+        var steam = (await source.ReadAsync(default)).Transactions.Single(t => t.Description == "STEAM PURCHASE");
+        google.FormulaCells.Add($"'Transactions'!E{steam.SheetRow}");
+        var result = await source.CategorizeAsync(steam, "Video games", null, default);
+        Assert.Equal(WriteOutcome.FormulaCell, result.Outcome);
+        Assert.DoesNotContain(google.Calls, c => c.Method == "PUT");
+    }
+
+    [Fact]
+    public async Task Read_only_mode_writes_nothing()
+    {
+        var (source, google, _) = Create(allowWrites: false);
+        var snapshot = await source.ReadAsync(default);
+        Assert.Equal(WriteOutcome.ReadOnly, (await source.CategorizeAsync(snapshot.Transactions[3], "X", null, default)).Outcome);
+        Assert.Equal(WriteOutcome.ReadOnly, (await source.MarkBillPaidAsync(snapshot.Bills[0], default)).Outcome);
+        Assert.DoesNotContain(google.Calls, c => c.Method == "PUT");
+    }
+
+    [Fact]
+    public async Task Marking_a_bill_paid_ticks_its_paid_cell()
+    {
+        var (source, google, _) = Create();
+        var loan = (await source.ReadAsync(default)).Bills.Single(b => b.Name == "Student loan");
+        var result = await source.MarkBillPaidAsync(loan, default);
+        Assert.True(result.Ok, result.Message);
+        Assert.Contains(google.Calls, c => c.Method == "PUT" && c.Url.Contains("'Recurring Bills'!G9?", StringComparison.Ordinal) && c.Body!.Contains("true", StringComparison.Ordinal));
+        Assert.True((await source.ReadAsync(default)).Bills.Single(b => b.Name == "Student loan").Paid);
+    }
+
+    [Fact]
+    public async Task Access_refused_shows_how_to_share_the_sheet_and_no_numbers()
+    {
+        var (source, google, _) = Create();
+        google.SheetStatus = HttpStatusCode.Forbidden;
+        var snapshot = await source.ReadAsync(default);
+        Assert.Empty(snapshot.Transactions);
+        var problem = Assert.Single(snapshot.Problems);
+        Assert.Contains("lifehub@example-project.iam.gserviceaccount.com", problem, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("'Recurring Bills'!A1:P400", "Recurring Bills")]
+    [InlineData("Transactions!A1:Z5000", "Transactions")]
+    [InlineData("'Griffin''s tab'!A1", "Griffin's tab")]
+    public void Tab_names_are_unquoted(string range, string tab) => Assert.Equal(tab, GoogleSheetsClient.TabName(range));
+}
