@@ -161,8 +161,9 @@ real database.
 
 ## Security notes
 
-- Everything requires sign-in; there is one account, locked for a while after five wrong
-  passwords.
+- Everything requires sign-in; there is one account, locked for 15 minutes after five wrong
+  passwords. Sign-in and setup also accept at most 10 attempts a minute per address, and the
+  Shortcuts API 120 calls a minute.
 - Only Caddy publishes ports. Postgres has no route to the internet.
 - Caddy sends HSTS, a strict Content-Security-Policy and other headers (see `Caddyfile`).
 - iPhone Shortcuts use revocable tokens (Settings → iPhone Shortcuts), never your password.

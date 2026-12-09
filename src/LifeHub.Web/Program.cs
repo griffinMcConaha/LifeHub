@@ -11,6 +11,7 @@ builder.Configuration.AddKeyPerFile("/run/secrets", optional: true);
 
 builder.Services.AddLifeHubInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddLifeHubSecurity(builder.Environment);
+builder.Services.AddLifeHubRateLimiting();
 builder.Services.AddLifeHubUi();
 
 var app = builder.Build();
@@ -18,6 +19,8 @@ var app = builder.Build();
 await app.InitializeLifeHubAsync();
 
 app.UseForwardedHeaders();
+// After forwarded headers, so limits apply to the real client address.
+app.UseRateLimiter();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);

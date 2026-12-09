@@ -166,3 +166,9 @@ Kept different on purpose:
 
 - **Push is opt-in** (Settings › Discogs, off by default). After a manual add or a list import, the release goes to the owner's "Uncategorized" folder and the copy keeps the Discogs instance id, so it is never sent twice. Copies that came from a Discogs import, sample records and MusicBrainz-only pressings are never sent. Undo in LifeHub doesn't remove it from Discogs, and the Done step says so. With the offline sample catalog nothing is sent and nothing is claimed.
 - **Prices** are checked weekly (and from Settings › Check prices now) for releases that have copies or open wishlist entries. Each check adds dated snapshots, the lowest listing plus per-grade suggestions. Values are worked out from the snapshots when shown, never stored. Records that fail are counted and noted; the rest still update.
+
+## 020 · Rate limits, notifications and the demo sign-in
+
+- **Rate limits** per client address (the real one, from Caddy's X-Forwarded-For): 10 sign-in or setup posts a minute, 120 API calls a minute. Lockout still applies to the account itself; the rate limit also covers guesses at addresses that aren't the account. Pages are never limited.
+- **Notifications** only list things that need the owner: a failed or overdue backup (and "none yet" on a production server, never on a development machine), a price check where some records failed (for a week), and records waiting in Match later. Nothing is stored; each is worked out when the bell loads.
+- **The demo's shared account** is created at start-up with lockout off, because one visitor's wrong guesses would otherwise lock out every visitor.
