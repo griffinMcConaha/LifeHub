@@ -1,0 +1,29 @@
+@* The Goldmine scale, as used by Discogs, with what each grade means in practice. *@
+<details class="grading-guide" open="@Open">
+    <summary>Grading guide</summary>
+    <table class="grade-table">
+        <caption class="visually-hidden">Goldmine grades for the record and the sleeve</caption>
+        <thead><tr><th scope="col">Grade</th><th scope="col">Record</th><th scope="col">Sleeve</th></tr></thead>
+        <tbody>
+            @foreach (var g in Grades.MediaScale)
+            {
+                var info = Grades.Info(g);
+                <tr>
+                    <th scope="row"><span class="grade-abbr">@info.Abbreviation</span> @info.Name</th>
+                    <td>@info.MediaGuide</td>
+                    <td>@info.SleeveGuide</td>
+                </tr>
+            }
+            @foreach (var s in new[] { SleeveCondition.Generic, SleeveCondition.NotGraded, SleeveCondition.NoCover })
+            {
+                var info = Grades.Info(s);
+                <tr><th scope="row">@info.Name</th><td class="subtle">Sleeve only</td><td>@info.SleeveGuide</td></tr>
+            }
+        </tbody>
+    </table>
+    <p class="subtle field-hint">When in doubt, grade down. Leave a grade empty to mark the copy "Needs grading".</p>
+</details>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+}

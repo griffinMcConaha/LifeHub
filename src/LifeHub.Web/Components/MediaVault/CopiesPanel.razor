@@ -1,0 +1,205 @@
+@inject LibraryEditor Editor
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<div class="stack">
+    @foreach (var release in Releases)
+    {
+        @foreach (var copy in release.Copies.OrderBy(c => c.AddedAt))
+        {
+            var value = CollectionValuation.ValueOf(copy);
+            <article class="card copy-card" aria-labelledby="copy-@copy.Id">
+                <div class="row-between">
+                    <h3 id="copy-@copy.Id">Copy @(Index(copy)) <span class="subtle">· @PressingLabel(release)</span></h3>
+                    @if (_editing != copy.Id)
+                    {
+                        <div class="row">
+                            <button type="button" class="btn btn-sm" @onclick="() => _editing = copy.Id">Edit</button>
+                            @if (_confirmDelete == copy.Id)
+                            {
+                                <span class="status status-danger"><Icon Path="@Icons.Material.Rounded.WarningAmber" />Remove this copy?</span>
+                                <button type="button" class="btn btn-sm btn-danger" @onclick="() => DeleteAsync(copy)">Remove</button>
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmDelete = null">Keep</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmDelete = copy.Id">Remove…</button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (_editing == copy.Id)
+                {
+                    <CopyEditor Copy="copy" Shelves="Shelves" OnSaved="SavedAsync" OnClose="() => _editing = null" />
+                }
+                else
+                {
+                    <dl class="copy-facts">
+                        <div><dt>Record</dt><dd>@GradeText(copy.MediaCondition is { } m ? Grades.Info(m) : null)</dd></div>
+                        <div><dt>Sleeve</dt><dd>@GradeText(copy.SleeveCondition is { } s ? Grades.Info(s) : null)</dd></div>
+                        <div><dt>Shelf</dt><dd>@(copy.Shelf ?? "—")</dd></div>
+                        <div><dt>Rating</dt><dd>@Stars(copy.Rating)</dd></div>
+                        <div><dt>Paid</dt><dd class="num">@Money.Format(copy.PricePaid, "USD")@(copy.Store is { } st ? $" at {st}" : "")</dd></div>
+                        <div><dt>Added</dt><dd class="num">@copy.AddedAt.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
+                        <div>
+                            <dt>Value</dt>
+                            <dd>
+                                @if (value.Value is { } v)
+                                {
+                                    <span class="num">@Money.Range(v.Low, v.High, v.Currency)</span>
+                                    <span class="subtle"> · @v.Source, @v.CheckedAt.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
+                                }
+                                else
+                                {
+                                    <span class="subtle">@(value.Reason == NotValuedReason.NeedsGrading ? "Grade it to see a value" : "No price yet")</span>
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+                    @if (copy.GradingNotes is { } gn) { <p class="muted copy-note">@gn</p> }
+                    @if (copy.Notes is { } n) { <p class="copy-note">@n</p> }
+                    @if (copy.RunoutReadings.Count > 0)
+                    {
+                        <div class="runouts">
+                            <h4>Runout</h4>
+                            <ul>
+                                @foreach (var r in copy.RunoutReadings.OrderBy(r => r.Side))
+                                {
+                                    <li>
+                                        <span class="subtle">Side @r.Side</span> <code>@r.Text</code>
+                                        @if (r.MatchedIdentifierId is not null)
+                                        {
+                                            <span class="status status-success"><Icon Path="@Icons.Material.Rounded.Check" />Matches this pressing</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                    @if (Photos(copy).Any())
+                    {
+                        <div class="photo-row">
+                            @foreach (var (label, path) in Photos(copy))
+                            {
+                                <a class="photo-slot" href="@MediaUrls.File(path)" target="_blank" rel="noopener">
+                                    <img src="@MediaUrls.File(path)" alt="@label photo of your copy" loading="lazy" />
+                                </a>
+                            }
+                        </div>
+                    }
+                }
+            </article>
+        }
+    }
+
+    <section class="card" aria-labelledby="plays-title">
+        <div class="row-between">
+            <h3 id="plays-title">Plays <span class="subtle num">@Plays.Count</span></h3>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="OnPlayed"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
+        </div>
+        @if (Plays.Count == 0)
+        {
+            <p class="muted">Not played yet.</p>
+        }
+        else
+        {
+            <ol class="plays">
+                @foreach (var p in Plays.Take(_showAllPlays ? int.MaxValue : 8))
+                {
+                    <li><span class="num">@p.PlayedAt.ToLocalTime().ToString("ddd MMM d, yyyy · HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span> <span class="subtle">@SourceText(p.Source)</span></li>
+                }
+            </ol>
+            @if (Plays.Count > 8 && !_showAllPlays)
+            {
+                <button type="button" class="link-button" @onclick="() => _showAllPlays = true">Show all @Plays.Count plays</button>
+            }
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Release> Releases { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> Shelves { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public EventCallback OnPlayed { get; set; }
+
+    /// <summary>Opens this copy's editor when the panel is shown from "Edit copy".</summary>
+    [Parameter] public int? StartEditing { get; set; }
+
+    private int? _editing;
+    private int? _startedFor;
+
+    protected override void OnParametersSet()
+    {
+        if (StartEditing is not null && StartEditing != _startedFor)
+        {
+            _editing = StartEditing;
+            _startedFor = StartEditing;
+        }
+    }
+    private int? _confirmDelete;
+    private bool _showAllPlays;
+
+    private IReadOnlyList<Play> Plays => Releases.SelectMany(r => r.Plays).OrderByDescending(p => p.PlayedAt).ToList();
+
+    private int Index(Copy copy) => Releases.SelectMany(r => r.Copies).OrderBy(c => c.AddedAt).ToList().IndexOf(copy) + 1;
+
+    private static string PressingLabel(Release r) =>
+        string.Join(" · ", new[] { r.Country, r.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), r.CatalogNumber }.Where(x => x is not null));
+
+    private static RenderFragment GradeText(GradeInfo? info) => builder =>
+    {
+        if (info is null)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "status status-warning");
+            builder.OpenComponent<Icon>(2);
+            builder.AddComponentParameter(3, nameof(Icon.Path), Icons.Material.Rounded.Schedule);
+            builder.CloseComponent();
+            builder.AddContent(4, Grades.NeedsGrading);
+            builder.CloseElement();
+        }
+        else
+        {
+            builder.OpenElement(5, "span");
+            builder.AddAttribute(6, "class", "grade-abbr");
+            builder.AddContent(7, info.Abbreviation);
+            builder.CloseElement();
+            if (info.Abbreviation != info.Name) builder.AddContent(8, " " + info.Name);
+        }
+    };
+
+    private static string Stars(int? rating) => rating is null ? "—" : $"{new string('★', rating.Value)}{new string('☆', 5 - rating.Value)} ({rating}/5)";
+
+    private static string SourceText(PlaySource s) => s switch
+    {
+        PlaySource.NfcTag => "NFC tag",
+        PlaySource.Shortcut => "Shortcut",
+        PlaySource.Manual => "",
+        _ => s.ToString(),
+    };
+
+    private static IEnumerable<(string, string)> Photos(Copy c)
+    {
+        if (c.SleevePhotoPath is { } a) yield return ("Sleeve", a);
+        if (c.LabelPhotoPath is { } b) yield return ("Label", b);
+        if (c.RunoutPhotoPath is { } d) yield return ("Runout", d);
+    }
+
+    private async Task SavedAsync()
+    {
+        _editing = null;
+        Snackbar.Add("Copy saved", Severity.Success);
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task DeleteAsync(Copy copy)
+    {
+        _confirmDelete = null;
+        var releaseGone = await Editor.DeleteCopyAsync(copy.Id);
+        Snackbar.Add("Copy removed", Severity.Info);
+        if (releaseGone && Releases.Sum(r => r.Copies.Count) <= 1) Nav.NavigateTo("/media");
+        else await OnChanged.InvokeAsync();
+    }
+}

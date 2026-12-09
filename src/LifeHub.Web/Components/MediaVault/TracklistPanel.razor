@@ -1,0 +1,59 @@
+@inject LibraryEditor Editor
+
+@{ var summary = Lengths.Summarize(Release); }
+@if (summary.TrackCount == 0)
+{
+    <p class="muted">No tracklist for this pressing yet.</p>
+}
+else
+{
+    <p class="tracklist-summary num">@summary.HeaderDisplay</p>
+    @foreach (var medium in Release.Media.OrderBy(m => m.Number))
+    {
+        var mediumLength = Lengths.Summarize(medium);
+        var tracks = medium.Tracks.OrderBy(t => t.Sequence).ToList();
+        var bySide = tracks.GroupBy(t => t.Side ?? "").ToList();
+        <section class="medium" aria-label="@MediumLabel(medium, summary.Media.Count)">
+            @if (summary.Media.Count > 1)
+            {
+                <h3 class="medium-title">@MediumLabel(medium, summary.Media.Count) <span class="subtle num">@mediumLength.Length.Display</span></h3>
+            }
+            @foreach (var side in bySide)
+            {
+                var sideLength = mediumLength.Sides.FirstOrDefault(s => s.Name == side.Key);
+                @if (side.Key.Length > 0)
+                {
+                    <h4 class="side-title">Side @side.Key <span class="subtle num">@(sideLength?.Length.Display ?? "—")</span></h4>
+                }
+                <ol class="tracks">
+                    @foreach (var track in side)
+                    {
+                        var fav = Favorites.Contains(track.Id);
+                        <li class="track @(fav ? "track-fav" : null)">
+                            <span class="track-pos num">@track.Position</span>
+                            <span class="track-title">@track.Title</span>
+                            <span class="track-len num">@Lengths.Format(track.LengthSeconds)</span>
+                            <button type="button" class="btn btn-icon btn-ghost track-star" aria-pressed="@(fav ? "true" : "false")"
+                                    aria-label="Favourite: @track.Title" @onclick="() => ToggleAsync(track)">
+                                <Icon Path="@(fav ? Icons.Material.Rounded.Star : Icons.Material.Rounded.StarBorder)" />
+                            </button>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public Release Release { get; set; } = null!;
+    [Parameter, EditorRequired] public HashSet<int> Favorites { get; set; } = [];
+
+    private static string MediumLabel(Medium m, int count) => count > 1 ? $"Disc {m.Number} · {m.Format}" : m.Format;
+
+    private async Task ToggleAsync(Track track)
+    {
+        if (await Editor.ToggleFavoriteAsync(track.Id)) Favorites.Add(track.Id);
+        else Favorites.Remove(track.Id);
+    }
+}

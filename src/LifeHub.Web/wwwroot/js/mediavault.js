@@ -52,6 +52,7 @@ export function attachLibrary(selector) {
   };
   root.addEventListener("input", onInput);
   root.addEventListener("click", onClick);
+  const transitions = attachTileTransitions(selector);
 
   // Blazor replaces toolbar nodes on re-render (e.g. after switching tabs); keep them in sync.
   const observer = new MutationObserver(() => {
@@ -65,6 +66,95 @@ export function attachLibrary(selector) {
       root.removeEventListener("input", onInput);
       root.removeEventListener("click", onClick);
       observer.disconnect();
+      transitions?.dispose();
     },
   };
+}
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Detail view: Pause/Spin and Flip sleeve (pure CSS state on data attributes), plus arrow-key
+ * navigation for the tab list. Reduced motion: the record slides out without animation and
+ * stays still.
+ */
+export function attachDetail(selector) {
+  const root = document.querySelector(selector);
+  if (!root) return null;
+  const hero = root.querySelector("[data-mv-hero]");
+  if (hero && reducedMotion()) hero.dataset.spinning = "false";
+  const sync = () => {
+    root.querySelectorAll("[data-mv-spin]").forEach((b) => b.setAttribute("aria-pressed", hero?.dataset.spinning === "true" ? "true" : "false"));
+    root.querySelectorAll("[data-mv-flip]").forEach((b) => b.setAttribute("aria-pressed", hero?.dataset.flipped === "true" ? "true" : "false"));
+  };
+  sync();
+
+  const onClick = (e) => {
+    const hero = root.querySelector("[data-mv-hero]");
+    if (!hero) return;
+    if (e.target.closest("[data-mv-spin]")) {
+      hero.dataset.spinning = hero.dataset.spinning === "true" ? "false" : "true";
+      sync();
+    } else if (e.target.closest("[data-mv-flip]")) {
+      hero.dataset.flipped = hero.dataset.flipped === "true" ? "false" : "true";
+      sync();
+    }
+  };
+  const onKey = (e) => {
+    const tab = e.target.closest('[role="tab"]');
+    if (!tab) return;
+    const tabs = [...tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+    const i = tabs.indexOf(tab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const target = tabs[(next + tabs.length) % tabs.length];
+    target.focus();
+    target.click();
+  };
+  root.addEventListener("click", onClick);
+  root.addEventListener("keydown", onKey);
+
+  // Move focus to the title so screen readers announce the new page.
+  root.querySelector("[data-mv-title]")?.focus({ preventScroll: true });
+
+  return {
+    dispose() {
+      root.removeEventListener("click", onClick);
+      root.removeEventListener("keydown", onKey);
+    },
+  };
+}
+
+/**
+ * Library → detail: the clicked cover grows into the detail hero using the View Transitions API
+ * where the browser has it. Everywhere else (or with reduced motion) it's a normal navigation.
+ */
+export function attachTileTransitions(selector) {
+  const root = document.querySelector(selector);
+  if (!root || !document.startViewTransition) return null;
+  const onClick = (e) => {
+    const link = e.target.closest(".tile-link");
+    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (reducedMotion() || !window.Blazor?.navigateTo) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cover = link.querySelector(".cover");
+    if (cover) cover.style.viewTransitionName = "mv-cover";
+    const href = link.getAttribute("href");
+    document.startViewTransition(() => new Promise((resolve) => {
+      const done = () => { observer.disconnect(); clearTimeout(timer); resolve(); };
+      const observer = new MutationObserver(() => {
+        const hero = document.querySelector("[data-mv-hero] .hero-cover");
+        if (hero) { hero.style.viewTransitionName = "mv-cover"; done(); }
+      });
+      const timer = setTimeout(done, 1200);
+      observer.observe(document.body, { childList: true, subtree: true });
+      window.Blazor.navigateTo(href);
+    })).finished.finally(() => {
+      document.querySelectorAll("[style*='view-transition-name']").forEach((el) => { el.style.viewTransitionName = ""; });
+    });
+  };
+  root.addEventListener("click", onClick, true);
+  return { dispose() { root.removeEventListener("click", onClick, true); } };
 }

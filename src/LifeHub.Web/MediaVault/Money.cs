@@ -21,6 +21,11 @@ public static class Money
         return symbol + amount.Value.ToString(digits, CultureInfo.InvariantCulture);
     }
 
-    public static string Range(decimal low, decimal high, string? currency) =>
-        low == high ? Format(low, currency) : $"{Format(low, currency)}–{Format(high, currency)}";
+    /// <summary>An estimate range in whole units ("$24–$34"): cents would suggest a precision it doesn't have.</summary>
+    public static string Range(decimal low, decimal high, string? currency)
+    {
+        var lo = Math.Floor(low);
+        var hi = Math.Ceiling(high);
+        return lo == hi ? Format(lo, currency) : $"{Format(lo, currency)}–{Format(hi, currency)}";
+    }
 }

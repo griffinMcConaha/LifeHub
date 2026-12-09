@@ -1,0 +1,174 @@
+@using LifeHub.Core.MediaVault.Storage
+@using Microsoft.AspNetCore.Components.Forms
+@inject LibraryEditor Editor
+
+<form class="copy-editor stack" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+    <div class="form-grid">
+        <div class="field">
+            <label for="media-@Copy.Id">Record grade</label>
+            <select id="media-@Copy.Id" class="input" @bind="_media">
+                <option value="">Needs grading</option>
+                @foreach (var g in Grades.MediaScale)
+                {
+                    <option value="@g">@Grades.Info(g).Display</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="sleeve-@Copy.Id">Sleeve grade</label>
+            <select id="sleeve-@Copy.Id" class="input" @bind="_sleeve">
+                <option value="">Needs grading</option>
+                @foreach (var g in Grades.SleeveScale)
+                {
+                    <option value="@g">@Grades.Info(g).Display</option>
+                }
+            </select>
+        </div>
+        <div class="field field-wide">
+            <label for="gnotes-@Copy.Id">Grading notes</label>
+            <input id="gnotes-@Copy.Id" class="input" @bind="_gradingNotes" placeholder="Light scuff on A2, seam split top" />
+        </div>
+        <div class="field">
+            <label for="shelf-@Copy.Id">Shelf</label>
+            <input id="shelf-@Copy.Id" class="input" @bind="_shelf" list="shelves-@Copy.Id" />
+            <datalist id="shelves-@Copy.Id">
+                @foreach (var s in Shelves) { <option value="@s"></option> }
+            </datalist>
+        </div>
+        <div class="field">
+            <label for="rating-@Copy.Id">Rating</label>
+            <select id="rating-@Copy.Id" class="input" @bind="_rating">
+                <option value="">No rating</option>
+                @for (var i = 5; i >= 1; i--) { <option value="@i">@(i) @(i == 1 ? "star" : "stars")</option> }
+            </select>
+        </div>
+        <div class="field">
+            <label for="paid-@Copy.Id">Price paid</label>
+            <input id="paid-@Copy.Id" class="input num" type="number" min="0" step="0.01" inputmode="decimal" @bind="_paid" />
+        </div>
+        <div class="field">
+            <label for="store-@Copy.Id">Bought at</label>
+            <input id="store-@Copy.Id" class="input" @bind="_store" />
+        </div>
+        <div class="field">
+            <label for="date-@Copy.Id">Purchase date</label>
+            <input id="date-@Copy.Id" class="input" type="date" @bind="_date" />
+        </div>
+        <div class="field field-wide">
+            <label for="notes-@Copy.Id">Notes</label>
+            <textarea id="notes-@Copy.Id" class="input" rows="3" @bind="_notes"></textarea>
+        </div>
+    </div>
+
+    <GradingGuide />
+
+    <fieldset class="photo-fieldset">
+        <legend>Your photos</legend>
+        <p class="field-hint">Resized on this device before upload. Stored privately with your library.</p>
+        <div class="photo-row">
+            @foreach (var kind in new[] { PhotoKind.Sleeve, PhotoKind.Label, PhotoKind.Runout })
+            {
+                var path = PathFor(kind);
+                <div class="photo-slot">
+                    @if (path is not null)
+                    {
+                        <img src="@MediaUrls.File(path)" alt="@kind photo of your copy" />
+                    }
+                    else
+                    {
+                        <div class="photo-empty" aria-hidden="true"><Icon Path="@Icons.Material.Rounded.PhotoCamera" /></div>
+                    }
+                    <label class="btn btn-sm">
+                        @(path is null ? "Add" : "Replace") @kind.ToString().ToLowerInvariant()
+                        <InputFile class="visually-hidden" accept="image/*" capture="environment" OnChange="e => UploadAsync(kind, e)" />
+                    </label>
+                </div>
+            }
+        </div>
+        @if (_photoError is not null)
+        {
+            <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_photoError</p>
+        }
+    </fieldset>
+
+    <div class="row">
+        <button type="submit" class="btn btn-primary" disabled="@_saving">Save copy</button>
+        <button type="button" class="btn btn-ghost" @onclick="OnClose">Cancel</button>
+    </div>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public Copy Copy { get; set; } = null!;
+    [Parameter] public IReadOnlyList<string> Shelves { get; set; } = [];
+    [Parameter] public EventCallback OnSaved { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private MediaCondition? _media;
+    private SleeveCondition? _sleeve;
+    private string? _gradingNotes, _shelf, _store, _notes, _photoError;
+    private int? _rating;
+    private decimal? _paid;
+    private DateOnly? _date;
+    private bool _saving;
+
+    protected override void OnParametersSet()
+    {
+        _media = Copy.MediaCondition;
+        _sleeve = Copy.SleeveCondition;
+        _gradingNotes = Copy.GradingNotes;
+        _shelf = Copy.Shelf;
+        _rating = Copy.Rating;
+        _paid = Copy.PricePaid;
+        _store = Copy.Store;
+        _date = Copy.PurchaseDate;
+        _notes = Copy.Notes;
+    }
+
+    private string? PathFor(PhotoKind kind) => kind switch
+    {
+        PhotoKind.Sleeve => Copy.SleevePhotoPath,
+        PhotoKind.Label => Copy.LabelPhotoPath,
+        _ => Copy.RunoutPhotoPath,
+    };
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        try
+        {
+            await Editor.UpdateCopyAsync(Copy.Id, new CopyEdit(_media, _sleeve, _gradingNotes, _shelf, _paid, _store, _date, _rating, _notes));
+            await OnSaved.InvokeAsync();
+        }
+        finally { _saving = false; }
+    }
+
+    private const long MaxPhotoBytes = 6 * 1024 * 1024;
+
+    private async Task UploadAsync(PhotoKind kind, InputFileChangeEventArgs e)
+    {
+        _photoError = null;
+        try
+        {
+            // Resized in the browser, so a 12 MP phone photo arrives as a few hundred KB.
+            var resized = await e.File.RequestImageFileAsync("image/jpeg", 1600, 1600);
+            await using var stream = resized.OpenReadStream(MaxPhotoBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var path = await Editor.SetCopyPhotoAsync(Copy.Id, kind, new StoredImage(buffer.ToArray(), "image/jpeg"));
+            switch (kind)
+            {
+                case PhotoKind.Sleeve: Copy.SleevePhotoPath = path; break;
+                case PhotoKind.Label: Copy.LabelPhotoPath = path; break;
+                default: Copy.RunoutPhotoPath = path; break;
+            }
+        }
+        catch (IOException)
+        {
+            _photoError = "That photo is too large even after resizing. Try a smaller one.";
+        }
+        catch (InvalidOperationException)
+        {
+            _photoError = "That file couldn't be read as an image.";
+        }
+    }
+}

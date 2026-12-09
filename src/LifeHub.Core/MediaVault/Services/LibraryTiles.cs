@@ -44,4 +44,21 @@ public static class LibraryTiles
             })
             .ToList();
     }
+
+    /// <summary>
+    /// "More by this artist": other owned albums sharing any credited artist with the given
+    /// releases. Computed from the library on demand, never stored.
+    /// </summary>
+    public static IReadOnlyList<LibraryTile> MoreBy(IEnumerable<LibraryTile> tiles, IEnumerable<Release> releases, string excludeGroupKey)
+    {
+        ArgumentNullException.ThrowIfNull(tiles);
+        ArgumentNullException.ThrowIfNull(releases);
+        var artistIds = releases.SelectMany(r => r.Artists).Select(a => a.ArtistId).Where(id => id != 0).ToHashSet();
+        if (artistIds.Count == 0) return [];
+        return tiles
+            .Where(t => !string.Equals(t.GroupKey, excludeGroupKey, StringComparison.OrdinalIgnoreCase))
+            .Where(t => t.Releases.SelectMany(r => r.Artists).Any(a => artistIds.Contains(a.ArtistId)))
+            .OrderBy(t => t.Primary.Year ?? int.MaxValue).ThenBy(t => t.Primary.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 }

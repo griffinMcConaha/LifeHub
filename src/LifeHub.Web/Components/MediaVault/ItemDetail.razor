@@ -1,0 +1,218 @@
+@page "/media/item/{Key}"
+@implements IAsyncDisposable
+@inject LibraryQueries Queries
+@inject LibraryEditor Editor
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<PageTitle>@(_primary?.Title ?? "Record") · MediaVault</PageTitle>
+
+<section class="page detail" data-mv-detail>
+    <nav class="detail-back"><a href="/media" class="btn btn-sm btn-ghost"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Library</a></nav>
+
+    @if (_releases is null)
+    {
+        <div class="detail-top" aria-hidden="true">
+            <div class="disc-hero"><div class="sleeve"><div class="cover cover-square skeleton"></div></div></div>
+            <div class="stack"><div class="skeleton skeleton-line" style="width:60%;height:32px"></div><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:80px"></div></div>
+        </div>
+    }
+    else if (_primary is null)
+    {
+        <div class="card empty-state">
+            <h1>Not in your library</h1>
+            <p class="muted">This record may have been removed.</p>
+            <a class="btn" href="/media">Back to the library</a>
+        </div>
+    }
+    else
+    {
+        var plays = PlayStats.Of(_releases.SelectMany(r => r.Plays));
+        var length = Lengths.Summarize(_primary);
+        var value = CollectionValuation.Estimate(_releases.SelectMany(r => r.Copies));
+        var copies = _releases.Sum(r => r.Copies.Count);
+
+        <div class="detail-top">
+            <div class="hero-column">
+                <DiscHero @key="_primary.Id" Release="_primary" />
+            </div>
+            <div class="detail-head stack">
+                <div>
+                    <p class="detail-kicker">@KindText(_primary)@(copies > 1 ? $" · {copies} copies" : "")</p>
+                    <h1 tabindex="-1" data-mv-title>@_primary.Title</h1>
+                    <p class="detail-artist">@_primary.ArtistDisplay</p>
+                </div>
+
+                <dl class="fact-strip">
+                    <div><dt>Year</dt><dd class="num">@(_primary.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—")</dd></div>
+                    <div><dt>Label</dt><dd>@(_primary.LabelName ?? "—")</dd></div>
+                    <div><dt>Cat #</dt><dd>@(_primary.CatalogNumber ?? "—")</dd></div>
+                    <div><dt>Country</dt><dd>@(_primary.Country ?? "—")</dd></div>
+                    @if (_primary.Genres.Count > 0)
+                    {
+                        <div><dt>Genre</dt><dd>@string.Join(", ", _primary.Genres.Select(g => g.Genre?.Name))</dd></div>
+                    }
+                </dl>
+
+                <dl class="stat-strip">
+                    <div><dt>Plays</dt><dd class="num">@plays.Count</dd></div>
+                    <div><dt>Last played</dt><dd class="num">@(plays.LastPlayedAt?.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "Never")</dd></div>
+                    <div><dt>Length</dt><dd class="num">@length.Total.Display</dd></div>
+                    <div>
+                        <dt>Value</dt>
+                        <dd class="num">@(value.HasAny ? Money.Range(value.Low, value.High, value.Currency) : "—")</dd>
+                    </div>
+                </dl>
+
+                @if (_releases.Count > 1)
+                {
+                    <div class="pressings" role="group" aria-label="Pressings you own">
+                        @foreach (var r in _releases)
+                        {
+                            <button type="button" class="chip" aria-pressed="@(r.Id == _primary.Id ? "true" : "false")" @onclick="() => _primary = r">
+                                @if (r.Id == _primary.Id) { <Icon Path="@Icons.Material.Rounded.Check" /> }
+                                @PressingLabel(r)
+                            </button>
+                        }
+                    </div>
+                }
+
+                <div class="row">
+                    <button type="button" class="btn btn-primary" @onclick="LogPlayAsync"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
+                    <button type="button" class="btn" @onclick="EditFirstCopy"><Icon Path="@Icons.Material.Rounded.Edit" />Edit copy</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="detail-tabs" role="tablist" aria-label="Details" data-mv-tablist>
+            @foreach (var tab in Enum.GetValues<DetailTab>())
+            {
+                var selected = tab == _tab;
+                <button type="button" role="tab" id="tab-@tab" aria-controls="panel-@tab" aria-selected="@(selected ? "true" : "false")"
+                        tabindex="@(selected ? 0 : -1)" class="library-tab" @onclick="() => SelectTab(tab)">
+                    @TabLabel(tab)
+                </button>
+            }
+        </div>
+        <div role="tabpanel" id="panel-@_tab" aria-labelledby="tab-@_tab" tabindex="0" class="detail-panel">
+            @switch (_tab)
+            {
+                case DetailTab.Tracklist:
+                    <TracklistPanel Release="_primary" Favorites="_favorites" />
+                    break;
+                case DetailTab.Artist:
+                    <ArtistPanel Artists="Artists" More="_more" />
+                    break;
+                default:
+                    <CopiesPanel Releases="_releases" StartEditing="_editCopyId" Shelves="_shelves" OnChanged="ReloadAsync" OnPlayed="LogPlayAsync" />
+                    break;
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private enum DetailTab { Tracklist, Artist, Copies }
+
+    [Parameter] public string Key { get; set; } = "";
+
+    private IReadOnlyList<Release>? _releases;
+    private Release? _primary;
+    private HashSet<int> _favorites = [];
+    private IReadOnlyList<LibraryTile> _more = [];
+    private IReadOnlyList<string> _shelves = [];
+    private DetailTab _tab = DetailTab.Tracklist;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private string? _attachedKey;
+
+    private IReadOnlyList<Artist> Artists => _releases?.SelectMany(r => r.Artists).OrderBy(a => a.Order)
+        .Select(a => a.Artist).OfType<Artist>().DistinctBy(a => a.Id).ToList() ?? [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_attachedKey != Key) _tab = DetailTab.Tracklist;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        var releases = await Queries.LoadGroupAsync(Key);
+        _releases = releases;
+        _primary = releases.FirstOrDefault(r => r.Id == _primary?.Id)
+            ?? releases.Where(r => r.Copies.Count > 0).OrderBy(r => r.Copies.Min(c => c.AddedAt)).FirstOrDefault()
+            ?? releases.FirstOrDefault();
+        _favorites = await Queries.FavoriteTrackIdsAsync();
+        _shelves = await Queries.ShelvesAsync();
+        var library = await Queries.LoadAsync();
+        _more = LibraryTiles.MoreBy(library.Tiles, releases, Key);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_primary is null || _attachedKey == Key) return;
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/mediavault.js");
+        if (_handle is not null) { await _handle.InvokeVoidAsync("dispose"); await _handle.DisposeAsync(); }
+        _handle = await _module.InvokeAsync<IJSObjectReference?>("attachDetail", "[data-mv-detail]");
+        _attachedKey = Key;
+    }
+
+    private int? _editCopyId;
+
+    private void SelectTab(DetailTab tab)
+    {
+        _tab = tab;
+        _editCopyId = null;
+    }
+
+    private void EditFirstCopy()
+    {
+        _tab = DetailTab.Copies;
+        _editCopyId = _primary?.Copies.OrderBy(c => c.AddedAt).FirstOrDefault()?.Id;
+    }
+
+    private async Task LogPlayAsync()
+    {
+        if (_primary is null) return;
+        var copy = _primary.Copies.OrderBy(c => c.AddedAt).FirstOrDefault();
+        var playId = await Editor.LogPlayAsync(_primary.Id, copy?.Id, PlaySource.Manual);
+        await ReloadAsync();
+        Shell.NotifyDataChanged();
+        Snackbar.Add($"Logged a play of {_primary.Title}", Severity.Success, o =>
+        {
+            o.Action = "Undo";
+            o.OnClick = async _ =>
+            {
+                await Editor.DeletePlayAsync(playId);
+                await InvokeAsync(async () => { await ReloadAsync(); Shell.NotifyDataChanged(); StateHasChanged(); });
+            };
+        });
+    }
+
+    private static string TabLabel(DetailTab tab) => tab == DetailTab.Copies ? "Copies & plays" : tab.ToString();
+
+    private static string KindText(Release r) => r.MediaType switch
+    {
+        MediaType.Game => r.Platform ?? "Game",
+        MediaType.Book => "Book",
+        MediaType.Movie => "Movie",
+        _ => r.Media.Count > 1 ? $"{r.Media.Count} × {LibraryView.FormatLabel(r.Format)}" : LibraryView.FormatLabel(r.Format),
+    };
+
+    private static string PressingLabel(Release r) =>
+        string.Join(" · ", new[] { r.Country, r.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), r.CatalogNumber }.Where(x => x is not null));
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_handle is not null) { await _handle.InvokeVoidAsync("dispose"); await _handle.DisposeAsync(); }
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit gone.
+        }
+    }
+}

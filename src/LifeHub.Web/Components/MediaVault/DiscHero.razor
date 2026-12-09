@@ -1,0 +1,66 @@
+@* The cover, with the record sliding out of it and spinning. All motion is CSS; Pause/Spin and
+   Flip are handled in mediavault.js so they never wait on the server. *@
+<div class="disc-hero @DiscClass" data-mv-hero data-spinning="true" data-flipped="false" style="--spin-duration:@SpinDuration">
+    <div class="disc" aria-hidden="true">
+        <div class="disc-grooves"></div>
+        <div class="disc-label">
+            @if (MediaUrls.Cover(Release) is { } src)
+            {
+                <img src="@src" alt="" />
+            }
+        </div>
+    </div>
+    <div class="sleeve" data-mv-sleeve>
+        <div class="sleeve-face sleeve-front">
+            <CoverArt Release="Release" Thumbnail="false" Class="hero-cover" />
+        </div>
+        <div class="sleeve-face sleeve-back" aria-hidden="true">
+            <dl class="sleeve-facts">
+                @foreach (var (label, value) in BackFacts)
+                {
+                    <div><dt>@label</dt><dd>@value</dd></div>
+                }
+            </dl>
+        </div>
+    </div>
+</div>
+@if (IsDisc)
+{
+    <div class="hero-controls row">
+        <button type="button" class="btn btn-sm" data-mv-spin aria-pressed="true">
+            <Icon Path="@Icons.Material.Rounded.Pause" Class="when-spinning" /><Icon Path="@Icons.Material.Rounded.PlayArrow" Class="when-paused" />
+            <span class="when-spinning">Pause</span><span class="when-paused">Spin</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" data-mv-flip aria-pressed="false">
+            <Icon Path="@Icons.Material.Rounded.FlipToBack" />Flip sleeve
+        </button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Release Release { get; set; } = null!;
+
+    private bool IsDisc => Release.MediaType == MediaType.Music && Release.Format is ReleaseFormat.Vinyl or ReleaseFormat.CD;
+
+    private string DiscClass => !IsDisc ? "disc-hero-static" : Release.Format == ReleaseFormat.CD ? "disc-cd" : "disc-vinyl";
+
+    /// <summary>33⅓ rpm is 1.8 s a turn; 7" singles at 45 rpm; CDs visibly faster.</summary>
+    private string SpinDuration => Release.Format switch
+    {
+        ReleaseFormat.CD => "0.6s",
+        _ when Release.Media.Any(m => m.Format.Contains("7\"", StringComparison.Ordinal)) => "1.333s",
+        _ => "1.8s",
+    };
+
+    private IEnumerable<(string, string)> BackFacts
+    {
+        get
+        {
+            if (Release.LabelName is { } l) yield return ("Label", l);
+            if (Release.CatalogNumber is { } c) yield return ("Cat #", c);
+            if (Release.Year is { } y) yield return ("Year", y.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (Release.Country is { } co) yield return ("Country", co);
+            if (Release.Barcode is { } b) yield return ("Barcode", b);
+        }
+    }
+}

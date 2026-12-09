@@ -19,6 +19,7 @@ public static class MediaVaultServices
         services.AddSingleton<IMediaStorage, FileMediaStorage>();
         services.AddSingleton<LibraryWriter>();
         services.AddSingleton<LibraryQueries>();
+        services.AddSingleton<LibraryEditor>();
         services.AddSingleton<SampleData>();
 
         if (options.UseFakeClients)

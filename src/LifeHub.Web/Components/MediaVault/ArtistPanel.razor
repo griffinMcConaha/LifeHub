@@ -1,0 +1,36 @@
+@foreach (var artist in Artists)
+{
+    <section class="artist-block">
+        <h3>@artist.Name</h3>
+        @if (!string.IsNullOrWhiteSpace(artist.Bio))
+        {
+            <p class="artist-bio">@artist.Bio</p>
+        }
+        else
+        {
+            <p class="muted">No biography saved. It's filled in from MusicBrainz or Discogs when a release is added.</p>
+        }
+    </section>
+}
+
+<section class="more-by" aria-labelledby="more-by-title">
+    <h3 id="more-by-title">More by @(Artists.FirstOrDefault()?.Name ?? "this artist") in your library</h3>
+    @if (More.Count == 0)
+    {
+        <p class="muted">Nothing else yet.</p>
+    }
+    else
+    {
+        <ul class="tile-grid tile-strip">
+            @for (var i = 0; i < More.Count; i++)
+            {
+                <LibraryTileCard @key="More[i].GroupKey" Tile="More[i]" Index="i" />
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Artist> Artists { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<LibraryTile> More { get; set; } = [];
+}
