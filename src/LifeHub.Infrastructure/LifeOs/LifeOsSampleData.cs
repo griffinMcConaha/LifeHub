@@ -1,0 +1,127 @@
+using LifeHub.Core.LifeOs;
+using LifeHub.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace LifeHub.Infrastructure.LifeOs;
+
+/// <summary>
+/// Fictional tasks, projects, goals, habits and a day's schedule for the public demo, all relative to
+/// today. Only used in demo mode: a real install starts empty (and can import the Command Center).
+/// </summary>
+public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFactory, TimeProvider clock)
+{
+    public async Task EnsureSeededAsync(CancellationToken ct = default)
+    {
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+        {
+            if (await db.LifeTasks.AnyAsync(ct) || await db.Habits.AnyAsync(ct)) return;
+        }
+        await SeedAsync(ct);
+    }
+
+    public async Task ClearAsync(LifeHubDbContext db, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        await db.GoalEntries.ExecuteDeleteAsync(ct);
+        await db.Goals.ExecuteDeleteAsync(ct);
+        await db.LifeTasks.ExecuteDeleteAsync(ct);
+        await db.ProjectSteps.ExecuteDeleteAsync(ct);
+        await db.Projects.ExecuteDeleteAsync(ct);
+        await db.HabitLogs.ExecuteDeleteAsync(ct);
+        await db.Habits.ExecuteDeleteAsync(ct);
+        await db.ScheduleBlocks.ExecuteDeleteAsync(ct);
+        await db.CheckIns.ExecuteDeleteAsync(ct);
+        await db.WeeklyReviews.ExecuteDeleteAsync(ct);
+    }
+
+    public async Task SeedAsync(CancellationToken ct = default)
+    {
+        var zone = clock.LocalTimeZone;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var monday = LifeOsViews.WeekStart(today);
+        DateTime At(DateOnly day, int hour, int minute = 0) => TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, minute)), zone);
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+
+        var garden = new Project
+        {
+            Name = "Balcony herb garden", Area = "Home", State = ProjectState.Active, Priority = TaskPriority.High, CreatedAt = now,
+            Outcome = "Fresh herbs all summer without buying any.", NextMilestone = "Planters built and soil in.", TargetDate = today.AddDays(45),
+            Steps =
+            [
+                new() { Title = "Measure the balcony", Sequence = 1, State = StepState.Done, Phase = "Plan", CompletedAt = now.AddDays(-12) },
+                new() { Title = "Pick five herbs that like shade", Sequence = 2, State = StepState.Done, Phase = "Plan", CompletedAt = now.AddDays(-6) },
+                new() { Title = "Build two planters", Sequence = 3, State = StepState.Doing, Phase = "Build", EstimatedHours = 4 },
+                new() { Title = "Set up a watering routine", Sequence = 4, State = StepState.Next, Phase = "Build" },
+                new() { Title = "First harvest", Sequence = 5, Phase = "Grow" },
+            ],
+        };
+        var portfolio = new Project
+        {
+            Name = "Portfolio site refresh", Area = "Career", State = ProjectState.Active, Priority = TaskPriority.Medium, CreatedAt = now,
+            Outcome = "Three case studies anyone can skim in a minute.",
+            Steps =
+            [
+                new() { Title = "Choose three projects", Sequence = 1, State = StepState.Done, CompletedAt = now.AddDays(-20) },
+                new() { Title = "Write the first case study", Sequence = 2, State = StepState.Next },
+                new() { Title = "Record a two-minute demo", Sequence = 3 },
+                new() { Title = "Publish", Sequence = 4 },
+            ],
+        };
+        var podcast = new Project { Name = "Podcast lineup tool", Area = "Personal", State = ProjectState.Someday, CreatedAt = now, Outcome = "A daily radio-style lineup." };
+        db.Projects.AddRange(garden, portfolio, podcast);
+
+        db.LifeTasks.AddRange(
+            new LifeTask { Title = "Pay the electric bill", Area = "Money", State = TaskState.Next, Priority = TaskPriority.Top3, PlannedFor = today, DueDate = today.AddDays(1), EstimateMinutes = 5, CreatedAt = now },
+            new LifeTask { Title = "Write the first case study", Area = "Career", State = TaskState.Next, Priority = TaskPriority.Top3, PlannedFor = today, EstimateMinutes = 90, Project = portfolio, CreatedAt = now },
+            new LifeTask { Title = "Buy planter boards", Area = "Home", State = TaskState.Doing, Priority = TaskPriority.High, PlannedFor = today, EstimateMinutes = 45, Project = garden, CreatedAt = now },
+            new LifeTask { Title = "Call about the car insurance quote", Area = "Money", State = TaskState.Next, PlannedFor = monday, EstimateMinutes = 20, CreatedAt = now },
+            new LifeTask { Title = "Book a dentist check-up", Area = "Health", State = TaskState.Next, Priority = TaskPriority.Normal, PlannedFor = today, EstimateMinutes = 10, CreatedAt = now },
+            new LifeTask { Title = "Morning stretch", Area = "Health", State = TaskState.Done, PlannedFor = today, EstimateMinutes = 15, CreatedAt = now, CompletedAt = At(today, 7, 30) },
+            new LifeTask { Title = "Reply to the book club email", Area = "Personal", State = TaskState.Done, PlannedFor = today.AddDays(-1), EstimateMinutes = 10, CreatedAt = now, CompletedAt = now.AddDays(-1) },
+            new LifeTask { Title = "Clean out the closet", Area = "Home", State = TaskState.Next, PlannedFor = monday.AddDays(-3), EstimateMinutes = 60, CreatedAt = now.AddDays(-5) },
+            new LifeTask { Title = "Return library books", Area = "Personal", State = TaskState.Done, CompletedAt = now.AddDays(-2), CreatedAt = now.AddDays(-4) },
+            new LifeTask { Title = "Plan a weekend hike", Area = "Personal", State = TaskState.Someday, CreatedAt = now },
+            new LifeTask { Title = "Ask the landlord about the balcony rail", Area = "Home", State = TaskState.Waiting, WaitingOn = "Landlord", CreatedAt = now },
+            new LifeTask { Title = "Sort receipts from the trip", Area = "Money", State = TaskState.Inbox, CreatedAt = now });
+
+        var habits = new[] { ("Walk 20 minutes", 7, 0.8), ("Read 30 minutes", 7, 0.7), ("Strength training", 3, 0.45), ("Lights out by 11", 7, 0.6) };
+        var order = 0;
+        foreach (var (name, target, rate) in habits)
+        {
+            var habit = new Habit { Name = name, TargetPerWeek = target, SortOrder = ++order, CreatedAt = now };
+            // A steady, believable pattern rather than random noise, so the demo looks the same each day.
+            for (var i = 1; i < 84; i++)
+                if ((i * 37 + order * 11) % 100 < rate * 100) habit.Logs.Add(new HabitLog { Date = today.AddDays(-i) });
+            if (order <= 2) habit.Logs.Add(new HabitLog { Date = today });
+            db.Habits.Add(habit);
+        }
+
+        var review = new Goal { Name = "Weekly review", Area = "Personal", Cadence = GoalCadence.Weekly, Target = 1, Unit = "review", CreatedAt = now };
+        var books = new Goal { Name = "Read 24 books this year", Area = "Reading", Cadence = GoalCadence.Yearly, Target = 24, Unit = "books", CreatedAt = now };
+        for (var i = 0; i < Math.Min(21, today.DayOfYear / 15); i++) books.Entries.Add(new GoalEntry { Date = new DateOnly(today.Year, 1, 1).AddDays(i * 15) });
+        db.Goals.AddRange(
+            review, books,
+            new Goal { Name = "Grow my own herbs", Area = "Home", Project = garden, CreatedAt = now, Target = 1 },
+            new Goal { Name = "House down payment", Area = "Money", FinanceGoal = "House down payment", Target = 20000, Unit = "$", CreatedAt = now });
+
+        for (var d = -1; d <= 1; d++)
+        {
+            var day = today.AddDays(d);
+            db.ScheduleBlocks.AddRange(
+                new ScheduleBlock { Title = "Breakfast and plan the day", StartUtc = At(day, 7), EndUtc = At(day, 7, 30), Kind = BlockKind.Anchor, Area = "Personal", Energy = EnergyLevel.Low },
+                new ScheduleBlock { Title = "Work", StartUtc = At(day, 8, 30), EndUtc = At(day, 12), Kind = BlockKind.Event, Area = "Work" },
+                new ScheduleBlock { Title = "Lunch walk", StartUtc = At(day, 12), EndUtc = At(day, 12, 30), Kind = BlockKind.Recovery, Area = "Health", Energy = EnergyLevel.Low },
+                new ScheduleBlock { Title = "Work", StartUtc = At(day, 12, 30), EndUtc = At(day, 17), Kind = BlockKind.Event, Area = "Work" },
+                new ScheduleBlock { Title = d == 0 ? "Case study writing" : "Project time", StartUtc = At(day, 18), EndUtc = At(day, 19, 30), Kind = BlockKind.DeepWork, Area = "Career", Energy = EnergyLevel.High, Focus = "One section, then stop." },
+                new ScheduleBlock { Title = "Wind down, lights out by 11", StartUtc = At(day, 22, 15), EndUtc = At(day, 22, 45), Kind = BlockKind.Routine, Area = "Health", Energy = EnergyLevel.Low });
+        }
+
+        db.CheckIns.AddRange(
+            new CheckIn { Date = today.AddDays(-2), SleepHours = 6.5m, SleepQuality = 3, Energy = 3, Mood = 3, MovementMinutes = 25 },
+            new CheckIn { Date = today.AddDays(-1), SleepHours = 7.5m, SleepQuality = 4, Energy = 4, Mood = 4, MovementMinutes = 40 });
+
+        await db.SaveChangesAsync(ct);
+    }
+}

@@ -27,7 +27,7 @@ public sealed class DemoResetTests : IDisposable
     }
 
     private DemoReset Reset(bool demo) =>
-        new(_db, _samples, Options.Create(new LifeHubOptions { Demo = demo, StoragePath = _root }), NullLogger<DemoReset>.Instance);
+        new(_db, _samples, new LifeHub.Infrastructure.LifeOs.LifeOsSampleData(_db, _clock), Options.Create(new LifeHubOptions { Demo = demo, StoragePath = _root }), NullLogger<DemoReset>.Instance);
 
     [Fact]
     public async Task Visitors_changes_are_wiped_and_the_samples_come_back()

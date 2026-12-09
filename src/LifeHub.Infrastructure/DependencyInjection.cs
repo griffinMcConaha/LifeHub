@@ -1,5 +1,6 @@
 using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Finance;
+using LifeHub.Infrastructure.LifeOs;
 using LifeHub.Infrastructure.Identity;
 using LifeHub.Infrastructure.MediaVault;
 using LifeHub.Infrastructure.Options;
@@ -63,6 +64,7 @@ public static class DependencyInjection
         }
         services.AddMediaVault(configuration, options);
         services.AddFinance(configuration, options);
+        services.AddLifeOs(configuration);
         return services;
     }
 }

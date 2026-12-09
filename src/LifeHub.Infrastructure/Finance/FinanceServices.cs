@@ -23,11 +23,10 @@ public static class FinanceServices
 
         var options = new FinanceOptions();
         configuration.GetSection(FinanceOptions.SectionName).Bind(options);
-        if (app.Demo || !options.IsConfigured)
-        {
-            services.AddSingleton<IFinanceSource, SampleFinanceSource>();
-        }
-        else
+        // The Google client is shared: Finance reads the budget with it, and LifeOS's one-time
+        // import reads the Command Center backup with it. Registered whenever a key is set.
+        var hasKey = !app.Demo && options.LoadKeyJson() is not null;
+        if (hasKey)
         {
             services.AddHttpClient(Google, http => http.Timeout = Timeout.InfiniteTimeSpan)
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
@@ -44,6 +43,14 @@ public static class FinanceServices
                 var json = o.LoadKeyJson() ?? throw new InvalidOperationException("Finance:ServiceAccountKeyFile doesn't exist.");
                 return new GoogleSheetsClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Google), ServiceAccountKey.Parse(json), sp.GetRequiredService<TimeProvider>());
             });
+        }
+
+        if (app.Demo || !options.IsConfigured)
+        {
+            services.AddSingleton<IFinanceSource, SampleFinanceSource>();
+        }
+        else
+        {
             services.AddSingleton<IFinanceSource>(sp => new SheetsFinanceSource(
                 sp.GetRequiredService<GoogleSheetsClient>(), sp.GetRequiredService<FinanceOptions>(),
                 sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SheetsFinanceSource>>()));
