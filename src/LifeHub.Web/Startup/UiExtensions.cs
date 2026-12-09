@@ -25,6 +25,7 @@ public static class UiExtensions
         services.AddSingleton<INotificationSource, PlatformNotificationSource>();
         services.AddSingleton<INotificationSource, MediaVaultNotificationSource>();
         services.AddSingleton<INotificationSource, Finance.FinanceNotificationSource>();
+        services.AddSingleton<INotificationSource, LifeOs.LifeOsNotificationSource>();
         return services;
     }
 }
