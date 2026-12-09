@@ -1,8 +1,12 @@
+@using LifeHub.Web.Components.MediaVault
 @implements IDisposable
 @inject ShellState Shell
 
-<Sheet Open="@(Shell.Overlay == ShellOverlay.PlayedThis)" Title="Played this…" OnClose="Shell.Close">
-    <p class="muted">Pick what's on the turntable.</p>
+<Sheet Open="@(Shell.Overlay == ShellOverlay.PlayedThis)" Title="What's on the turntable?" OnClose="Shell.Close">
+    @if (Shell.Overlay == ShellOverlay.PlayedThis)
+    {
+        <PlayedThisPicker OnLogged="Shell.Close" />
+    }
 </Sheet>
 
 @code {

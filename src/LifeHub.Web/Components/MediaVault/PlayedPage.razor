@@ -1,0 +1,16 @@
+@page "/media/played"
+@inject NavigationManager Nav
+
+<PageTitle>Played this · MediaVault</PageTitle>
+
+<section class="page played-page">
+    <header class="page-header">
+        <div>
+            <h1>What's on the turntable?</h1>
+            <p>Tap the record. The play is logged right away, and you can undo it.</p>
+        </div>
+    </header>
+    <div class="card">
+        <PlayedThisPicker OnLogged="@(() => Nav.NavigateTo("/media"))" />
+    </div>
+</section>

@@ -1,0 +1,103 @@
+@* "What's on the turntable?": one tap logs a play, with Undo. Used by the Played this sheet and /media/played. *@
+@inject LibraryQueries Queries
+@inject LibraryEditor Editor
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+@inject TimeProvider Clock
+
+<div class="played-picker">
+    <label class="visually-hidden" for="@_inputId">Search your music</label>
+    <input id="@_inputId" class="input" type="search" placeholder="Search title or artist" autocomplete="off"
+           value="@_query" @oninput="e => _query = e.Value?.ToString()" />
+
+    @if (_tiles is null)
+    {
+        <ul class="played-list" aria-hidden="true">
+            @for (var i = 0; i < 4; i++)
+            {
+                <li><span class="played-row"><span class="skeleton" style="width:52px;height:52px"></span><span class="skeleton skeleton-line" style="width:60%"></span></span></li>
+            }
+        </ul>
+    }
+    else
+    {
+        var list = PlayedThisList.Order(_tiles, _pickKey, _query);
+        @if (list.Count == 0)
+        {
+            <p class="muted">@(string.IsNullOrWhiteSpace(_query) ? "No music in the library yet." : $"Nothing matches \"{_query.Trim()}\".")</p>
+        }
+        else
+        {
+            <ul class="played-list">
+                @foreach (var tile in list)
+                {
+                    <li>
+                        <button type="button" class="played-row" disabled="@_busy" @onclick="() => LogAsync(tile)" aria-label="@($"Played {tile.Primary.Title} by {tile.Primary.ArtistDisplay}")">
+                            <span class="played-art"><CoverArt Release="tile.Primary" Decorative="true" /></span>
+                            <span class="played-text">
+                                <span class="played-title">@tile.Primary.Title</span>
+                                <span class="subtle">@Subtitle(tile)</span>
+                            </span>
+                            <Icon Path="@Icons.Material.Rounded.PlayArrow" />
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+    <p class="subtle played-tip">Tip: point an NFC tag on the turntable at <span class="num">/media/played</span> to open this list directly.</p>
+</div>
+
+@code {
+    /// <summary>Called after a play is logged (the sheet closes itself).</summary>
+    [Parameter] public EventCallback OnLogged { get; set; }
+
+    private readonly string _inputId = "played-" + Guid.NewGuid().ToString("N")[..6];
+    private IReadOnlyList<LibraryTile>? _tiles;
+    private string? _pickKey;
+    private string? _query;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var snapshot = await Queries.LoadAsync();
+        _tiles = snapshot.Tiles;
+        _pickKey = TonightsPick.Choose(snapshot.Tiles, Clock.GetLocalNow().DateTime)?.Tile.GroupKey;
+    }
+
+    private string Subtitle(LibraryTile tile)
+    {
+        if (tile.GroupKey == _pickKey && string.IsNullOrWhiteSpace(_query)) return "Tonight's pick";
+        var last = tile.Plays.LastPlayedAt is { } at
+            ? "last " + at.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)
+            : "never played";
+        return $"{tile.Primary.ArtistDisplay} · {last}";
+    }
+
+    private async Task LogAsync(LibraryTile tile)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var release = tile.Primary;
+            var copy = tile.Releases.SelectMany(r => r.Copies).Where(c => c.ReleaseId == release.Id).OrderBy(c => c.AddedAt).FirstOrDefault();
+            var playId = await Editor.LogPlayAsync(release.Id, copy?.Id, PlaySource.Manual);
+            Shell.NotifyDataChanged();
+            Snackbar.Add($"Logged a play of {release.Title}", Severity.Success, o =>
+            {
+                o.Action = "Undo";
+                o.OnClick = async _ =>
+                {
+                    await Editor.DeletePlayAsync(playId);
+                    Shell.NotifyDataChanged();
+                };
+            });
+            await OnLogged.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -1,12 +1,14 @@
 using System.Globalization;
+using LifeHub.Core.MediaVault.Entities;
 
 namespace LifeHub.Core.MediaVault.Services;
 
 public sealed record PickSuggestion(LibraryTile Tile, string Reason);
 
 /// <summary>
-/// Suggests something to play: highly rated records that haven't been played for the longest
-/// time. Stable through a day, different tomorrow.
+/// Suggests something to play: highly rated music that hasn't been played for the longest
+/// time. Games and books are left out: the pick sits next to "Played this". Stable through a day,
+/// different tomorrow.
 /// </summary>
 public static class TonightsPick
 {
@@ -15,7 +17,7 @@ public static class TonightsPick
     public static PickSuggestion? Choose(IReadOnlyList<LibraryTile> tiles, DateTime now, IReadOnlySet<string>? exclude = null)
     {
         ArgumentNullException.ThrowIfNull(tiles);
-        var pool = tiles.Where(t => exclude is null || !exclude.Contains(t.GroupKey)).ToList();
+        var pool = tiles.Where(t => t.Primary.MediaType == MediaType.Music && (exclude is null || !exclude.Contains(t.GroupKey))).ToList();
         if (pool.Count == 0) return null;
 
         var daySeed = now.Date.DayOfYear + now.Year * 1000;
