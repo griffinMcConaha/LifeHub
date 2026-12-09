@@ -50,6 +50,24 @@ public static partial class AskRules
     [GeneratedRegex(@"\btasks?\b|\bto-?dos?\b|\bdue\b|\boverdue\b|\bon my plate\b|\bplanned\b|\bdeadlines?\b|\bwhat(?:'s| is)\s+(?:on\s+)?(?:for\s+)?today\b|\bdo i have\b", RegexOptions.IgnoreCase)]
     private static partial Regex TaskWords();
 
+    [GeneratedRegex(@"\bwish\s*list\b|\bwant\s*list\b|\bwants\s+list\b|\bwant(?:ed)?\s+to\s+buy\b|\bwishing\s+for\b", RegexOptions.IgnoreCase)]
+    private static partial Regex WishlistWords();
+
+    [GeneratedRegex(@"\b(?:under|below|less\s+than|cheaper\s+than|up\s+to)\s+\$?\s*(?<n>\d{1,5}(?:\.\d{1,2})?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex UnderPrice();
+
+    [GeneratedRegex(@"\bgoals?\b|\bhow\s+close\b", RegexOptions.IgnoreCase)]
+    private static partial Regex GoalWords();
+
+    [GeneratedRegex(@"\bhabits?\b|\bstreaks?\b|\broutines?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex HabitWords();
+
+    [GeneratedRegex(@"\bcompare[ds]?\b|\bcomparison\b|\bvs\.?(?!\w)|\bversus\b|\b(?:more|less|fewer|better|worse|longer|shorter)\s+than\b|\bthan\s+(?:last|the|in|before|usual)\b|\bthe\s+(?:week|month|year)\s+before\b|\bup\s+or\s+down\b", RegexOptions.IgnoreCase)]
+    private static partial Regex CompareWords();
+
+    [GeneratedRegex(@"\b(?:than|vs\.?|versus|compared\s+(?:to|with))(?!\w)", RegexOptions.IgnoreCase)]
+    private static partial Regex ThanWord();
+
     private static readonly string[] CategoryStopWords = ["and", "out", "the", "for", "other", "misc", "general", "down", "payment"];
 
     public static AskRequest Parse(string question, AskContext context)
@@ -77,17 +95,32 @@ public static partial class AskRules
         }
 
         // ---------- questions ----------
-        var range = AskDates.Range(q, today);
+        var compare = CompareWords().IsMatch(q);
+        // In a comparison the span asked about comes before "than"/"vs"; what follows is the baseline,
+        // which is always the span just before it ("this month vs last month").
+        var baseline = compare ? ThanWord().Match(q) : Match.Empty;
+        var range = AskDates.Range(baseline.Success ? q[..baseline.Index] : q, today);
         if (HelpWords().IsMatch(q) && !SpendWords().IsMatch(q)) return new(AskTool.Help);
+        if (WishlistWords().IsMatch(q))
+            return new(AskTool.Wishlist, Under: UnderPrice().Match(q) is { Success: true } u ? decimal.Parse(u.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture) : null);
+        var goal = MatchName(q, context.GoalNames);
+        if (GoalWords().IsMatch(q)) return new(AskTool.Goals, Name: goal);
+        var habit = MatchName(q, context.HabitNames);
+        if (HabitWords().IsMatch(q)) return new(AskTool.Habits, range ?? LastWeek(today), Name: habit);
         if (NetWorthWords().IsMatch(q)) return new(AskTool.NetWorth);
         if (BillWords().IsMatch(q)) return new(AskTool.Bills, range ?? new AskRange(today, today.AddDays(13), "the next two weeks"));
 
         var category = MatchCategory(q, context.Categories);
         if (SpendWords().IsMatch(q) || category is not null && Regex.IsMatch(q, @"\b(?:on|for)\b", RegexOptions.IgnoreCase))
-            return new(AskTool.Spending, range ?? AskDates.MonthOf(today, today), Category: category);
+            return new(AskTool.Spending, range ?? AskDates.MonthOf(today, today), Category: category, Compare: compare);
 
-        if (SleepWords().IsMatch(q)) return new(AskTool.Sleep, range ?? new AskRange(today.AddDays(-7), today.AddDays(-1), "the last 7 nights"));
+        // "How did I sleep" stays a sleep question unless a habit is named in full ("Sleep by 11").
+        if (SleepWords().IsMatch(q) && (habit is null || MatchName(q, context.HabitNames, wholeOnly: true) is null))
+            return new(AskTool.Sleep, range ?? new AskRange(today.AddDays(-7), today.AddDays(-1), "the last 7 nights"), Compare: compare);
         if (ReminderWords().IsMatch(q)) return new(AskTool.Reminders, range ?? new AskRange(today, today.AddDays(6), "the next 7 days"));
+        // A habit or goal named on its own: "did I meditate this week?", "how's the reading goal?"
+        if (habit is not null) return new(AskTool.Habits, range ?? LastWeek(today), Name: habit);
+        if (goal is not null) return new(AskTool.Goals, Name: goal);
 
         var artist = MatchArtist(q, context.Artists);
         if (PlayWords().IsMatch(q) || artist is not null)
@@ -95,7 +128,8 @@ public static partial class AskRules
             artist ??= ByArtist().Match(q) is { Success: true } by ? by.Groups["artist"].Value.Trim()
                 : PlayedArtist().Match(q) is { Success: true } pa ? pa.Groups["artist"].Value.Trim() : null;
             if (artist is not null && IsFiller(artist)) artist = null;
-            return new(AskTool.Plays, range ?? (artist is null ? AskDates.MonthOf(today, today) : null), Artist: artist);
+            var span = range ?? (artist is null || compare ? AskDates.MonthOf(today, today) : null);
+            return new(AskTool.Plays, span, Artist: artist, Compare: compare && span is not null);
         }
 
         if (TaskWords().IsMatch(q)) return new(AskTool.TasksDue, range ?? new AskRange(today, today, "today"));
@@ -114,6 +148,34 @@ public static partial class AskRules
             .Select(c => (Name: c, Hit: Words(c).Where(w => w.Length >= 4 && !CategoryStopWords.Contains(w))
                 .Any(w => Regex.IsMatch(q, $@"\b{Regex.Escape(w)}(?:s|es)?\b") || w.EndsWith('s') && Regex.IsMatch(q, $@"\b{Regex.Escape(w[..^1])}\b"))))
             .Where(x => x.Hit).Select(x => x.Name).FirstOrDefault();
+    }
+
+    private static AskRange LastWeek(DateOnly today) => new(today.AddDays(-6), today, "the last 7 days");
+
+    /// <summary>
+    /// A habit or goal the question names: the whole name, or one of its distinctive words, allowing
+    /// for word endings ("meditate" finds "Meditation", "reading" finds "Read 20 books").
+    /// </summary>
+    public static string? MatchName(string question, IReadOnlyList<string> names, bool wholeOnly = false)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var q = question.ToLowerInvariant();
+        var whole = names.Where(n => n.Length > 2 && Regex.IsMatch(q, $@"(?<!\w){Regex.Escape(n.ToLowerInvariant())}(?!\w)"))
+            .OrderByDescending(n => n.Length).FirstOrDefault();
+        if (whole is not null || wholeOnly) return whole;
+        var asked = Regex.Matches(q, @"[a-z]{4,}").Select(m => m.Value).Where(w => !NameStopWords.Contains(w)).ToList();
+        return names.FirstOrDefault(n => Words(n).Where(w => w.Length >= 4 && !NameStopWords.Contains(w))
+            .Any(w => asked.Any(a => Stem(a) == Stem(w))));
+    }
+
+    private static readonly string[] NameStopWords = ["goal", "goals", "habit", "habits", "this", "that", "with", "week", "month", "year", "days", "much", "many", "have", "been", "doing", "going", "times", "every", "daily", "more", "less", "than", "last", "next", "what", "when", "about"];
+
+    /// <summary>A rough stem: the first five letters, or the word less a common ending.</summary>
+    private static string Stem(string w)
+    {
+        foreach (var end in new[] { "ation", "ing", "ed", "es", "s", "e" })
+            if (w.Length - end.Length >= 4 && w.EndsWith(end, StringComparison.Ordinal)) { w = w[..^end.Length]; break; }
+        return w.Length > 5 ? w[..5] : w;
     }
 
     /// <summary>The longest artist in the library named in the question.</summary>

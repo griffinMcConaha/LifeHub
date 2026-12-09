@@ -6,6 +6,7 @@ using LifeHub.Infrastructure.MediaVault.Library;
 using LifeHub.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 using LifeHub.Core.Finance;
+using LifeHub.Core.LifeOs;
 
 namespace LifeHub.Infrastructure.Insights.Ask;
 
@@ -37,7 +38,7 @@ public sealed class AskService(
         if (q.Length > MaxQuestionLength) q = q[..MaxQuestionLength];
 
         var money = await finance.OwnAsync(options.Value.Demo, ct);
-        var (context, tiles) = await ContextAsync(money, ct);
+        var (context, lib, habits, goals) = await ContextAsync(money, ct);
 
         var rules = AskRules.Parse(q, context);
         AskRequest? fromModel = null;
@@ -46,7 +47,7 @@ public sealed class AskService(
         var byModel = fromModel is not null && !(fromModel.Tool == AskTool.Help && rules.Tool != AskTool.Help);
         var request = byModel ? fromModel! : rules;
 
-        var data = await DataAsync(request.Tool, request.Range, money, tiles, ct);
+        var data = await DataAsync(request, money, lib, habits, goals, ct);
         return new AskResult(q, request, AskAnswers.Answer(request, data), byModel);
     }
 
@@ -86,29 +87,38 @@ public sealed class AskService(
         return $"Reminder saved for {day:ddd MMM d}{(draft.Time is { } t ? $" at {t:h:mm tt}" : "")}.";
     }
 
-    /// <summary>The names a question can mention: budget categories and the library's artists.</summary>
-    private async Task<(AskContext Context, IReadOnlyList<Core.MediaVault.Services.LibraryTile> Tiles)> ContextAsync(FinanceSnapshot? money, CancellationToken ct)
+    /// <summary>The names a question can mention: budget categories, the library's artists, habits and goals.</summary>
+    private async Task<(AskContext Context, LibrarySnapshot Library, List<Habit> Habits, List<Goal> Goals)> ContextAsync(FinanceSnapshot? money, CancellationToken ct)
     {
-        var tiles = (await library.LoadAsync(ct)).Tiles;
+        var lib = await library.LoadAsync(ct);
+        var habits = await life.HabitsAsync(ct);
+        var goals = await life.GoalsAsync(ct);
         var context = new AskContext(life.Today,
             money is null ? [] : FinanceViews.Categories(money),
-            [.. tiles.Select(t => t.Primary.ArtistDisplay).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase)]);
-        return (context, tiles);
+            [.. lib.Tiles.Select(t => t.Primary.ArtistDisplay).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase)],
+            [.. habits.Select(h => h.Name)],
+            [.. goals.Select(g => g.Name)]);
+        return (context, lib, habits, goals);
     }
 
-    private async Task<AskData> DataAsync(AskTool tool, AskRange? range, FinanceSnapshot? money, IReadOnlyList<Core.MediaVault.Services.LibraryTile> tiles, CancellationToken ct)
+    private async Task<AskData> DataAsync(AskRequest request, FinanceSnapshot? money, LibrarySnapshot lib, List<Habit> habits, List<Goal> goals, CancellationToken ct)
     {
         var data = new AskData(life.Today, reminders.NowLocal, life.Zone);
-        return tool switch
+        // A comparison reads the span before the one asked about too.
+        var from = request.Compare && request.Range is { } r ? r.Previous().From : request.Range?.From;
+        return request.Tool switch
         {
             AskTool.Spending or AskTool.NetWorth or AskTool.Bills => data with { Finance = money },
             AskTool.TasksDue => data with { Tasks = await life.TasksAsync(0, ct) },
             AskTool.Sleep => data with
             {
-                CheckIns = await life.RecentCheckInsAsync(Math.Clamp(life.Today.DayNumber - (range?.From ?? life.Today.AddDays(-8)).DayNumber + 1, 1, 800), ct),
+                CheckIns = await life.RecentCheckInsAsync(Math.Clamp(life.Today.DayNumber - (from ?? life.Today.AddDays(-8)).DayNumber + 1, 1, 800), ct),
             },
             AskTool.Reminders => data with { Reminders = await reminders.OpenAsync(ct) },
-            AskTool.Plays => data with { Library = tiles },
+            AskTool.Plays => data with { Library = lib.Tiles },
+            AskTool.Habits => data with { Habits = habits },
+            AskTool.Goals => data with { Goals = goals, Finance = money },
+            AskTool.Wishlist => data with { Wishlist = lib.Wishlist },
             _ => data,
         };
     }

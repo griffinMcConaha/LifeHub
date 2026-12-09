@@ -44,7 +44,7 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
     public bool IsConfigured => options.Value.OllamaUri is not null;
     public string Model => options.Value.Model;
 
-    private static readonly string[] Tools = ["help", "spending", "net_worth", "bills", "tasks_due", "sleep", "reminders", "plays", "draft_task", "draft_reminder"];
+    private static readonly string[] Tools = ["help", "spending", "net_worth", "bills", "tasks_due", "sleep", "reminders", "plays", "habits", "goals", "wishlist", "draft_task", "draft_reminder"];
     private static readonly string[] Periods = ["none", "today", "yesterday", "tomorrow", "this_week", "last_week", "next_week", "this_month", "last_month", "this_year", "last_year", "last_7_days", "last_30_days", "next_7_days", "next_30_days", "month"];
 
     /// <summary>Checks the server answers and the configured model has been pulled.</summary>
@@ -125,6 +125,8 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
     {
         ArgumentNullException.ThrowIfNull(context);
         var categories = context.Categories.Count == 0 ? "(none)" : string.Join(", ", context.Categories.Take(80));
+        var habits = context.HabitNames.Count == 0 ? "(none)" : string.Join(", ", context.HabitNames.Take(40));
+        var goals = context.GoalNames.Count == 0 ? "(none)" : string.Join(", ", context.GoalNames.Take(40));
         return $"""
             You route one question about the user's own personal data to exactly one query. You never answer the question yourself.
             Today is {context.Today.ToString("dddd, yyyy-MM-dd", Us)}.
@@ -137,11 +139,17 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
             - sleep: how the user slept.
             - reminders: reminders coming up.
             - plays: records/music played, optionally by one artist.
+            - habits: how the user is keeping up habits, optionally one habit (put its name in "name").
+            - goals: progress on goals, optionally one goal (put its name in "name").
+            - wishlist: records the user wants to buy; "under" is a price limit in dollars if one is given.
             - draft_task: the user asks to add a task. Put the task in "title" without the date words; put any date in "date".
             - draft_reminder: the user asks to be reminded. Put what to remember in "title" without date or time words; "date" and "time" if given.
             - help: anything else.
 
             Budget categories (use one exactly as written, or ""): {categories}
+            Habits: {habits}
+            Goals: {goals}
+            "compare" is true when the question compares the period asked about with the one before it (more than, vs, compared to).
             "period" is the time span asked about; use "month" with "month" = "YYYY-MM" for a named month, "none" when no span is given.
             "date" is YYYY-MM-DD and "time" is HH:MM (24-hour), or "". Leave any field that doesn't apply as "".
             """;
@@ -164,8 +172,11 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
                 ["title"] = Str(),
                 ["date"] = Str(),
                 ["time"] = Str(),
+                ["name"] = Str(),
+                ["compare"] = new JsonObject { ["type"] = "boolean" },
+                ["under"] = new JsonObject { ["type"] = "number" },
             },
-            ["required"] = new JsonArray("tool", "period", "month", "category", "artist", "title", "date", "time"),
+            ["required"] = new JsonArray("tool", "period", "month", "category", "artist", "title", "date", "time", "name", "compare"),
         };
     }
 
@@ -183,7 +194,7 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
         {
             "spending" => AskTool.Spending, "net_worth" => AskTool.NetWorth, "bills" => AskTool.Bills,
             "tasks_due" => AskTool.TasksDue, "sleep" => AskTool.Sleep, "reminders" => AskTool.Reminders,
-            "plays" => AskTool.Plays, "draft_task" => AskTool.DraftTask, "draft_reminder" => AskTool.DraftReminder,
+            "plays" => AskTool.Plays, "habits" => AskTool.Habits, "goals" => AskTool.Goals, "wishlist" => AskTool.Wishlist, "draft_task" => AskTool.DraftTask, "draft_reminder" => AskTool.DraftReminder,
             "help" => AskTool.Help, _ => (AskTool?)null,
         };
         if (tool is null) return null;
@@ -196,9 +207,21 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
         DateOnly? date = DateOnly.TryParseExact(S("date"), "yyyy-MM-dd", Us, DateTimeStyles.None, out var d) && Math.Abs(d.DayNumber - context.Today.DayNumber) <= 3660 ? d : null;
         TimeOnly? time = TimeOnly.TryParseExact(S("time"), ["HH:mm", "H:mm"], Us, DateTimeStyles.None, out var tm) ? tm : null;
 
+        // A name only counts if it is one of the owner's own habits or goals.
+        var name = S("name") is { Length: > 1 } n
+            ? tool == AskTool.Habits ? AskRules.MatchName(n, context.HabitNames) : tool == AskTool.Goals ? AskRules.MatchName(n, context.GoalNames) : null
+            : null;
+        var compare = o["compare"] is JsonValue cv && cv.TryGetValue<bool>(out var cb) && cb;
+        decimal? under = o["under"] is JsonValue uv && uv.TryGetValue<decimal>(out var ud) && ud is > 0 and < 100_000 ? ud : null;
+
         if (tool is AskTool.DraftTask or AskTool.DraftReminder && string.IsNullOrWhiteSpace(title)) return null;
         if (tool == AskTool.DraftReminder) date ??= context.Today;
-        return new AskRequest(tool.Value, Period(S("period"), S("month"), context.Today), category, artist, title, date, time);
+        var period = Period(S("period"), S("month"), context.Today);
+        if (tool == AskTool.Habits) period ??= new AskRange(context.Today.AddDays(-6), context.Today, "the last 7 days");
+        if (compare && tool is AskTool.Spending or AskTool.Plays) period ??= AskDates.MonthOf(context.Today, context.Today);
+        if (compare && tool == AskTool.Sleep) period ??= new AskRange(context.Today.AddDays(-7), context.Today.AddDays(-1), "the last 7 nights");
+        return new AskRequest(tool.Value, period, category, artist, title, date, time,
+            Name: name, Compare: compare && tool is AskTool.Spending or AskTool.Sleep or AskTool.Plays, Under: tool == AskTool.Wishlist ? under : null);
     }
 
     private static AskRange? Period(string period, string month, DateOnly today)

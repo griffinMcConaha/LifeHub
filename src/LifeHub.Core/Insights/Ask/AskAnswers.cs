@@ -2,6 +2,7 @@ using System.Globalization;
 using LifeHub.Core.Finance;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault;
+using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.MediaVault.Services;
 
 namespace LifeHub.Core.Insights.Ask;
@@ -18,7 +19,10 @@ public sealed record AskData(
     IReadOnlyList<LifeTask>? Tasks = null,
     IReadOnlyList<CheckIn>? CheckIns = null,
     IReadOnlyList<Reminder>? Reminders = null,
-    IReadOnlyList<LibraryTile>? Library = null);
+    IReadOnlyList<LibraryTile>? Library = null,
+    IReadOnlyList<Habit>? Habits = null,
+    IReadOnlyList<Goal>? Goals = null,
+    IReadOnlyList<Release>? Wishlist = null);
 
 /// <summary>
 /// Turns a request into an answer from the owner's own rows. Every number in an answer is counted
@@ -35,13 +39,16 @@ public static class AskAnswers
         ArgumentNullException.ThrowIfNull(data);
         return request.Tool switch
         {
-            AskTool.Spending => Spending(data, request.Range ?? AskDates.MonthOf(data.Today, data.Today), request.Category),
+            AskTool.Spending => Spending(data, request.Range ?? AskDates.MonthOf(data.Today, data.Today), request.Category, request.Compare),
             AskTool.NetWorth => NetWorth(data),
             AskTool.Bills => Bills(data, request.Range ?? new AskRange(data.Today, data.Today.AddDays(13), "the next two weeks")),
             AskTool.TasksDue => Tasks(data, request.Range ?? new AskRange(data.Today, data.Today, "today")),
-            AskTool.Sleep => Sleep(data, request.Range ?? new AskRange(data.Today.AddDays(-7), data.Today.AddDays(-1), "the last 7 nights")),
+            AskTool.Sleep => Sleep(data, request.Range ?? new AskRange(data.Today.AddDays(-7), data.Today.AddDays(-1), "the last 7 nights"), request.Compare),
             AskTool.Reminders => Reminders(data, request.Range ?? new AskRange(data.Today, data.Today.AddDays(6), "the next 7 days")),
-            AskTool.Plays => Plays(data, request.Range, request.Artist),
+            AskTool.Plays => Plays(data, request.Range, request.Artist, request.Compare),
+            AskTool.Habits => Habits(data, request.Range ?? new AskRange(data.Today.AddDays(-6), data.Today, "the last 7 days"), request.Name),
+            AskTool.Goals => Goals(data, request.Name),
+            AskTool.Wishlist => Wishlist(data, request.Under),
             AskTool.DraftTask => Draft(AskDraftKind.Task, request),
             AskTool.DraftReminder => Draft(AskDraftKind.Reminder, request),
             _ => Help(),
@@ -53,8 +60,10 @@ public static class AskAnswers
         "How much did I spend on dining out this month?",
         "What's due today?",
         "How did I sleep this week?",
-        "What bills are coming up?",
-        "How many records did I play last month?",
+        "Did I spend more on groceries this month than last?",
+        "How are my habits going?",
+        "Am I on pace with my goals?",
+        "What's on my wishlist under $30?",
         "Remind me to call the dentist tomorrow at 9am",
         "Add a task to renew the car registration on Friday",
     ];
@@ -62,9 +71,10 @@ public static class AskAnswers
     public static AskAnswer Help() => new(
         "I can answer questions about your own LifeHub data, and draft a task or reminder for you to check before it's saved.",
         ["Money: spending by category or month, bills coming up, net worth",
-         "LifeOS: what's due or planned, how you've slept",
+         "LifeOS: what's due or planned, how you've slept, your habits and goals",
          "Reminders: what's coming up",
-         "MediaVault: what you've played, and how often you've played an artist",
+         "MediaVault: what you've played, how often you've played an artist, and your wishlist",
+         "Comparisons: add \"than last month\" or \"vs last week\" to spending, sleep or plays",
          "Drafts: \"Remind me to…\" or \"Add a task to…\""]);
 
     // ---------- money ----------
@@ -72,7 +82,7 @@ public static class AskAnswers
     private static AskAnswer NoFinance() => AskAnswer.Plain(
         "Finance isn't connected to a budget sheet yet, so there are no real figures to answer from.", "/settings", "Settings");
 
-    public static AskAnswer Spending(AskData data, AskRange range, string? category)
+    public static AskAnswer Spending(AskData data, AskRange range, string? category, bool compare = false)
     {
         if (data.Finance is not { } s) return NoFinance();
         // Whole months are read the way the sheet reads them (by spending month), so totals match the dashboard.
@@ -90,13 +100,25 @@ public static class AskAnswers
             return AskAnswer.Plain($"Nothing spent {what} {Span(range)}.", href, "Transactions");
 
         var text = $"You spent {Money(total)} {what} {Span(range)}, across {Count(spending.Count, "transaction")}.";
-        if (range.IsWholeMonth)
+        if (compare && !range.IsWholeMonth)
+        {
+            var prior = range.Previous();
+            var prev = s.Transactions.Where(t => prior.Contains(t.Date) && t.NetSpending is > 0 or < 0
+                && (category is null || string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase))).Sum(t => t.NetSpending!.Value);
+            text += $" {Cap(Span(prior))} it was {Money(prev)}, so {Diff(total - prev, Money)} {(total >= prev ? "more" : "less")}.";
+        }
+        else if (range.IsWholeMonth)
         {
             var before = range.From.AddMonths(-1);
             var prev = s.Transactions.Where(t => (t.SpendingMonth ?? new DateOnly(t.Date.Year, t.Date.Month, 1)) == before && t.NetSpending is > 0 or < 0
                 && (category is null || string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase))).Sum(t => t.NetSpending!.Value);
-            if (prev > 0)
-                text += $" {before.ToString("MMMM", Us)} was {Money(prev)}" + (range.To >= data.Today && range.From <= data.Today ? $" (this month isn't over yet)." : ".");
+            var unfinished = range.To >= data.Today && range.From <= data.Today;
+            if (compare && prev == 0)
+                text += $" Nothing was spent {what} in {before.ToString("MMMM", Us)}.";
+            else if (compare)
+                text += $" {before.ToString("MMMM", Us)} was {Money(prev)}, so {Diff(total - prev, Money)} {(total >= prev ? "more" : "less")}" + (unfinished ? " with the month not over yet." : ".");
+            else if (prev > 0)
+                text += $" {before.ToString("MMMM", Us)} was {Money(prev)}" + (unfinished ? $" (this month isn't over yet)." : ".");
         }
         var details = category is null
             ? spending.GroupBy(t => t.Category ?? "Uncategorized").Select(g => (g.Key, Sum: g.Sum(t => t.NetSpending!.Value)))
@@ -158,9 +180,26 @@ public static class AskAnswers
         return new(text, details, range.From == range.To && range.From == data.Today ? "/lifeos" : "/lifeos/board", range.From == range.To && range.From == data.Today ? "Today" : "Board");
     }
 
-    public static AskAnswer Sleep(AskData data, AskRange range)
+    public static AskAnswer Sleep(AskData data, AskRange range, bool compare = false)
     {
         var nights = (data.CheckIns ?? []).Where(c => c.SleepHours is not null && range.Contains(c.Date)).OrderBy(c => c.Date).ToList();
+        if (compare && nights.Count > 0)
+        {
+            var prior = range.Previous();
+            var before = (data.CheckIns ?? []).Where(c => c.SleepHours is not null && prior.Contains(c.Date)).ToList();
+            var now = nights.Average(c => c.SleepHours!.Value);
+            var said = $"You averaged {Hours(now)} of sleep over {Count(nights.Count, "night")} logged {Span(range)}.";
+            if (before.Count == 0) said += $" No sleep was logged {Span(prior)} to compare with.";
+            else
+            {
+                var then = before.Average(c => c.SleepHours!.Value);
+                var diff = Math.Round(now - then, 1);
+                said += $" {Cap(Span(prior))} it was {Hours(then)} over {Count(before.Count, "night")}, " + (diff == 0 ? "about the same." : $"so {Hours(Math.Abs(diff))} {(diff > 0 ? "more" : "less")} a night.");
+            }
+            var under = $"Nights under 7 hours: {nights.Count(c => c.SleepHours < 7)} of {nights.Count} {Span(range)}"
+                + (before.Count == 0 ? "" : $", {before.Count(c => c.SleepHours < 7)} of {before.Count} {Span(prior)}");
+            return new(said, [under], "/lifeos", "Today");
+        }
         if (nights.Count == 0) return AskAnswer.Plain($"No sleep logged {Span(range)}. Check-ins on Today record it.", "/lifeos", "Today");
         var avg = nights.Average(c => c.SleepHours!.Value);
         var low = nights.MinBy(c => c.SleepHours)!;
@@ -193,8 +232,16 @@ public static class AskAnswers
 
     // ---------- MediaVault ----------
 
-    public static AskAnswer Plays(AskData data, AskRange? range, string? artist)
+    public static AskAnswer Plays(AskData data, AskRange? range, string? artist, bool compare = false)
     {
+        if (compare && range is not null)
+        {
+            var now = Plays(data, range, artist);
+            int Count2(AskRange r) => PlayDays(data).Count(x => r.Contains(x.Day) && (artist is null || x.Artist.Contains(artist, StringComparison.OrdinalIgnoreCase)));
+            int a = Count2(range), b = Count2(range.Previous());
+            var line = $" {Cap(Span(range.Previous()))}: {Count(b, "play")}, " + (a == b ? "the same." : $"so {Math.Abs(a - b)} {(a > b ? "more" : "fewer")}.");
+            return now with { Text = now.Text + line };
+        }
         var plays = (data.Library ?? [])
             .SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p => (Tile: t, Day: DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.PlayedAt, DateTimeKind.Utc), data.Zone)))))
             .Where(x => range is null || range.Contains(x.Day))
@@ -218,6 +265,100 @@ public static class AskAnswers
         var records = plays.Select(x => x.Tile.GroupKey).Distinct().Count();
         return new($"{Count(plays.Count, "play")} logged {span}, across {Count(records, "record")}. Most played: {artists[0].Key} ({Times(artists[0].Count())}).",
             [.. artists.Take(MaxDetails).Select(g => $"{g.Key}: {Times(g.Count())}")], "/media/played", "Played");
+    }
+
+    private static IEnumerable<(DateOnly Day, string Artist)> PlayDays(AskData data) =>
+        (data.Library ?? []).SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p =>
+            (DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.PlayedAt, DateTimeKind.Utc), data.Zone)), t.Primary.ArtistDisplay)));
+
+    // ---------- habits and goals ----------
+
+    public static AskAnswer Habits(AskData data, AskRange range, string? name)
+    {
+        var habits = (data.Habits ?? []).Where(h => !h.Archived).ToList();
+        if (habits.Count == 0) return AskAnswer.Plain("You aren't tracking any habits yet. Add one on the Habits page.", "/lifeos/habits", "Habits");
+        var to = range.To > data.Today ? data.Today : range.To;
+        var days = Math.Max(1, to.DayNumber - range.From.DayNumber + 1);
+        (Habit Habit, int Done, int Target) Score(Habit h)
+        {
+            var done = h.Logs.Select(l => l.Date).Distinct().Count(d => d >= range.From && d <= to);
+            return (h, done, (int)Math.Ceiling(h.TargetPerWeek * days / 7.0));
+        }
+        string Line((Habit Habit, int Done, int Target) x) => $"{x.Habit.Name}: {Count(x.Done, "day")} of {x.Target} aimed for";
+
+        if (name is not null && habits.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase)) is { } one)
+        {
+            var x = Score(one);
+            var verdict = x.Done >= x.Target ? "on target" : $"{x.Target - x.Done} short of the target";
+            return new($"You did {one.Name} on {Count(x.Done, "day")} {Span(range)}, {verdict} ({one.TargetPerWeek} a week).",
+                [Line(x)], "/lifeos/habits", "Habits");
+        }
+        var all = habits.Select(Score).ToList();
+        var met = all.Count(x => x.Done >= x.Target);
+        var text = $"{met} of {Count(all.Count, "habit")} on target {Span(range)}.";
+        var best = all.Where(x => x.Target > 0).MaxBy(x => (double)x.Done / x.Target);
+        var worst = all.Where(x => x.Done < x.Target).MinBy(x => (double)x.Done / Math.Max(1, x.Target));
+        if (worst is { } w && best is { } b && w.Habit != b.Habit) text += $" Strongest: {b.Habit.Name}. Furthest behind: {w.Habit.Name}.";
+        return new(text, [.. all.OrderBy(x => (double)x.Done / Math.Max(1, x.Target)).Take(MaxDetails).Select(Line)], "/lifeos/habits", "Habits");
+    }
+
+    public static AskAnswer Goals(AskData data, string? name)
+    {
+        var goals = (data.Goals ?? []).Where(g => !g.Archived).ToList();
+        if (goals.Count == 0) return AskAnswer.Plain("You haven't set any goals yet. Add one on the Goals page.", "/lifeos/goals", "Goals");
+        (Goal Goal, GoalProgress P, string Line) Read(Goal g)
+        {
+            var f = g.FinanceGoal is { } fg ? data.Finance?.Goals.FirstOrDefault(x => string.Equals(x.Name, fg, StringComparison.OrdinalIgnoreCase)) : null;
+            var p = LifeOsViews.Progress(g, data.Today, f is null ? null : (f.Allocated, f.Target));
+            var summary = f is null ? p.Summary : $"{Money(f.Allocated)} of {Money(f.Target)}";
+            var due = g.DueDate is { } d ? (d < data.Today ? $", was due {d.ToString("MMM d", Us)}" : $", due {d.ToString("MMM d", Us)}") : "";
+            return (g, p, $"{g.Name}: {summary} ({Math.Round(p.Ratio * 100)}%){due}");
+        }
+        if (name is not null && goals.FirstOrDefault(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase)) is { } one)
+        {
+            var r = Read(one);
+            var text = r.Line + ".";
+            if (one.DueDate is { } d && d >= data.Today && r.P.Ratio < 1 && one.Cadence == GoalCadence.ByDate)
+            {
+                var left = r.P.Target - r.P.Current;
+                var weeks = Math.Max(1, (d.DayNumber - data.Today.DayNumber + 6) / 7);
+                text += $" {Num(left)} to go in {Count(weeks, "week")}, about {Num(Math.Ceiling(left / weeks * 10) / 10)} a week.";
+            }
+            else if (r.P.Ratio >= 1) text += " Done.";
+            return new(text, [], "/lifeos/goals", "Goals");
+        }
+        var all = goals.Select(Read).ToList();
+        var done = all.Count(x => x.P.Ratio >= 1);
+        var late = all.Count(x => x.P.Ratio < 1 && x.Goal.DueDate is { } d && d < data.Today);
+        var summaryText = $"{Count(all.Count, "goal")}: {done} reached, {all.Count - done} in progress.";
+        if (late > 0) summaryText += $" {late} {(late == 1 ? "is" : "are")} past {(late == 1 ? "its" : "their")} date.";
+        return new(summaryText, [.. all.OrderBy(x => x.P.Ratio).Take(MaxDetails).Select(x => x.Line)], "/lifeos/goals", "Goals");
+    }
+
+    // ---------- wishlist ----------
+
+    public static AskAnswer Wishlist(AskData data, decimal? under)
+    {
+        var wanted = (data.Wishlist ?? [])
+            .Select(r => (Release: r, Entry: r.WishlistEntries.Where(w => w.IsOpen).OrderByDescending(w => w.Priority).FirstOrDefault(),
+                Low: r.PriceSnapshots.Where(p => p.Condition is null && p.Low is not null).MaxBy(p => p.CheckedAt)?.Low))
+            .Where(x => x.Entry is not null).ToList();
+        if (wanted.Count == 0) return AskAnswer.Plain("Your wishlist is empty.", "/media/wishlist", "Wishlist");
+        string Line((Release Release, WishlistEntry? Entry, decimal? Low) x) =>
+            $"{x.Release.Title}{(string.IsNullOrWhiteSpace(x.Release.ArtistDisplay) ? "" : " by " + x.Release.ArtistDisplay)}: "
+            + (x.Low is { } l ? $"listed from {Money(l)}" : "no price yet") + (x.Entry!.Priority == WishlistPriority.High ? ", high priority" : "");
+        if (under is { } cap)
+        {
+            var cheap = wanted.Where(x => x.Low <= cap).OrderBy(x => x.Low).ToList();
+            var text = cheap.Count == 0
+                ? $"Nothing on your wishlist is listed under {Money(cap)} right now ({Count(wanted.Count(x => x.Low is not null), "record")} with prices)."
+                : $"{Count(cheap.Count, "record")} on your wishlist {(cheap.Count == 1 ? "is" : "are")} listed under {Money(cap)}.";
+            return new(text, [.. cheap.Take(MaxDetails).Select(Line)], "/media/wishlist", "Wishlist");
+        }
+        var high = wanted.Count(x => x.Entry!.Priority == WishlistPriority.High);
+        var all = $"{Count(wanted.Count, "record")} on your wishlist" + (high > 0 ? $", {high} marked high priority." : ".");
+        if (wanted.Where(x => x.Low is not null).MinBy(x => x.Low) is { Low: { } low } c) all += $" Cheapest listing: {c.Release.Title} from {Money(low)}.";
+        return new(all, [.. wanted.OrderByDescending(x => x.Entry!.Priority).ThenBy(x => x.Low ?? decimal.MaxValue).Take(MaxDetails).Select(Line)], "/media/wishlist", "Wishlist");
     }
 
     // ---------- drafts ----------
@@ -248,6 +389,9 @@ public static class AskAnswers
         : d > today && d <= today.AddDays(6) ? d.ToString("dddd", Us) : d.ToString("ddd MMM d", Us);
 
     private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+    private static string Diff(decimal d, Func<decimal, string> format) => format(Math.Abs(d));
+    private static string Num(decimal n) => n.ToString("#,0.##", Us);
     private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
     private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
     private static string Hours(decimal h) => $"{h.ToString("0.#", Us)} hours";
