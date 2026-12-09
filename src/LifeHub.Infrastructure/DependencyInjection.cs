@@ -66,7 +66,7 @@ public static class DependencyInjection
         services.AddMediaVault(configuration, options);
         services.AddFinance(configuration, options);
         services.AddLifeOs(configuration);
-        services.AddInsights();
+        services.AddInsights(configuration, options.Demo);
         return services;
     }
 }

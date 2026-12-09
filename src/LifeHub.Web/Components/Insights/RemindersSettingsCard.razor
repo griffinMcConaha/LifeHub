@@ -1,0 +1,80 @@
+@* Settings → Reminders: where reminders go besides the app, with a test per channel. Never shows a secret. *@
+@using LifeHub.Infrastructure.Insights.Delivery
+@inject ReminderDispatcher Dispatcher
+@inject IOptions<ReminderDeliveryOptions> Delivery
+@inject IOptions<LifeHubOptions> AppOptions
+
+<article class="card settings-card" id="reminders" aria-labelledby="reminders-title">
+    <h2 class="card-title" id="reminders-title"><Icon Path="@Icons.Material.Rounded.NotificationsActive" />Reminders</h2>
+    <p class="card-note">Reminders always show in the bell, on Today and on the Calendar. Each channel below also gets every reminder once, when it goes off (all-day ones at 8:00).</p>
+    <ul class="settings-channels">
+        @foreach (var channel in Dispatcher.Channels)
+        {
+            <li>
+                <span class="settings-channel-name">@channel.Name</span>
+                @if (channel.IsConfigured)
+                {
+                    <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />On · @channel.Target</span>
+                    @if (!AppOptions.Value.Demo)
+                    {
+                        <button type="button" class="btn btn-sm" disabled="@(_testing == channel.Name)" @onclick="() => TestAsync(channel)">Send a test<span class="visually-hidden"> through @channel.Name</span></button>
+                    }
+                }
+                else
+                {
+                    <span class="status"><Icon Path="@Icons.Material.Rounded.RemoveCircleOutline" />Off</span>
+                }
+            </li>
+        }
+        <li>
+            <span class="settings-channel-name">iPhone Shortcuts</span>
+            <span class="subtle">With a token from <a href="#tokens">iPhone Shortcuts</a> below: <code>GET /api/v1/reminders</code> lists what's due; <code>POST /api/v1/reminders</code> adds one; <code>…/{id}/done</code> and <code>…/{id}/snooze?until=evening</code> act on one.</span>
+        </li>
+    </ul>
+    <p class="subtle" role="status">@_status</p>
+    <p class="subtle card-note">
+        @if (AppOptions.Value.Demo)
+        {
+            <text>The demo never sends anything outside the app.</text>
+        }
+        else
+        {
+            <text>Set <code>Reminders__Ntfy__Url</code> and <code>__Topic</code> for push to the free ntfy app, or <code>Reminders__Email__Host</code>, <code>__From</code> and <code>__To</code> for email. The ntfy token and SMTP password are server secrets. The deploy guide has the steps.</text>
+            @if (string.IsNullOrWhiteSpace(Delivery.Value.PublicUrl))
+            {
+                <text> Set <code>Reminders__PublicUrl</code> so a tap on a reminder opens LifeHub.</text>
+            }
+        }
+    </p>
+</article>
+
+@code {
+    private string? _status;
+    private string? _testing;
+
+    private async Task TestAsync(IReminderChannel channel)
+    {
+        _testing = channel.Name;
+        _status = $"Sending a test through {channel.Name}…";
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            await ReminderDispatcher.TestAsync(channel, Delivery.Value, cts.Token);
+            _status = $"Sent. Check {channel.Target}.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Net.Mail.SmtpException or OperationCanceledException or InvalidOperationException)
+        {
+            _status = $"{channel.Name} didn't take it: {Reason(ex)}";
+        }
+        finally { _testing = null; }
+    }
+
+    private static string Reason(Exception ex) => ex switch
+    {
+        HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden } => "the server refused the token or topic.",
+        HttpRequestException => "the server couldn't be reached or answered with an error.",
+        System.Net.Mail.SmtpException => "the mail server refused it. Check the host, port, username and app password.",
+        OperationCanceledException => "it took too long.",
+        _ => "it isn't set up.",
+    };
+}

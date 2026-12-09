@@ -20,6 +20,9 @@ public static class UiExtensions
             o.SnackbarConfiguration.SnackbarVariant = Variant.Filled;
         });
 
+        // The Shortcuts API accepts and returns enum names ("weekly"), not numbers.
+        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
+
         services.AddScoped<ShellState>();
         services.AddSingleton<IPaletteProvider, MediaVault.MediaVaultPaletteProvider>();
         services.AddSingleton<INotificationSource, PlatformNotificationSource>();

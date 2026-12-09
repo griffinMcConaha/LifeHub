@@ -65,6 +65,7 @@ mkdir -p secrets && chmod 700 secrets
 openssl rand -base64 32 | tr -d '/+=' > secrets/postgres_password
 printf '%s' 'YOUR_DISCOGS_TOKEN' > secrets/discogs_token   # or leave the file empty
 touch secrets/finance_key                                     # filled in below, or left empty
+touch secrets/ntfy_token secrets/smtp_password                # reminders by push or email, or left empty
 chmod 600 secrets/*
 ```
 
@@ -109,6 +110,24 @@ Sheets backup (one "PCC - …" tab per table):
 4. **Settings → LifeOS → Preview import** shows what would be added and which rows would be
    left out. Nothing is written until you press **Import**. Running it again adds only rows
    that are new since last time, and never changes the sheet.
+
+### Reminders on your phone or by email (optional, free)
+
+Reminders always show in LifeHub. To also get each one when it goes off (all-day ones at 8:00):
+
+- **Push with ntfy.** Install the free ntfy app and subscribe to a topic. Either run your own
+  ntfy server, or use `https://ntfy.sh` with a long, random topic name (anyone who knows a topic on
+  the public server can read it; reminder titles are sent there). Set `NTFY_URL` and `NTFY_TOPIC`
+  in `.env`. For a protected topic, put its access token in `secrets/ntfy_token`.
+- **Email.** Any SMTP account works. For Gmail, turn on 2-Step Verification, create an *app
+  password*, and use `SMTP_HOST=smtp.gmail.com`, your address as `SMTP_USERNAME` and
+  `REMINDER_EMAIL_FROM`, and the app password in `secrets/smtp_password`.
+- **iPhone Shortcuts.** Create a token in Settings → iPhone Shortcuts. A Shortcut can then
+  `GET /api/v1/reminders` (what's due), `POST /api/v1/reminders` with
+  `{"title": "…", "date": "2026-12-31", "time": "09:30", "repeat": "weekly"}`, and
+  `POST /api/v1/reminders/{id}/done` or `/snooze?until=hour|evening|tomorrow`.
+
+Settings → Reminders shows which channels are on and has a **Send a test** button for each.
 
 ## 4. Start
 

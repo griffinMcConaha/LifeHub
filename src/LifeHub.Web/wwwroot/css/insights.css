@@ -23,3 +23,10 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
   .rem-row { grid-template-columns: auto 1fr; }
   .rem-actions { grid-column: 2; justify-content: flex-start; }
 }
+
+/* ---------- Settings → Reminders ---------- */
+.settings-channels { list-style: none; margin: 0 0 var(--space-2); padding: 0; }
+.settings-channels li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-decorative); }
+.settings-channels li:first-child { border-top: 0; }
+.settings-channel-name { font-weight: 600; min-width: 9rem; }
+.settings-channels code { overflow-wrap: anywhere; }

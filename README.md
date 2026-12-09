@@ -110,6 +110,11 @@ empty values. **Never commit real values.**
 | `Finance:ServiceAccountKeyFile` | Or a path to that key file (handy in development) | — |
 | `Finance:AllowWrites` | `false` = read-only; otherwise only confirmed Category, Need / Want and Paid writes | `true` |
 | `Finance:CacheFor` | How long one read of the sheet is reused | `00:05:00` |
+| `Reminders:PublicUrl` | Your LifeHub address, for links in pushed or emailed reminders (compose sets it from `LIFEHUB_DOMAIN`) | — |
+| `Reminders:Ntfy:Url` / `:Topic` | ntfy server and topic for reminder pushes. Empty = off | — |
+| `Reminders:Ntfy:Token` | Access token for a protected ntfy topic (Docker secret). Server-side only | — |
+| `Reminders:Email:Host` / `:Port` / `:Username` / `:From` / `:To` | SMTP for reminder emails (STARTTLS). Empty host = off | port `587` |
+| `Reminders:Email:Password` | SMTP or app password (Docker secret). Server-side only | — |
 | `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
 
 Development secrets:

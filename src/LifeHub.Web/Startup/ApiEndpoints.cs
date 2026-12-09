@@ -1,18 +1,23 @@
+using LifeHub.Core.Insights;
 using LifeHub.Core.MediaVault;
 using LifeHub.Core.MediaVault.Services;
+using LifeHub.Infrastructure.Insights;
 using LifeHub.Infrastructure.MediaVault.Library;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LifeHub.Web.Startup;
 
-/// <summary>A small API for iPhone Shortcuts: what to play, find a record, log a play.</summary>
+/// <summary>A small API for iPhone Shortcuts: what to play, find a record, log a play, and reminders.</summary>
 public static class ApiEndpoints
 {
     public sealed record MusicItem(int ReleaseId, string Title, string Artist, string? LastPlayed);
     public sealed record PickResponse(int ReleaseId, string Title, string Artist, string Reason);
     public sealed record LogPlayRequest(int? ReleaseId, string? Title, PlaySource? Source);
     public sealed record LogPlayResponse(int PlayId, int ReleaseId, string Title, string Artist);
+
+    public sealed record ReminderItem(int Id, string Title, string Date, string? Time, string Status, string Repeat, string? Notes);
+    public sealed record NewReminderRequest(string? Title, string? Date, string? Time, ReminderRepeat? Repeat, string? Notes);
 
     public static readonly AuthorizationPolicy Policy = new AuthorizationPolicyBuilder(ApiTokenAuthenticationHandler.SchemeName)
         .RequireAuthenticatedUser()
@@ -69,8 +74,67 @@ public static class ApiEndpoints
             return Results.Ok(new LogPlayResponse(playId, release.Id, release.Title, release.ArtistDisplay));
         });
 
+        // ---------- Reminders ----------
+
+        api.MapGet("/reminders", async (bool? all, [FromServices] ReminderService reminders, CancellationToken ct) =>
+        {
+            var now = reminders.NowLocal;
+            var open = await reminders.OpenAsync(ct);
+            var list = all == true ? open : open.Where(r => ReminderRules.IsDue(r, now)).ToList();
+            return Results.Ok(list.OrderBy(ReminderRules.When).Select(r => ToItem(r, now)));
+        });
+
+        api.MapPost("/reminders", async (NewReminderRequest body, [FromServices] ReminderService reminders, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(body.Title)) return Results.BadRequest(new { error = "Send a title." });
+            var date = reminders.Today;
+            if (!string.IsNullOrWhiteSpace(body.Date) && !DateOnly.TryParseExact(body.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out date))
+            {
+                return Results.BadRequest(new { error = "Date must look like 2026-12-31." });
+            }
+            TimeOnly? time = null;
+            if (!string.IsNullOrWhiteSpace(body.Time))
+            {
+                if (!TimeOnly.TryParseExact(body.Time, ["HH:mm", "H:mm"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t))
+                {
+                    return Results.BadRequest(new { error = "Time must look like 09:30." });
+                }
+                time = t;
+            }
+            // Shortcuts can't send a link: only a LifeHub reminder is created, never one that opens a page.
+            var r = await reminders.AddAsync(new(body.Title, date, time, body.Repeat ?? ReminderRepeat.None, null, body.Notes), ct);
+            return Results.Ok(ToItem(r, reminders.NowLocal));
+        });
+
+        api.MapPost("/reminders/{id:int}/done", async (int id, [FromServices] ReminderService reminders, CancellationToken ct) =>
+        {
+            if (!(await reminders.OpenAsync(ct)).Any(r => r.Id == id)) return Results.NotFound(new { error = "No open reminder with that id." });
+            await reminders.DoneAsync(id, ct);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/reminders/{id:int}/snooze", async (int id, string? until, [FromServices] ReminderService reminders, CancellationToken ct) =>
+        {
+            var snooze = SnoozeFor.Hour;
+            if (!string.IsNullOrWhiteSpace(until) && (!Enum.TryParse(until, ignoreCase: true, out snooze) || !Enum.IsDefined(snooze)))
+            {
+                return Results.BadRequest(new { error = "until must be hour, evening or tomorrow." });
+            }
+            if (!(await reminders.OpenAsync(ct)).Any(r => r.Id == id)) return Results.NotFound(new { error = "No open reminder with that id." });
+            var at = await reminders.SnoozeAsync(id, snooze, ct);
+            return Results.Ok(new { snoozedUntil = at.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture) });
+        });
+
         return endpoints;
     }
+
+    private static ReminderItem ToItem(Reminder r, DateTime now) => new(
+        r.Id, r.Title,
+        r.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        r.Time?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+        ReminderRules.Status(r, now).ToString().ToLowerInvariant(),
+        r.Repeat.ToString().ToLowerInvariant(),
+        r.Notes);
 
     private static MusicItem ToItem(LibraryTile t) => new(
         t.Primary.Id, t.Primary.Title, t.Primary.ArtistDisplay,

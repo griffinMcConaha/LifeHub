@@ -51,6 +51,26 @@ public static class ReminderRules
     public static bool IsDue(Reminder r, DateTime nowLocal) => Status(r, nowLocal) == ReminderStatus.Due;
 
     /// <summary>
+    /// Due occurrences not yet sent to an outside channel. Ones that went off longer ago than
+    /// <paramref name="window"/> are left alone, so turning a channel on doesn't send a backlog.
+    /// </summary>
+    public static IReadOnlyList<Reminder> ToSend(IEnumerable<Reminder> open, DateTime nowLocal, TimeSpan window)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        return [.. open.Where(r => IsDue(r, nowLocal) && SendAt(r) <= nowLocal && SendAt(r) >= nowLocal - window && r.SentFor != SendAt(r)).OrderBy(SendAt)];
+    }
+
+    /// <summary>All-day reminders are sent outside the app at this time, not at midnight.</summary>
+    public static readonly TimeOnly AllDaySendTime = new(8, 0);
+
+    /// <summary>When an occurrence goes out to a channel: its time, the snooze, or 08:00 for all-day ones.</summary>
+    public static DateTime SendAt(Reminder r)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        return r.SnoozedUntil ?? r.Date.ToDateTime(r.Time ?? AllDaySendTime);
+    }
+
+    /// <summary>
     /// The next date after <paramref name="after"/> for a repeating reminder that started on
     /// <paramref name="anchor"/>. Monthly and yearly keep the anchor's day, using the month's last
     /// day when it is shorter (31st → 30th → 28th) and returning to the 31st after.

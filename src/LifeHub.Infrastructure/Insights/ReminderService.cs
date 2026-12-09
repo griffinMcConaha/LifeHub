@@ -91,6 +91,13 @@ public sealed class ReminderService(IDbContextFactory<LifeHubDbContext> dbFactor
         return until;
     }
 
+    /// <summary>Records that this occurrence went out, so the dispatcher doesn't send it twice.</summary>
+    public async Task MarkSentAsync(int id, DateTime whenLocal, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await db.Reminders.Where(r => r.Id == id).ExecuteUpdateAsync(u => u.SetProperty(r => r.SentFor, whenLocal), ct);
+    }
+
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);

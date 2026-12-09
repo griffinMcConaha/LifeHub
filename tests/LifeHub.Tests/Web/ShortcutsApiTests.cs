@@ -17,6 +17,45 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
     public ShortcutsApiTests(AppFactory factory) => _factory = factory;
 
     [Fact]
+    public async Task Reminders_can_be_created_listed_snoozed_and_done()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+
+        var created = await client.PostAsJsonAsync("/api/v1/reminders", new { title = "Take out the bins", time = "00:00", repeat = "weekly" });
+        Assert.True(created.StatusCode == HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+        var item = (await created.Content.ReadFromJsonAsync<ApiEndpoints.ReminderItem>())!;
+        Assert.Equal("weekly", item.Repeat);
+        Assert.Equal("due", item.Status);
+
+        var due = (await client.GetFromJsonAsync<List<ApiEndpoints.ReminderItem>>("/api/v1/reminders"))!;
+        Assert.Contains(due, r => r.Id == item.Id);
+
+        var snoozed = await client.PostAsync($"/api/v1/reminders/{item.Id}/snooze?until=tomorrow", null);
+        Assert.Equal(HttpStatusCode.OK, snoozed.StatusCode);
+        Assert.DoesNotContain((await client.GetFromJsonAsync<List<ApiEndpoints.ReminderItem>>("/api/v1/reminders"))!, r => r.Id == item.Id);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync($"/api/v1/reminders/{item.Id}/done", null)).StatusCode);
+        var all = (await client.GetFromJsonAsync<List<ApiEndpoints.ReminderItem>>("/api/v1/reminders?all=true"))!;
+        Assert.Equal("upcoming", all.Single(r => r.Id == item.Id).Status);    // weekly: moved to next week
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/v1/reminders/999999/done", null)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("{\"title\":\"\"}")]
+    [InlineData("{\"title\":\"x\",\"date\":\"12/31/2026\"}")]
+    [InlineData("{\"title\":\"x\",\"time\":\"9am\"}")]
+    public async Task Bad_reminder_requests_are_refused(string json)
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var response = await client.PostAsync("/api/v1/reminders", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reminders_need_a_token_too() =>
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/v1/reminders")).StatusCode);
+
+    [Fact]
     public async Task Requests_without_a_token_get_401_not_a_login_redirect()
     {
         var response = await Client().GetAsync("/api/v1/music");

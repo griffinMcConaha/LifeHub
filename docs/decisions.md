@@ -215,3 +215,13 @@ Asked and answered with the owner:
 - **Links** are a LifeHub path or an https address; anything else is refused when saving. Outside links open in a new tab and aren't used as notification targets.
 - **Delivery beyond the app** (ntfy push, email, iPhone Shortcuts) comes next, each optional and off until set up. `SentFor` records which occurrence went out so each goes out once.
 - **Ask runs a local model** (Ollama, optional in compose) with a rule-based fallback, so it still works when the model is off and in the public demo. It answers by calling LifeHub's own read-only queries rather than guessing numbers. It may draft a task or reminder, but nothing is saved until the owner confirms. No hosted AI.
+
+## 026 · Reminders leave the app only through channels the owner sets up
+
+- **Three optional channels, all off by default:** ntfy push (free app; your own server or ntfy.sh), email over SMTP with STARTTLS (e.g. a Gmail app password), and iPhone Shortcuts through the existing token API (`/api/v1/reminders`: list due, add, done, snooze). Nothing is paid and nothing is a hosted AI.
+- **Secrets stay server-side:** the ntfy token and SMTP password are Docker secrets (`ntfy_token`, `smtp_password`); empty files leave the channel off. Settings shows only on/off and the destination host or address.
+- **Each occurrence goes out once.** A background pass every minute sends due reminders to every configured channel and records the occurrence in `SentFor`. If every channel fails it is tried again on the next pass. Occurrences more than 12 hours old are skipped, so switching a channel on doesn't send a backlog. Snoozing or the next repeat counts as a new occurrence.
+- **All-day reminders go out at 08:00**, not midnight. In the app they still count as due from the start of the day.
+- **Messages carry the title, the time, the notes and a link back** (`Reminders:PublicUrl`, set from `LIFEHUB_DOMAIN`). The reminder text is never written to logs. On the public ntfy.sh server anyone who knows the topic can read it, so the deploy guide says to use a long random topic or your own server.
+- **The public demo never sends**: the dispatcher isn't registered and the test buttons are hidden.
+- **Shortcuts can't attach links** when creating a reminder, so a token can't plant a link that opens somewhere else.

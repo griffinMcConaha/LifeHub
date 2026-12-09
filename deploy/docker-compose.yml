@@ -41,6 +41,15 @@ services:
       Finance__AllowWrites: ${FINANCE_ALLOW_WRITES:-true}
       # LifeOS one-time import from the Command Center backup sheet. Empty = import off.
       LifeOs__ImportSpreadsheetId: ${LIFEOS_IMPORT_SPREADSHEET_ID:-}
+      # Reminders beyond the app. Each channel is off until its values are set.
+      Reminders__PublicUrl: https://${LIFEHUB_DOMAIN}
+      Reminders__Ntfy__Url: ${NTFY_URL:-}
+      Reminders__Ntfy__Topic: ${NTFY_TOPIC:-}
+      Reminders__Email__Host: ${SMTP_HOST:-}
+      Reminders__Email__Port: ${SMTP_PORT:-587}
+      Reminders__Email__Username: ${SMTP_USERNAME:-}
+      Reminders__Email__From: ${REMINDER_EMAIL_FROM:-}
+      Reminders__Email__To: ${REMINDER_EMAIL_TO:-}
       # "Today" for bills and the spending month.
       TZ: ${TZ:-UTC}
     secrets:
@@ -50,6 +59,10 @@ services:
         target: Discogs__Token
       - source: finance_key
         target: Finance__ServiceAccountJson
+      - source: ntfy_token
+        target: Reminders__Ntfy__Token
+      - source: smtp_password
+        target: Reminders__Email__Password
     volumes:
       - app_data:/data
     depends_on:
@@ -105,6 +118,10 @@ secrets:
     file: ./secrets/discogs_token
   finance_key:
     file: ./secrets/finance_key
+  ntfy_token:
+    file: ./secrets/ntfy_token
+  smtp_password:
+    file: ./secrets/smtp_password
 
 volumes:
   caddy_data:
