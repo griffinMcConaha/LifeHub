@@ -24,10 +24,10 @@
                     <h2 class="lo-goal-title" id="goal-@g.Id">@g.Name</h2>
                     <span class="fin-bar" role="progressbar" aria-labelledby="goal-@g.Id" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@pct"><span style="width:@pct.ToString(CultureInfo.InvariantCulture)%"></span></span>
                     <p class="subtle num">
-                        @if (finance is not null) { <text>$@finance.Allocated.ToString("N0", CultureInfo.InvariantCulture) of $@finance.Target.ToString("N0", CultureInfo.InvariantCulture) · from Finance</text> }
+                        @if (finance is not null) { <text>$@finance.Allocated.ToString("N0", CultureInfo.InvariantCulture) of $@finance.Target.ToString("N0", CultureInfo.InvariantCulture), from Finance</text> }
                         else if (g.FinanceGoal is not null) { <text>Waiting for Finance: no goal named "@g.FinanceGoal" on the sheet.</text> }
                         else { @p.Summary }
-                        @(p.Ratio >= 1 ? " · reached" : "")
+                        @(p.Ratio >= 1 ? ", reached" : "")
                     </p>
                     @if (g.Project is null && g.FinanceGoal is null)
                     {
@@ -55,7 +55,7 @@
             <section class="card lo-project" id="project-@project.Id" aria-labelledby="project-title-@project.Id">
                 <div class="row-between">
                     <h3 class="card-title" id="project-title-@project.Id">@project.Name</h3>
-                    <span class="subtle num">@done of @total steps@(project.State == ProjectState.Paused ? " · paused" : "")@(project.TargetDate is { } td ? " · target " + td.ToString("MMM d", CultureInfo.InvariantCulture) : "")</span>
+                    <span class="subtle num">@done of @total steps@(project.State == ProjectState.Paused ? ", paused" : "")@(project.TargetDate is { } td ? ", target " + td.ToString("MMM d", CultureInfo.InvariantCulture) : "")</span>
                 </div>
                 @if (project.Outcome is not null) { <p class="muted">@project.Outcome</p> }
                 <span class="fin-bar" aria-hidden="true"><span style="width:@(total == 0 ? 0 : done * 100 / total)%"></span></span>
@@ -70,7 +70,7 @@
                                     <label class="lo-check">
                                         <input type="checkbox" class="checkbox" checked="@(step.State == StepState.Done)" @onchange="e => StepAsync(step, e.Value is true)" />
                                         <span class="lo-task-text"><span class="lo-task-title">@step.Title</span>
-                                            <span class="subtle">@string.Join(" · ", new[] { step.Phase, step.State == StepState.Doing ? "In progress" : step.State == StepState.Next ? "Next" : null, step.EstimatedHours is { } eh ? eh.ToString("0.#", CultureInfo.InvariantCulture) + "h" : null }.OfType<string>())</span></span>
+                                            <span class="subtle">@string.Join(", ", new[] { step.Phase, step.State == StepState.Doing ? "In progress" : step.State == StepState.Next ? "Next" : null, step.EstimatedHours is { } eh ? eh.ToString("0.#", CultureInfo.InvariantCulture) + "h" : null }.OfType<string>())</span></span>
                                     </label>
                                 </li>
                             }

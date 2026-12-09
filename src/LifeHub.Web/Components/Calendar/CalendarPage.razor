@@ -118,7 +118,7 @@
 
         var selected = byDay[_day].ToList();
         <section class="card cal-agenda" aria-labelledby="agenda-title">
-            <h2 class="card-title" id="agenda-title">@_day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)@(_day == _today ? " · Today" : "")</h2>
+            <h2 class="card-title" id="agenda-title">@_day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)@(_day == _today ? " (today)" : "")</h2>
             @if (_week)
             {
                 <p class="subtle">The week above lists this day's items. Pick another day to add a block there.</p>
@@ -270,7 +270,7 @@
             <span class="cal-what">
                 <a href="@e.Href">@e.Title</a>
                 <span class="subtle">
-                    @CalendarViews.KindLabel(e.Kind)@(e.Done ? (e.Kind == EntryKind.Bill ? " · paid" : " · done") : "")@(e.Amount is { } a ? $" · {Cash.Amount(a)}" : "")@(full && e.Detail is { } d ? $" · {d}" : "")
+                    @CalendarViews.KindLabel(e.Kind)@(e.Done ? (e.Kind == EntryKind.Bill ? ", paid" : ", done") : "")@(e.Amount is { } a ? $", {Cash.Amount(a)}" : "")@(full && e.Detail is { } d ? $", {d}" : "")
                 </span>
             </span>
         </li>

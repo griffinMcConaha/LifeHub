@@ -49,7 +49,7 @@ else
     [Parameter, EditorRequired] public Release Release { get; set; } = null!;
     [Parameter, EditorRequired] public HashSet<int> Favorites { get; set; } = [];
 
-    private static string MediumLabel(Medium m, int count) => count > 1 ? $"Disc {m.Number} · {m.Format}" : m.Format;
+    private static string MediumLabel(Medium m, int count) => count > 1 ? $"Disc {m.Number}, {m.Format}" : m.Format;
 
     private async Task ToggleAsync(Track track)
     {

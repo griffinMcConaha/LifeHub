@@ -24,7 +24,7 @@ public sealed class FinanceNotificationSource(FinanceStore store, IOptions<LifeH
         var list = new List<ShellNotification>();
         foreach (var bill in FinanceViews.BillsDue(snapshot, today, 3))
         {
-            var amount = bill.Amount is { } a ? Cash.Amount(a) + " · " : "";
+            var amount = bill.Amount is { } a ? Cash.Amount(a) + ", " : "";
             list.Add(new(bill.Name + " " + Cash.DueIn(bill.DueDate!.Value, today).ToLowerInvariant(), amount + "Mark it paid in Recurring once it's gone out.",
                 Icons.Material.Rounded.Schedule, "/finance/recurring"));
         }

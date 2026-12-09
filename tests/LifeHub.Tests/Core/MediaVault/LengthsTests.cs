@@ -16,7 +16,7 @@ public class LengthsTests
         var summary = Lengths.Summarize(release);
 
         Assert.Equal(3513, summary.Total.Seconds);
-        Assert.Equal("58:33 · 13 tracks · 2 × LP · 4 sides", summary.HeaderDisplay);
+        Assert.Equal("58:33, 13 tracks, 2 × LP, 4 sides", summary.HeaderDisplay);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class LengthsTests
         release.Media.Add(Build.Medium(1, "CD", ("1", null), ("2", null)));
         var summary = Lengths.Summarize(release);
         Assert.Equal("—", summary.Total.Display);
-        Assert.Equal("2 tracks · CD", summary.HeaderDisplay);
+        Assert.Equal("2 tracks, CD", summary.HeaderDisplay);
     }
 
     [Theory]

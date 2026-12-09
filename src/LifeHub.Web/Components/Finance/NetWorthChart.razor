@@ -44,7 +44,7 @@
             @for (var i = 0; i < points.Count; i++)
             {
                 var p = points[i];
-                <circle cx="@F(X(i))" cy="@F(Y(p.Value))" r="4" class="dot"><title>@p.Label · @Cash.Whole(p.Value)</title></circle>
+                <circle cx="@F(X(i))" cy="@F(Y(p.Value))" r="4" class="dot"><title>@p.Label: @Cash.Whole(p.Value)</title></circle>
             }
             @Label(Left, Height - 6, "start", first.Label)
             @Label(Width - Right, Height - 6, "end", last.Label)

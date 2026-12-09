@@ -52,7 +52,7 @@
                 <label class="check-row"><input type="checkbox" class="checkbox" @bind="_onlyNeeds" />Needs a category</label>
             </div>
 
-            <p class="subtle num" role="status">@list.Count transactions · in <span class="fin-in">+@Cash.Amount(moneyIn)</span> · out @Cash.Amount(-moneyOut)</p>
+            <p class="subtle num" role="status">@list.Count transactions, in <span class="fin-in">+@Cash.Amount(moneyIn)</span>, out @Cash.Amount(-moneyOut)</p>
 
             @if (list.Count == 0)
             {

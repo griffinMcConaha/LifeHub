@@ -25,7 +25,7 @@
         if (Task.Project is { } p) parts.Add(p.Name);
         else if (Task.Area is { } a) parts.Add(a);
         parts.Add(LifeOsViews.Duration(Task.EstimateMinutes ?? LifeOsViews.DefaultEstimate) + (Task.EstimateMinutes is null ? " (guess)" : ""));
-        return string.Join(" · ", parts);
+        return string.Join(", ", parts);
     }
 
     private string? Late

@@ -281,3 +281,10 @@ Asked and answered with the owner:
 - **A page at /insights/year**, a fourth Insights tab, for the current year so far or any earlier year (`?year=`). It is built on every visit from stored rows (tasks finished, habit logs, goals, check-ins, plays, copies added, and the budget sheet when connected), so nothing about it is stored.
 - **Plain sentences, not stat tiles.** Each module gets a few sentences ("You finished 54 tasks, the most in November (48).") and a link to the page with the rows, followed by one month-by-month table. Months with no spending on the sheet say "none logged" rather than $0.
 - **Thresholds keep it honest.** Sleep needs 7 nights logged in the year; finance highs and lows need 3 months; net worth needs two snapshots in the year. A module with nothing to say is left out.
+
+## 035 · The design pass reaches every tab
+
+- **Extends decision 029 to the whole app.** All-caps tracked labels are gone everywhere: sidebar group, palette groups, MediaVault facts, kickers, list and grading-table headers. They are now sentence case, set slightly larger to keep their weight.
+- **No middle-dot meta strings.** Details are joined the way a sentence would join them ("Top 3, Money, 5 min"; "VG+ (Very Good Plus)"; "Wednesday, December 9 (today)"). Browser-tab titles keep their separator.
+- **Finance opens with two sentences, not four number tiles**: the net worth line is the headline, and cash, this month's spending and upcoming bills follow in one muted paragraph. The weekly review states what got done as a sentence too.
+- **Still kept: Inter and the colour tokens.** Changing the typeface is a change to the app's identity, so it stays the owner's call.

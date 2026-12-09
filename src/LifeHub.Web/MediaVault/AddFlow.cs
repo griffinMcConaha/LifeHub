@@ -31,7 +31,7 @@ public static class AddFlow
             .Select(i => new RunoutIdentifier(null, i.Value, i.Description)).ToList());
 
     public static string Describe(ReleaseCandidate c) =>
-        string.Join(" · ", new[] { c.LabelName, c.CatalogNumber, c.Country, c.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), c.FormatDisplay }
+        string.Join(", ", new[] { c.LabelName, c.CatalogNumber, c.Country, c.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), c.FormatDisplay }
             .Where(s => !string.IsNullOrWhiteSpace(s)));
 
     public static string OwnershipNote(OwnershipResult o) => o.Kind switch

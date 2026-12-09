@@ -91,7 +91,7 @@
                         var inactive = string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase);
                         <li class="@(inactive ? "fin-inactive" : null)">
                             <span class="fin-grow"><span class="fin-strong">@r.Name</span>
-                                <span class="subtle">@string.Join(" · ", new[] { r.Cadence, r.Status, r.NextDate is { } nd ? "next " + Cash.Date(nd, today) : null }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
+                                <span class="subtle">@string.Join(", ", new[] { r.Cadence, r.Status, r.NextDate is { } nd ? "next " + Cash.Date(nd, today) : null }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
                             <span class="num">@Cash.Amount(r.Amount)</span>
                         </li>
                     }
@@ -150,7 +150,7 @@
                 }
                 else
                 {
-                    <span class="@(days < 0 ? "fin-late" : days <= 3 ? "fin-soon" : "subtle")">@if (days <= 3) { <Icon Path="@Icons.Material.Rounded.Schedule" /> }@Cash.DueIn(b.DueDate.Value, today)@(b.Type is null ? "" : " · " + b.Type)</span>
+                    <span class="@(days < 0 ? "fin-late" : days <= 3 ? "fin-soon" : "subtle")">@if (days <= 3) { <Icon Path="@Icons.Material.Rounded.Schedule" /> }@Cash.DueIn(b.DueDate.Value, today)@(b.Type is null ? "" : ", " + b.Type)</span>
                 }
             </span>
             <span class="num">@(b.Amount is { } amt ? Cash.Amount(amt) : "—")</span>

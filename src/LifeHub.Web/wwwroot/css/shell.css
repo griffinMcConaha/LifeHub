@@ -35,7 +35,7 @@
 .sidenav-user-name { color: var(--shell-text); font-size: var(--font-size-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--slate-700); color: var(--shell-text); font-size: 12px; font-weight: 700; }
 .sidenav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.sidenav .nav-group-label { font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--shell-text-muted); padding: var(--space-4) var(--space-3) var(--space-1); }
+.sidenav .nav-group-label { font-size: var(--font-size-sm); font-weight: 600;  color: var(--shell-text-muted); padding: var(--space-4) var(--space-3) var(--space-1); }
 .nav-link {
   display: flex; align-items: center; gap: var(--space-3);
   min-height: var(--control-height); padding: 0 var(--space-3);
@@ -162,7 +162,7 @@
 .palette-input { flex: 1; min-height: 56px; background: transparent; border: none; color: var(--shell-text); font: inherit; font-size: var(--font-size-lg); }
 .palette-input:focus-visible { box-shadow: none; }
 .palette-list { list-style: none; margin: 0; padding: var(--space-2); max-height: 52vh; overflow-y: auto; }
-.palette-group { font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--shell-text-muted); padding: var(--space-3) var(--space-3) var(--space-1); }
+.palette-group { font-size: var(--font-size-sm); font-weight: 600;  color: var(--shell-text-muted); padding: var(--space-3) var(--space-3) var(--space-1); }
 .palette-option {
   display: flex; align-items: center; gap: var(--space-3);
   min-height: 48px; padding: var(--space-2) var(--space-3); border-radius: var(--control-radius);

@@ -86,7 +86,7 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             {
                 await client.UpdateAsync(_id, $"{tab}!{col}{row}", [[value]], cancellationToken);
             }
-            return new(WriteOutcome.Written, $"{transaction.Description}: {category}" + (needWant is null ? "" : $" · {needWant}"));
+            return new(WriteOutcome.Written, $"{transaction.Description}: {category}" + (needWant is null ? "" : $", {needWant}"));
         }
         catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException)
         {

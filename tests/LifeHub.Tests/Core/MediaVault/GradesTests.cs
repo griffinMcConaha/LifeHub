@@ -8,7 +8,7 @@ public class GradesTests
     [Fact]
     public void Display_shows_abbreviation_and_full_name()
     {
-        Assert.Equal("VG+ · Very Good Plus", Grades.Display(MediaCondition.VeryGoodPlus));
+        Assert.Equal("VG+ (Very Good Plus)", Grades.Display(MediaCondition.VeryGoodPlus));
         Assert.Equal("Needs grading", Grades.Display((MediaCondition?)null));
         Assert.Equal("No cover", Grades.Display(SleeveCondition.NoCover));
     }

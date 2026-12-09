@@ -69,7 +69,7 @@ public sealed class MediaVaultPaletteProvider(LibraryQueries queries) : IPalette
     private static bool Matches(string hay, string[] words) =>
         words.All(w => hay.Contains(w, StringComparison.CurrentCultureIgnoreCase));
 
-    private static string Subtitle(Release r, string? extra) => string.Join(" · ", new[]
+    private static string Subtitle(Release r, string? extra) => string.Join(", ", new[]
     {
         r.ArtistDisplay,
         r.Year?.ToString(CultureInfo.InvariantCulture),

@@ -19,9 +19,6 @@
 .fin-problem p { margin: 0; }
 .fin-problem-inline { color: var(--status-danger); margin: var(--space-2) 0 0; }
 
-.fin-kpis { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-bottom: var(--space-4); }
-.fin-kpi { display: flex; flex-direction: column; gap: var(--space-1); }
-.fin-big { font-size: var(--font-size-2xl); font-weight: 750; line-height: 1.2; }
 .fin-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin-bottom: var(--space-4); align-items: start; }
 @media (max-width: 960px) { .fin-grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -116,3 +113,10 @@
   .fin-cal, .fin-cal-row { gap: 2px; }
   .fin-cal { margin-inline: calc(-1 * var(--space-1)); }
 }
+
+/* Dashboard lead: the month in two sentences instead of a row of number tiles. */
+.fin-lead { max-width: 64ch; margin: var(--space-2) 0 var(--space-6); }
+.fin-lead-worth { margin: 0; font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem); font-weight: 750; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+.fin-lead-rest { margin: var(--space-3) 0 0; font-size: var(--font-size-lg); line-height: 1.55; color: var(--text-muted); text-wrap: pretty; }
+.fin-lead-rest .num { color: var(--text-primary); font-weight: 600; }
+.fin-lead-rest .fin-in { color: var(--status-success); }

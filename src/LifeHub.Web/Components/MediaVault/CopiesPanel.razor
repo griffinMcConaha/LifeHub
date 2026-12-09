@@ -10,7 +10,7 @@
             var value = CollectionValuation.ValueOf(copy);
             <article class="card copy-card" aria-labelledby="copy-@copy.Id">
                 <div class="row-between">
-                    <h3 id="copy-@copy.Id">Copy @(Index(copy)) <span class="subtle">· @PressingLabel(release)</span></h3>
+                    <h3 id="copy-@copy.Id">Copy @(Index(copy)) <span class="subtle">, @PressingLabel(release)</span></h3>
                     @if (_editing != copy.Id)
                     {
                         <div class="row">
@@ -48,7 +48,7 @@
                                 @if (value.Value is { } v)
                                 {
                                     <span class="num">@Money.Range(v.Low, v.High, v.Currency)</span>
-                                    <span class="subtle"> · @v.Source, @v.CheckedAt.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
+                                    <span class="subtle"> from @v.Source on @v.CheckedAt.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
                                 }
                                 else
                                 {
@@ -107,7 +107,7 @@
             <ol class="plays">
                 @foreach (var p in Plays.Take(_showAllPlays ? int.MaxValue : 8))
                 {
-                    <li><span class="num">@p.PlayedAt.ToLocalTime().ToString("ddd MMM d, yyyy · HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span> <span class="subtle">@SourceText(p.Source)</span></li>
+                    <li><span class="num">@p.PlayedAt.ToLocalTime().ToString("ddd MMM d, yyyy 'at' HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span> <span class="subtle">@SourceText(p.Source)</span></li>
                 }
             </ol>
             @if (Plays.Count > 8 && !_showAllPlays)
@@ -146,7 +146,7 @@
     private int Index(Copy copy) => Releases.SelectMany(r => r.Copies).OrderBy(c => c.AddedAt).ToList().IndexOf(copy) + 1;
 
     private static string PressingLabel(Release r) =>
-        string.Join(" · ", new[] { r.Country, r.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), r.CatalogNumber }.Where(x => x is not null));
+        string.Join(", ", new[] { r.Country, r.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), r.CatalogNumber }.Where(x => x is not null));
 
     private static RenderFragment GradeText(GradeInfo? info) => builder =>
     {

@@ -9,7 +9,7 @@
     <section class="card" aria-labelledby="day-title">
         <div class="row-between">
             <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Previous day" @onclick="() => MoveAsync(-1)"><Icon Path="@Icons.Material.Rounded.ChevronLeft" /></button>
-            <h2 class="card-title" id="day-title">@_day.ToString("dddd, MMM d", CultureInfo.InvariantCulture)@(_day == Life.Today ? " · today" : "")</h2>
+            <h2 class="card-title" id="day-title">@_day.ToString("dddd, MMM d", CultureInfo.InvariantCulture)@(_day == Life.Today ? " (today)" : "")</h2>
             <span class="row">
                 @if (_day != Life.Today) { <button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(0)">Today</button> }
                 <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Next day" @onclick="() => MoveAsync(1)"><Icon Path="@Icons.Material.Rounded.ChevronRight" /></button>
@@ -38,7 +38,7 @@
                     <span class="num lo-time">@item.StartLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
                     <div class="lo-block">
                         <span class="lo-task-title">@item.Title</span>
-                        <span class="subtle">@item.Kind · @LifeOsViews.Duration((int)(item.EndLocal - item.StartLocal).TotalMinutes)@(item.Past ? " · past" : "")</span>
+                        <span class="subtle">@item.Kind, @LifeOsViews.Duration((int)(item.EndLocal - item.StartLocal).TotalMinutes)@(item.Past ? ", past" : "")</span>
                         @if (item.Detail is not null) { <span class="subtle lo-focus">@item.Detail</span> }
                     </div>
                     <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemoveAsync(item.BlockId!.Value)">Remove<span class="visually-hidden"> @item.Title</span></button>

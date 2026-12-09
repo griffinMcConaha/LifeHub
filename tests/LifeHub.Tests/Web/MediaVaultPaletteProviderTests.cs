@@ -43,7 +43,7 @@ public class MediaVaultPaletteProviderTests
 
         Assert.Equal(MediaVaultPaletteProvider.CollectionGroup, item.Group);
         Assert.Equal(MediaUrls.Item(Tiles.Single(t => t.Primary.Title == "Harbour Lights").GroupKey), item.Href);
-        Assert.StartsWith("The Lantern Choir · 2007", item.Subtitle);
+        Assert.StartsWith("The Lantern Choir, 2007", item.Subtitle);
     }
 
     [Fact]

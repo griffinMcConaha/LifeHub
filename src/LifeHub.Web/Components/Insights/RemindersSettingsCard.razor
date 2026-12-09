@@ -14,7 +14,7 @@
                 <span class="settings-channel-name">@channel.Name</span>
                 @if (channel.IsConfigured)
                 {
-                    <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />On · @channel.Target</span>
+                    <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />On, sending to @channel.Target</span>
                     @if (!AppOptions.Value.Demo)
                     {
                         <button type="button" class="btn btn-sm" disabled="@(_testing == channel.Name)" @onclick="() => TestAsync(channel)">Send a test<span class="visually-hidden"> through @channel.Name</span></button>

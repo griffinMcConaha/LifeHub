@@ -14,7 +14,7 @@
         <dl class="lo-checkin-summary">
             <div><dt>Energy</dt><dd class="num">@Show(c.Energy)</dd></div>
             <div><dt>Mood</dt><dd class="num">@Show(c.Mood)</dd></div>
-            <div><dt>Sleep</dt><dd class="num">@(c.SleepHours is { } h ? h.ToString("0.#", CultureInfo.InvariantCulture) + "h" : "—")@(c.SleepQuality is { } q ? $" · {q} of 5" : "")</dd></div>
+            <div><dt>Sleep</dt><dd class="num">@(c.SleepHours is { } h ? h.ToString("0.#", CultureInfo.InvariantCulture) + "h" : "—")@(c.SleepQuality is { } q ? $", {q} of 5" : "")</dd></div>
             <div><dt>Movement</dt><dd class="num">@(c.MovementMinutes is { } m ? m + " min" : "—")</dd></div>
         </dl>
     }

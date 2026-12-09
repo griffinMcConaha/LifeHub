@@ -45,10 +45,10 @@
                     <span class="candidate-text">
                         <span class="candidate-title">@release.Title</span>
                         <span class="muted">@release.ArtistDisplay</span>
-                        <span class="subtle candidate-meta">@string.Join(" · ", new[] { release.LabelName, release.CatalogNumber, release.Country, release.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) }.Where(x => x is not null))</span>
+                        <span class="subtle candidate-meta">@string.Join(", ", new[] { release.LabelName, release.CatalogNumber, release.Country, release.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) }.Where(x => x is not null))</span>
                         @if (price is not null)
                         {
-                            <span class="candidate-meta">From <span class="num">@Money.Format(price.Low, price.Currency)</span> <span class="subtle">· @price.Source, @price.CheckedAt.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span></span>
+                            <span class="candidate-meta">From <span class="num">@Money.Format(price.Low, price.Currency)</span> <span class="subtle">on @price.Source, checked @price.CheckedAt.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span></span>
                         }
                         @if (owned)
                         {

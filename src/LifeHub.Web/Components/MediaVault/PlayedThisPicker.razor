@@ -72,7 +72,7 @@
         var last = tile.Plays.LastPlayedAt is { } at
             ? "last " + at.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)
             : "never played";
-        return $"{tile.Primary.ArtistDisplay} · {last}";
+        return $"{tile.Primary.ArtistDisplay}, {last}";
     }
 
     private async Task LogAsync(LibraryTile tile)

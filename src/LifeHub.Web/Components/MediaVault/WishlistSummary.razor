@@ -17,7 +17,7 @@
                 <span class="value-top-art"><CoverArt Release="r" Decorative="true" /></span>
                 <span class="value-top-text">
                     <span class="value-top-title">@r.Title</span>
-                    <span class="subtle">@r.ArtistDisplay@(priority is { } p ? $" · {p} priority" : "")</span>
+                    <span class="subtle">@r.ArtistDisplay@(priority is { } p ? $", {p} priority" : "")</span>
                 </span>
                 <span class="num value-top-range">@(price is null ? "No price yet" : "From " + Money.Format(price.Low, price.Currency))</span>
                 <a class="btn btn-sm" href="/media/add?release=@r.Id" aria-label="Mark owned: @r.Title">Mark owned</a>

@@ -40,7 +40,7 @@
                 case 0:
                     <h2 id="step-title">What got done</h2>
                     <p class="subtle">From your task list, @_week.ToString("MMM d", CultureInfo.InvariantCulture)–@_week.AddDays(6).ToString("MMM d", CultureInfo.InvariantCulture).</p>
-                    <p class="fin-big num">@done.Count @(done.Count == 1 ? "task" : "tasks")</p>
+                    <p class="lo-review-lead">@(done.Count == 0 ? "Nothing finished this week." : $"You finished {done.Count} {(done.Count == 1 ? "task" : "tasks")}.")</p>
                     <ul class="lo-plain">@foreach (var t in done.Take(12)) { <li><Icon Path="@Icons.Material.Rounded.CheckCircle" Class="lo-ok" />@t.Title</li> }</ul>
                     break;
                 case 1:

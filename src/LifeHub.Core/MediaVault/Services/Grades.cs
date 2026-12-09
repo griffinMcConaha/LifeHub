@@ -4,7 +4,7 @@ namespace LifeHub.Core.MediaVault.Services;
 public sealed record GradeInfo(string Abbreviation, string Name, string MediaGuide, string SleeveGuide)
 {
     /// <summary>"VG+ · Very Good Plus".</summary>
-    public string Display => Abbreviation == Name ? Name : $"{Abbreviation} · {Name}";
+    public string Display => Abbreviation == Name ? Name : $"{Abbreviation} ({Name})";
 }
 
 /// <summary>The Goldmine scale as Discogs uses it, with a short in-app guide.</summary>

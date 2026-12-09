@@ -17,9 +17,7 @@
             <span class="tile-title">@Tile.Primary.Title</span>
             <span class="tile-artist">@(Tile.Primary.ArtistDisplay is { Length: > 0 } a ? a : Subtitle)</span>
             <span class="tile-meta">
-                <span class="num">@(Tile.Primary.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—")</span>
-                <span aria-hidden="true">·</span>
-                <span>@FormatText</span>
+                <span>@(Tile.Primary.Year is { } y ? y.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", " : "")@FormatText</span>
             </span>
             @if (Tile.Rating is int stars and > 0)
             {

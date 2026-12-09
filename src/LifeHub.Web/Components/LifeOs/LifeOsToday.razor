@@ -36,7 +36,7 @@
                     <h2 class="card-title" id="tasks-title"><Icon Path="@Icons.Material.Rounded.TaskAlt" />Tasks</h2>
                     <span class="num @(capacity.Over ? "lo-over" : capacity.Near ? "lo-near" : "subtle")">
                         @if (capacity.Over || capacity.Near) { <Icon Path="@(capacity.Over ? Icons.Material.Rounded.ErrorOutline : Icons.Material.Rounded.Schedule)" /> }
-                        @LifeOsViews.Duration(capacity.PlannedMinutes) planned of @LifeOsViews.Duration(capacity.CapacityMinutes)@(capacity.Over ? " · over capacity" : "")
+                        @LifeOsViews.Duration(capacity.PlannedMinutes) planned of @LifeOsViews.Duration(capacity.CapacityMinutes)@(capacity.Over ? ", over capacity" : "")
                     </span>
                 </div>
                 <div class="lo-meter @(capacity.Over ? "lo-meter-over" : capacity.Near ? "lo-meter-near" : null)" role="meter" aria-label="Planned time"
@@ -67,7 +67,7 @@
                 }
                 <div class="lo-tomorrow">
                     <h3>Tomorrow</h3>
-                    <p class="subtle">@(next.Count == 0 && _tomorrowBlocks.Count == 0 ? "Nothing planned yet." : string.Join(" · ", _tomorrowBlocks.Select(b => $"{Time(b.StartUtc)} {b.Title}").Concat(next.Select(t => t.Title)).Take(5)))</p>
+                    <p class="subtle">@(next.Count == 0 && _tomorrowBlocks.Count == 0 ? "Nothing planned yet." : string.Join(", ", _tomorrowBlocks.Select(b => $"{Time(b.StartUtc)} {b.Title}").Concat(next.Select(t => t.Title)).Take(5)))</p>
                 </div>
             </section>
 
@@ -174,7 +174,7 @@
         var head = today.ToString("dddd, MMM d", CultureInfo.InvariantCulture);
         if (_tasks is null) return head;
         var list = LifeOsViews.Today(_tasks, today, Life.Zone);
-        return $"{head} · {list.Count(t => !t.IsOpen)} of {list.Count} done";
+        return $"{head}, {list.Count(t => !t.IsOpen)} of {list.Count} done";
     }
 
     private string Time(DateTime utc) =>

@@ -9,11 +9,9 @@
 
     @if (_snapshot is null)
     {
-        <div class="fin-kpis" aria-hidden="true">
-            @for (var i = 0; i < 4; i++)
-            {
-                <div class="card"><div class="skeleton skeleton-line" style="width:50%"></div><div class="skeleton" style="height:32px;margin-top:8px"></div></div>
-            }
+        <div class="fin-lead" aria-hidden="true">
+            <div class="skeleton" style="height:44px;width:60%"></div>
+            <div class="skeleton skeleton-line" style="width:80%;margin-top:12px"></div>
         </div>
     }
     else
@@ -25,31 +23,28 @@
         var bills = FinanceViews.BillsDue(s, today, 30);
         var review = FinanceViews.OpenReviewItems(s);
 
-        <div class="fin-kpis">
-            <div class="card fin-kpi">
-                <span class="subtle">Net worth</span>
-                <span class="fin-big num">@Cash.Whole(net.NetWorth)</span>
-                @if (net.ChangeSinceLastSnapshot is { } change)
+        var cash = FinanceViews.CashOnHand(s);
+        var due = bills.Sum(b => b.Amount ?? 0);
+        <header class="fin-lead">
+            <p class="fin-lead-worth">
+                Net worth <span class="num">@Cash.Whole(net.NetWorth)</span>@if (net.ChangeSinceLastSnapshot is { } change && change != 0)
                 {
-                    <span class="subtle num"><span class="@(change >= 0 ? "fin-in" : null)">@Cash.Change(change)</span> since @net.LastSnapshotMonth!.Value.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)</span>
+                    <text>, @(change > 0 ? "up" : "down") <span class="num">@Cash.Whole(Math.Abs(change))</span> since @net.LastSnapshotMonth!.Value.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture)</text>
+                }.
+            </p>
+            <p class="fin-lead-rest">
+                <span class="num">@Cash.Whole(cash)</span> is in checking, savings and cash.
+                You've spent <span class="num">@Cash.Whole(month.Spent)</span> in @month.Month.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture) and brought in <span class="num fin-in">@Cash.Whole(month.MoneyIn)</span>.
+                @if (bills.Count == 0)
+                {
+                    <text>No bills are due in the next 30 days.</text>
                 }
-            </div>
-            <div class="card fin-kpi">
-                <span class="subtle">Cash on hand</span>
-                <span class="fin-big num">@Cash.Whole(FinanceViews.CashOnHand(s))</span>
-                <span class="subtle">Checking, savings and cash</span>
-            </div>
-            <div class="card fin-kpi">
-                <span class="subtle">Spent in @month.Month.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture)</span>
-                <span class="fin-big num">@Cash.Whole(month.Spent)</span>
-                <span class="subtle num"><span class="fin-in">+@Cash.Whole(month.MoneyIn)</span> in</span>
-            </div>
-            <div class="card fin-kpi">
-                <span class="subtle">Bills in the next 30 days</span>
-                <span class="fin-big num">@Cash.Whole(bills.Sum(b => b.Amount ?? 0))</span>
-                <span class="subtle num">@bills.Count unpaid</span>
-            </div>
-        </div>
+                else
+                {
+                    <text>@(bills.Count == 1 ? "1 bill comes" : $"{bills.Count} bills come") due in the next 30 days, <span class="num">@Cash.Whole(due)</span> in all.</text>
+                }
+            </p>
+        </header>
 
         <div class="fin-grid">
             <NetWorthChart Snapshot="s" Current="net.NetWorth" />
@@ -59,7 +54,7 @@
                     @foreach (var a in s.Accounts.OrderBy(a => a.Class).ThenByDescending(a => a.Balance))
                     {
                         <li>
-                            <span><span class="fin-strong">@a.Name</span><span class="subtle">@string.Join(" · ", new[] { a.AccountType, a.Institution }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
+                            <span><span class="fin-strong">@a.Name</span><span class="subtle">@string.Join(", ", new[] { a.AccountType, a.Institution }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
                             <span class="num fin-strong">@(a.Class == BalanceClass.Liability ? Cash.Amount(-a.Balance) : Cash.Amount(a.Balance))</span>
                         </li>
                     }
@@ -72,7 +67,7 @@
             <ToReview Items="FinanceViews.ToCategorize(s)" Snapshot="s" OnWritten="() => LoadAsync(false)" />
             <section class="card" aria-labelledby="month-title">
                 <h2 class="card-title" id="month-title"><Icon Path="@Icons.Material.Rounded.DonutSmall" />Spending by section</h2>
-                <p class="subtle">@Cash.Month(month.Month) · from the sheet's Net spending column</p>
+                <p class="subtle">@Cash.Month(month.Month), from the sheet's Net spending column</p>
                 @if (month.BySection.Count == 0)
                 {
                     <p class="muted">No spending yet this month.</p>
@@ -137,7 +132,7 @@
                             <span class="fin-bar" role="progressbar" aria-label="@g.Name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Math.Round(g.Progress * 100)"><span style="width:@Pct(g.Progress, 1)%"></span></span>
                             @if (g.MonthlyPlan is { } plan && plan > 0)
                             {
-                                <span class="subtle num">@Cash.Whole(plan) a month planned@(g.Status is null ? "" : " · " + g.Status)</span>
+                                <span class="subtle num">@Cash.Whole(plan) a month planned@(g.Status is null ? "" : ", " + g.Status)</span>
                             }
                         </li>
                     }

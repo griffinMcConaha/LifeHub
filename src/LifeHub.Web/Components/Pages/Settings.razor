@@ -22,7 +22,7 @@
     <header class="page-header">
         <div>
             <h1>Settings</h1>
-            <AuthorizeView><p>Signed in as @context.User.Identity?.Name · private instance</p></AuthorizeView>
+            <AuthorizeView><p>Signed in as @context.User.Identity?.Name on this private instance.</p></AuthorizeView>
         </div>
     </header>
 
@@ -51,7 +51,7 @@
                 else
                 {
                     var last = _backups[0];
-                    <p class="card-note">Last backup <b>@When(last.StartedAt)</b>@(last.SizeBytes is { } size ? $" · {Size(size)}" : "") · @last.Destination</p>
+                    <p class="card-note">Last backup <b>@When(last.StartedAt)</b>@(last.SizeBytes is { } size ? $", {Size(size)}" : ""), @last.Destination</p>
                     <ul class="settings-list">
                         @foreach (var b in _backups)
                         {
@@ -126,7 +126,7 @@
                             }
                         </dd>
                     </div>
-                    <div><dt>Prices checked</dt><dd class="num">@(_pricesChecked is { } pc ? When(pc) : "Not yet")@(_priceStatus is { Length: > 0 } ps ? $" · {ps}" : "")</dd></div>
+                    <div><dt>Prices checked</dt><dd class="num">@(_pricesChecked is { } pc ? When(pc) : "Not yet")@(_priceStatus is { Length: > 0 } ps ? $", {ps}" : "")</dd></div>
                 </dl>
                 @if (Discogs.HasToken && !Options.Value.UseFakeClients)
                 {

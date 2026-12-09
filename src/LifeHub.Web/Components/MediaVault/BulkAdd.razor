@@ -81,7 +81,7 @@
                     {
                         <li class="row-between list-row">
                             <span><strong>@r.Shelf</strong> <span class="subtle num">@r.StartedAt.ToLocalTime().ToString("MMM d, HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span></span>
-                            <span class="num">@r.CopyCount added@(r.IsActive ? " · in progress" : "")</span>
+                            <span class="num">@r.CopyCount added@(r.IsActive ? ", in progress" : "")</span>
                         </li>
                     }
                 </ul>

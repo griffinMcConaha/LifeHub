@@ -113,7 +113,7 @@
         var due = _list.Count(r => ReminderRules.IsDue(r, now));
         var open = _list.Count(r => r.IsOpen);
         return open == 0 ? "Nothing set. Reminders show in the bell, on Today and on the Calendar."
-            : $"{due} due · {open - due} coming up. They show in the bell, on Today and on the Calendar.";
+            : $"{due} due and {open - due} coming up. They show in the bell, on Today and on the Calendar.";
     }
 
     private void New()

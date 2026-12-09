@@ -62,7 +62,7 @@
     {
         var importable = _items.Where(i => i.State != ImportItemState.AlreadyImported).ToList();
         <div class="row-between import-toolbar">
-            <p><span class="num">@_items.Count</span> in your Discogs collection · <span class="num">@importable.Count(i => _chosen.Contains(i.Item.InstanceId))</span> selected</p>
+            <p><span class="num">@_items.Count</span> in your Discogs collection, <span class="num">@importable.Count(i => _chosen.Contains(i.Item.InstanceId))</span> selected</p>
             <div class="row">
                 <button type="button" class="btn btn-sm btn-ghost" @onclick="() => { foreach (var i in importable) _chosen.Add(i.Item.InstanceId); }">Select all</button>
                 <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _chosen.Clear()">Select none</button>

@@ -45,7 +45,7 @@
                     </span>
                     <span class="candidate-text">
                         <span class="candidate-title @(e.Kind == MatchKind.Barcode ? "num" : null)">@(e.Value ?? "Photo only")</span>
-                        <span class="subtle candidate-meta">@KindText(e.Kind) · saved @e.CreatedAt.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
+                        <span class="subtle candidate-meta">@KindText(e.Kind), saved @e.CreatedAt.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
                         @if (e.Note is { } note) { <span class="muted candidate-meta">@note</span> }
                     </span>
                     <form class="match-actions" @onsubmit="() => Search(e)" @onsubmit:preventDefault>

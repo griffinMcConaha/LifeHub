@@ -64,7 +64,7 @@
                     {
                         <li class="lo-card">
                             <span class="lo-task-title">@t.Title</span>
-                            <span class="subtle">@(t.State == TaskState.Waiting ? "Waiting" + (t.WaitingOn is null ? "" : " on " + t.WaitingOn) : "Someday")@(t.Area is null ? "" : " · " + t.Area)</span>
+                            <span class="subtle">@(t.State == TaskState.Waiting ? "Waiting" + (t.WaitingOn is null ? "" : " on " + t.WaitingOn) : "Someday")@(t.Area is null ? "" : ", " + t.Area)</span>
                             <span class="row lo-card-actions"><button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Move to to do<span class="visually-hidden">: @t.Title</span></button></span>
                         </li>
                     }
@@ -90,7 +90,7 @@
         if (t.DueDate is { } d) parts.Add((d < today ? "Overdue " : "Due ") + d.ToString("MMM d", CultureInfo.InvariantCulture));
         else if (t.PlannedFor is { } pf) parts.Add(pf == today ? "Today" : "Planned " + pf.ToString("ddd MMM d", CultureInfo.InvariantCulture));
         if (t.EstimateMinutes is { } m) parts.Add(LifeOsViews.Duration(m));
-        return string.Join(" · ", parts);
+        return string.Join(", ", parts);
     }
 
     private async Task MoveAsync(LifeTask t, TaskState state)

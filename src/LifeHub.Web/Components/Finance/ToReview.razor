@@ -35,14 +35,14 @@
                     <div class="fin-review-top">
                         <span>
                             <span class="fin-strong">@t.Description</span>
-                            <span class="subtle">@Cash.Date(t.Date, Cash.Today(Clock))@(t.Account is null ? "" : " · " + t.Account) · row @t.SheetRow</span>
+                            <span class="subtle">@Cash.Date(t.Date, Cash.Today(Clock))@(t.Account is null ? "" : ", " + t.Account), row @t.SheetRow</span>
                         </span>
                         <span class="num fin-strong @(t.IsIncome ? "fin-in" : null)">@Cash.Signed(t.Amount, t.IsIncome)</span>
                     </div>
                     <div class="chips" role="group" aria-label="Category for @t.Description">
                         @if (item.Suggestion is { } s)
                         {
-                            <span class="subtle">Suggested@(s.Confidence is null ? "" : $" · {s.Confidence.ToLowerInvariant()} confidence"):</span>
+                            <span class="subtle">Suggested@(s.Confidence is null ? "" : $", {s.Confidence.ToLowerInvariant()} confidence"):</span>
                         }
                         else
                         {
@@ -97,7 +97,7 @@
     <ul class="fin-batch">
         @foreach (var (t, pick) in Suggested)
         {
-            <li><span>@t.Description <span class="subtle num">@Cash.Signed(t.Amount, t.IsIncome)</span></span><span>@pick.Category@(pick.NeedWant is null ? "" : " · " + pick.NeedWant)</span></li>
+            <li><span>@t.Description <span class="subtle num">@Cash.Signed(t.Amount, t.IsIncome)</span></span><span>@pick.Category@(pick.NeedWant is null ? "" : ", " + pick.NeedWant)</span></li>
         }
     </ul>
     <div class="row">

@@ -8,7 +8,7 @@
         <p class="muted">
             @if (Snapshot is { } s)
             {
-                <text>Read from @s.SourceName · @ReadAt(s)</text>
+                <text>Read from @s.SourceName, @ReadAt(s)</text>
             }
             else
             {
@@ -46,7 +46,7 @@
                     <li>@p</li>
                 }
             </ul>
-            <p class="muted">The sheet itself is unchanged. See Settings → Finance for how the connection is set up.</p>
+            <p class="muted">The sheet itself is unchanged. The Finance card in Settings shows how the connection is set up.</p>
         </div>
     </div>
 }

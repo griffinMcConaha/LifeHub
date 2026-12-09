@@ -49,7 +49,7 @@
             </div>
             <div class="detail-head stack">
                 <div>
-                    <p class="detail-kicker">@KindText(_primary)@(copies > 1 ? $" · {copies} copies" : "")</p>
+                    <p class="detail-kicker">@KindText(_primary)@(copies > 1 ? $", {copies} copies" : "")</p>
                     <h1 tabindex="-1" data-mv-title>@_primary.Title</h1>
                     <p class="detail-artist">@_primary.ArtistDisplay</p>
                 </div>
@@ -237,7 +237,7 @@
     };
 
     private static string PressingLabel(Release r) =>
-        string.Join(" · ", new[] { r.Country, r.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), r.CatalogNumber }.Where(x => x is not null));
+        string.Join(", ", new[] { r.Country, r.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), r.CatalogNumber }.Where(x => x is not null));
 
     public async ValueTask DisposeAsync()
     {

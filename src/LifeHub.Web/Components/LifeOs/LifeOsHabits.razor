@@ -20,7 +20,7 @@
                 {
                     <button type="button" class="lo-habit" aria-pressed="@(selected == v ? "true" : "false")" @onclick="() => _selected = v.Habit.Id">
                         <span class="lo-task-title">@v.Habit.Name</span>
-                        <span class="subtle num">@v.DoneLast7 of last 7 · @v.Rate30% over 30 days</span>
+                        <span class="subtle num">@v.DoneLast7 of the last 7 days, @v.Rate30% over 30</span>
                         <span class="lo-seg" aria-hidden="true">@foreach (var d in v.Last7) { <i class="@(d ? "lo-h1" : "lo-h0")"></i> }</span>
                         @if (v.Habit.TargetPerWeek < 7) { <span class="subtle">Aim: @v.Habit.TargetPerWeek days a week</span> }
                     </button>
@@ -30,7 +30,7 @@
             @if (selected is { } s)
             {
                 var done84 = s.Last84.Count(d => d);
-                <h3>@s.Habit.Name · last 12 weeks</h3>
+                <h3>@s.Habit.Name over the last 12 weeks</h3>
                 <div class="lo-heat" role="img" aria-label="@($"{s.Habit.Name}: done {done84} of the last 84 days")">
                     @for (var i = 0; i < s.Last84.Count; i++)
                     {

@@ -15,7 +15,7 @@
         {
             <span class="rem-title">@Reminder.Title</span>
         }
-        <span class="subtle">@StatusText(status) · @When()@(Reminder.Repeat != ReminderRepeat.None ? " · " + ReminderRules.RepeatLabel(Reminder.Repeat, Reminder.Date) : "")</span>
+        <span class="subtle">@StatusText(status), @When()@(Reminder.Repeat != ReminderRepeat.None ? ", " + ReminderRules.RepeatLabel(Reminder.Repeat, Reminder.Date) : "")</span>
         @if (ShowNotes && Reminder.Notes is { } notes) { <span class="subtle rem-notes">@notes</span> }
     </span>
     <span class="row rem-actions">

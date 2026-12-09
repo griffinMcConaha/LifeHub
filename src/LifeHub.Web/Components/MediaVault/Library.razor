@@ -15,10 +15,9 @@
             @if (_snapshot is { } s)
             {
                 <p>
-                    <span class="num">@s.RecordCount</span> of <span class="num">@s.CollectionTarget</span> records catalogued
-                    @if (s.NeedsGradingCount > 0)
+                    <span class="num">@s.RecordCount</span> of <span class="num">@s.CollectionTarget</span> records catalogued@if (s.NeedsGradingCount > 0)
                     {
-                        <span aria-hidden="true"> · </span><span class="num">@s.NeedsGradingCount</span> <text>need grading</text>
+                        <text>, </text><span class="num">@s.NeedsGradingCount</span> <text>need grading</text>
                     }
                 </p>
                 <div class="target-bar" role="progressbar" aria-label="Records catalogued" aria-valuemin="0" aria-valuemax="@s.CollectionTarget" aria-valuenow="@Math.Min(s.RecordCount, s.CollectionTarget)">
@@ -86,7 +85,7 @@
                                     <span class="value-top-art"><CoverArt Release="rel" Decorative="true" /></span>
                                     <span class="value-top-text">
                                         <a href="@MediaUrls.Item(rel.GroupKey)">@rel.Title</a>
-                                        <span class="subtle">@rel.ArtistDisplay@(top.Copy.MediaCondition is { } g ? " · " + Grades.Info(g).Abbreviation : "")</span>
+                                        <span class="subtle">@rel.ArtistDisplay@(top.Copy.MediaCondition is { } g ? ", " + Grades.Info(g).Abbreviation : "")</span>
                                     </span>
                                 }
                                 <span class="num value-top-range">@Money.Range(top.Low, top.High, top.Currency)</span>

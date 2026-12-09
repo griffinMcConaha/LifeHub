@@ -33,8 +33,8 @@
     @if (_session is { } session)
     {
         <div class="card session-banner" role="status">
-            <p class="status status-success"><Icon Path="@Icons.Material.Rounded.ViewWeek" />Shelf session · <strong>@session.Shelf</strong> · <span class="num">@session.CopyCount</span> added</p>
-            <span class="subtle">Defaults: @(session.DefaultMedia is { } dm ? Grades.Info(dm).Abbreviation : "ungraded") / @(session.DefaultSleeve is { } ds ? Grades.Info(ds).Abbreviation : "ungraded")@(session.CheckRunout ? " · runout checked" : "")</span>
+            <p class="status status-success"><Icon Path="@Icons.Material.Rounded.ViewWeek" />Shelf session, <strong>@session.Shelf</strong>, <span class="num">@session.CopyCount</span> added</p>
+            <span class="subtle">Defaults: @(session.DefaultMedia is { } dm ? Grades.Info(dm).Abbreviation : "ungraded") / @(session.DefaultSleeve is { } ds ? Grades.Info(ds).Abbreviation : "ungraded")@(session.CheckRunout ? ", runout checked" : "")</span>
             <button type="button" class="btn btn-sm" @onclick="EndSessionAsync">End session</button>
         </div>
     }
@@ -81,7 +81,7 @@
                     <h2>Or type it</h2>
                     <div class="field">
                         <label for="add-query">Barcode, catalog number, or artist and title</label>
-                        <input id="add-query" class="input" @bind="_query" @bind:event="oninput" autocomplete="off" placeholder="5012345678900 · TWLP 201 · Lantern Choir – Harbour Lights" />
+                        <input id="add-query" class="input" @bind="_query" @bind:event="oninput" autocomplete="off" placeholder="5012345678900, TWLP 201, Lantern Choir – Harbour Lights" />
                     </div>
                     <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_query)"><Icon Path="@Icons.Material.Rounded.Search" />Search</button>
                 </form>
@@ -220,7 +220,7 @@
                                         <Icon Path="@LevelIcon(r.Level)" />@r.Label
                                         @if (r.MatchingReadings + r.CloseReadings > 0)
                                         {
-                                            <span class="subtle"> · @string.Join(", ", r.Pairings.Select(p => $"side {p.Reading.Side} ≈ {p.Identifier.Value}"))</span>
+                                            <span class="subtle">, @string.Join(", ", r.Pairings.Select(p => $"side {p.Reading.Side} ≈ {p.Identifier.Value}"))</span>
                                         }
                                     </span>
                                     @if (isPick) { <span class="subtle">Your pick</span> }
@@ -245,7 +245,7 @@
                         <div class="stack-sm">
                             <strong>@(_picked?.Summary.Title ?? _existing!.Title)</strong>
                             <span class="muted">@(_picked?.Summary.ArtistDisplay ?? _existing!.ArtistDisplay)</span>
-                            <span class="subtle candidate-meta">@(_picked is not null ? AddFlow.Describe(_picked.Summary) : $"{_existing!.LabelName} · {_existing.CatalogNumber}")</span>
+                            <span class="subtle candidate-meta">@(_picked is not null ? AddFlow.Describe(_picked.Summary) : $"{_existing!.LabelName}, {_existing.CatalogNumber}")</span>
                             @if (_ownership is { Kind: not OwnershipKind.New } o)
                             {
                                 <span class="status status-success"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />@AddFlow.OwnershipNote(o)</span>

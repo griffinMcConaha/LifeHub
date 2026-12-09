@@ -49,7 +49,7 @@ public sealed record ReleaseLengthSummary(LengthSum Total, int TrackCount, IRead
         }
     }
 
-    /// <summary>"58:33 · 13 tracks · 2 × LP · 4 sides".</summary>
+    /// <summary>"58:33, 13 tracks, 2 × LP, 4 sides".</summary>
     public string HeaderDisplay
     {
         get
@@ -59,7 +59,7 @@ public sealed record ReleaseLengthSummary(LengthSum Total, int TrackCount, IRead
             parts.Add(TrackCount == 1 ? "1 track" : $"{TrackCount} tracks");
             if (MediaDisplay.Length > 0) parts.Add(MediaDisplay);
             if (SideCount > 0) parts.Add(SideCount == 1 ? "1 side" : $"{SideCount} sides");
-            return string.Join(" · ", parts);
+            return string.Join(", ", parts);
         }
     }
 }
