@@ -86,6 +86,21 @@ public sealed partial class WebSecurityTests : IClassFixture<ShortcutsApiTests.A
         }
     }
 
+    [Fact]
+    public async Task Exports_need_sign_in_and_are_never_cached()
+    {
+        foreach (var path in new[] { "/export/lifeos.json", "/export/tasks.csv", "/export/mediavault.json" })
+            Assert.Equal(HttpStatusCode.Redirect, (await Client().GetAsync(path)).StatusCode);
+
+        var client = await SignedInClientAsync();
+        var json = await client.GetAsync("/export/lifeos.json");
+        Assert.Equal(HttpStatusCode.OK, json.StatusCode);
+        Assert.Contains("no-store", json.Headers.CacheControl!.ToString(), StringComparison.Ordinal);
+        Assert.Contains("\"format\": \"lifehub-lifeos-export\"", await json.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.StartsWith("lifeos-", json.Content.Headers.ContentDisposition!.FileName!.Trim('"'), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/export/tasks.csv")).StatusCode);
+    }
+
     private HttpClient Client() =>
         _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 

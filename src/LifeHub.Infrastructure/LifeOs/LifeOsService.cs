@@ -31,6 +31,21 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             .OrderBy(t => t.Id).ToListAsync(ct);
     }
 
+    /// <summary>Every LifeOS row and every reminder, for an export. Read-only, untracked.</summary>
+    public async Task<LifeOsExportData> ExportAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return new LifeOsExportData(
+            await db.LifeTasks.AsNoTracking().Include(t => t.Project).ToListAsync(ct),
+            await db.Projects.AsNoTracking().Include(p => p.Steps).ToListAsync(ct),
+            await db.Goals.AsNoTracking().Include(g => g.Entries).ToListAsync(ct),
+            await db.Habits.AsNoTracking().Include(h => h.Logs).ToListAsync(ct),
+            await db.ScheduleBlocks.AsNoTracking().ToListAsync(ct),
+            await db.CheckIns.AsNoTracking().ToListAsync(ct),
+            await db.WeeklyReviews.AsNoTracking().ToListAsync(ct),
+            await db.Reminders.AsNoTracking().ToListAsync(ct));
+    }
+
     public async Task<LifeTask> AddTaskAsync(string title, int? minutes, DateOnly? plannedFor, string? area = null, TaskPriority priority = TaskPriority.Normal, CancellationToken ct = default)
     {
         var task = new LifeTask

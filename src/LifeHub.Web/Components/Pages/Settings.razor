@@ -90,7 +90,7 @@
             </article>
 
             @* ---------- Export ---------- *@
-            <article class="card settings-card" aria-labelledby="export-title">
+            <article class="card settings-card" id="export" aria-labelledby="export-title">
                 <h2 class="card-title" id="export-title"><Icon Path="@Icons.Material.Rounded.Download" />Export</h2>
                 <p class="card-note">Your collection is yours to take anywhere: <span class="num">@_copyCount</span> @(_copyCount == 1 ? "copy" : "copies") with pressing, grades, shelf and price paid.</p>
                 <div class="row card-actions">
@@ -98,6 +98,14 @@
                     <a class="btn btn-sm" href="/export/mediavault.json" download>Download full JSON</a>
                 </div>
                 <p class="subtle card-note">CSV opens in any spreadsheet. JSON has everything stored: discs, tracks, plays, wishlist and favourites.</p>
+
+                <h3 class="settings-sub">LifeOS and reminders</h3>
+                <p class="card-note">Tasks, projects and their steps, goals and what you logged, habits, your schedule, check-ins, weekly reviews and reminders.</p>
+                <div class="row card-actions">
+                    <a class="btn btn-sm" href="/export/tasks.csv" download>Download tasks CSV</a>
+                    <a class="btn btn-sm" href="/export/lifeos.json" download>Download full JSON</a>
+                </div>
+                <p class="subtle card-note">Finance isn't here because it already lives in your own budget sheet.</p>
             </article>
 
             @* ---------- Discogs ---------- *@

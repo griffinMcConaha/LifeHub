@@ -54,6 +54,21 @@ public static class EndpointExtensions
             return Results.File(System.Text.Encoding.UTF8.GetBytes(json), "application/json; charset=utf-8", $"mediavault-{Stamp(clock)}.json");
         }).ExcludeFromDescription();
 
+        endpoints.MapGet("/export/lifeos.json", async (HttpContext http, [FromServices] LifeHub.Infrastructure.LifeOs.LifeOsService life, [FromServices] TimeProvider clock, CancellationToken ct) =>
+        {
+            var json = LifeHub.Core.LifeOs.LifeOsExport.Json(await life.ExportAsync(ct), clock.GetUtcNow().UtcDateTime);
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(json), "application/json; charset=utf-8", $"lifeos-{Stamp(clock)}.json");
+        }).ExcludeFromDescription();
+
+        endpoints.MapGet("/export/tasks.csv", async (HttpContext http, [FromServices] LifeHub.Infrastructure.LifeOs.LifeOsService life, [FromServices] TimeProvider clock, CancellationToken ct) =>
+        {
+            var csv = LifeHub.Core.LifeOs.LifeOsExport.TasksCsv((await life.ExportAsync(ct)).Tasks);
+            http.Response.Headers.CacheControl = "no-store";
+            var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray();
+            return Results.File(bytes, "text/csv; charset=utf-8", $"tasks-{Stamp(clock)}.csv");
+        }).ExcludeFromDescription();
+
         return endpoints;
     }
 
