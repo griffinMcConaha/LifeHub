@@ -1,0 +1,128 @@
+@page "/finance/cashflow"
+@* Checking over the next 30 days. A forecast from the sheet, worked out when shown. *@
+@inject FinanceStore Store
+@inject TimeProvider Clock
+@using System.Globalization
+
+<PageTitle>Cash flow · Finance</PageTitle>
+
+<section class="page finance">
+    <FinanceHeader Title="Cash flow" Current="NavRegistry.FinanceCashFlow" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+
+    @if (_snapshot is { } s)
+    {
+        var today = Cash.Today(Clock);
+        var f = MoneyPatterns.Forecast(s, today);
+        var lowEvent = f.Events.FirstOrDefault(e => e.Date == f.LowestOn && e.BalanceAfter == f.Lowest);
+
+        @if (!f.HasChecking)
+        {
+            <p class="muted">
+                There's no checking account in the sheet's Accounts table (Account type "Checking"), so there's no balance to start from.
+            </p>
+        }
+        else
+        {
+            <header class="fin-lead">
+                <p class="fin-lead-worth">
+                    Checking should go from <span class="num">@Cash.Whole(f.Start)</span> to about <span class="num">@Cash.Whole(f.End)</span> by @f.To.ToString("MMM d", Us).
+                </p>
+                <p class="fin-lead-rest">
+                    @if (f.GoesNegative)
+                    {
+                        <strong class="fin-late"><Icon Path="@Icons.Material.Rounded.WarningAmber" />It could go below zero:</strong>
+                        <text> about <span class="num">@Cash.Whole(f.Lowest)</span> on @f.LowestOn.ToString("MMM d", Us)@(lowEvent is null ? "" : $", after {lowEvent.Name}").</text>
+                    }
+                    else if (f.GetsThin)
+                    {
+                        <strong class="fin-soon"><Icon Path="@Icons.Material.Rounded.Schedule" />It gets thin:</strong>
+                        <text> the lowest point is about <span class="num">@Cash.Whole(f.Lowest)</span> on @f.LowestOn.ToString("MMM d", Us)@(lowEvent is null ? "" : $", after {lowEvent.Name}"), under the <span class="num">@Cash.Whole(MoneyPatterns.Cushion)</span> cushion.</text>
+                    }
+                    else if (f.LowestOn == today)
+                    {
+                        <text>It never dips below today's balance.</text>
+                    }
+                    else
+                    {
+                        <text>The lowest point is about <span class="num">@Cash.Whole(f.Lowest)</span> on @f.LowestOn.ToString("MMM d", Us)@(lowEvent is null ? "" : $", after {lowEvent.Name}").</text>
+                    }
+                    Card purchases aren't in this until the card is paid from checking@(f.CardBalance > 0 ? $"; the card balance today is {Cash.Amount(f.CardBalance)}" : "").
+                    @if (f.BillsWithoutAmount > 0)
+                    {
+                        <text> @(f.BillsWithoutAmount == 1 ? "One bill has" : $"{f.BillsWithoutAmount} bills have") no amount in the sheet and @(f.BillsWithoutAmount == 1 ? "is" : "are") left out.</text>
+                    }
+                </p>
+            </header>
+
+            <section class="card" aria-labelledby="flow-title">
+                <h2 class="card-title" id="flow-title"><Icon Path="@Icons.Material.Rounded.ShowChart" />What's expected</h2>
+                @if (f.Events.Count == 0)
+                {
+                    <p class="muted">Nothing expected in or out of @string.Join(" and ", f.Accounts) in the next 30 days.</p>
+                }
+                else
+                {
+                    <div class="fin-scroll" tabindex="0" role="region" aria-labelledby="flow-title">
+                        <table class="fin-table fin-cf">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">What</th>
+                                    <th scope="col">Based on</th>
+                                    <th scope="col" class="n">In or out</th>
+                                    <th scope="col" class="n">Balance after</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <th scope="row">@Cash.Date(today, today)</th>
+                                    <td>Today's balance</td>
+                                    <td class="subtle">@string.Join(" and ", f.Accounts)</td>
+                                    <td class="n num"></td>
+                                    <td class="n num">@Cash.Amount(f.Start)</td>
+                                </tr>
+                                @foreach (var e in f.Events)
+                                {
+                                    <tr class="@(e.BalanceAfter < MoneyPatterns.Cushion ? "fin-low-row" : null)">
+                                        <th scope="row">@Cash.Date(e.Date, today)</th>
+                                        <td>@e.Name</td>
+                                        <td class="subtle">@Basis(e.Source)</td>
+                                        <td class="n num">@Cash.Signed(e.Amount, e.Amount > 0)</td>
+                                        <td class="n num">@Cash.Amount(e.BalanceAfter)@if (e.BalanceAfter < MoneyPatterns.Cushion) { <span class="fin-soon fin-low-tag">@(e.BalanceAfter < 0 ? "below zero" : "low")</span> }</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <p class="muted card-note">
+                    A forecast, not a promise. Pay is projected only when it has arrived on a steady schedule at least three times.
+                    Bills come from the Recurring Bills calendar, other charges from the recurring table and from payments out of checking that repeat in your transactions.
+                </p>
+            </section>
+        }
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Us = CultureInfo.InvariantCulture;
+    private FinanceSnapshot? _snapshot;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync(false);
+
+    private async Task LoadAsync(bool refresh)
+    {
+        _busy = true;
+        try { _snapshot = await Store.GetAsync(CancellationToken.None, refresh); }
+        finally { _busy = false; }
+    }
+
+    private static string Basis(CashFlowSource source) => source switch
+    {
+        CashFlowSource.Income => "Pay, from past deposits",
+        CashFlowSource.Bill => "Bill calendar",
+        CashFlowSource.Recurring => "Recurring table",
+        _ => "Repeats in your transactions",
+    };
+}

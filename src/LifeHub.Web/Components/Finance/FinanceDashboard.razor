@@ -44,6 +44,37 @@
                     <text>@(bills.Count == 1 ? "1 bill comes" : $"{bills.Count} bills come") due in the next 30 days, <span class="num">@Cash.Whole(due)</span> in all.</text>
                 }
             </p>
+            @{
+                var unusual = MoneyPatterns.UnusualCharges(s, today);
+                var forecast = MoneyPatterns.Forecast(s, today);
+                var changed = MoneyPatterns.RepeatingCharges(s, today).Where(r => r.PriceChanged || r.Untracked).ToList();
+            }
+            @if (unusual.Count > 0 || forecast.GetsThin || changed.Count > 0)
+            {
+                <ul class="fin-notes" aria-label="Worth a look">
+                    @if (forecast.HasChecking && forecast.GetsThin)
+                    {
+                        <li>
+                            <span>Checking could @(forecast.GoesNegative ? "go below zero" : "get thin"), about <span class="num">@Cash.Whole(forecast.Lowest)</span> on @forecast.LowestOn.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture).</span>
+                            <a class="btn btn-sm btn-ghost" href="/finance/cashflow">See cash flow</a>
+                        </li>
+                    }
+                    @if (unusual.Count > 0)
+                    {
+                        <li>
+                            <span>@(unusual.Count == 1 ? "One charge stands" : $"{unusual.Count} charges stand") out against your usual, the largest @unusual.MaxBy(u => u.Transaction.Amount)!.Transaction.Description.</span>
+                            <a class="btn btn-sm btn-ghost" href="/finance/spending#unusual">See @(unusual.Count == 1 ? "it" : "them")</a>
+                        </li>
+                    }
+                    @foreach (var r in changed.Take(2))
+                    {
+                        <li>
+                            <span>@r.Name @(r.PriceChanged ? $"went from {Cash.Amount(r.PreviousAmount!.Value)} to {Cash.Amount(r.Amount)}" : $"repeats {r.Cadence.ToString().ToLowerInvariant()}, {Cash.Whole(r.YearlyCost)} a year")@(r.Untracked ? ", and isn't on your recurring table" : "").</span>
+                            <a class="btn btn-sm btn-ghost" href="/finance/recurring#found-title">See repeating charges</a>
+                        </li>
+                    }
+                </ul>
+            }
         </header>
 
         <div class="fin-grid">

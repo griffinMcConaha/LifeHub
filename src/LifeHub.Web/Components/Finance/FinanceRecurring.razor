@@ -98,6 +98,39 @@
                 </ul>
                 <p class="muted card-note">From the recurring table on Accounts &amp; Goals. Change a charge there.</p>
             </section>
+
+            @{ var found = MoneyPatterns.RepeatingCharges(s, today); }
+            <section class="card" aria-labelledby="found-title">
+                <h2 class="card-title" id="found-title"><Icon Path="@Icons.Material.Rounded.ManageSearch" />Found in your transactions</h2>
+                @if (found.Count == 0)
+                {
+                    <p class="muted">No charge repeats on a steady schedule yet.</p>
+                }
+                else
+                {
+                    <p class="subtle num">@Cash.Whole(found.Sum(f => f.YearlyCost)) a year across @found.Count @(found.Count == 1 ? "charge" : "charges")</p>
+                    <ul class="fin-list">
+                        @foreach (var f in found)
+                        {
+                            <li>
+                                <span class="fin-grow"><span class="fin-strong">@f.Name</span>
+                                    <span class="subtle">@f.Cadence, @Cash.Whole(f.YearlyCost) a year, next about @Cash.Date(f.NextExpected, today)</span>
+                                    @if (f.PriceChanged)
+                                    {
+                                        <span class="fin-soon"><Icon Path="@Icons.Material.Rounded.TrendingUp" />@(f.Amount > f.PreviousAmount ? "Up" : "Down") from @Cash.Amount(f.PreviousAmount!.Value)</span>
+                                    }
+                                    @if (f.Untracked)
+                                    {
+                                        <span class="subtle">Not on your recurring table or bill calendar</span>
+                                    }
+                                </span>
+                                <span class="num">@Cash.Amount(f.Amount)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+                <p class="muted card-note">Spotted from three or more evenly spaced charges to one merchant at a steady amount. To track one, add it to the sheet's recurring table.</p>
+            </section>
         </div>
     }
 </section>

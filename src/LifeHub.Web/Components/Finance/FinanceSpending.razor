@@ -1,0 +1,153 @@
+@page "/finance/spending"
+@* Spending against your own usual, savings rate and charges that stand out. Worked out from the sheet when shown. *@
+@inject FinanceStore Store
+@inject TimeProvider Clock
+@using System.Globalization
+
+<PageTitle>Spending · Finance</PageTitle>
+
+<section class="page finance">
+    <FinanceHeader Title="Spending" Current="NavRegistry.FinanceSpending" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+
+    @if (_snapshot is { } s)
+    {
+        var today = Cash.Today(Clock);
+        var cmp = MoneyPatterns.SpendingVsUsual(s, today);
+        var unusual = MoneyPatterns.UnusualCharges(s, today);
+        var monthName = cmp.Month.ToString("MMMM", Us);
+        var ordinal = Ordinal(cmp.Day);
+
+        <header class="fin-lead">
+            @if (cmp.MonthsCompared == 0)
+            {
+                <p class="fin-lead-worth">You've spent <span class="num">@Cash.Whole(cmp.ThisMonth)</span> so far in @monthName.</p>
+                <p class="fin-lead-rest">There isn't a full earlier month in the sheet yet, so there's no usual to compare with.</p>
+            }
+            else
+            {
+                <p class="fin-lead-worth">
+                    You've spent <span class="num">@Cash.Whole(cmp.ThisMonth)</span> so far in @monthName,
+                    @if (Math.Abs(cmp.Difference) < 10)
+                    {
+                        <text>about the same as usual by the @ordinal.</text>
+                    }
+                    else
+                    {
+                        <span class="num">@Cash.Whole(Math.Abs(cmp.Difference))</span> <text>@(cmp.Difference > 0 ? "more" : "less") than usual by the @(ordinal).</text>
+                    }
+                </p>
+                <p class="fin-lead-rest">
+                    @Drivers(cmp)
+                    Usual means the average of the last @(cmp.MonthsCompared == 1 ? "month" : $"{cmp.MonthsCompared} months") at the same point.
+                    @if (cmp.SavingsRates.Count > 0)
+                    {
+                        var last = cmp.SavingsRates[0];
+                        <text> You kept <span class="num">@Pct(last.Rate)</span> of what came in during @last.Month.ToString("MMMM", Us)</text>@if (cmp.SavingsRates.Count > 1)
+                        {
+                            <text>, <span class="num">@Pct(cmp.AverageSavingsRate!.Value)</span> on average over the last @cmp.SavingsRates.Count months</text>
+                        }<text>.</text>
+                    }
+                </p>
+            }
+        </header>
+
+        <div class="fin-grid">
+            <section class="card" aria-labelledby="pace-title">
+                <h2 class="card-title" id="pace-title"><Icon Path="@Icons.Material.Rounded.QueryStats" />By category</h2>
+                @if (cmp.Categories.Count == 0)
+                {
+                    <p class="muted">No spending to compare yet.</p>
+                }
+                else
+                {
+                    <div class="fin-scroll" tabindex="0" role="region" aria-labelledby="pace-title">
+                        <table class="fin-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Category</th>
+                                    <th scope="col" class="n">This month</th>
+                                    <th scope="col" class="n">Usual by the @ordinal</th>
+                                    <th scope="col" class="n">Difference</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in cmp.Categories)
+                                {
+                                    <tr>
+                                        <th scope="row">@p.Category</th>
+                                        <td class="n num">@Cash.Whole(p.ThisMonth)</td>
+                                        <td class="n num">@Cash.Whole(p.Usual)</td>
+                                        <td class="n num">@(Math.Abs(p.Difference) < 1 ? "same" : Cash.Change(p.Difference))</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <p class="muted card-note">From the sheet's Net spending column, so refunds count against the category they came back to.</p>
+            </section>
+
+            <section class="card" aria-labelledby="unusual" id="unusual-card">
+                <h2 class="card-title" id="unusual"><Icon Path="@Icons.Material.Rounded.TravelExplore" />Charges that stand out</h2>
+                @if (unusual.Count == 0)
+                {
+                    <p class="muted">Nothing in the last @MoneyPatterns.UnusualWindowDays days stands out against your own history.</p>
+                }
+                else
+                {
+                    <ul class="fin-list">
+                        @foreach (var u in unusual)
+                        {
+                            <li>
+                                <span class="fin-when num">@Cash.Date(u.Transaction.Date, today)</span>
+                                <span class="fin-grow"><span class="fin-strong">@u.Transaction.Description</span><span class="subtle">@u.Reason</span></span>
+                                <span class="num">@Cash.Amount(u.Transaction.Amount)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+                <p class="muted card-note">
+                    The last @MoneyPatterns.UnusualWindowDays days, compared with your own history in the sheet. None of these is necessarily wrong; they're just worth a second look.
+                </p>
+                <a class="btn btn-sm btn-ghost" href="/finance/transactions">See all transactions</a>
+            </section>
+        </div>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Us = CultureInfo.InvariantCulture;
+    private FinanceSnapshot? _snapshot;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync(false);
+
+    private async Task LoadAsync(bool refresh)
+    {
+        _busy = true;
+        try { _snapshot = await Store.GetAsync(CancellationToken.None, refresh); }
+        finally { _busy = false; }
+    }
+
+    private static string Pct(decimal rate) => Math.Round(rate * 100).ToString("0", Us) + "%";
+
+    private static string Ordinal(int day) => day + (day % 100 is 11 or 12 or 13 ? "th" : (day % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+    /// <summary>"Higher: Car ($286 more, the biggest HARBOR AUTO REPAIR)."</summary>
+    private static string Drivers(SpendingComparison cmp)
+    {
+        var up = cmp.Categories.Where(p => p.Difference >= 10).Take(2).ToList();
+        var down = cmp.Categories.Where(p => p.Difference <= -10).Take(1).ToList();
+        var parts = new List<string>();
+        if (up.Count > 0)
+        {
+            parts.Add("Higher: " + string.Join(" and ", up.Select(p =>
+                $"{p.Category} ({Cash.Whole(p.Difference)} more{(p.Biggest is { } b ? $", the biggest {b.Description}" : "")})")) + ".");
+        }
+        if (down.Count > 0)
+        {
+            parts.Add("Lower: " + string.Join(" and ", down.Select(p => $"{p.Category} ({Cash.Whole(-p.Difference)} less)")) + ".");
+        }
+        return string.Join(" ", parts);
+    }
+}

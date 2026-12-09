@@ -313,3 +313,22 @@ Asked and answered with the owner:
   - **Albums you already have:** albums are matched by group id, then by a loose title, because records imported from Discogs carry Discogs master ids.
 - **Propose, don't execute:** each suggestion is a "Find a pressing" link into the Add page's search. You choose the pressing there and can add it to the wishlist. Nothing is added from Discover itself.
 - **The offline fake** adds a few fictional albums per demo artist, so the demo has something to show here.
+
+## 038 · Finance finds patterns in your own transactions
+
+- **The owner asked for "what the personal finance connector does".** They picked four: repeating charges, unusual charges, a cash-flow forecast, and spending against their usual with a savings rate. Everything is worked out in Core (`MoneyPatterns`) from the sheet snapshot when a page is shown. Nothing is stored, nothing new is read, and nothing leaves the server.
+- **Two new Finance tabs, Spending and Cash flow, plus a card on Recurring.** The dashboard gets up to four one-line notes ("2 charges stand out…") with links, shown only when there's something to look at.
+- **Repeating charges:** at least three evenly spaced payments to one merchant from one account. The gaps must all be weekly (6–8 days), every two weeks (13–15) or monthly (27–33). Every payment but the latest must be within 15% of the usual amount. The latest may differ, which is reported as a price change. A charge stops counting after one and a half periods without a payment. Merchants are matched with store numbers and punctuation dropped. A charge counts as tracked when it shares a word with a row of the recurring table or the bill calendar.
+- **Unusual charges** (last 45 days), each with the reason in words. Checked in this order:
+  - twice the usual and $20 over, at a merchant paid three or more times;
+  - three times the usual and $30 over, in a category with five or more earlier charges;
+  - a first charge of $50 or more, once the sheet has 60 days of history before it.
+  The wording says these are worth a second look, not that anything is wrong.
+- **Cash flow** covers checking only (Account type "Checking"), over 30 days. What it counts:
+  - Pay is projected only after arriving on a steady schedule three times.
+  - Unpaid bills come from the bill calendar; late ones count today.
+  - The recurring table covers what the calendar doesn't. Charges seen being paid by card are left out.
+  - Payments out of checking that repeat in the transactions are counted when neither table has them.
+  Card purchases can't be dated to a card payment, so the card balance is stated beside the forecast instead of guessed into it. Under $500 is called thin, and below zero gets a warning in words and an icon, not colour alone.
+- **Spending against usual** compares this month so far with the average of up to three earlier months at the same day. Only months the sheet covers from their first week count, so a half-recorded month doesn't lower the usual. The savings rate is (money in − spending) / money in for each of the last three full months with money in. Savings transfers aren't spending, so they count as kept.
+- **Sample data** gains a storage plan that went up a dollar and isn't on the recurring table, a record-shop splurge and a first visit to a garage, so the demo shows each pattern.

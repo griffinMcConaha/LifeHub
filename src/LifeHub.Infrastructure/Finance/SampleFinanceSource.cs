@@ -78,11 +78,22 @@ public sealed class SampleFinanceSource(TimeProvider clock) : IFinanceSource
                 if (day == 3) Add(d, "Internet", 50.00m, "Expense", "Utilities", "Checking", "Need", "Essentials");
                 if (day % 6 == 2 && m > 0) Add(d, "GREEN GROCER #12", 48.20m + day, "Expense", "Groceries", "Rewards card", "Need", "Essentials");
                 if (day % 9 == 4 && m > 0) Add(d, "SUNOCO 0412 FUEL", 36.40m + day % 5, "Expense", "Gas", "Rewards card", "Need", "Essentials");
-                if (day == 12 && m > 0) Add(d, "Record shop", 28.00m, "Expense", "Entertainment & hobbies", "Rewards card", "Want", "Discretionary");
+                if ((day == 12 || day == 25) && m > 0) Add(d, "Record shop", 28.00m, "Expense", "Entertainment & hobbies", "Rewards card", "Want", "Discretionary");
                 if (day == 18) Add(d, "Music streaming", 11.99m, "Expense", "Subscriptions", "Rewards card", "Want", "Discretionary");
                 if (day == 20 && m > 0) Add(d, "Transfer to House fund", 400.00m, "Savings", "House down payment", "Checking", "Need", "Goals & buffer");
             }
         }
+
+        // A small storage plan that went up a dollar this month, and isn't on the recurring table.
+        for (var m = 2; m >= 0; m--)
+        {
+            var d = new DateOnly(today.Year, today.Month, 2).AddMonths(-m);
+            if (d <= today) Add(d, "CLOUDBOX STORAGE", m == 0 ? 3.99m : 2.99m, "Expense", "Subscriptions", "Rewards card", "Want", "Discretionary");
+        }
+
+        // Two charges that stand out: a record-shop splurge and a first visit to a garage.
+        Add(today.AddDays(-10), "Record shop", 112.00m, "Expense", "Entertainment & hobbies", "Rewards card", "Want", "Discretionary");
+        Add(today.AddDays(-8), "HARBOR AUTO REPAIR", 286.40m, "Expense", "Car", "Checking", "Need", "Essentials");
 
         // This month, a few still waiting for a category.
         Add(today.AddDays(-6), "GREEN GROCER #12", 64.18m, "Expense", "Groceries", "Rewards card", "Need", "Essentials");

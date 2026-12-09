@@ -15,10 +15,12 @@ public static class NavRegistry
     public static readonly NavItem Overview = new("Overview", "/", Icons.Material.Rounded.SpaceDashboard, Keywords: "home dashboard");
     public static readonly NavItem FinanceDashboard = new("Dashboard", "/finance", Icons.Material.Rounded.Insights, FinanceModule, Keywords: "net worth accounts to review spending");
     public static readonly NavItem FinanceTransactions = new("Transactions", "/finance/transactions", Icons.Material.Rounded.ReceiptLong, FinanceModule, Keywords: "spending search purchases");
+    public static readonly NavItem FinanceSpending = new("Spending", "/finance/spending", Icons.Material.Rounded.QueryStats, FinanceModule, Keywords: "usual compare category savings rate unusual charges");
+    public static readonly NavItem FinanceCashFlow = new("Cash flow", "/finance/cashflow", Icons.Material.Rounded.ShowChart, FinanceModule, Keywords: "forecast balance checking low payday");
     public static readonly NavItem FinanceRecurring = new("Recurring", "/finance/recurring", Icons.Material.Rounded.EventRepeat, FinanceModule, Keywords: "bills subscriptions due paid");
 
     public static readonly NavItem Finance = new("Finance", "/finance", Icons.Material.Rounded.AccountBalanceWallet, FinanceModule,
-        [FinanceDashboard, FinanceTransactions, FinanceRecurring], "money budget");
+        [FinanceDashboard, FinanceTransactions, FinanceSpending, FinanceCashFlow, FinanceRecurring], "money budget");
     public static readonly NavItem LifeOsToday = new("Today", "/lifeos", Icons.Material.Rounded.Today, LifeOsModule, Keywords: "tasks plan capacity check-in");
     public static readonly NavItem LifeOsTimeline = new("Timeline", "/lifeos/timeline", Icons.Material.Rounded.Schedule, LifeOsModule, Keywords: "schedule blocks day");
     public static readonly NavItem LifeOsBoard = new("Board", "/lifeos/board", Icons.Material.Rounded.ViewKanban, LifeOsModule, Keywords: "tasks kanban in progress");

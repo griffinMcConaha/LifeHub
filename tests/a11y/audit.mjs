@@ -54,6 +54,8 @@ const screens = [
   { name: 'New reminder sheet', path: '/insights/reminders', then: async p => { await p.getByRole('button', { name: 'New reminder' }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Finance', path: '/finance' },
   { name: 'Finance transactions', path: '/finance/transactions' },
+  { name: 'Finance spending', path: '/finance/spending' },
+  { name: 'Finance cash flow', path: '/finance/cashflow' },
   { name: 'Finance recurring', path: '/finance/recurring' },
   { name: 'Finance bill calendar', path: '/finance/recurring', then: async p => { await p.getByRole('button', { name: 'Calendar', exact: true }).click(); await settle(p); } },
   { name: 'Mark paid dialog', path: '/finance/recurring', then: async p => { await p.getByRole('button', { name: /^Mark paid/ }).first().click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
