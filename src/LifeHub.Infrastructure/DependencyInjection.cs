@@ -1,5 +1,6 @@
 using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Identity;
+using LifeHub.Infrastructure.MediaVault;
 using LifeHub.Infrastructure.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -51,6 +52,8 @@ public static class DependencyInjection
         }
 
         services.AddSingleton<OwnerAccountService>();
+        options.Demo |= configuration.GetValue<bool>("LIFEHUB_DEMO");
+        services.AddMediaVault(configuration, options);
         return services;
     }
 }
