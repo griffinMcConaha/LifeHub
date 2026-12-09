@@ -158,3 +158,48 @@ export function attachTileTransitions(selector) {
   root.addEventListener("click", onClick, true);
   return { dispose() { root.removeEventListener("click", onClick, true); } };
 }
+
+// ---------- Barcode scanning (decoded on the device; the camera image never leaves it) ----------
+let zxingLoading;
+function loadZxing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  zxingLoading ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "/lib/zxing/zxing-library-0.21.3.min.js";
+    s.onload = () => resolve(window.ZXing);
+    s.onerror = () => reject(new Error("Scanner library failed to load"));
+    document.head.appendChild(s);
+  });
+  return zxingLoading;
+}
+
+/**
+ * Starts the camera in the given <video> and reports the first barcode read.
+ * Returns a handle with stop(), or throws a message the UI can show.
+ */
+export async function startScanner(video, dotnetRef) {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("This browser can't use the camera here. Type the barcode instead.");
+  }
+  const ZXing = await loadZxing();
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+    ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_E,
+  ]);
+  const reader = new ZXing.BrowserMultiFormatReader(hints, 300);
+  let done = false;
+  const stop = () => { done = true; try { reader.reset(); } catch { /* already stopped */ } };
+  try {
+    await reader.decodeFromConstraints({ video: { facingMode: "environment" } }, video, (result) => {
+      if (!result || done) return;
+      stop();
+      if (navigator.vibrate) navigator.vibrate(40);
+      dotnetRef.invokeMethodAsync("OnBarcode", result.getText());
+    });
+  } catch (e) {
+    stop();
+    const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+    throw new Error(denied ? "Camera permission was refused. Allow it in the browser, or type the barcode." : "The camera couldn't be started. Type the barcode instead.");
+  }
+  return { stop };
+}

@@ -4,6 +4,7 @@ using LifeHub.Infrastructure.MediaVault.External.Fakes;
 using LifeHub.Infrastructure.MediaVault.Library;
 using LifeHub.Infrastructure.MediaVault.Seed;
 using LifeHub.Infrastructure.MediaVault.External;
+using LifeHub.Infrastructure.MediaVault.Lookup;
 using LifeHub.Infrastructure.MediaVault.Storage;
 using LifeHub.Infrastructure.Options;
 using Microsoft.Extensions.Configuration;
@@ -21,6 +22,11 @@ public static class MediaVaultServices
         services.AddSingleton<LibraryQueries>();
         services.AddSingleton<LibraryEditor>();
         services.AddSingleton<SampleData>();
+        services.AddSingleton<MatchQueue>();
+        services.AddSingleton<LookupCoordinator>();
+        // Every metadata client is also an IMetadataSource for the coordinator.
+        services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IMusicBrainzClient>());
+        services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IDiscogsClient>());
 
         if (options.UseFakeClients)
         {

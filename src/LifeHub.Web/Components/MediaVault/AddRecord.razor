@@ -1,0 +1,696 @@
+@page "/media/add"
+@using LifeHub.Core.MediaVault.Lookup
+@using LifeHub.Core.MediaVault.Storage
+@using LifeHub.Infrastructure.MediaVault.Lookup
+@using Microsoft.AspNetCore.Components.Forms
+@implements IAsyncDisposable
+@inject LookupCoordinator Lookup
+@inject LibraryWriter Writer
+@inject LibraryQueries Queries
+@inject MatchQueue Queue
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Add · MediaVault</PageTitle>
+
+<section class="page add-page">
+    <header class="page-header">
+        <div>
+            <h1 tabindex="-1" @ref="_heading">@StepTitle</h1>
+            <p>@StepHint</p>
+        </div>
+        @if (_step != AddStep.Find && _step != AddStep.Done)
+        {
+            <button type="button" class="btn btn-ghost" @onclick="StartOver"><Icon Path="@Icons.Material.Rounded.Close" />Start over</button>
+        }
+    </header>
+
+    <ol class="stepper" aria-label="Steps">
+        @foreach (var (step, label) in Steps)
+        {
+            var state = StepState(step);
+            <li class="step step-@state" aria-current="@(state == "current" ? "step" : null)">
+                <span class="step-dot" aria-hidden="true">@if (state == "done") { <Icon Path="@Icons.Material.Rounded.Check" /> }</span>
+                <span>@label</span><span class="visually-hidden">@(state == "done" ? " (done)" : state == "current" ? " (current)" : "")</span>
+            </li>
+        }
+    </ol>
+
+    @switch (_step)
+    {
+        case AddStep.Find:
+            <div class="add-find">
+                <div class="card scan-card">
+                    @if (_scanning)
+                    {
+                        <div class="scanner">
+                            <video @ref="_video" playsinline muted aria-label="Camera preview"></video>
+                            <div class="scanner-frame" aria-hidden="true"></div>
+                        </div>
+                        <p class="muted" role="status">Point the camera at the barcode on the back of the sleeve.</p>
+                        <button type="button" class="btn" @onclick="StopScanAsync">Stop camera</button>
+                    }
+                    else
+                    {
+                        <Icon Path="@Icons.Material.Rounded.QrCodeScanner" Class="empty-icon" />
+                        <h2>Scan a barcode</h2>
+                        <p class="muted">Decoded on this device. Nothing is added until you pick the pressing.</p>
+                        <button type="button" class="btn btn-primary btn-block" @onclick="StartScanAsync"><Icon Path="@Icons.Material.Rounded.PhotoCamera" />Start camera</button>
+                    }
+                    @if (_scanError is not null)
+                    {
+                        <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_scanError</p>
+                    }
+                </div>
+
+                <form class="card stack" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                    <h2>Or type it</h2>
+                    <div class="field">
+                        <label for="add-query">Barcode, catalog number, or artist and title</label>
+                        <input id="add-query" class="input" @bind="_query" @bind:event="oninput" autocomplete="off" placeholder="5012345678900 · TWLP 201 · Lantern Choir – Harbour Lights" />
+                    </div>
+                    <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_query)"><Icon Path="@Icons.Material.Rounded.Search" />Search</button>
+                </form>
+            </div>
+            break;
+
+        case AddStep.Pick:
+            <div class="source-status" role="status" aria-live="polite">
+                @foreach (var s in _statuses.Values.OrderBy(s => s.Source))
+                {
+                    <div class="source-row source-@s.State.ToString().ToLowerInvariant()">
+                        <Icon Path="@SourceIcon(s.State)" />
+                        <strong>@AddFlow.SourceLabel(s.Source)</strong>
+                        <span>@AddFlow.StatusText(s)</span>
+                        @if (s.State == SourceState.Unavailable && s.Source == LookupSource.Discogs)
+                        {
+                            <a href="/settings#discogs">Settings</a>
+                        }
+                    </div>
+                }
+            </div>
+
+            <p class="muted">Searched for <strong>@_lastQuery?.Value</strong> <span class="subtle">(@(_lastQuery?.Kind switch { LookupKind.Barcode => "barcode", LookupKind.CatalogNumber => "catalog number", _ => "text" }))</span></p>
+
+            @if (_searching)
+            {
+                <ul class="candidates" aria-hidden="true">
+                    @for (var i = 0; i < 3; i++)
+                    {
+                        <li class="candidate"><span class="candidate-art skeleton"></span><span class="stack-sm" style="flex:1"><span class="skeleton skeleton-line" style="width:50%"></span><span class="skeleton skeleton-line" style="width:70%"></span></span></li>
+                    }
+                </ul>
+            }
+            else if (_results.Count == 0)
+            {
+                <div class="card empty-state">
+                    <h2>No match found</h2>
+                    <p class="muted">@(_anyFailed ? "A source couldn't be reached, so this may be temporary." : "Neither source knows this one.") Save it and match it later, or search by artist and title.</p>
+                    <div class="row">
+                        <button type="button" class="btn btn-primary" @onclick="SaveToMatchLaterAsync"><Icon Path="@Icons.Material.Rounded.PendingActions" />Save to Match later</button>
+                        <button type="button" class="btn" @onclick="StartOver">Search again</button>
+                    </div>
+                    <label class="btn btn-sm btn-ghost">
+                        <Icon Path="@Icons.Material.Rounded.PhotoCamera" />@(_matchPhoto is null ? "Add a photo of the cover (optional)" : "Photo attached, replace")
+                        <InputFile class="visually-hidden" accept="image/*" capture="environment" OnChange="PickMatchPhotoAsync" />
+                    </label>
+                </div>
+            }
+            else
+            {
+                @if (_anyFailed)
+                {
+                    <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />One source didn't answer. Pick from these, or <button type="button" class="link-button" @onclick="SaveToMatchLaterAsync">save to Match later</button> and try again another time.</p>
+                }
+                <fieldset class="candidates-fieldset">
+                    <legend class="visually-hidden">Pick the pressing you have</legend>
+                    <ul class="candidates">
+                        @foreach (var m in _results)
+                        {
+                            var c = m.Candidate;
+                            <li>
+                                <button type="button" class="candidate" @onclick="() => PickAsync(m)" disabled="@_loadingDetails">
+                                    <span class="candidate-art" aria-hidden="true"><Icon Path="@FormatIcon(c)" /></span>
+                                    <span class="candidate-text">
+                                        <span class="candidate-title">@c.Title</span>
+                                        <span class="muted">@c.ArtistDisplay</span>
+                                        <span class="subtle candidate-meta">@AddFlow.Describe(c)</span>
+                                        @if (m.Ownership.Kind != OwnershipKind.New)
+                                        {
+                                            <span class="status status-success candidate-owned"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />@(m.Ownership.Kind == OwnershipKind.SameRelease ? "In your library" : "You own another pressing")</span>
+                                        }
+                                    </span>
+                                    <span class="badge">@AddFlow.SourceLabel(c.Source)</span>
+                                    @if (_pendingKey == c.Key)
+                                    {
+                                        <span class="visually-hidden">Loading</span><span class="skeleton candidate-loading" aria-hidden="true"></span>
+                                    }
+                                    else
+                                    {
+                                        <Icon Path="@Icons.Material.Rounded.ChevronRight" Class="candidate-chevron" />
+                                    }
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                </fieldset>
+                <p class="subtle field-hint">Pick the one whose label, catalog number and country match your sleeve. Nothing is added automatically.</p>
+            }
+            break;
+
+        case AddStep.Runout:
+            <div class="card stack runout-card">
+                <p>Tilt the record under a light and read the text etched or stamped between the last track and the label. Type what you can; extra marks like <code>STERLING</code> or <code>RE1</code> help.</p>
+                <div class="runout-inputs">
+                    @for (var i = 0; i < _readings.Count; i++)
+                    {
+                        var index = i;
+                        <div class="field">
+                            <label for="runout-@index">Side @_readings[index].Side</label>
+                            <input id="runout-@index" class="input runout-input" autocomplete="off" spellcheck="false" @bind="_readings[index].Text" @bind:event="oninput" />
+                        </div>
+                    }
+                </div>
+                <div class="row">
+                    <button type="button" class="btn btn-primary" @onclick="CheckRunoutAsync" disabled="@(_checking || _readings.All(r => string.IsNullOrWhiteSpace(r.Text)))">Check</button>
+                    @if (_readings.Count < 8)
+                    {
+                        <button type="button" class="btn btn-ghost" @onclick="AddSide">Add side @NextSide</button>
+                    }
+                    <button type="button" class="link-button" @onclick="SkipRunout">Skip, I'm sure</button>
+                </div>
+            </div>
+
+            @if (_checking)
+            {
+                <div class="card" aria-hidden="true"><div class="skeleton skeleton-line" style="width:60%"></div><div class="skeleton skeleton-line" style="width:40%"></div></div>
+            }
+            else if (_ranking is not null)
+            {
+                <section aria-labelledby="ranking-title" class="stack-sm" role="status">
+                    <h2 id="ranking-title" class="section-title">Pressings compared</h2>
+                    @if (_ranking.Advice is { } advice)
+                    {
+                        <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />@advice</p>
+                    }
+                    <ul class="candidates">
+                        @foreach (var r in _ranking.Results)
+                        {
+                            var details = _detailsCache.GetValueOrDefault(r.CandidateId);
+                            if (details is null) continue;
+                            var isPick = r.CandidateId == _picked?.Summary.Key;
+                            <li class="candidate candidate-static @(isPick ? "candidate-picked" : null)">
+                                <span class="candidate-text">
+                                    <span class="candidate-title">@AddFlow.Describe(details.Summary)</span>
+                                    <span class="runout-level runout-@r.Level.ToString().ToLowerInvariant()">
+                                        <Icon Path="@LevelIcon(r.Level)" />@r.Label
+                                        @if (r.MatchingReadings + r.CloseReadings > 0)
+                                        {
+                                            <span class="subtle"> · @string.Join(", ", r.Pairings.Select(p => $"side {p.Reading.Side} ≈ {p.Identifier.Value}"))</span>
+                                        }
+                                    </span>
+                                    @if (isPick) { <span class="subtle">Your pick</span> }
+                                </span>
+                                <button type="button" class="btn btn-sm @(isPick ? "btn-primary" : null)" @onclick="() => UsePressing(details)">@(isPick ? "Keep this pressing" : "Use this pressing")</button>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            break;
+
+        case AddStep.Copy:
+            @if (_picked is not null || _existing is not null)
+            {
+                <div class="add-copy">
+                    <aside class="card picked-summary">
+                        <span class="candidate-art" aria-hidden="true">
+                            @if (_existing is not null) { <CoverArt Release="_existing" Decorative="true" /> }
+                            else { <Icon Path="@Icons.Material.Rounded.Album" /> }
+                        </span>
+                        <div class="stack-sm">
+                            <strong>@(_picked?.Summary.Title ?? _existing!.Title)</strong>
+                            <span class="muted">@(_picked?.Summary.ArtistDisplay ?? _existing!.ArtistDisplay)</span>
+                            <span class="subtle candidate-meta">@(_picked is not null ? AddFlow.Describe(_picked.Summary) : $"{_existing!.LabelName} · {_existing.CatalogNumber}")</span>
+                            @if (_ownership is { Kind: not OwnershipKind.New } o)
+                            {
+                                <span class="status status-success"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />@AddFlow.OwnershipNote(o)</span>
+                            }
+                            @if (_readings.Any(r => !string.IsNullOrWhiteSpace(r.Text)))
+                            {
+                                <span class="subtle">Runout readings will be saved with this copy.</span>
+                            }
+                        </div>
+                    </aside>
+                    <form class="card stack" @onsubmit="AddAsync" @onsubmit:preventDefault>
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="c-media">Record grade</label>
+                                <select id="c-media" class="input" @bind="_draftMedia">
+                                    <option value="">Needs grading</option>
+                                    @foreach (var g in Grades.MediaScale) { <option value="@g">@Grades.Info(g).Display</option> }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="c-sleeve">Sleeve grade</label>
+                                <select id="c-sleeve" class="input" @bind="_draftSleeve">
+                                    <option value="">Needs grading</option>
+                                    @foreach (var g in Grades.SleeveScale) { <option value="@g">@Grades.Info(g).Display</option> }
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="c-shelf">Shelf</label>
+                                <input id="c-shelf" class="input" @bind="_draftShelf" list="c-shelves" />
+                                <datalist id="c-shelves">@foreach (var s in _shelves) { <option value="@s"></option> }</datalist>
+                            </div>
+                            <div class="field">
+                                <label for="c-paid">Price paid</label>
+                                <input id="c-paid" class="input num" type="number" min="0" step="0.01" inputmode="decimal" @bind="_draftPaid" />
+                            </div>
+                            <div class="field">
+                                <label for="c-store">Bought at</label>
+                                <input id="c-store" class="input" @bind="_draftStore" />
+                            </div>
+                            <div class="field">
+                                <label for="c-date">Purchase date</label>
+                                <input id="c-date" class="input" type="date" @bind="_draftDate" />
+                            </div>
+                            <div class="field field-wide">
+                                <label for="c-notes">Notes</label>
+                                <input id="c-notes" class="input" @bind="_draftNotes" />
+                            </div>
+                        </div>
+                        <p class="field-hint">Grades can wait: leave them empty and the copy shows "Needs grading" until you set them.</p>
+                        <GradingGuide />
+                        <div class="row">
+                            <button type="submit" class="btn btn-primary" disabled="@_adding"><Icon Path="@Icons.Material.Rounded.Add" />@(_ownership is { Kind: not OwnershipKind.New } ? "Add another copy" : "Add to library")</button>
+                            @if (_picked is not null && _ownership?.Kind != OwnershipKind.SameRelease)
+                            {
+                                <button type="button" class="btn" @onclick="WishlistAsync" disabled="@_adding"><Icon Path="@Icons.Material.Rounded.FavoriteBorder" />Add to wishlist instead</button>
+                            }
+                        </div>
+                    </form>
+                </div>
+            }
+            break;
+
+        case AddStep.Done:
+            @if (_added is { } added)
+            {
+                <div class="card done-card stack" role="status">
+                    <p class="status status-success done-title"><Icon Path="@Icons.Material.Rounded.CheckCircle" />@(added.AddedAnotherCopy ? $"Added another copy of {added.Title}" : $"Added {added.Title}")</p>
+                    <p class="muted">@added.ArtistDisplay</p>
+                    <div class="row">
+                        <button type="button" class="btn btn-primary" @onclick="StartOver"><Icon Path="@Icons.Material.Rounded.QrCodeScanner" />Add another</button>
+                        <a class="btn" href="@_addedHref">View record</a>
+                        <button type="button" class="btn btn-ghost" @onclick="UndoAsync">Undo</button>
+                    </div>
+                </div>
+            }
+            break;
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "q")] public string? InitialQuery { get; set; }
+    /// <summary>Mark owned: an existing (wishlist) release to add a copy of.</summary>
+    [SupplyParameterFromQuery(Name = "release")] public int? ReleaseId { get; set; }
+    /// <summary>Resolving a Match later entry.</summary>
+    [SupplyParameterFromQuery(Name = "match")] public int? MatchId { get; set; }
+
+    private sealed class Reading { public required string Side { get; init; } public string Text { get; set; } = ""; }
+
+    private static readonly (AddStep, string)[] Steps =
+        [(AddStep.Find, "Scan"), (AddStep.Pick, "Pick"), (AddStep.Runout, "Check the runout"), (AddStep.Copy, "Your copy"), (AddStep.Done, "Done")];
+
+    private AddStep _step = AddStep.Find;
+    private string _query = "";
+    private LookupQuery? _lastQuery;
+    private readonly Dictionary<LookupSource, SourceStatus> _statuses = [];
+    private IReadOnlyList<LookupMatch> _results = [];
+    private bool _searching, _loadingDetails, _checking, _adding, _scanning, _anyFailed, _skippedRunout;
+    private string? _pendingKey, _scanError, _addedHref;
+    private ReleaseDetails? _picked;
+    private Release? _existing;
+    private OwnershipResult? _ownership;
+    private readonly Dictionary<string, ReleaseDetails> _detailsCache = [];
+    private List<Reading> _readings = [];
+    private RunoutRanking? _ranking;
+    private IReadOnlyList<string> _shelves = [];
+    private StoredImage? _matchPhoto;
+    private AddResult? _added;
+    private ElementReference _heading, _video;
+    private IJSObjectReference? _module, _scanner;
+    private DotNetObjectReference<AddRecord>? _self;
+    private CancellationTokenSource _cts = new();
+    private AddStep _focusedStep = AddStep.Find;
+
+    private MediaCondition? _draftMedia;
+    private SleeveCondition? _draftSleeve;
+    private string? _draftShelf, _draftStore, _draftNotes;
+    private decimal? _draftPaid;
+    private DateOnly? _draftDate;
+
+    private string StepTitle => _step switch
+    {
+        AddStep.Find => "Add a record",
+        AddStep.Pick => "Pick the pressing",
+        AddStep.Runout => "Check the runout",
+        AddStep.Copy => "Your copy",
+        _ => "Done",
+    };
+
+    private string StepHint => _step switch
+    {
+        AddStep.Find => "Scan the barcode or type what's on the sleeve.",
+        AddStep.Pick => "Results from every source, as they arrive.",
+        AddStep.Runout => "Optional: compares the dead-wax text with each pressing on file.",
+        AddStep.Copy => "Condition, shelf and what you paid. All optional.",
+        _ => "It's in your library.",
+    };
+
+    private string StepState(AddStep step) =>
+        step == _step ? "current"
+        : step == AddStep.Runout && _skippedRunout && _step > AddStep.Runout ? "skipped"
+        : step < _step ? "done" : "todo";
+
+    private char NextSide => (char)('A' + _readings.Count);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _shelves = await Queries.ShelvesAsync();
+        if (ReleaseId is { } id)
+        {
+            var group = await Queries.LoadGroupAsync($"release:{id}");
+            _existing = group.FirstOrDefault();
+            if (_existing is not null)
+            {
+                _ownership = new OwnershipResult(_existing.Copies.Count > 0 ? OwnershipKind.SameRelease : OwnershipKind.New, _existing);
+                _skippedRunout = true;
+                _step = AddStep.Copy;
+            }
+        }
+        else if (MatchId is { } matchId && await Queue.GetAsync(matchId) is { Value: { } value })
+        {
+            _query = value;
+            await SearchAsync();
+        }
+        else if (!string.IsNullOrWhiteSpace(InitialQuery))
+        {
+            _query = InitialQuery;
+            await SearchAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_step != _focusedStep)
+        {
+            _focusedStep = _step;
+            await _heading.FocusAsync(preventScroll: false);
+        }
+    }
+
+    // ----- Find -----
+    private async Task StartScanAsync()
+    {
+        _scanError = null;
+        _scanning = true;
+        StateHasChanged();
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/mediavault.js");
+            _self ??= DotNetObjectReference.Create(this);
+            _scanner = await _module.InvokeAsync<IJSObjectReference>("startScanner", _video, _self);
+        }
+        catch (JSException ex)
+        {
+            _scanning = false;
+            _scanError = ex.Message.Split('\n')[0];
+        }
+    }
+
+    private async Task StopScanAsync()
+    {
+        _scanning = false;
+        if (_scanner is not null)
+        {
+            try { await _scanner.InvokeVoidAsync("stop"); await _scanner.DisposeAsync(); } catch (JSDisconnectedException) { }
+            _scanner = null;
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnBarcode(string text)
+    {
+        await StopScanAsync();
+        _query = text;
+        await SearchAsync();
+        StateHasChanged();
+    }
+
+    private async Task SearchAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_query)) return;
+        await _cts.CancelAsync();
+        _cts = new CancellationTokenSource();
+        _lastQuery = LookupQuery.Guess(_query);
+        _statuses.Clear();
+        foreach (var s in Lookup.Sources) _statuses[s] = new SourceStatus(s, SourceState.Searching);
+        _results = [];
+        _anyFailed = false;
+        _searching = true;
+        _step = AddStep.Pick;
+        StateHasChanged();
+        try
+        {
+            _results = await Lookup.SearchAsync(_lastQuery, status => InvokeAsync(() =>
+            {
+                _statuses[status.Source] = status;
+                StateHasChanged();
+            }), _cts.Token);
+            _anyFailed = _statuses.Values.Any(s => s.State == SourceState.Failed);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            _searching = false;
+        }
+    }
+
+    private async Task PickMatchPhotoAsync(InputFileChangeEventArgs e)
+    {
+        var resized = await e.File.RequestImageFileAsync("image/jpeg", 1600, 1600);
+        await using var stream = resized.OpenReadStream(6 * 1024 * 1024);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        _matchPhoto = new StoredImage(buffer.ToArray(), "image/jpeg");
+    }
+
+    private async Task SaveToMatchLaterAsync()
+    {
+        var kind = _lastQuery?.Kind == LookupKind.Barcode ? MatchKind.Barcode : MatchKind.Text;
+        await Queue.SaveAsync(kind, _lastQuery?.Value, _matchPhoto, null);
+        Shell.NotifyDataChanged();
+        Snackbar.Add("Saved to Match later. Try it again from the queue any time.", Severity.Info);
+        StartOver();
+    }
+
+    // ----- Pick -----
+    private async Task PickAsync(LookupMatch match)
+    {
+        _pendingKey = match.Candidate.Key;
+        _loadingDetails = true;
+        try
+        {
+            var details = await DetailsAsync(match.Candidate);
+            if (details is null)
+            {
+                Snackbar.Add("That release couldn't be loaded just now. Try again, or pick another.", Severity.Warning);
+                return;
+            }
+            _picked = details;
+            _ownership = match.Ownership;
+            var siblingsWithRunouts = AddFlow.RunoutSiblings(match.Candidate, _results);
+            if (AddFlow.OffersRunoutCheck(details) || siblingsWithRunouts.Count > 1)
+            {
+                var sides = details.Media.Count > 0 ? Math.Max(2, details.Media.Count * 2) : 2;
+                _readings = Enumerable.Range(0, Math.Min(sides, 8)).Select(i => new Reading { Side = ((char)('A' + i)).ToString() }).ToList();
+                _ranking = null;
+                _skippedRunout = false;
+                _step = AddStep.Runout;
+            }
+            else
+            {
+                _skippedRunout = true;
+                _step = AddStep.Copy;
+            }
+        }
+        finally
+        {
+            _pendingKey = null;
+            _loadingDetails = false;
+        }
+    }
+
+    private async Task<ReleaseDetails?> DetailsAsync(ReleaseCandidate c)
+    {
+        if (_detailsCache.TryGetValue(c.Key, out var cached)) return cached;
+        var d = await Lookup.GetDetailsAsync(c, _cts.Token);
+        if (d is not null) _detailsCache[c.Key] = d;
+        return d;
+    }
+
+    // ----- Runout -----
+    private void AddSide() => _readings.Add(new Reading { Side = NextSide.ToString() });
+
+    private async Task CheckRunoutAsync()
+    {
+        if (_picked is null) return;
+        _checking = true;
+        try
+        {
+            var siblings = AddFlow.RunoutSiblings(_picked.Summary, _results);
+            if (siblings.All(s => s.Key != _picked.Summary.Key)) siblings = [_picked.Summary, .. siblings];
+            var candidates = new List<RunoutCandidate>();
+            foreach (var s in siblings)
+            {
+                if (await DetailsAsync(s) is { } d) candidates.Add(AddFlow.ToRunoutCandidate(d));
+            }
+            var readings = _readings.Where(r => !string.IsNullOrWhiteSpace(r.Text)).Select(r => new RunoutReading(r.Side, r.Text)).ToList();
+            _ranking = RunoutMatcher.Rank(readings, candidates);
+        }
+        finally { _checking = false; }
+    }
+
+    private void UsePressing(ReleaseDetails details)
+    {
+        _picked = details;
+        _ownership = _results.FirstOrDefault(m => m.Candidate.Key == details.Summary.Key)?.Ownership ?? _ownership;
+        _step = AddStep.Copy;
+    }
+
+    private void SkipRunout()
+    {
+        _readings.ForEach(r => r.Text = "");
+        _skippedRunout = true;
+        _step = AddStep.Copy;
+    }
+
+    // ----- Copy -----
+    private CopyDraft Draft() => new()
+    {
+        MediaCondition = _draftMedia,
+        SleeveCondition = _draftSleeve,
+        Shelf = _draftShelf,
+        PricePaid = _draftPaid,
+        Store = _draftStore,
+        PurchaseDate = _draftDate,
+        Notes = _draftNotes,
+        Source = _lastQuery?.Kind == LookupKind.Barcode ? CopySource.Scan : CopySource.Manual,
+        RunoutReadings = _readings.Where(r => !string.IsNullOrWhiteSpace(r.Text)).Select(r => new RunoutReading(r.Side, r.Text.Trim())).ToList(),
+    };
+
+    private async Task AddAsync()
+    {
+        _adding = true;
+        try
+        {
+            _added = _existing is not null
+                ? await Writer.AddCopyToExistingAsync(_existing.Id, Draft())
+                : await Writer.AddCopyAsync(_picked!, Draft());
+            if (MatchId is { } m) await Queue.SetStatusAsync(m, MatchStatus.Resolved);
+            var group = await Queries.LoadGroupAsync($"release:{_added.ReleaseId}");
+            _addedHref = MediaUrls.Item(group.FirstOrDefault()?.GroupKey ?? $"release:{_added.ReleaseId}");
+            Shell.NotifyDataChanged();
+            _step = AddStep.Done;
+        }
+        finally { _adding = false; }
+    }
+
+    private async Task WishlistAsync()
+    {
+        if (_picked is null) return;
+        _adding = true;
+        try
+        {
+            await Writer.AddToWishlistAsync(_picked, WishlistPriority.Medium);
+            Shell.NotifyDataChanged();
+            Snackbar.Add($"{_picked.Summary.Title} is on your wishlist", Severity.Success);
+            Nav.NavigateTo("/media/wishlist");
+        }
+        finally { _adding = false; }
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_added is null) return;
+        await Writer.UndoAddAsync(_added.CopyId);
+        if (MatchId is { } m) await Queue.SetStatusAsync(m, MatchStatus.Waiting);
+        Shell.NotifyDataChanged();
+        Snackbar.Add($"Removed {_added.Title}", Severity.Info);
+        _added = null;
+        _step = _existing is not null ? AddStep.Copy : AddStep.Pick;
+    }
+
+    private void StartOver()
+    {
+        _cts.Cancel();
+        _step = AddStep.Find;
+        _query = "";
+        _results = [];
+        _statuses.Clear();
+        _picked = null;
+        _existing = null;
+        _ownership = null;
+        _ranking = null;
+        _readings = [];
+        _matchPhoto = null;
+        _added = null;
+        _draftMedia = null; _draftSleeve = null; _draftPaid = null; _draftDate = null; _draftNotes = null; _draftStore = null;
+        // The shelf usually stays the same between records.
+        if (ReleaseId is not null || MatchId is not null || InitialQuery is not null) Nav.NavigateTo("/media/add");
+    }
+
+    private static string SourceIcon(SourceState s) => s switch
+    {
+        SourceState.Searching => Icons.Material.Rounded.HourglassTop,
+        SourceState.Found => Icons.Material.Rounded.CheckCircle,
+        SourceState.NothingFound => Icons.Material.Rounded.RemoveCircleOutline,
+        SourceState.Unavailable => Icons.Material.Rounded.Info,
+        _ => Icons.Material.Rounded.ErrorOutline,
+    };
+
+    private static string LevelIcon(RunoutMatchLevel level) => level switch
+    {
+        RunoutMatchLevel.Matches => Icons.Material.Rounded.CheckCircle,
+        RunoutMatchLevel.Close => Icons.Material.Rounded.Schedule,
+        _ => Icons.Material.Rounded.RemoveCircleOutline,
+    };
+
+    private static string FormatIcon(ReleaseCandidate c) => c.MediaType switch
+    {
+        MediaType.Game => Icons.Material.Rounded.SportsEsports,
+        MediaType.Book => Icons.Material.Rounded.MenuBook,
+        MediaType.Movie => Icons.Material.Rounded.Movie,
+        _ => c.Format == ReleaseFormat.CD ? Icons.Material.Rounded.Album : Icons.Material.Rounded.Album,
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        await _cts.CancelAsync();
+        _cts.Dispose();
+        try
+        {
+            await StopScanAsync();
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        _self?.Dispose();
+    }
+}
