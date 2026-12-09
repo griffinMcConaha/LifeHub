@@ -144,3 +144,12 @@ Kept different on purpose:
 - The prototype's flip-open detail overlay stays a separate page (/media/item/…) with a View Transition, so it has a URL, works with Back, and needs no server round trip for the animation.
 - The prototype's wishlist total and value card use whole-dollar min–max; ours shows "from" the lowest listing, since that's the only price Discogs gives without guessing.
 - Finance, LifeOS, the assistant drawer and the overview cards are outside this build's scope (MediaVault first).
+
+## 017 · Shortcuts API: bearer tokens, not the sign-in cookie
+
+`/api/v1` (`GET /pick`, `GET /music?q=`, `POST /plays`) accepts only a bearer token created in Settings. The sign-in cookie is never accepted there, so a page in the browser can't be tricked into calling it (no CSRF surface), and an unauthenticated call gets 401 rather than a redirect to the sign-in page.
+
+- Tokens are `lh_` + 32 random bytes. Only a SHA-256 hash and a short prefix are stored; the token is shown once. Each can be revoked, and "last used" is recorded.
+- `POST /plays` takes a release id or a title. A Shortcut can't show a picker mid-request, so a title that matches more than one record returns 409 with the matches and logs nothing (propose, don't execute).
+- The API is off in demo mode.
+- Tested end to end through the real pipeline (`ShortcutsApiTests`).

@@ -115,3 +115,15 @@ control is keyboard-reachable with a visible focus ring, touch targets are at le
 
 Ambiguities in the brief, and how they were resolved, are logged in
 [`docs/decisions.md`](docs/decisions.md).
+
+## iPhone Shortcuts API
+
+Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it as `Authorization: Bearer lh_…`.
+
+| Call | What it does |
+| --- | --- |
+| `GET /api/v1/pick` | Tonight's pick: `releaseId`, `title`, `artist`, `reason` |
+| `GET /api/v1/music?q=salt` | Search music by title or artist (25 max) |
+| `POST /api/v1/plays` `{"releaseId": 12}` or `{"title": "Salt"}` | Log a play. An ambiguous title returns 409 with the matches and logs nothing. Add `"source": "NfcTag"` from an NFC automation. |
+
+For an NFC tag on the turntable without a token, point the tag's Shortcut at `/media/played` instead: it opens the Played this list after sign-in.

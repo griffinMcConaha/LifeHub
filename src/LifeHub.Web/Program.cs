@@ -34,6 +34,7 @@ app.UseAntiforgery();
 // static files at all (they are served by an authorized endpoint).
 app.MapStaticAssets().AllowAnonymous();
 app.MapLifeHubEndpoints();
+app.MapLifeHubApi();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

@@ -1,0 +1,131 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using LifeHub.Infrastructure.Platform;
+using LifeHub.Web.Startup;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LifeHub.Tests.Web;
+
+/// <summary>The Shortcuts API is a security boundary, so it is tested through the real pipeline.</summary>
+public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFactory>
+{
+    private readonly AppFactory _factory;
+
+    public ShortcutsApiTests(AppFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task Requests_without_a_token_get_401_not_a_login_redirect()
+    {
+        var response = await Client().GetAsync("/api/v1/music");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains(response.Headers.WwwAuthenticate, h => h.Scheme == "Bearer");
+    }
+
+    [Fact]
+    public async Task An_unknown_token_gets_401()
+    {
+        var client = Client("lh_" + new string('x', 43));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/pick")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_valid_token_can_search_pick_and_log_a_play()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+
+        var music = await client.GetFromJsonAsync<List<ApiEndpoints.MusicItem>>("/api/v1/music");
+        Assert.NotNull(music);
+        Assert.NotEmpty(music);
+
+        var pick = await client.GetAsync("/api/v1/pick");
+        Assert.Equal(HttpStatusCode.OK, pick.StatusCode);
+
+        var logged = await client.PostAsJsonAsync("/api/v1/plays", new { releaseId = music[0].ReleaseId });
+        Assert.Equal(HttpStatusCode.OK, logged.StatusCode);
+        var body = await logged.Content.ReadFromJsonAsync<ApiEndpoints.LogPlayResponse>();
+        Assert.Equal(music[0].Title, body!.Title);
+    }
+
+    [Fact]
+    public async Task Logging_by_exact_title_works_and_an_ambiguous_title_is_refused()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var music = (await client.GetFromJsonAsync<List<ApiEndpoints.MusicItem>>("/api/v1/music"))!;
+
+        var exact = await client.PostAsJsonAsync("/api/v1/plays", new { title = music[0].Title });
+        Assert.Equal(HttpStatusCode.OK, exact.StatusCode);
+
+        // A single letter matches several records: nothing is logged, the matches come back.
+        var vague = await client.PostAsJsonAsync("/api/v1/plays", new { title = "a" });
+        Assert.Equal(HttpStatusCode.Conflict, vague.StatusCode);
+
+        var empty = await client.PostAsJsonAsync("/api/v1/plays", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_revoked_token_stops_working()
+    {
+        var tokens = _factory.Services.GetRequiredService<ApiTokens>();
+        var created = await tokens.CreateAsync("Revoke me");
+        var client = Client(created.PlainText);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/music")).StatusCode);
+
+        await tokens.RevokeAsync(created.Token.Id);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/music")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_api_is_off_in_demo_mode()
+    {
+        await using var demo = new AppFactory(demo: true);
+        var token = await demo.CreateTokenAsync();
+        var client = demo.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/music")).StatusCode);
+    }
+
+    private HttpClient Client(string? token = null)
+    {
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        if (token is not null) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    public sealed class AppFactory : WebApplicationFactory<Program>
+    {
+        private readonly bool _demo;
+        private readonly string _root = Path.Combine(Path.GetTempPath(), "lifehub-api-" + Guid.NewGuid().ToString("N"));
+
+        public AppFactory() : this(demo: false) { }
+
+        internal AppFactory(bool demo) => _demo = demo;
+
+        public async Task<string> CreateTokenAsync() =>
+            (await Services.GetRequiredService<ApiTokens>().CreateAsync("Test")).PlainText;
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            Directory.CreateDirectory(_root);
+            builder.UseEnvironment("Testing");
+            builder.UseSetting("ConnectionStrings:LifeHub", $"Data Source={Path.Combine(_root, "test.db")};Pooling=False");
+            builder.UseSetting("LifeHub:Database", "Sqlite");
+            builder.UseSetting("LifeHub:StoragePath", Path.Combine(_root, "storage"));
+            builder.UseSetting("LifeHub:Demo", _demo ? "true" : "false");
+            builder.UseSetting("LifeHub:ExternalClients", "Fake");
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
+        }
+    }
+}
