@@ -11,6 +11,7 @@ public static class InsightsServices
     {
         services.AddSingleton<ReminderService>();
         services.AddSingleton<InsightService>();
+        services.AddSingleton<Calendar.CalendarFeedService>();
 
         services.Configure<ReminderDeliveryOptions>(configuration.GetSection(ReminderDeliveryOptions.SectionName));
         services.AddHttpClient(NtfyChannel.ClientName, http => http.Timeout = TimeSpan.FromSeconds(15));

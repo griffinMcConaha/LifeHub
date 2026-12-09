@@ -16,18 +16,26 @@ public sealed record NewApiToken(ApiToken Token, string PlainText);
 public sealed class ApiTokens(IDbContextFactory<LifeHubDbContext> dbFactory, TimeProvider clock)
 {
     public const string PlainPrefix = "lh_";
+    public const string FeedPrefix = "lhcal_";
 
-    public async Task<NewApiToken> CreateAsync(string name, CancellationToken cancellationToken = default)
+    public static string PrefixFor(ApiTokenScope scope) => scope == ApiTokenScope.CalendarFeed ? FeedPrefix : PlainPrefix;
+
+    public async Task<NewApiToken> CreateAsync(string name, CancellationToken cancellationToken = default) =>
+        await CreateAsync(name, ApiTokenScope.Shortcuts, cancellationToken);
+
+    public async Task<NewApiToken> CreateAsync(string name, ApiTokenScope scope, CancellationToken cancellationToken = default)
     {
-        var trimmed = string.IsNullOrWhiteSpace(name) ? "Shortcuts" : name.Trim();
+        var trimmed = string.IsNullOrWhiteSpace(name) ? (scope == ApiTokenScope.CalendarFeed ? "Calendar" : "Shortcuts") : name.Trim();
         if (trimmed.Length > 60) trimmed = trimmed[..60];
-        var plain = PlainPrefix + Base64Url(RandomNumberGenerator.GetBytes(32));
+        var prefix = PrefixFor(scope);
+        var plain = prefix + Base64Url(RandomNumberGenerator.GetBytes(32));
         var token = new ApiToken
         {
             Name = trimmed,
-            Prefix = plain[..(PlainPrefix.Length + 4)],
+            Prefix = plain[..(prefix.Length + 4)],
             Hash = Hash(plain),
             CreatedAt = clock.GetUtcNow().UtcDateTime,
+            Scope = scope,
         };
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         db.ApiTokens.Add(token);
@@ -35,10 +43,13 @@ public sealed class ApiTokens(IDbContextFactory<LifeHubDbContext> dbFactory, Tim
         return new NewApiToken(token, plain);
     }
 
-    public async Task<IReadOnlyList<ApiToken>> ListAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<ApiToken>> ListAsync(CancellationToken cancellationToken = default) =>
+        ListAsync(ApiTokenScope.Shortcuts, cancellationToken);
+
+    public async Task<IReadOnlyList<ApiToken>> ListAsync(ApiTokenScope scope, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        return await db.ApiTokens.OrderByDescending(t => t.CreatedAt).AsNoTracking().ToListAsync(cancellationToken);
+        return await db.ApiTokens.Where(t => t.Scope == scope).OrderByDescending(t => t.CreatedAt).AsNoTracking().ToListAsync(cancellationToken);
     }
 
     public async Task RevokeAsync(int id, CancellationToken cancellationToken = default)
@@ -50,13 +61,17 @@ public sealed class ApiTokens(IDbContextFactory<LifeHubDbContext> dbFactory, Tim
     }
 
     /// <summary>Returns the active token matching <paramref name="plain"/> and stamps its last use; null otherwise.</summary>
-    public async Task<ApiToken?> ValidateAsync(string? plain, CancellationToken cancellationToken = default)
+    public Task<ApiToken?> ValidateAsync(string? plain, CancellationToken cancellationToken = default) =>
+        ValidateAsync(plain, ApiTokenScope.Shortcuts, cancellationToken);
+
+    /// <summary>As above, for one kind of token only: a feed link never opens the API, and the other way round.</summary>
+    public async Task<ApiToken?> ValidateAsync(string? plain, ApiTokenScope scope, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(plain) || !plain.StartsWith(PlainPrefix, StringComparison.Ordinal) || plain.Length > 100) return null;
+        if (string.IsNullOrEmpty(plain) || !plain.StartsWith(PrefixFor(scope), StringComparison.Ordinal) || plain.Length > 100) return null;
         var hash = Hash(plain);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var token = await db.ApiTokens.FirstOrDefaultAsync(t => t.Hash == hash, cancellationToken);
-        if (token is null || !token.IsActive) return null;
+        if (token is null || !token.IsActive || token.Scope != scope) return null;
         // The lookup is by hash; compare again in constant time so timing says nothing about near misses.
         if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(token.Hash), Encoding.ASCII.GetBytes(hash))) return null;
         token.LastUsedAt = clock.GetUtcNow().UtcDateTime;

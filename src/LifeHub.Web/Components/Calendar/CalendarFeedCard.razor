@@ -1,0 +1,91 @@
+@* Settings → Calendar feed: private links a calendar app subscribes to. Shown once, revocable. *@
+@using LifeHub.Core.Platform
+@using LifeHub.Infrastructure.Platform
+@using LifeHub.Infrastructure.Options
+@using Microsoft.Extensions.Options
+@using System.Globalization
+@inject ApiTokens Tokens
+@inject NavigationManager Nav
+@inject IOptions<LifeHubOptions> AppOptions
+
+<article class="card settings-card" id="calendar-feed" aria-labelledby="feed-title">
+    <h2 class="card-title" id="feed-title"><Icon Path="@Icons.Material.Rounded.EventAvailable" />Calendar feed</h2>
+    <p class="card-note">Subscribe from your phone's calendar or Google Calendar to see tasks due, plans, bills, goal deadlines, reminders and your schedule alongside everything else. It's read-only and updates about every hour.</p>
+
+    @if (AppOptions.Value.Demo)
+    {
+        <p class="subtle card-note">The demo doesn't offer feed links.</p>
+    }
+    else
+    {
+        @if (_made is { } made)
+        {
+            var https = FeedUrl(made.PlainText);
+            <div class="token-once" role="status">
+                <p><b>Copy this link now.</b> It's shown once. Anyone with it can read your calendar, so keep it private.</p>
+                <code class="token-value">@https</code>
+                <div class="row">
+                    <a class="btn btn-sm" href="@("webcal://" + https["https://".Length..])">Subscribe on this device</a>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _made = null">Done, I've copied it</button>
+                </div>
+            </div>
+        }
+        var active = _feeds.Where(t => t.IsActive).ToList();
+        @if (active.Count > 0)
+        {
+            <ul class="settings-list">
+                @foreach (var t in active)
+                {
+                    <li>
+                        <span><b>@t.Name</b> <span class="subtle num">@t.Prefix…</span></span>
+                        <span class="subtle">@(t.LastUsedAt is { } used ? "last read " + used.ToString("MMM d, h:mm tt", CultureInfo.GetCultureInfo("en-US")) + " UTC" : "not read yet")</span>
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RevokeAsync(t)" aria-label="Turn off feed link @t.Name">Turn off</button>
+                    </li>
+                }
+            </ul>
+        }
+        <form class="row" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+            <label class="visually-hidden" for="feed-name">Feed link name</label>
+            <input id="feed-name" class="input" type="text" maxlength="60" placeholder="Name, e.g. iPhone calendar" @bind="_name" @bind:event="oninput" />
+            <button type="submit" class="btn btn-sm">Make a feed link</button>
+        </form>
+        <p class="subtle card-note">Bill amounts and notes are left out. In Google Calendar, use Other calendars › From URL; Google fetches the feed from its own servers, so it sees what's in it.</p>
+    }
+    <p class="visually-hidden" role="status">@_status</p>
+</article>
+
+@code {
+    private IReadOnlyList<ApiToken> _feeds = [];
+    private NewApiToken? _made;
+    private string? _name;
+    private string? _status;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AppOptions.Value.Demo) _feeds = await Tokens.ListAsync(ApiTokenScope.CalendarFeed);
+    }
+
+    /// <summary>The link on the address the owner is using now, always https.</summary>
+    private string FeedUrl(string token)
+    {
+        var root = new Uri(Nav.BaseUri);
+        var host = root.IsDefaultPort ? root.Host : $"{root.Host}:{root.Port}";
+        return $"https://{host}/feeds/calendar/{token}.ics";
+    }
+
+    private async Task CreateAsync()
+    {
+        _made = await Tokens.CreateAsync(_name ?? "", ApiTokenScope.CalendarFeed);
+        _name = null;
+        _feeds = await Tokens.ListAsync(ApiTokenScope.CalendarFeed);
+        _status = "Feed link made. Copy it now.";
+    }
+
+    private async Task RevokeAsync(ApiToken token)
+    {
+        await Tokens.RevokeAsync(token.Id);
+        if (_made?.Token.Id == token.Id) _made = null;
+        _feeds = await Tokens.ListAsync(ApiTokenScope.CalendarFeed);
+        _status = $"Turned off {token.Name}. Calendars using it stop updating.";
+    }
+}

@@ -13,6 +13,8 @@ public static class RateLimiting
 {
     public const int SignInPostsPerMinute = 10;
     public const int ApiCallsPerMinute = 120;
+    /// <summary>Calendar apps poll every few minutes at most; anything faster is guessing at links.</summary>
+    public const int FeedFetchesPerMinute = 30;
 
     private static readonly string[] SignInPaths = ["/account/login", "/setup"];
 
@@ -29,6 +31,8 @@ public static class RateLimiting
                     return RateLimitPartition.GetFixedWindowLimiter("signin:" + who, _ => Window(SignInPostsPerMinute));
                 if (path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
                     return RateLimitPartition.GetFixedWindowLimiter("api:" + who, _ => Window(ApiCallsPerMinute));
+                if (path.StartsWithSegments("/feeds", StringComparison.OrdinalIgnoreCase))
+                    return RateLimitPartition.GetFixedWindowLimiter("feeds:" + who, _ => Window(FeedFetchesPerMinute));
                 return RateLimitPartition.GetNoLimiter("none");
             });
             o.OnRejected = async (context, ct) =>

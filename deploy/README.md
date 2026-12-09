@@ -147,6 +147,15 @@ which question you asked. LifeHub looks the numbers up itself, so the model can'
 wrong, and anything it drafts waits for you to press Save. If it's slow (over 30 s) or unsure,
 the built-in rules answer instead.
 
+### Your calendar on your phone (optional, free)
+
+Settings › Calendar feed makes a private link that any calendar app can subscribe to. It shows tasks due, plans, bills, goal deadlines, reminders and your schedule, updated about every hour. It is read-only, and it leaves out bill amounts and notes.
+
+- **iPhone:** open Settings › Calendar feed on the phone and choose **Subscribe on this device**, or in the Calendar app choose Add Calendar › Add Subscription Calendar and paste the link.
+- **Google Calendar:** on a computer, Other calendars › From URL, and paste the link. Google fetches the feed from its own servers, so it sees what's in it, and it may take several hours to refresh.
+
+Anyone with the link can read the feed, so treat it like a password. If it leaks, turn it off in Settings and make a new one.
+
 ## 4. Start
 
 ```bash

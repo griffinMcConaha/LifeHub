@@ -11,7 +11,8 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   It can import your Airtable Command Center once, from its Google Sheets backup, after you
   confirm.
 - **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and
-  due tasks, goal deadlines and Finance bills, by month or week.
+  due tasks, goal deadlines and Finance bills, by month or week. A private, read-only feed link
+  puts it in your phone's calendar too (amounts left out).
 - **Insights** holds reminders (one-off or repeating, with snooze) that show in the bell, on
   Today and on the Calendar, and can go out by ntfy push, email or iPhone Shortcuts. Insight cards
   point out patterns across modules (sleep and tasks done, spending pace, habits, records you

@@ -145,6 +145,38 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
         Assert.False(await users.GetLockoutEnabledAsync(user));
     }
 
+    [Fact]
+    public async Task The_calendar_feed_opens_with_its_link_and_nothing_else()
+    {
+        var tokens = _factory.Services.GetRequiredService<ApiTokens>();
+        var feed = await tokens.CreateAsync("Calendar", LifeHub.Core.Platform.ApiTokenScope.CalendarFeed);
+        var client = Client();
+
+        var ok = await client.GetAsync($"/feeds/calendar/{feed.PlainText}.ics");
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("text/calendar", ok.Content.Headers.ContentType?.MediaType);
+        Assert.True(ok.Headers.CacheControl?.Private);
+        Assert.StartsWith("BEGIN:VCALENDAR", await ok.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/feeds/calendar/{feed.PlainText}.json")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/feeds/calendar/{await _factory.CreateTokenAsync()}.ics")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client(feed.PlainText).GetAsync("/api/v1/music")).StatusCode);
+
+        await tokens.RevokeAsync(feed.Token.Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/feeds/calendar/{feed.PlainText}.ics")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_demo_has_no_calendar_feed()
+    {
+        await using var demo = new AppFactory(demo: true);
+        var feed = await demo.Services.GetRequiredService<ApiTokens>().CreateAsync("Calendar", LifeHub.Core.Platform.ApiTokenScope.CalendarFeed);
+
+        var response = await demo.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") }).GetAsync($"/feeds/calendar/{feed.PlainText}.ics");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private HttpClient Client(string? token = null)
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

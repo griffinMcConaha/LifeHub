@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using LifeHub.Core.MediaVault.Storage;
@@ -53,6 +54,20 @@ public static class EndpointExtensions
             http.Response.Headers.CacheControl = "no-store";
             return Results.File(System.Text.Encoding.UTF8.GetBytes(json), "application/json; charset=utf-8", $"mediavault-{Stamp(clock)}.json");
         }).ExcludeFromDescription();
+
+        // The calendar feed: no sign-in (calendar apps can't sign in), so the link itself is the key.
+        // A feed token opens this and nothing else; an unknown, revoked or wrong-kind token is a plain 404.
+        endpoints.MapGet("/feeds/calendar/{file}", async (string file, HttpContext http, [FromServices] LifeHub.Infrastructure.Platform.ApiTokens tokens,
+            [FromServices] LifeHub.Infrastructure.Calendar.CalendarFeedService feed, [FromServices] IOptions<LifeHub.Infrastructure.Options.LifeHubOptions> options,
+            [FromServices] IOptions<LifeHub.Infrastructure.Insights.Delivery.ReminderDeliveryOptions> delivery, CancellationToken ct) =>
+        {
+            if (options.Value.Demo || !file.EndsWith(".ics", StringComparison.OrdinalIgnoreCase)) return Results.NotFound();
+            if (await tokens.ValidateAsync(file[..^4], LifeHub.Core.Platform.ApiTokenScope.CalendarFeed, ct) is null) return Results.NotFound();
+            http.Response.Headers.CacheControl = "private, max-age=900";
+            http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            var ics = await feed.WriteAsync(delivery.Value.PublicUrl, ct);
+            return Results.Text(ics, "text/calendar; charset=utf-8");
+        }).AllowAnonymous().ExcludeFromDescription();
 
         endpoints.MapGet("/export/lifeos.json", async (HttpContext http, [FromServices] LifeHub.Infrastructure.LifeOs.LifeOsService life, [FromServices] TimeProvider clock, CancellationToken ct) =>
         {

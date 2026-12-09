@@ -35,6 +35,23 @@ public sealed class ApiTokensTests : IDisposable
         Assert.Equal(_clock.Now, valid.LastUsedAt);
     }
 
+    [Fact]
+    public async Task Feed_and_shortcuts_tokens_never_open_each_other()
+    {
+        var feed = await _tokens.CreateAsync("Calendar", ApiTokenScope.CalendarFeed);
+        var shortcuts = await _tokens.CreateAsync("iPhone");
+
+        Assert.StartsWith("lhcal_", feed.PlainText);
+        Assert.NotNull(await _tokens.ValidateAsync(feed.PlainText, ApiTokenScope.CalendarFeed));
+        Assert.Null(await _tokens.ValidateAsync(feed.PlainText));
+        Assert.Null(await _tokens.ValidateAsync(shortcuts.PlainText, ApiTokenScope.CalendarFeed));
+        Assert.Equal("iPhone", Assert.Single(await _tokens.ListAsync()).Name);
+        Assert.Equal("Calendar", Assert.Single(await _tokens.ListAsync(ApiTokenScope.CalendarFeed)).Name);
+
+        await _tokens.RevokeAsync(feed.Token.Id);
+        Assert.Null(await _tokens.ValidateAsync(feed.PlainText, ApiTokenScope.CalendarFeed));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
