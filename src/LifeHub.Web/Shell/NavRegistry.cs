@@ -30,13 +30,15 @@ public static class NavRegistry
         [LifeOsToday, LifeOsTimeline, LifeOsBoard, LifeOsHabits, LifeOsGoals, LifeOsReview], "tasks habits");
 
     public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums");
+    public static readonly NavItem MediaDiscover = new("Discover", "/media/discover", Icons.Material.Rounded.Explore, MediaModule, Keywords: "rediscover quiet unplayed musicbrainz more by artist recommend");
+    public static readonly NavItem MediaStats = new("Stats", "/media/stats", Icons.Material.Rounded.BarChart, MediaModule, Keywords: "statistics most played genres decades labels counts");
     public static readonly NavItem MediaWishlist = new("Wishlist", "/media/wishlist", Icons.Material.Rounded.FavoriteBorder, MediaModule, Keywords: "want buy");
     public static readonly NavItem MediaMatchLater = new("Match later", "/media/match-later", Icons.Material.Rounded.PendingActions, MediaModule, Keywords: "queue unmatched");
     public static readonly NavItem MediaBulkAdd = new("Bulk add", "/media/bulk", Icons.Material.Rounded.LibraryAdd, MediaModule, Keywords: "import discogs shelf session paste list");
     public static readonly NavItem MediaAdd = new("Add", "/media/add", Icons.Material.Rounded.AddCircleOutline, MediaModule, Keywords: "scan barcode new record");
 
     public static readonly NavItem MediaVault = new("MediaVault", "/media", Icons.Material.Rounded.Album, MediaModule,
-        [MediaLibrary, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd], "music vinyl");
+        [MediaLibrary, MediaDiscover, MediaStats, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd], "music vinyl");
 
     public static readonly NavItem Calendar = new("Calendar", "/calendar", Icons.Material.Rounded.CalendarMonth);
     public static readonly NavItem InsightsOverview = new("Overview", "/insights", Icons.Material.Rounded.AutoGraph, Keywords: "patterns trends stats");

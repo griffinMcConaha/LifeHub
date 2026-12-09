@@ -54,6 +54,52 @@ public sealed partial class MusicBrainzClient(HttpClient http, IMemoryCache cach
         });
     }
 
+    public async Task<IReadOnlyList<ArtistAlbum>?> GetArtistAlbumsAsync(string artistName, Guid? artistId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(artistName);
+        var id = artistId ?? await FindArtistAsync(artistName, cancellationToken);
+        if (id is null) return null;
+        var url = $"release-group?artist={id}&type=album&limit=100&fmt=json";
+        return await cache.GetOrCreateAsync("mb:albums:" + id, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = DetailsCache;
+            using var doc = await GetJsonAsync(url, cancellationToken);
+            if (doc is null || !doc.RootElement.TryGetProperty("release-groups", out var groups)) return (IReadOnlyList<ArtistAlbum>)[];
+            return ToAlbums(groups);
+        });
+    }
+
+    private async Task<Guid?> FindArtistAsync(string name, CancellationToken ct)
+    {
+        var url = $"artist?query={Uri.EscapeDataString("artist:\"" + Escape(name) + "\"")}&limit=5&fmt=json";
+        return await cache.GetOrCreateAsync("mb:artist:" + name.ToUpperInvariant(), async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = DetailsCache;
+            using var doc = await GetJsonAsync(url, ct);
+            return doc is null ? null : PickArtist(doc.RootElement, name);
+        });
+    }
+
+    /// <summary>Only an exact name match (ignoring case) that MusicBrainz scores 95 or more; a near miss is worse than nothing.</summary>
+    internal static Guid? PickArtist(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty("artists", out var artists)) return null;
+        foreach (var a in artists.EnumerateArray())
+        {
+            var score = a.TryGetProperty("score", out var s) && s.ValueKind == JsonValueKind.Number ? s.GetInt32() : 0;
+            if (score >= 95 && string.Equals(Str(a, "name"), name, StringComparison.OrdinalIgnoreCase) && Guid.TryParse(Str(a, "id"), out var g)) return g;
+        }
+        return null;
+    }
+
+    internal static List<ArtistAlbum> ToAlbums(JsonElement groups) =>
+        groups.EnumerateArray()
+            .Where(g => Str(g, "primary-type") == "Album"
+                && (!g.TryGetProperty("secondary-types", out var st) || st.ValueKind != JsonValueKind.Array || st.GetArrayLength() == 0))
+            .Select(g => new ArtistAlbum($"mb-group:{Str(g, "id")}", Str(g, "title") ?? "(untitled)", Year(Str(g, "first-release-date"))))
+            .OrderBy(a => a.Year ?? int.MaxValue).ThenBy(a => a.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
     private async Task<JsonDocument?> GetJsonAsync(string url, CancellationToken ct)
     {
         using var response = await http.GetAsync(url, ct);

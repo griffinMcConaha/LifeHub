@@ -34,7 +34,19 @@ public interface IMetadataSource
     Task<ReleaseDetails?> GetDetailsAsync(string sourceId, CancellationToken cancellationToken);
 }
 
-public interface IMusicBrainzClient : IMetadataSource;
+/// <summary>A studio album in an artist's discography, as MusicBrainz groups it (all pressings of one album).</summary>
+public sealed record ArtistAlbum(string GroupId, string Title, int? Year);
+
+public interface IMusicBrainzClient : IMetadataSource
+{
+    /// <summary>
+    /// The artist's studio albums (release groups of type Album with no secondary type such as Live
+    /// or Compilation), oldest first. Uses the stored MusicBrainz artist id when there is one;
+    /// otherwise looks the name up and accepts only an exact, high-scoring match. Null when the
+    /// artist can't be found.
+    /// </summary>
+    Task<IReadOnlyList<ArtistAlbum>?> GetArtistAlbumsAsync(string artistName, Guid? artistId, CancellationToken cancellationToken);
+}
 
 public sealed record DiscogsCollectionItem(
     int InstanceId,

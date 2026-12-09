@@ -1,0 +1,185 @@
+@page "/media/stats"
+@* MediaVault stats: counted from the library and play log on every visit, nothing stored. *@
+@using System.Globalization
+@inject LibraryQueries Queries
+@inject TimeProvider Clock
+
+<PageTitle>Stats · MediaVault</PageTitle>
+
+<section class="page mv-stats">
+    <header class="page-header">
+        <div>
+            <h1>Stats</h1>
+            <p>Your collection and what you play from it, counted from the library.</p>
+        </div>
+        <a class="btn btn-ghost" href="/media/discover">Find something to play</a>
+    </header>
+
+    @if (_stats is null)
+    {
+        <p class="muted">Counting the shelf…</p>
+    }
+    else if (_stats.IsEmpty)
+    {
+        <div class="card empty-state">
+            <h2>Nothing to count yet</h2>
+            <p class="muted">Add a few records and log some plays, and this page fills in.</p>
+            <a class="btn btn-primary" href="/media/add">Add a record</a>
+        </div>
+    }
+    else
+    {
+        var s = _stats;
+        <p class="mv-stats-lead">@CollectionStatsBuilder.Headline(s, _now.Year)</p>
+
+        <div class="year-sections">
+            <section class="year-section" aria-labelledby="st-shelf">
+                <h2 id="st-shelf" class="mv-stats-h">On the shelf</h2>
+                <p>@ShelfSentence(s)</p>
+                @if (s.Oldest is { } oldest && s.Newest is { } newest && oldest.GroupKey != newest.GroupKey)
+                {
+                    <p>
+                        The oldest is <a href="@Item(oldest)">@oldest.Primary.Title</a> (@Year(oldest)) and the newest
+                        <a href="@Item(newest)">@newest.Primary.Title</a> (@Year(newest)).
+                    </p>
+                }
+                @if (s.ByDecade.Count > 0)
+                {
+                    <table class="fin-table mv-count-table">
+                        <caption class="visually-hidden">Titles by decade</caption>
+                        <thead><tr><th scope="col">Decade</th><th scope="col" class="n">Titles</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in s.ByDecade)
+                            {
+                                <tr><th scope="row">@row.Label</th><td class="n num">@row.Count</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </section>
+
+            <section class="year-section" aria-labelledby="st-played">
+                <h2 id="st-played" class="mv-stats-h">Most played</h2>
+                @if (s.MostPlayed.Count == 0)
+                {
+                    <p class="muted">No plays logged yet. Use "Played this" when a record goes on.</p>
+                }
+                else
+                {
+                    <ol class="mv-rank">
+                        @foreach (var p in s.MostPlayed)
+                        {
+                            <li><a href="@Item(p.Tile)">@p.Tile.Primary.Title</a> <span class="muted">by @p.Tile.Primary.ArtistDisplay, @Times(p.Plays)</span></li>
+                        }
+                    </ol>
+                    @if (s.TopArtists.Count > 0)
+                    {
+                        <p>
+                            The artists you come back to most:
+                            @string.Join(", ", s.TopArtists.Select(a => $"{a.Name} ({Times(a.Plays)})")).
+                        </p>
+                    }
+                }
+            </section>
+
+            <section class="year-section" aria-labelledby="st-genres">
+                <h2 id="st-genres" class="mv-stats-h">Genres and labels</h2>
+                @if (s.TopGenres.Count > 0)
+                {
+                    <p>Most of the shelf is @List(s.TopGenres).</p>
+                }
+                @if (s.TopLabels.Count > 0)
+                {
+                    <p>The labels that turn up most are @List(s.TopLabels).</p>
+                }
+                @if (s.TopGenres.Count == 0 && s.TopLabels.Count == 0)
+                {
+                    <p class="muted">Records matched on MusicBrainz or Discogs bring their genre and label with them.</p>
+                }
+            </section>
+
+            <section class="year-section" aria-labelledby="st-money">
+                <h2 id="st-money" class="mv-stats-h">What it cost</h2>
+                @if (s.PricedCopies == 0)
+                {
+                    <p class="muted">No prices noted. Add what you paid when you edit a copy and it adds up here.</p>
+                }
+                else
+                {
+                    <p>
+                        <span class="num">@s.Spent.ToString("C0", Us)</span> paid for the
+                        @(s.PricedCopies == s.Copies ? (s.Copies == 1 ? "one copy" : $"{s.Copies} copies") : $"{s.PricedCopies} of {s.Copies} copies with a price noted").
+                    </p>
+                }
+                <a href="/media#value-title">See what the collection is worth</a>
+            </section>
+        </div>
+
+        <section class="card year-months" aria-labelledby="st-months">
+            <h2 id="st-months" class="mv-stats-h">Plays by month</h2>
+            <p class="muted">@MonthsSentence(s)</p>
+            <div class="fin-scroll" tabindex="0" role="region" aria-labelledby="st-months">
+                <table class="fin-table">
+                    <thead><tr><th scope="col">Month</th><th scope="col" class="n">Plays</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in s.LastTwelveMonths.Reverse())
+                        {
+                            <tr><th scope="row">@m.Label</th><td class="n num">@m.Plays</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+    private CollectionStats? _stats;
+    private DateTime _now;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _now = Clock.GetLocalNow().DateTime;
+        var snapshot = await Queries.LoadAsync();
+        _stats = CollectionStatsBuilder.Build(snapshot.Tiles, _now);
+    }
+
+    private static string Item(LibraryTile t) => "/media/item/" + Uri.EscapeDataString(t.GroupKey);
+
+    private static string Year(LibraryTile t) => t.Primary.Year?.ToString(CultureInfo.InvariantCulture) ?? "";
+
+    private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
+
+    private static string List(IReadOnlyList<CountRow> rows)
+    {
+        var parts = rows.Select(r => $"{r.Label} ({r.Count})").ToList();
+        return parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1];
+    }
+
+    private static string ShelfSentence(CollectionStats s)
+    {
+        var f = s.ByFormat;
+        if (f.Count == 1) return $"All {Label(f[0].Label)}.";
+        var rest = f.Skip(1).Select(r => $"{Label(r.Label)} ({r.Count})").ToList();
+        var tail = rest.Count == 1 ? rest[0] : string.Join(", ", rest.Take(rest.Count - 1)) + " and " + rest[^1];
+        return $"Mostly {Label(f[0].Label)} ({f[0].Count}), then {tail}.";
+    }
+
+    private static string Label(string format) => format switch
+    {
+        "Vinyl" => "vinyl",
+        "CD" => "CD",
+        _ => format.ToLowerInvariant(),
+    };
+
+    private static string MonthsSentence(CollectionStats s)
+    {
+        var months = s.LastTwelveMonths;
+        var total = months.Sum(m => m.Plays);
+        if (total == 0) return "No plays in the last twelve months.";
+        var best = months.OrderByDescending(m => m.Plays).ThenByDescending(m => m.Year * 12 + m.Month).First();
+        var active = months.Count(m => m.Plays > 0);
+        return $"{total} plays in the last twelve months, the most in {best.Label} ({best.Plays}). {active} of the 12 months had at least one.";
+    }
+}

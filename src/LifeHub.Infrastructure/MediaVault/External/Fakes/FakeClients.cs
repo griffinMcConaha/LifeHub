@@ -54,6 +54,38 @@ public sealed class FakeMusicBrainzClient(TimeSpan? latency = null) : IMusicBrai
             ? FixtureCatalog.Details(p, LookupSource.MusicBrainz)
             : null;
     }
+
+    /// <summary>
+    /// Fictional albums that exist only in the fake discography (no pressing in the catalog), so
+    /// the demo's "More from your artists" has something to show.
+    /// </summary>
+    private static readonly (string Artist, string Title, int Year)[] ExtraAlbums =
+    [
+        ("The Lantern Choir", "Low Tide Hymns", 1976),
+        ("The Lantern Choir", "Winter Psalter", 1983),
+        ("Mira Okafor", "Paper Satellites", 2019),
+        ("Mira Okafor", "Night Bus Choir", 2024),
+        ("Ada Brightwater Quartet", "Brightwater at the Crown", 1963),
+        ("Juniper Vale", "Orchard Weather", 1975),
+        ("Low Orbit", "Second Burn", 2021),
+        ("The Night Ferries", "Harbour Lights Out", 1991),
+    ];
+
+    /// <summary>The fixture albums credited to the artist, one per album group, oldest first.</summary>
+    public async Task<IReadOnlyList<ArtistAlbum>?> GetArtistAlbumsAsync(string artistName, Guid? artistId, CancellationToken cancellationToken)
+    {
+        await Task.Delay(_latency, cancellationToken);
+        var albums = FixtureCatalog.Pressings
+            .Where(p => p.MediaType == MediaType.Music && string.Equals(p.Artist, artistName, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(p => p.Master)
+            .Select(g => g.OrderBy(p => p.Year).First())
+            .Select(p => new ArtistAlbum(p.GroupId, p.Title, p.Year))
+            .Concat(ExtraAlbums.Where(x => string.Equals(x.Artist, artistName, StringComparison.OrdinalIgnoreCase))
+                .Select(x => new ArtistAlbum($"mb-group:fixture-{x.Title.ToLowerInvariant().Replace(' ', '-')}", x.Title, x.Year)))
+            .OrderBy(a => a.Year).ThenBy(a => a.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return albums.Count == 0 ? null : albums;
+    }
 }
 
 public sealed class FakeDiscogsClient(TimeSpan? latency = null) : IDiscogsClient

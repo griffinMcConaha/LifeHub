@@ -2,7 +2,9 @@
 
 A self-hosted personal platform: one signed-in shell with three modules, a shared calendar and insights.
 
-- **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first.
+- **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first. **Stats**
+  counts the shelf and what gets played; **Discover** digs out records that have gone quiet and,
+  when you ask, lists your artists' other studio albums from MusicBrainz.
 - **Finance**, a new view of your Google Sheets budget. The sheet stays the master copy; LifeHub
   reads it, shows net worth, spending, bills and goals, and writes back only a category or a
   bill's Paid box after you confirm.

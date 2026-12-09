@@ -480,3 +480,22 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 
 /* Missing cover note under the hero */
 .cover-missing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); font-size: var(--font-size-sm); max-width: 34ch; }
+
+/* Stats and Discover (decision 037). */
+.mv-stats-lead { max-width: 30ch; margin: var(--space-2) 0 var(--space-6); font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem); line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
+.mv-stats-h { margin: 0 0 var(--space-2); font-size: var(--font-size-lg); }
+.mv-stats .year-section a { display: inline; min-height: 0; }
+.mv-stats .year-section > a { display: inline-flex; align-items: center; min-height: 44px; }
+.mv-count-table { max-width: 20rem; margin-top: var(--space-2); }
+.mv-rank { margin: 0 0 var(--space-3); padding-left: 1.5em; display: grid; gap: var(--space-2); line-height: 1.5; }
+.mv-rank a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+.mv-discover-section { margin: 0 0 var(--space-8); max-width: 72rem; }
+.mv-discover-section > h2 { margin: 0 0 var(--space-1); }
+.mv-discover-section > p { margin: 0 0 var(--space-4); max-width: 62ch; }
+.mv-discover-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4) var(--space-6); }
+.mv-discover-more .btn { margin-bottom: var(--space-4); }
+.mv-artist { margin: 0 0 var(--space-5); max-width: 40rem; }
+.mv-artist h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-lg); }
+.mv-album-list { list-style: none; margin: 0; padding: 0; }
+.mv-album-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--border-decorative); }
+.mv-album-list .btn { margin: 0; }

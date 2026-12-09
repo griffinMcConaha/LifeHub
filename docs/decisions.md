@@ -296,3 +296,20 @@ Asked and answered with the owner:
 - **Fraunces is the display face** (`--font-family-display`), only for page titles (h1) and the headline sentences: the home date, the Finance net-worth line, the year-in-review title and the weekly review lead. It is set at weight 600 with a soft, slightly irregular style. Fraunces has no fixed-width digits, so it is never used for tables or amount columns.
 - **Self-hosted under the SIL Open Font License**, with each licence beside the files in `wwwroot/fonts`. Latin and Latin Extended are split by `unicode-range`, as before, and only the body face is preloaded.
 - **One knock-on fix:** Atkinson is narrower than Inter, so the "LifeOS" breadcrumb fell to 41px wide. Breadcrumb links now have a 44px minimum width.
+
+## 037 · MediaVault Stats and Discover
+
+- **Both were out of scope for v1** (decision 006); the owner asked for them after v1 shipped. They are two more MediaVault pages, in the sidebar and as buttons on the Library page so they can be reached on a phone.
+- **Stats is counted, never stored**, from the library and play log on every visit. It opens with one sentence ("8 titles on 10 copies…"), then short sections in prose: formats and decades, the most-played titles and artists, genres and labels, and what was paid. Plays by month for the last twelve months is a plain table. There are no stat tiles or charts, in line with decision 029. Counts are per title (one library tile), so two pressings of an album count once and its copies twice.
+- **Discover is "Rediscover your shelf" first**, the owner's pick of the options. It uses only your own data and makes no outside call. Up to five sections, each album in at most one, music only:
+  - other albums by artists you've played this month;
+  - favourites (4 or 5 stars) silent for six months;
+  - records never played (ignoring the last two weeks' purchases);
+  - records not played in over a year;
+  - the decade, among those with at least two albums, that has gone longest without a play.
+- **"More from your artists" asks MusicBrainz, and only when you press the button.** It looks up the six artists with the most plays in the last six months, then the most albums owned. It lists their studio albums (type Album, no Live or Compilation) that are neither owned nor wishlisted.
+  - **Requests:** only artist names (or stored MusicBrainz ids) are sent, one a second, and answers are cached for a day.
+  - **Name matching:** an artist without a stored id must match exactly, ignoring case, with a MusicBrainz score of 95 or more. A near miss shows "no exact match" rather than someone else's albums.
+  - **Albums you already have:** albums are matched by group id, then by a loose title, because records imported from Discogs carry Discogs master ids.
+- **Propose, don't execute:** each suggestion is a "Find a pressing" link into the Add page's search. You choose the pressing there and can add it to the wishlist. Nothing is added from Discover itself.
+- **The offline fake** adds a few fictional albums per demo artist, so the demo has something to show here.

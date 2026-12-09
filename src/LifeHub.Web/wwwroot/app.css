@@ -54,7 +54,7 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; font-weight: 650; letter-spacing:
 h1 { font-size: var(--font-size-2xl); }
 
 /* Page titles and the few headline sentences get the display face. */
-h1, .home-date, .year-title, .fin-lead-worth, .lo-review-lead {
+h1, .home-date, .year-title, .fin-lead-worth, .lo-review-lead, .mv-stats-lead {
   font-family: var(--font-family-display);
   font-weight: 600;
   font-variation-settings: "SOFT" 50, "WONK" 1, "opsz" 96;

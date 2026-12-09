@@ -1,0 +1,142 @@
+@page "/media/discover"
+@* Discover: records from your own shelf that have gone quiet, then (on request) albums by your
+   artists that you don't have yet, from MusicBrainz. *@
+@using LifeHub.Core.MediaVault.Lookup
+@inject LibraryQueries Queries
+@inject Discovery Discovery
+@inject TimeProvider Clock
+
+<PageTitle>Discover · MediaVault</PageTitle>
+
+<section class="page mv-discover">
+    <header class="page-header">
+        <div>
+            <h1>Discover</h1>
+            <p>Records on your own shelf that have gone quiet, and albums by your artists you don't have yet.</p>
+        </div>
+        <a class="btn btn-ghost" href="/media/stats">See your stats</a>
+    </header>
+
+    @if (_sections is null)
+    {
+        <p class="muted">Looking through the shelf…</p>
+    }
+    else if (_sections.Count == 0)
+    {
+        <p class="muted">Nothing has gone quiet. Everything you own has been played recently, so there is nothing to dig out.</p>
+    }
+    else
+    {
+        @foreach (var sec in _sections)
+        {
+            <section class="mv-discover-section" aria-labelledby="@($"dc-{sec.Key}")">
+                <h2 id="@($"dc-{sec.Key}")">@sec.Title</h2>
+                <p class="muted">@sec.Blurb</p>
+                <ul class="mv-discover-list">
+                    @foreach (var pick in sec.Picks)
+                    {
+                        <li>
+                            <a class="home-pick" href="/media/item/@Uri.EscapeDataString(pick.Tile.GroupKey)">
+                                <CoverArt Release="pick.Tile.Primary" Decorative="true" Class="home-cover" />
+                                <span class="home-pick-text">
+                                    <span class="home-pick-title">@pick.Tile.Primary.Title</span>
+                                    <span>@pick.Tile.Primary.ArtistDisplay</span>
+                                    <span class="subtle">@pick.Reason</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+
+    <section class="mv-discover-section mv-discover-more" aria-labelledby="dc-more">
+        <h2 id="dc-more">More from your artists</h2>
+        <p class="muted">
+            Studio albums by the artists you play most that aren't in your library or on your wishlist.
+            This asks MusicBrainz, a free music database; only the artists' names are sent, one a second.
+        </p>
+        @if (_results is null)
+        {
+            <button type="button" class="btn" @onclick="LookUpAsync" disabled="@_looking">
+                <Icon Path="@Icons.Material.Rounded.Search" />@(_looking ? "Asking MusicBrainz…" : "Look them up on MusicBrainz")
+            </button>
+        }
+        <div aria-live="polite">
+            @if (_results is { Count: 0 })
+            {
+                <p>Add some music with an artist credit first, then try again.</p>
+            }
+            else if (_results is not null)
+            {
+                <p class="visually-hidden">Found albums for @_results.Count(r => r.Missing.Count > 0) of @_results.Count artists.</p>
+                @foreach (var r in _results)
+                {
+                    <section class="mv-artist" aria-labelledby="@ArtistId(r)">
+                        <h3 id="@ArtistId(r)">@r.Artist.Name</h3>
+                        @switch (r.Status)
+                        {
+                            case ArtistLookupStatus.NotFound:
+                                <p class="muted">MusicBrainz has no exact match for this name, so nothing is shown rather than a guess.</p>
+                                break;
+                            case ArtistLookupStatus.Failed:
+                                <p class="muted">MusicBrainz didn't answer for this artist. Try again later.</p>
+                                break;
+                            default:
+                                if (r.Missing.Count == 0)
+                                {
+                                    <p class="muted">You have every studio album MusicBrainz lists.</p>
+                                }
+                                else
+                                {
+                                    <ul class="mv-album-list">
+                                        @foreach (var album in r.Missing)
+                                        {
+                                            <li>
+                                                <span>@album.Title@(album.Year is { } y ? $" ({y})" : "")</span>
+                                                <a class="btn btn-sm btn-ghost" href="@($"/media/add?q={Uri.EscapeDataString(ArtistDiscography.SearchQuery(r.Artist.Name, album))}")"
+                                                   aria-label="@($"Find a pressing of {album.Title}")">Find a pressing</a>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                                break;
+                        }
+                    </section>
+                }
+                <button type="button" class="btn btn-ghost" @onclick="LookUpAsync" disabled="@_looking">@(_looking ? "Asking MusicBrainz…" : "Look them up again")</button>
+            }
+        </div>
+    </section>
+</section>
+
+@code {
+    private IReadOnlyList<RediscoverSection>? _sections;
+    private IReadOnlyList<ArtistLookupResult>? _results;
+    private LibrarySnapshot? _snapshot;
+    private bool _looking;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _snapshot = await Queries.LoadAsync();
+        _sections = Rediscover.Build(_snapshot.Tiles, Clock.GetLocalNow().DateTime);
+    }
+
+    private async Task LookUpAsync()
+    {
+        if (_snapshot is null || _looking) return;
+        _looking = true;
+        try
+        {
+            _results = await Discovery.MoreFromArtistsAsync(_snapshot, Clock.GetLocalNow().DateTime);
+        }
+        finally
+        {
+            _looking = false;
+        }
+    }
+
+    private static string ArtistId(ArtistLookupResult r) =>
+        "dc-artist-" + string.Concat(r.Artist.Name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+}
