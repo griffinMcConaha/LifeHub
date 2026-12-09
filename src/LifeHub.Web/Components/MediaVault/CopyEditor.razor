@@ -118,7 +118,8 @@
         _gradingNotes = Copy.GradingNotes;
         _shelf = Copy.Shelf;
         _rating = Copy.Rating;
-        _paid = Copy.PricePaid;
+        // Drop the stored scale so 32 shows as "32", not "32.0".
+        _paid = Copy.PricePaid is { } paid ? paid / 1.0000000000000000000000000000m : null;
         _store = Copy.Store;
         _date = Copy.PurchaseDate;
         _notes = Copy.Notes;
