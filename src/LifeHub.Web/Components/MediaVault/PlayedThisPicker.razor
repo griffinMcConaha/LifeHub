@@ -32,7 +32,8 @@
                 @foreach (var tile in list)
                 {
                     <li>
-                        <button type="button" class="played-row" disabled="@_busy" @onclick="() => LogAsync(tile)" aria-label="@($"Played {tile.Primary.Title} by {tile.Primary.ArtistDisplay}")">
+                        <button type="button" class="played-row" disabled="@_busy" @onclick="() => LogAsync(tile)" >
+                            <span class="visually-hidden">Log a play: </span>
                             <span class="played-art"><CoverArt Release="tile.Primary" Decorative="true" /></span>
                             <span class="played-text">
                                 <span class="played-title">@tile.Primary.Title</span>

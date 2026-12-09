@@ -20,7 +20,7 @@
                     <span class="subtle">@r.ArtistDisplay@(priority is { } p ? $" · {p} priority" : "")</span>
                 </span>
                 <span class="num value-top-range">@(price is null ? "No price yet" : "From " + Money.Format(price.Low, price.Currency))</span>
-                <a class="btn btn-sm" href="/media/add?release=@r.Id" aria-label="Mark @r.Title as owned">Mark owned</a>
+                <a class="btn btn-sm" href="/media/add?release=@r.Id" aria-label="Mark owned: @r.Title">Mark owned</a>
             </li>
         }
     </ul>

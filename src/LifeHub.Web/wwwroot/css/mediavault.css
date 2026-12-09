@@ -37,7 +37,7 @@
 .card-actions { margin-top: auto; padding-top: var(--space-2); }
 .pick-body { display: flex; gap: var(--space-4); align-items: center; }
 .pick-cover { width: 84px; flex: none; }
-.pick-title { font-weight: 700; font-size: var(--font-size-lg); color: var(--text-primary); text-decoration: none; }
+.pick-title { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: var(--font-size-lg); color: var(--text-primary); text-decoration: none; }
 .pick-title:hover { text-decoration: underline; }
 .pick-reason { font-size: var(--font-size-sm); }
 .value-range { font-size: var(--font-size-2xl); font-weight: 700; }
@@ -86,7 +86,8 @@
 .select-inline select.input { width: auto; min-width: 140px; }
 .size-slider input { width: 140px; accent-color: var(--accent); min-height: var(--control-height); }
 .segmented { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--control-radius); padding: 2px; gap: 2px; }
-.segmented .btn { min-height: 38px; width: 40px; }
+.segmented .btn { min-height: 38px; width: 40px; position: relative; }
+.segmented .btn::after { content: ""; position: absolute; inset: -3px 0; } /* 44px hit area */
 .segmented .btn[aria-pressed="true"] { background: var(--accent); color: var(--text-on-accent); }
 .segmented .btn svg { fill: currentColor; }
 
@@ -446,6 +447,9 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .value-top li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-decorative); flex-wrap: wrap; }
 .value-top li:first-child { border-top: 0; }
 .value-top-art { width: 44px; flex: none; }
+/* The whole row opens the record: a 44px+ target for the title link. */
+.value-top li { position: relative; }
+.value-top-text a::after { content: ""; position: absolute; inset: 0; }
 .value-top-art .cover { border-radius: 6px; }
 .value-top-text { flex: 1 1 160px; display: flex; flex-direction: column; min-width: 0; font-size: var(--font-size-sm); }
 .value-top-text a, .value-top-title { color: var(--text-primary); font-weight: 650; text-decoration: none; }

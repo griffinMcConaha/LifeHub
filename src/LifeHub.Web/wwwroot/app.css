@@ -39,7 +39,8 @@ h2 { font-size: var(--font-size-xl); }
 h3 { font-size: var(--font-size-lg); }
 p { margin: 0; }
 
-a { color: var(--text-link); text-underline-offset: 3px; }
+/* MudBlazor resets links to no underline; links in text need one (color is never the only signal). */
+a { color: var(--text-link); text-decoration-line: underline; text-underline-offset: 3px; }
 a:hover { text-decoration-thickness: 2px; }
 
 /* Numbers, lengths and prices only — never body text. */
@@ -111,6 +112,7 @@ a:hover { text-decoration-thickness: 2px; }
 
 /* ---------- Status (colour is never the only signal: always icon + text) ---------- */
 .status { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--font-size-sm); font-weight: 600; }
+a.status { min-height: 44px; }
 .status svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .status-success { color: var(--status-success); }
 .status-danger { color: var(--status-danger); }
