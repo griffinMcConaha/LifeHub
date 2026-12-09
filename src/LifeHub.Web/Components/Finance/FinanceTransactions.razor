@@ -1,0 +1,130 @@
+@page "/finance/transactions"
+@inject FinanceStore Store
+@inject TimeProvider Clock
+@using System.Globalization
+
+<PageTitle>Transactions · Finance</PageTitle>
+
+<section class="page finance">
+    <FinanceHeader Title="Transactions" Current="NavRegistry.FinanceTransactions" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+
+    @if (_snapshot is { } s)
+    {
+        var today = Cash.Today(Clock);
+        var months = s.Transactions.Select(t => new DateOnly(t.Date.Year, t.Date.Month, 1)).Distinct().OrderDescending().ToList();
+        var accounts = s.Transactions.Select(t => t.Account).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        var list = Sorted(FinanceViews.Filter(s, new TransactionFilter(_query, _category, _account, ParseMonth(Month), _onlyNeeds)));
+        var moneyIn = list.Where(t => t.IsIncome).Sum(t => t.Amount);
+        var moneyOut = list.Where(t => !t.IsIncome).Sum(t => t.Amount);
+
+        <section class="card">
+            <div class="fin-tools">
+                <label class="field fin-search">
+                    <span class="visually-hidden">Search transactions</span>
+                    <input type="search" class="input" placeholder="Search description, category or account" @bind="_query" @bind:event="oninput" />
+                </label>
+                <label class="field"><span class="visually-hidden">Category</span>
+                    <select class="input" @bind="_category">
+                        <option value="">All categories</option>
+                        @foreach (var c in FinanceViews.Categories(s)) { <option value="@c">@c</option> }
+                    </select>
+                </label>
+                <label class="field"><span class="visually-hidden">Account</span>
+                    <select class="input" @bind="_account">
+                        <option value="">All accounts</option>
+                        @foreach (var a in accounts) { <option value="@a">@a</option> }
+                    </select>
+                </label>
+                <label class="field"><span class="visually-hidden">Month</span>
+                    <select class="input" @bind="Month">
+                        <option value="">All months</option>
+                        @foreach (var m in months) { <option value="@m.ToString("yyyy-MM", CultureInfo.InvariantCulture)">@Cash.Month(m)</option> }
+                    </select>
+                </label>
+                <label class="field"><span class="visually-hidden">Sort</span>
+                    <select class="input" @bind="_sort">
+                        <option value="new">Newest first</option>
+                        <option value="old">Oldest first</option>
+                        <option value="big">Biggest amount first</option>
+                        <option value="az">Description A–Z</option>
+                    </select>
+                </label>
+                <label class="check-row"><input type="checkbox" class="checkbox" @bind="_onlyNeeds" />Needs a category</label>
+            </div>
+
+            <p class="subtle num" role="status">@list.Count transactions · in <span class="fin-in">+@Cash.Amount(moneyIn)</span> · out @Cash.Amount(-moneyOut)</p>
+
+            @if (list.Count == 0)
+            {
+                <p class="muted">No transactions match. Clear a filter.</p>
+            }
+            else
+            {
+                <div class="fin-scroll">
+                    <table class="fin-table fin-tx">
+                        <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col">Account</th><th scope="col" class="n">Amount</th></tr></thead>
+                        <tbody>
+                            @foreach (var t in list.Take(_shown))
+                            {
+                                <tr>
+                                    <td class="num" data-label="Date">@Cash.Date(t.Date, today)</td>
+                                    <td data-label="Description">@t.Description@if (t.Notes is not null) { <span class="subtle fin-note">@t.Notes</span> }</td>
+                                    <td data-label="Category">
+                                        @if (t.NeedsCategory)
+                                        {
+                                            <a class="fin-needs" href="/finance#to-review"><Icon Path="@Icons.Material.Rounded.Schedule" />Needs a category</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="fin-tag">@t.Category</span>
+                                        }
+                                    </td>
+                                    <td class="subtle" data-label="Account">@t.Account</td>
+                                    <td class="n num fin-strong @(t.IsIncome ? "fin-in" : null)" data-label="Amount">@Cash.Signed(t.Amount, t.IsIncome)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (list.Count > _shown)
+                {
+                    <button type="button" class="btn" @onclick="() => _shown += 200">Show more (@(list.Count - _shown) left)</button>
+                }
+            }
+            <p class="muted card-note">Money in is green with a plus; money out is plain text with a minus. Edit transactions in the sheet; this view is read from it.</p>
+        </section>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "month")] public string? Month { get; set; }
+
+    private FinanceSnapshot? _snapshot;
+    private bool _busy;
+    private string? _query;
+    private string? _category;
+    private string? _account;
+    private string _sort = "new";
+    private bool _onlyNeeds;
+    private int _shown = 200;
+
+    protected override Task OnInitializedAsync() => LoadAsync(false);
+
+    private async Task LoadAsync(bool refresh)
+    {
+        _busy = true;
+        try { _snapshot = await Store.GetAsync(CancellationToken.None, refresh); }
+        finally { _busy = false; }
+    }
+
+    private static DateOnly? ParseMonth(string? value) =>
+        DateOnly.TryParseExact(value + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    private IReadOnlyList<FinanceTransaction> Sorted(IReadOnlyList<FinanceTransaction> list) => _sort switch
+    {
+        "old" => list.OrderBy(t => t.Date).ThenBy(t => t.SheetRow).ToList(),
+        "big" => list.OrderByDescending(t => t.Amount).ToList(),
+        "az" => list.OrderBy(t => t.Description, StringComparer.OrdinalIgnoreCase).ToList(),
+        _ => list,
+    };
+}

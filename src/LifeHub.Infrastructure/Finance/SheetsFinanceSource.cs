@@ -16,6 +16,9 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
     private string? _billNameColumn;
 
     public string Name => $"{options.DisplayName} (Google Sheets)";
+
+    /// <summary>The email to share the sheet with (as Editor, or Viewer for read-only).</summary>
+    public string ServiceAccountEmail => client.ServiceAccountEmail;
     public bool IsSample => false;
     public bool CanWrite => options.AllowWrites;
 

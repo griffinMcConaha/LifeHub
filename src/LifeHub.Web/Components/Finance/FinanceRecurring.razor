@@ -1,0 +1,181 @@
+@page "/finance/recurring"
+@inject FinanceStore Store
+@inject TimeProvider Clock
+@using System.Globalization
+
+<PageTitle>Recurring · Finance</PageTitle>
+
+<section class="page finance">
+    <FinanceHeader Title="Recurring" Current="NavRegistry.FinanceRecurring" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+
+    @if (_snapshot is { } s)
+    {
+        var today = Cash.Today(Clock);
+        var bills = s.Bills.Where(b => b.DueDate is not null && !string.Equals(b.Status, "Inactive", StringComparison.OrdinalIgnoreCase)).OrderBy(b => b.DueDate).ToList();
+        var unpaid = bills.Where(b => !b.Paid).ToList();
+        var paid = bills.Where(b => b.Paid && b.DueDate!.Value.Month == today.Month && b.DueDate.Value.Year == today.Year).ToList();
+
+        <div class="fin-grid">
+            <section class="card" aria-labelledby="bills-title">
+                <div class="row-between">
+                    <h2 class="card-title" id="bills-title"><Icon Path="@Icons.Material.Rounded.Event" />Bills</h2>
+                    <div class="fin-seg" role="group" aria-label="Layout">
+                        <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(!_calendar ? "true" : "false")" @onclick="() => _calendar = false">List</button>
+                        <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(_calendar ? "true" : "false")" @onclick="() => _calendar = true">Calendar</button>
+                    </div>
+                </div>
+
+                @if (_calendar)
+                {
+                    var first = new DateOnly(_month.Year, _month.Month, 1);
+                    var lead = ((int)first.DayOfWeek + 6) % 7; // weeks start on Monday
+                    var days = DateTime.DaysInMonth(first.Year, first.Month);
+                    <div class="row-between fin-cal-head">
+                        <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Previous month" @onclick="() => _month = _month.AddMonths(-1)"><Icon Path="@Icons.Material.Rounded.ChevronLeft" /></button>
+                        <h3>@Cash.Month(first)</h3>
+                        <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Next month" @onclick="() => _month = _month.AddMonths(1)"><Icon Path="@Icons.Material.Rounded.ChevronRight" /></button>
+                    </div>
+                    <div class="fin-cal">
+                        <div class="fin-cal-row">
+                            @foreach (var d in new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }) { <span class="fin-cal-dow" aria-hidden="true">@d</span> }
+                        </div>
+                        @for (var week = 0; week * 7 < lead + days; week++)
+                        {
+                            <div class="fin-cal-row">
+                                @for (var col = 0; col < 7; col++)
+                                {
+                                    var n = week * 7 + col - lead + 1;
+                                    if (n < 1 || n > days) { <span class="fin-cal-day fin-cal-empty" aria-hidden="true"></span> continue; }
+                                    var date = new DateOnly(first.Year, first.Month, n);
+                                    var due = bills.Where(b => b.DueDate == date).ToList();
+                                    <button type="button" class="fin-cal-day @(date == today ? "fin-today" : null)" aria-pressed="@(_day == date ? "true" : "false")" @onclick="() => _day = date">
+                                        <span class="num">@n</span><span class="visually-hidden">@($" {date.ToString("MMMM", CultureInfo.InvariantCulture)}, {(due.Count == 0 ? "nothing due" : due.Count == 1 ? "1 bill" : $"{due.Count} bills")}{(date == today ? ", today" : "")}")</span>
+                                        @foreach (var b in due.Take(2))
+                                        {
+                                            <span class="fin-cal-item @(b.Paid ? "fin-cal-paid" : null)" aria-hidden="true">@(b.Paid ? "✓ " : "")@b.Name</span>
+                                        }
+                                        @if (due.Count > 2) { <span class="fin-cal-item" aria-hidden="true">+@(due.Count - 2)</span> }
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
+                    var selected = bills.Where(b => b.DueDate == _day).ToList();
+                    <h3>@_day.ToString("MMMM d", CultureInfo.InvariantCulture)</h3>
+                    @if (selected.Count == 0) { <p class="muted">Nothing due.</p> }
+                    else { <ul class="fin-list">@foreach (var b in selected) { @BillRow(b, today) }</ul> }
+                }
+                else
+                {
+                    <h3>Unpaid</h3>
+                    @if (unpaid.Count == 0) { <p class="muted"><Icon Path="@Icons.Material.Rounded.TaskAlt" /> Nothing unpaid.</p> }
+                    else { <ul class="fin-list">@foreach (var b in unpaid) { @BillRow(b, today) }</ul> }
+                    <h3>Paid this month</h3>
+                    @if (paid.Count == 0) { <p class="muted">None yet.</p> }
+                    else { <ul class="fin-list">@foreach (var b in paid) { @BillRow(b, today) }</ul> }
+                }
+                <p class="visually-hidden" role="status">@_status</p>
+                @if (_problem is not null)
+                {
+                    <p class="fin-problem-inline" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p>
+                }
+                <p class="muted card-note">From the Recurring Bills tab. Mark paid ticks that bill's Paid box in the sheet. LifeHub never moves money.</p>
+            </section>
+
+            <section class="card" aria-labelledby="subs-title">
+                <h2 class="card-title" id="subs-title"><Icon Path="@Icons.Material.Rounded.EventRepeat" />Recurring charges</h2>
+                <p class="subtle num">@Cash.Amount(FinanceViews.RecurringPerMonth(s)) a month while active</p>
+                <ul class="fin-list">
+                    @foreach (var r in s.RecurringCharges.OrderBy(r => string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase)).ThenByDescending(r => r.MonthlyEquivalent ?? r.Amount))
+                    {
+                        var inactive = string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase);
+                        <li class="@(inactive ? "fin-inactive" : null)">
+                            <span class="fin-grow"><span class="fin-strong">@r.Name</span>
+                                <span class="subtle">@string.Join(" · ", new[] { r.Cadence, r.Status, r.NextDate is { } nd ? "next " + Cash.Date(nd, today) : null }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
+                            <span class="num">@Cash.Amount(r.Amount)</span>
+                        </li>
+                    }
+                </ul>
+                <p class="muted card-note">From the recurring table on Accounts &amp; Goals. Change a charge there.</p>
+            </section>
+        </div>
+    }
+</section>
+
+<Sheet Open="_confirm is not null" Title="Mark as paid?" OnClose="() => _confirm = null">
+    @if (_confirm is { } bill)
+    {
+        <p>This ticks the Paid box for <strong>@bill.Name</strong>@(bill.Amount is { } a ? $" ({Cash.Amount(a)})" : "")@(bill.DueDate is { } d ? $", due {d.ToString("MMM d", CultureInfo.InvariantCulture)}" : "") in the sheet, row @bill.SheetRow. Nothing else changes and no money moves.</p>
+        <div class="row">
+            <button type="button" class="btn btn-primary" disabled="@_writing" @onclick="MarkPaidAsync">Mark paid in the sheet</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _confirm = null">Cancel</button>
+        </div>
+    }
+</Sheet>
+
+@code {
+    private FinanceSnapshot? _snapshot;
+    private bool _busy;
+    private bool _writing;
+    private bool _calendar;
+    private DateOnly _month;
+    private DateOnly _day;
+    private UpcomingBill? _confirm;
+    private string? _status;
+    private string? _problem;
+
+    protected override Task OnInitializedAsync()
+    {
+        _day = Cash.Today(Clock);
+        _month = new DateOnly(_day.Year, _day.Month, 1);
+        return LoadAsync(false);
+    }
+
+    private async Task LoadAsync(bool refresh)
+    {
+        _busy = true;
+        try { _snapshot = await Store.GetAsync(CancellationToken.None, refresh); }
+        finally { _busy = false; }
+    }
+
+    private RenderFragment BillRow(UpcomingBill b, DateOnly today) => __builder =>
+    {
+        var days = b.DueDate!.Value.DayNumber - today.DayNumber;
+        <li>
+            <span class="fin-when num">@Cash.Date(b.DueDate.Value, today)</span>
+            <span class="fin-grow"><span class="fin-strong">@b.Name</span>
+                @if (b.Paid)
+                {
+                    <span class="fin-paid"><Icon Path="@Icons.Material.Rounded.CheckCircle" />Paid</span>
+                }
+                else
+                {
+                    <span class="@(days < 0 ? "fin-late" : days <= 3 ? "fin-soon" : "subtle")">@if (days <= 3) { <Icon Path="@Icons.Material.Rounded.Schedule" /> }@Cash.DueIn(b.DueDate.Value, today)@(b.Type is null ? "" : " · " + b.Type)</span>
+                }
+            </span>
+            <span class="num">@(b.Amount is { } amt ? Cash.Amount(amt) : "—")</span>
+            @if (!b.Paid && Store.Source.CanWrite && b.PaidColumn is not null)
+            {
+                <button type="button" class="btn btn-sm" @onclick="() => { _confirm = b; _problem = null; }">Mark paid<span class="visually-hidden">: @b.Name</span></button>
+            }
+        </li>
+    };
+
+    private async Task MarkPaidAsync()
+    {
+        if (_confirm is not { } bill) return;
+        _writing = true;
+        try
+        {
+            var result = await Store.MarkBillPaidAsync(bill, CancellationToken.None);
+            if (result.Ok) _status = $"{bill.Name} marked paid.";
+            else _problem = result.Message;
+            _confirm = null;
+            await LoadAsync(false);
+        }
+        finally
+        {
+            _writing = false;
+        }
+    }
+}

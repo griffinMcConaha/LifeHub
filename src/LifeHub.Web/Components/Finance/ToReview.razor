@@ -1,0 +1,197 @@
+@* Transactions waiting for a category. The sheet's own Categorization Rules suggest one; nothing is
+   written until you press Confirm, and then only that row's Category and Need / Want cells. *@
+@inject FinanceStore Store
+@inject TimeProvider Clock
+
+<section class="card fin-review" aria-labelledby="review-title" id="to-review">
+    <div class="row-between">
+        <h2 class="card-title" id="review-title"><Icon Path="@Icons.Material.Rounded.Inbox" />To review</h2>
+        <span class="row">
+            <span class="badge num">@Items.Count left</span>
+            @if (Suggested.Count > 1 && Store.Source.CanWrite)
+            {
+                <button type="button" class="btn btn-sm" @onclick="() => _batchOpen = true">Confirm @Suggested.Count suggestions…</button>
+            }
+        </span>
+    </div>
+
+    @if (Items.Count == 0)
+    {
+        <div class="fin-empty">
+            <Icon Path="@Icons.Material.Rounded.TaskAlt" />
+            <h3>Inbox zero</h3>
+            <p class="muted">Every transaction has a category.</p>
+        </div>
+    }
+    else
+    {
+        <ul class="fin-review-list">
+            @foreach (var item in Items)
+            {
+                var t = item.Transaction;
+                var pick = Pick(item);
+                var idBase = "rv-" + t.SheetRow.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                <li>
+                    <div class="fin-review-top">
+                        <span>
+                            <span class="fin-strong">@t.Description</span>
+                            <span class="subtle">@Cash.Date(t.Date, Cash.Today(Clock))@(t.Account is null ? "" : " · " + t.Account) · row @t.SheetRow</span>
+                        </span>
+                        <span class="num fin-strong @(t.IsIncome ? "fin-in" : null)">@Cash.Signed(t.Amount, t.IsIncome)</span>
+                    </div>
+                    <div class="chips" role="group" aria-label="Category for @t.Description">
+                        @if (item.Suggestion is { } s)
+                        {
+                            <span class="subtle">Suggested@(s.Confidence is null ? "" : $" · {s.Confidence.ToLowerInvariant()} confidence"):</span>
+                        }
+                        else
+                        {
+                            <span class="subtle">No rule matches. Pick one:</span>
+                        }
+                        @foreach (var c in Choices(item))
+                        {
+                            <button type="button" class="chip" aria-pressed="@(pick.Category == c ? "true" : "false")" @onclick="() => Choose(t, c)">@c</button>
+                        }
+                        <label class="visually-hidden" for="@(idBase)-other">Other category for @t.Description</label>
+                        <select id="@(idBase)-other" class="input fin-select" @onchange="e => Choose(t, e.Value as string)">
+                            <option value="">Other…</option>
+                            @foreach (var c in CategoriesFor(t).Except(Choices(item)))
+                            {
+                                <option value="@c" selected="@(pick.Category == c)">@c</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="row fin-review-actions">
+                        <div class="fin-seg" role="group" aria-label="Need or want for @t.Description">
+                            @foreach (var nw in NeedWant)
+                            {
+                                <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(pick.NeedWant == nw ? "true" : "false")" @onclick="() => ChooseNeedWant(t, nw)">@nw</button>
+                            }
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" disabled="@(pick.Category is null || _busy || !Store.Source.CanWrite)"
+                                @onclick="() => ConfirmAsync(item)" aria-label="@($"Confirm {pick.Category ?? "category"} for {t.Description}")">Confirm</button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    <p class="muted card-note">
+        @if (Store.Source.CanWrite)
+        {
+            <text>Confirm writes the Category and Need / Want cells of that row in the sheet, after checking the row hasn't moved. Suggestions come from the sheet's Categorization Rules.</text>
+        }
+        else
+        {
+            <text>Read-only: writing to the sheet is turned off in settings.</text>
+        }
+    </p>
+    <p class="visually-hidden" role="status">@_status</p>
+    @if (_problem is not null)
+    {
+        <p class="fin-problem-inline" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p>
+    }
+</section>
+
+<Sheet Open="_batchOpen" Title="Confirm suggestions" OnClose="() => _batchOpen = false">
+    <p>These rows get the category shown. Nothing else in the sheet changes.</p>
+    <ul class="fin-batch">
+        @foreach (var (t, pick) in Suggested)
+        {
+            <li><span>@t.Description <span class="subtle num">@Cash.Signed(t.Amount, t.IsIncome)</span></span><span>@pick.Category@(pick.NeedWant is null ? "" : " · " + pick.NeedWant)</span></li>
+        }
+    </ul>
+    <div class="row">
+        <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="ConfirmAllAsync">Write @Suggested.Count to the sheet</button>
+        <button type="button" class="btn btn-ghost" @onclick="() => _batchOpen = false">Cancel</button>
+    </div>
+</Sheet>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ReviewCandidate> Items { get; set; } = [];
+    [Parameter, EditorRequired] public FinanceSnapshot Snapshot { get; set; } = default!;
+
+    private IReadOnlyList<string> CategoriesFor(FinanceTransaction t) => FinanceViews.Categories(Snapshot, t.IsIncome);
+    [Parameter] public EventCallback OnWritten { get; set; }
+
+    private static readonly string[] NeedWant = ["Need", "Want"];
+    private readonly Dictionary<int, (string? Category, string? NeedWant)> _picks = [];
+    private bool _busy;
+    private bool _batchOpen;
+    private string? _status;
+    private string? _problem;
+
+    private (string? Category, string? NeedWant) Pick(ReviewCandidate item) =>
+        _picks.TryGetValue(item.Transaction.SheetRow, out var p) ? p : (item.Suggestion?.Category, item.Suggestion?.NeedWant ?? item.Transaction.NeedWant);
+
+    /// <summary>The suggestion first, then the most used categories, four chips in all.</summary>
+    private IEnumerable<string> Choices(ReviewCandidate item) =>
+        new[] { item.Suggestion?.Category }.OfType<string>().Concat(CategoriesFor(item.Transaction)).Distinct(StringComparer.OrdinalIgnoreCase).Take(4);
+
+    private List<(FinanceTransaction, (string? Category, string? NeedWant))> Suggested =>
+        Items.Where(i => i.Suggestion is not null || _picks.ContainsKey(i.Transaction.SheetRow))
+            .Select(i => (i.Transaction, Pick(i))).Where(x => x.Item2.Category is not null).ToList();
+
+    private void Choose(FinanceTransaction t, string? category)
+    {
+        if (string.IsNullOrEmpty(category)) return;
+        var item = Items.First(i => i.Transaction.SheetRow == t.SheetRow);
+        _picks[t.SheetRow] = (category, Pick(item).NeedWant);
+    }
+
+    private void ChooseNeedWant(FinanceTransaction t, string value)
+    {
+        var item = Items.First(i => i.Transaction.SheetRow == t.SheetRow);
+        _picks[t.SheetRow] = (Pick(item).Category, value);
+    }
+
+    private async Task ConfirmAsync(ReviewCandidate item)
+    {
+        var (category, needWant) = Pick(item);
+        if (category is null) return;
+        _busy = true;
+        _problem = null;
+        try
+        {
+            var result = await Store.CategorizeAsync(item.Transaction, category, needWant, CancellationToken.None);
+            if (result.Ok)
+            {
+                _status = $"{item.Transaction.Description} is now {category}.";
+                _picks.Remove(item.Transaction.SheetRow);
+            }
+            else
+            {
+                _problem = result.Message;
+            }
+            await OnWritten.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmAllAsync()
+    {
+        _busy = true;
+        _problem = null;
+        var written = 0;
+        var skipped = new List<string>();
+        try
+        {
+            foreach (var (t, pick) in Suggested)
+            {
+                var result = await Store.CategorizeAsync(t, pick.Category!, pick.NeedWant, CancellationToken.None);
+                if (result.Ok) { written++; _picks.Remove(t.SheetRow); }
+                else skipped.Add($"{t.Description}: {result.Message}");
+            }
+            _status = $"{written} written to the sheet.";
+            if (skipped.Count > 0) _problem = $"{skipped.Count} not written. " + string.Join(" ", skipped);
+            _batchOpen = false;
+            await OnWritten.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

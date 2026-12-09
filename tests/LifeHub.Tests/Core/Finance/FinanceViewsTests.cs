@@ -69,4 +69,14 @@ public sealed class FinanceViewsTests
     [Fact]
     public void Recurring_cost_skips_inactive_charges() =>
         Assert.Equal(76.99m, FinanceViews.RecurringPerMonth(S));
+
+    [Fact]
+    public void Category_choices_match_the_kind_of_row()
+    {
+        var all = FinanceViews.Categories(S);
+        var spending = FinanceViews.Categories(S, moneyIn: false);
+        var income = FinanceViews.Categories(S, moneyIn: true);
+        Assert.All(income, c => Assert.DoesNotContain(c, spending));
+        Assert.Equal(all.Count, spending.Count + income.Count);
+    }
 }

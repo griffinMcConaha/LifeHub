@@ -1,0 +1,67 @@
+@* Settings → Finance: where the numbers come from and how to connect the sheet. Never shows the key. *@
+@inject FinanceStore Store
+@inject FinanceOptions FinanceConfig
+@inject IOptions<LifeHubOptions> AppOptions
+
+<article class="card settings-card" id="finance" aria-labelledby="finance-title">
+    <h2 class="card-title" id="finance-title"><Icon Path="@Icons.Material.Rounded.AccountBalanceWallet" />Finance</h2>
+    <dl class="settings-fields">
+        <div>
+            <dt>Source</dt>
+            <dd>
+                @if (Store.Source.IsSample)
+                {
+                    <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />Sample data</span>
+                }
+                else
+                {
+                    <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />@Store.Source.Name</span>
+                }
+            </dd>
+        </div>
+        @if (Store.Source is SheetsFinanceSource sheets)
+        {
+            <div><dt>Signs in as</dt><dd><code>@sheets.ServiceAccountEmail</code></dd></div>
+        }
+        <div><dt>Writes</dt><dd>@(Store.Source.CanWrite ? "Category, Need / Want and Paid, after you confirm" : "Off (read-only)")</dd></div>
+        <div>
+            <dt>Last read</dt>
+            <dd>
+                @if (_problems is { Count: > 0 })
+                {
+                    <span class="status status-danger"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problems[0]</span>
+                }
+                else
+                {
+                    <text>@(_ok ? "Fine" : "Not yet")</text>
+                }
+            </dd>
+        </div>
+    </dl>
+    <p class="subtle card-note">
+        @if (AppOptions.Value.Demo)
+        {
+            <text>The demo always uses sample figures.</text>
+        }
+        else if (Store.Source.IsSample)
+        {
+            <text>To use your own sheet, create a free Google Cloud service account, share the sheet with its email as Editor, and set <code>Finance__SpreadsheetId</code> and the key secret on the server. The deploy guide has the steps.</text>
+        }
+        else
+        {
+            <text>The sheet stays the master copy. LifeHub reads it every @((int)FinanceConfig.CacheFor.TotalMinutes) minutes at most and keeps nothing on disk. The key is a server secret and is never sent to your browser.</text>
+        }
+    </p>
+</article>
+
+@code {
+    private IReadOnlyList<string>? _problems;
+    private bool _ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var snapshot = await Store.GetAsync(CancellationToken.None);
+        _problems = snapshot.Problems;
+        _ok = snapshot.Problems.Count == 0;
+    }
+}

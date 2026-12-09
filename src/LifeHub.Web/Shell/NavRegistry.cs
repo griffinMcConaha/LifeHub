@@ -13,7 +13,12 @@ public static class NavRegistry
     public const string LifeOsModule = "lifeos";
 
     public static readonly NavItem Overview = new("Overview", "/", Icons.Material.Rounded.SpaceDashboard, Keywords: "home dashboard");
-    public static readonly NavItem Finance = new("Finance", "/finance", Icons.Material.Rounded.AccountBalanceWallet, FinanceModule, Keywords: "money budget");
+    public static readonly NavItem FinanceDashboard = new("Dashboard", "/finance", Icons.Material.Rounded.Insights, FinanceModule, Keywords: "net worth accounts to review spending");
+    public static readonly NavItem FinanceTransactions = new("Transactions", "/finance/transactions", Icons.Material.Rounded.ReceiptLong, FinanceModule, Keywords: "spending search purchases");
+    public static readonly NavItem FinanceRecurring = new("Recurring", "/finance/recurring", Icons.Material.Rounded.EventRepeat, FinanceModule, Keywords: "bills subscriptions due paid");
+
+    public static readonly NavItem Finance = new("Finance", "/finance", Icons.Material.Rounded.AccountBalanceWallet, FinanceModule,
+        [FinanceDashboard, FinanceTransactions, FinanceRecurring], "money budget");
     public static readonly NavItem LifeOs = new("LifeOS", "/lifeos", Icons.Material.Rounded.TaskAlt, LifeOsModule, Keywords: "tasks habits");
 
     public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums");

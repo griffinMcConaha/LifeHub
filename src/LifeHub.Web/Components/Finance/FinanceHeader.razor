@@ -1,0 +1,68 @@
+@* Top of every Finance page: where the numbers come from, when they were read, the sub-pages. *@
+@inject FinanceStore Store
+@inject TimeProvider Clock
+
+<header class="page-header">
+    <div>
+        <h1>@Title</h1>
+        <p class="muted">
+            @if (Snapshot is { } s)
+            {
+                <text>Read from @s.SourceName · @ReadAt(s)</text>
+            }
+            else
+            {
+                <span class="skeleton skeleton-line" style="display:inline-block;width:240px"></span>
+            }
+        </p>
+    </div>
+    <div class="row">
+        @if (Store.Source.IsSample)
+        {
+            <span class="fin-sample"><Icon Path="@Icons.Material.Rounded.Info" />Sample figures, not your real data</span>
+        }
+        <button type="button" class="btn" @onclick="OnRefresh" disabled="@Busy">
+            <Icon Path="@Icons.Material.Rounded.Refresh" />@(Busy ? "Reading…" : "Read again")
+        </button>
+    </div>
+</header>
+
+<nav class="library-tabs fin-tabs" aria-label="Finance sections">
+    @foreach (var item in NavRegistry.Finance.Children)
+    {
+        <a href="@item.Href" class="library-tab" aria-current="@(item == Current ? "page" : null)"><Icon Path="@item.Icon" />@item.Title</a>
+    }
+</nav>
+
+@if (Snapshot is { Problems.Count: > 0 } bad)
+{
+    <div class="fin-problem" role="alert">
+        <Icon Path="@Icons.Material.Rounded.ErrorOutline" />
+        <div>
+            <strong>Some of the sheet couldn't be read.</strong>
+            <ul>
+                @foreach (var p in bad.Problems)
+                {
+                    <li>@p</li>
+                }
+            </ul>
+            <p class="muted">The sheet itself is unchanged. See Settings → Finance for how the connection is set up.</p>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public NavItem Current { get; set; } = default!;
+    [Parameter] public FinanceSnapshot? Snapshot { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+
+    private string ReadAt(FinanceSnapshot s)
+    {
+        var local = TimeZoneInfo.ConvertTime(s.ReadAt, Clock.LocalTimeZone);
+        var today = Cash.Today(Clock);
+        var when = local.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+        return DateOnly.FromDateTime(local.DateTime) == today ? "read at " + when : "read " + local.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture) + " " + when;
+    }
+}

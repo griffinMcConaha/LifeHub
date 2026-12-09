@@ -36,11 +36,18 @@ services:
       ConnectionStrings__LifeHub: "Host=db;Port=5432;Database=lifehub;Username=lifehub;Gss Encryption Mode=Disable"
       MusicBrainz__ContactEmail: ${MUSICBRAINZ_CONTACT:-}
       Discogs__Username: ${DISCOGS_USERNAME:-}
+      # Finance reads your Google budget sheet. Empty id = sample figures, clearly labelled.
+      Finance__SpreadsheetId: ${FINANCE_SPREADSHEET_ID:-}
+      Finance__AllowWrites: ${FINANCE_ALLOW_WRITES:-true}
+      # "Today" for bills and the spending month.
+      TZ: ${TZ:-UTC}
     secrets:
       - source: postgres_password
         target: Postgres__Password
       - source: discogs_token
         target: Discogs__Token
+      - source: finance_key
+        target: Finance__ServiceAccountJson
     volumes:
       - app_data:/data
     depends_on:
@@ -94,6 +101,8 @@ secrets:
     file: ./secrets/postgres_password
   discogs_token:
     file: ./secrets/discogs_token
+  finance_key:
+    file: ./secrets/finance_key
 
 volumes:
   caddy_data:

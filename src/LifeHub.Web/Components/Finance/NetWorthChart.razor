@@ -1,0 +1,94 @@
+@* Net worth by month, from the sheet's Net Worth History plus today's balances. Drawn here, as SVG;
+   the same numbers are in a table underneath for anyone who can't use the chart. *@
+@using System.Globalization
+
+<section class="card fin-chart" aria-labelledby="nw-title">
+    <div class="row-between">
+        <h2 class="card-title" id="nw-title"><Icon Path="@Icons.Material.Rounded.ShowChart" />Net worth</h2>
+        <div class="fin-seg" role="group" aria-label="Range">
+            @foreach (var (label, months) in Ranges)
+            {
+                <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(_months == months ? "true" : "false")" @onclick="() => _months = months">@label</button>
+            }
+        </div>
+    </div>
+    @{
+        var points = Points();
+    }
+    @if (points.Count < 2)
+    {
+        <p class="muted">The chart starts once the Net Worth History tab has two months.</p>
+    }
+    else
+    {
+        var lo = points.Min(p => p.Value);
+        var hi = points.Max(p => p.Value);
+        if (hi == lo) { hi += 1; lo -= 1; }
+        var pad = (hi - lo) * 0.08m;
+        lo -= pad; hi += pad;
+        double X(int i) => Left + i * (Width - Left - Right) / (double)(points.Count - 1);
+        double Y(decimal v) => Top + (double)((hi - v) / (hi - lo)) * (Height - Top - Bottom);
+        var line = string.Join(' ', points.Select((p, i) => F(X(i)) + "," + F(Y(p.Value))));
+        var first = points[0];
+        var last = points[^1];
+        <svg class="fin-chart-svg" viewBox="0 0 @Width @Height" role="img"
+             aria-label="@($"Net worth from {Cash.Whole(first.Value)} in {first.Label} to {Cash.Whole(last.Value)} {last.Label.ToLowerInvariant()}")">
+            @for (var k = 0; k < 4; k++)
+            {
+                var v = lo + (hi - lo) * k / 3;
+                <line x1="@Left" x2="@(Width - Right)" y1="@F(Y(v))" y2="@F(Y(v))" class="grid" />
+                @Label(Left - 8, Y(v) + 4, "end", Short(v))
+            }
+            <polygon points="@($"{F(X(0))},{Height - Bottom} {line} {F(X(points.Count - 1))},{Height - Bottom}")" class="area" />
+            <polyline points="@line" class="line" />
+            @for (var i = 0; i < points.Count; i++)
+            {
+                var p = points[i];
+                <circle cx="@F(X(i))" cy="@F(Y(p.Value))" r="4" class="dot"><title>@p.Label · @Cash.Whole(p.Value)</title></circle>
+            }
+            @Label(Left, Height - 6, "start", first.Label)
+            @Label(Width - Right, Height - 6, "end", last.Label)
+        </svg>
+        <details class="fin-details">
+            <summary>Show as a table</summary>
+            <table class="fin-table">
+                <thead><tr><th scope="col">Month</th><th scope="col" class="n">Net worth</th><th scope="col" class="n">Change</th></tr></thead>
+                <tbody>
+                    @for (var i = points.Count - 1; i >= 0; i--)
+                    {
+                        <tr><td>@points[i].Label</td><td class="n num">@Cash.Whole(points[i].Value)</td><td class="n num">@(i == 0 ? "—" : Cash.Change(points[i].Value - points[i - 1].Value))</td></tr>
+                    }
+                </tbody>
+            </table>
+        </details>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public FinanceSnapshot Snapshot { get; set; } = default!;
+    [Parameter, EditorRequired] public decimal Current { get; set; }
+
+    private const int Width = 640, Height = 240, Left = 64, Right = 16, Top = 12, Bottom = 28;
+    private static readonly (string, int)[] Ranges = [("6M", 6), ("1Y", 12), ("All", 0)];
+    private int _months = 12;
+
+    private sealed record Point(string Label, decimal Value);
+
+    private List<Point> Points()
+    {
+        var history = Snapshot.NetWorth.OrderBy(n => n.Month).ToList();
+        if (_months > 0) history = history.TakeLast(_months).ToList();
+        var points = history.Select(n => new Point(n.Month.ToString("MMM yyyy", CultureInfo.InvariantCulture), n.NetWorth)).ToList();
+        if (Snapshot.Accounts.Count > 0) points.Add(new Point("Today", Current));
+        return points;
+    }
+
+    /// <summary>An SVG text label. Razor reserves the text tag, so it is written out here, encoded.</summary>
+    private static MarkupString Label(double x, double y, string anchor, string content) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" text-anchor=\"{anchor}\" class=\"axis\">{System.Net.WebUtility.HtmlEncode(content)}</text>");
+
+    private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string Short(decimal v) =>
+        Math.Abs(v) >= 1000 ? (v < 0 ? "−$" : "$") + (Math.Abs(v) / 1000).ToString("0.#", CultureInfo.InvariantCulture) + "k" : Cash.Whole(v);
+}

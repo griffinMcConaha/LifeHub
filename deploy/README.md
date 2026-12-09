@@ -64,6 +64,7 @@ cp .env.example .env            # then edit it
 mkdir -p secrets && chmod 700 secrets
 openssl rand -base64 32 | tr -d '/+=' > secrets/postgres_password
 printf '%s' 'YOUR_DISCOGS_TOKEN' > secrets/discogs_token   # or leave the file empty
+touch secrets/finance_key                                     # filled in below, or left empty
 chmod 600 secrets/*
 ```
 
@@ -71,6 +72,31 @@ chmod 600 secrets/*
   stays on the server as a Docker secret and is never sent to the browser. Without one, the
   Discogs features are hidden with a note.
 - `MUSICBRAINZ_CONTACT` is sent in the User-Agent, as MusicBrainz asks of API clients.
+
+### Connect your budget sheet (optional, free)
+
+Finance reads your Google Sheets budget, which stays the master copy: you keep using it as
+before, and LifeHub shows it in its own views. LifeHub signs in as a Google *service account*,
+a robot account that can open only the sheets you share with it. No billing account is needed.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (any name).
+2. **APIs & Services → Library**: enable the **Google Sheets API**.
+3. **IAM & Admin → Service accounts → Create service account**. No roles are needed.
+4. Open it, **Keys → Add key → Create new key → JSON**. A `.json` file downloads.
+5. Copy that file to the server as `deploy/secrets/finance_key` (`chmod 600`), then delete
+   the download.
+6. In Google Sheets, **Share** the budget with the service account's email
+   (`…@….iam.gserviceaccount.com`) as **Editor**. Viewer is enough if you set
+   `FINANCE_ALLOW_WRITES=false`.
+7. Put the sheet id from its URL in `FINANCE_SPREADSHEET_ID` in `.env`, and set `TZ` to your
+   time zone (for example `America/New_York`) so "due today" means your today.
+
+After `docker compose up -d`, Settings → Finance shows the email it signs in as and whether
+the last read worked. The tabs are found by name (Transactions, Accounts & Goals, Recurring
+Bills, Net Worth History, Review Inbox, Categorization Rules) and their tables by their header
+rows, so adding rows or moving a table on a tab is fine. LifeHub writes only three kinds of
+cell, and only when you press Confirm: a transaction's Category and Need / Want, and a bill's
+Paid box. It refuses if the row moved since you looked or the cell holds a formula.
 
 ## 4. Start
 

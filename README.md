@@ -1,9 +1,12 @@
 # LifeHub
 
-A self-hosted personal platform: one signed-in shell with three modules. This build ships the shell
-and **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first.
+A self-hosted personal platform: one signed-in shell with three modules.
 
-Finance and LifeOS are placeholders for later builds.
+- **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first.
+- **Finance**, a new view of your Google Sheets budget. The sheet stays the master copy; LifeHub
+  reads it, shows net worth, spending, bills and goals, and writes back only a category or a
+  bill's Paid box after you confirm.
+- **LifeOS** is a placeholder for a later build.
 
 - **Private by default.** One owner account, HTTPS everywhere, nothing personal in the image, the
   repository or the seed data.
@@ -36,7 +39,7 @@ deploy/                     docker-compose.yml, Caddyfile, backup + restore scri
 docs/                       decisions.md (why things are the way they are), development notes
 ```
 
-Each project has a `MediaVault` folder; Finance and LifeOS will be added alongside it the same way.
+Each project has a `MediaVault` and a `Finance` folder; LifeOS will be added alongside them the same way.
 
 ## Run it locally
 
@@ -95,6 +98,11 @@ empty values. **Never commit real values.**
 | `MusicBrainz:ContactEmail` | Sent in the MusicBrainz User-Agent, as their API asks | — |
 | `Discogs:Username` | Your Discogs username | — |
 | `Discogs:Token` | Free Discogs personal access token. Server-side only, never sent to the browser | — |
+| `Finance:SpreadsheetId` | Id of your Google Sheets budget. Empty = labelled sample figures | — |
+| `Finance:ServiceAccountJson` | Google service-account key JSON (Docker secret `Finance__ServiceAccountJson`). Server-side only | — |
+| `Finance:ServiceAccountKeyFile` | Or a path to that key file (handy in development) | — |
+| `Finance:AllowWrites` | `false` = read-only; otherwise only confirmed Category, Need / Want and Paid writes | `true` |
+| `Finance:CacheFor` | How long one read of the sheet is reused | `00:05:00` |
 
 Development secrets:
 
@@ -104,6 +112,13 @@ dotnet user-secrets set "Discogs:Token" "<your token>"
 dotnet user-secrets set "Discogs:Username" "<your username>"
 dotnet user-secrets set "MusicBrainz:ContactEmail" "<your email>"
 dotnet user-secrets set "LifeHub:ExternalClients" "Real"
+```
+
+For Finance in development, point at the key file instead of pasting the JSON:
+
+```bash
+dotnet user-secrets set "Finance:SpreadsheetId" "<sheet id>"
+dotnet user-secrets set "Finance:ServiceAccountKeyFile" "/path/outside/the/repo/key.json"
 ```
 
 Without a Discogs token, Discogs-dependent features (private collection import, pricing, pushing

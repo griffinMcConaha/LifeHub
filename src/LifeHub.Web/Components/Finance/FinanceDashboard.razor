@@ -1,0 +1,183 @@
+@page "/finance"
+@inject FinanceStore Store
+@inject TimeProvider Clock
+
+<PageTitle>Finance · LifeHub</PageTitle>
+
+<section class="page finance">
+    <FinanceHeader Title="Finance" Current="NavRegistry.FinanceDashboard" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+
+    @if (_snapshot is null)
+    {
+        <div class="fin-kpis" aria-hidden="true">
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="card"><div class="skeleton skeleton-line" style="width:50%"></div><div class="skeleton" style="height:32px;margin-top:8px"></div></div>
+            }
+        </div>
+    }
+    else
+    {
+        var s = _snapshot;
+        var today = Cash.Today(Clock);
+        var net = FinanceViews.NetWorth(s);
+        var month = FinanceViews.Month(s, today);
+        var bills = FinanceViews.BillsDue(s, today, 30);
+        var review = FinanceViews.OpenReviewItems(s);
+
+        <div class="fin-kpis">
+            <div class="card fin-kpi">
+                <span class="subtle">Net worth</span>
+                <span class="fin-big num">@Cash.Whole(net.NetWorth)</span>
+                @if (net.ChangeSinceLastSnapshot is { } change)
+                {
+                    <span class="subtle num"><span class="@(change >= 0 ? "fin-in" : null)">@Cash.Change(change)</span> since @net.LastSnapshotMonth!.Value.ToString("MMM", System.Globalization.CultureInfo.InvariantCulture)</span>
+                }
+            </div>
+            <div class="card fin-kpi">
+                <span class="subtle">Cash on hand</span>
+                <span class="fin-big num">@Cash.Whole(FinanceViews.CashOnHand(s))</span>
+                <span class="subtle">Checking, savings and cash</span>
+            </div>
+            <div class="card fin-kpi">
+                <span class="subtle">Spent in @month.Month.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture)</span>
+                <span class="fin-big num">@Cash.Whole(month.Spent)</span>
+                <span class="subtle num"><span class="fin-in">+@Cash.Whole(month.MoneyIn)</span> in</span>
+            </div>
+            <div class="card fin-kpi">
+                <span class="subtle">Bills in the next 30 days</span>
+                <span class="fin-big num">@Cash.Whole(bills.Sum(b => b.Amount ?? 0))</span>
+                <span class="subtle num">@bills.Count unpaid</span>
+            </div>
+        </div>
+
+        <div class="fin-grid">
+            <NetWorthChart Snapshot="s" Current="net.NetWorth" />
+            <section class="card" aria-labelledby="acc-title">
+                <h2 class="card-title" id="acc-title"><Icon Path="@Icons.Material.Rounded.AccountBalance" />Accounts</h2>
+                <ul class="fin-list">
+                    @foreach (var a in s.Accounts.OrderBy(a => a.Class).ThenByDescending(a => a.Balance))
+                    {
+                        <li>
+                            <span><span class="fin-strong">@a.Name</span><span class="subtle">@string.Join(" · ", new[] { a.AccountType, a.Institution }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
+                            <span class="num fin-strong">@(a.Class == BalanceClass.Liability ? Cash.Amount(-a.Balance) : Cash.Amount(a.Balance))</span>
+                        </li>
+                    }
+                </ul>
+                <p class="muted card-note">Card and loan balances are shown with a minus because they count against net worth. Owed, not a problem.</p>
+            </section>
+        </div>
+
+        <div class="fin-grid">
+            <ToReview Items="FinanceViews.ToCategorize(s)" Snapshot="s" OnWritten="() => LoadAsync(false)" />
+            <section class="card" aria-labelledby="month-title">
+                <h2 class="card-title" id="month-title"><Icon Path="@Icons.Material.Rounded.DonutSmall" />Spending by section</h2>
+                <p class="subtle">@Cash.Month(month.Month) · from the sheet's Net spending column</p>
+                @if (month.BySection.Count == 0)
+                {
+                    <p class="muted">No spending yet this month.</p>
+                }
+                else
+                {
+                    var top = month.BySection.Max(l => l.Amount);
+                    <ul class="fin-bars">
+                        @foreach (var line in month.BySection)
+                        {
+                            <li>
+                                <span class="row-between"><span>@line.Name</span><span class="num">@Cash.Amount(line.Amount)</span></span>
+                                <span class="fin-bar" aria-hidden="true"><span style="width:@Pct(line.Amount, top)%"></span></span>
+                            </li>
+                        }
+                    </ul>
+                }
+                <a class="btn btn-sm btn-ghost" href="/finance/transactions?month=@month.Month.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture)">See @month.TransactionCount transactions</a>
+            </section>
+        </div>
+
+        <div class="fin-grid">
+            <section class="card" aria-labelledby="due-title">
+                <div class="row-between">
+                    <h2 class="card-title" id="due-title"><Icon Path="@Icons.Material.Rounded.Event" />Coming up</h2>
+                    <a class="btn btn-sm btn-ghost" href="/finance/recurring">Recurring</a>
+                </div>
+                @if (bills.Count == 0)
+                {
+                    <p class="muted">Nothing due in the next 30 days.</p>
+                }
+                else
+                {
+                    <ul class="fin-list">
+                        @foreach (var b in bills.Take(8))
+                        {
+                            var late = b.DueDate < today;
+                            <li>
+                                <span class="fin-when num">@Cash.Date(b.DueDate!.Value, today)</span>
+                                <span class="fin-grow"><span class="fin-strong">@b.Name</span>
+                                    <span class="@(late ? "fin-late" : b.DueDate!.Value.DayNumber - today.DayNumber <= 3 ? "fin-soon" : "subtle")">
+                                        @if (late || b.DueDate!.Value.DayNumber - today.DayNumber <= 3) { <Icon Path="@Icons.Material.Rounded.Schedule" /> }@Cash.DueIn(b.DueDate!.Value, today)
+                                    </span>
+                                </span>
+                                <span class="num">@(b.Amount is { } amt ? Cash.Amount(amt) : "—")</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+            <section class="card" aria-labelledby="goals-title">
+                <h2 class="card-title" id="goals-title"><Icon Path="@Icons.Material.Rounded.Flag" />Goals and sinking funds</h2>
+                @if (s.Goals.Count == 0)
+                {
+                    <p class="muted">No goals in the sheet yet.</p>
+                }
+                <ul class="fin-bars">
+                    @foreach (var g in s.Goals)
+                    {
+                        <li>
+                            <span class="row-between"><span class="fin-strong">@g.Name</span><span class="num">@Cash.Whole(g.Allocated) of @Cash.Whole(g.Target)</span></span>
+                            <span class="fin-bar" role="progressbar" aria-label="@g.Name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Math.Round(g.Progress * 100)"><span style="width:@Pct(g.Progress, 1)%"></span></span>
+                            @if (g.MonthlyPlan is { } plan && plan > 0)
+                            {
+                                <span class="subtle num">@Cash.Whole(plan) a month planned@(g.Status is null ? "" : " · " + g.Status)</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </section>
+        </div>
+
+        @if (review.Count > 0)
+        {
+            <section class="card" aria-labelledby="inbox-title">
+                <h2 class="card-title" id="inbox-title"><Icon Path="@Icons.Material.Rounded.PendingActions" />From the sheet's Review Inbox</h2>
+                <ul class="fin-list">
+                    @foreach (var r in review)
+                    {
+                        <li>
+                            <span class="fin-grow"><span class="fin-strong">@r.Item</span><span class="subtle">@r.NextAction</span></span>
+                            <span class="num">@r.Amount</span>
+                            <span class="badge">@r.Status</span>
+                        </li>
+                    }
+                </ul>
+                <p class="muted card-note">Shown as the sheet has them. Resolve these in the sheet.</p>
+            </section>
+        }
+    }
+</section>
+
+@code {
+    private FinanceSnapshot? _snapshot;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync(false);
+
+    private async Task LoadAsync(bool refresh)
+    {
+        _busy = true;
+        try { _snapshot = await Store.GetAsync(CancellationToken.None, refresh); }
+        finally { _busy = false; }
+    }
+
+    private static string Pct(decimal value, decimal max) =>
+        (max <= 0 ? 0 : Math.Clamp(value / max * 100, 0, 100)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}

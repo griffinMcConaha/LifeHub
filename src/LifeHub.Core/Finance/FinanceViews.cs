@@ -85,9 +85,12 @@ public static class FinanceViews
         return match is null ? null : new CategorySuggestion(match.Category!, match.NeedWant, match.Confidence, match.Pattern);
     }
 
-    /// <summary>Every category in use, for the "pick another" list, most used first.</summary>
-    public static IReadOnlyList<string> Categories(FinanceSnapshot snapshot) =>
-        snapshot.Transactions.Where(t => t.Category is not null && !t.NeedsCategory)
+    /// <summary>
+    /// Every category in use, for the "pick another" list, most used first. With <paramref name="moneyIn"/>,
+    /// only those used on that kind of row, so a purchase isn't offered "Paycheck".
+    /// </summary>
+    public static IReadOnlyList<string> Categories(FinanceSnapshot snapshot, bool? moneyIn = null) =>
+        snapshot.Transactions.Where(t => t.Category is not null && !t.NeedsCategory && (moneyIn is null || t.IsIncome == moneyIn))
             .GroupBy(t => t.Category!, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.Key)
