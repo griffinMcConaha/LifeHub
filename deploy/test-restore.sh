@@ -11,6 +11,7 @@ export BACKUP_HOST_DIR="$tmp/backups" RCLONE_CONFIG_DIR="$tmp/rclone" TEST_SECRE
 mkdir -p "$BACKUP_HOST_DIR" "$RCLONE_CONFIG_DIR" "$TEST_SECRETS"
 head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$TEST_SECRETS/postgres_password"
 : > "$TEST_SECRETS/discogs_token"
+: > "$TEST_SECRETS/finance_key"
 cat > "$tmp/override.yml" <<YAML
 services:
   app:
@@ -22,6 +23,8 @@ secrets:
     file: $TEST_SECRETS/postgres_password
   discogs_token:
     file: $TEST_SECRETS/discogs_token
+  finance_key:
+    file: $TEST_SECRETS/finance_key
 YAML
 export COMPOSE_FILES="-f docker-compose.yml -f $tmp/override.yml"
 dc() { docker compose $COMPOSE_FILES "$@"; }

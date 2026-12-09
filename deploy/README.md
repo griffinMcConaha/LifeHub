@@ -114,6 +114,10 @@ To update later:
 git pull && docker compose up -d --build
 ```
 
+If `up` says a secret file doesn't exist (for example `secrets/finance_key` after Finance
+arrived), create it empty with `touch secrets/<name> && chmod 600 secrets/<name>` and run it
+again. An empty secret leaves that feature off.
+
 Migrations run on start. A backup before updating is a good habit: Settings → **Back up now**.
 
 ## 5. Backups
