@@ -21,6 +21,7 @@ public static class UiExtensions
         });
 
         services.AddScoped<ShellState>();
+        services.AddSingleton<IPaletteProvider, MediaVault.MediaVaultPaletteProvider>();
         return services;
     }
 }

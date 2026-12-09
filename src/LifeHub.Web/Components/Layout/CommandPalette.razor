@@ -15,7 +15,10 @@
                        aria-activedescendant="@(_results.Count > 0 ? OptionId(_selected) : null)"
                        aria-label="Search commands and releases" placeholder="Search commands and your collection…"
                        autocomplete="off" spellcheck="false" autofocus
-                       value="@_query" @oninput="OnInput" />
+                       @oninput="OnInput" />
+                @* No value="@_query": the browser owns the text. Writing it back from the server
+                   overwrote letters typed while a search was still running. The input is created
+                   empty each time the palette opens. *@
                 <span class="kbd" aria-hidden="true">Esc</span>
             </div>
 
@@ -148,7 +151,10 @@
         if (onTitle is not null) return onTitle;
         var hay = string.Join(' ', item.Subtitle, item.Keywords);
         var other = FuzzyMatcher.Match(_query, hay);
-        return other is null ? null : other with { Score = other.Score / 2, MatchedIndices = [] };
+        if (other is not null) return other with { Score = other.Score / 2, MatchedIndices = [] };
+        // Providers already matched every word (in any order, e.g. "radiohead rainbows"): keep them, last.
+        var fromProvider = item.Group is not (PaletteCommands.CommandsGroup or PaletteCommands.GoToGroup);
+        return fromProvider ? new FuzzyMatch(0, []) : null;
     }
 
     private int GroupOrder(string group) => string.IsNullOrWhiteSpace(_query)
