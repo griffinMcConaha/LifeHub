@@ -19,6 +19,7 @@ var app = builder.Build();
 await app.InitializeLifeHubAsync();
 
 app.UseForwardedHeaders();
+app.UseLifeHubSecurityHeaders(app.Environment.IsDevelopment());
 // After forwarded headers, so limits apply to the real client address.
 app.UseRateLimiter();
 if (!app.Environment.IsDevelopment())
@@ -39,7 +40,9 @@ app.MapStaticAssets().AllowAnonymous();
 app.MapLifeHubEndpoints();
 app.MapLifeHubApi();
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    // Blazor's own "frame-ancestors 'self'" header would block the full policy set by
+    // UseLifeHubSecurityHeaders, which already forbids framing ('none').
+    .AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = null);
 
 await app.RunAsync();
 
