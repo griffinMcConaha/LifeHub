@@ -1,3 +1,4 @@
+using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.Platform;
 using Microsoft.AspNetCore.Identity;
@@ -39,6 +40,18 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<FavoriteTrack> FavoriteTracks => Set<FavoriteTrack>();
     public DbSet<MatchQueueEntry> MatchQueue => Set<MatchQueueEntry>();
     public DbSet<ShelfSession> ShelfSessions => Set<ShelfSession>();
+
+    // LifeOS
+    public DbSet<LifeTask> LifeTasks => Set<LifeTask>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectStep> ProjectSteps => Set<ProjectStep>();
+    public DbSet<Goal> Goals => Set<Goal>();
+    public DbSet<GoalEntry> GoalEntries => Set<GoalEntry>();
+    public DbSet<Habit> Habits => Set<Habit>();
+    public DbSet<HabitLog> HabitLogs => Set<HabitLog>();
+    public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
+    public DbSet<CheckIn> CheckIns => Set<CheckIn>();
+    public DbSet<WeeklyReview> WeeklyReviews => Set<WeeklyReview>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
