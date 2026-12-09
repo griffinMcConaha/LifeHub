@@ -42,7 +42,7 @@ Every palette command also exists in a visible menu: navigation in the sidebar a
 actions in the quick-add menu, page headers or Settings; a unit test keeps the palette's
 "Go to" list in step with the sidebar.
 
-## 006 · Calendar and Insights are placeholders
+## 006 · Calendar and Insights are placeholders (Calendar: see 024)
 
 The sidebar lists Calendar and Insights, but only Overview, Finance and LifeOS are named as
 placeholder pages and Stats/Discovery are out of scope. Calendar and Insights render the same
@@ -196,3 +196,11 @@ Kept different on purpose:
 - **Nothing derived is stored**: project progress (done steps over all steps), goal progress (entries in the current day/week/month/year, a project's steps, or the Finance goal of the same name), habit rates (last 7 and 30 days, no streaks), today's capacity, and the weekly review's done and slipped lists are all worked out when shown. The Command Center's stored "Progress %", "Current" and score columns are not imported.
 - **Suggestions are rules, not a model**: capacity follows the morning check-in (energy 1–2 takes a third off, 5 adds an hour), and next week's top-three ideas are what slipped, then open Top 3 / High tasks, then each active project's next step. The owner picks; nothing is planned for them.
 - **Not brought across (yet):** Waiting On (kept as a field on tasks), Decision Log, Connections, Sinking Funds (Finance has these) and the JOB-* tables (the job search keeps its own tracker).
+
+## 024 · Calendar is a view over the modules, not a store of its own
+
+- **No calendar table.** The Calendar shows LifeOS schedule blocks, tasks on the day they are planned and the day they are due, goal deadlines, and Finance bills, merged on every load (`CalendarViews.Build`). A task planned for its due day shows once, as due. Dropped tasks, skipped blocks, archived goals and inactive bills stay off.
+- **The Daily Schedule idea from the Command Center** becomes the day agenda: all-day items first, then blocks in time order with their kind (Anchor, Deep work, Recovery…). Adding a block from the Calendar writes a LifeOS schedule block, the same row the Timeline adds.
+- **Month and Week.** Month cells are single buttons with a spoken summary ("December, Wednesday: 3 items, today"), not an ARIA grid, because a grid promises arrow-key navigation; Tab and the Previous/Next buttons cover it. Week shows seven columns only on wide screens and stacks the days otherwise.
+- **Kinds are words first.** Each item says Schedule, Planned, Due, Bill or Goal; the colored bar beside it is a second cue, never the only one.
+- **No Google Calendar sync** for now: it would need OAuth for a personal account, and propose-don't-execute would mean confirming every write. Bills come from the budget sheet only when it's connected (or in the demo), so sample bills never appear on someone's real calendar.

@@ -1,0 +1,275 @@
+@page "/calendar"
+@* Everything with a date, from every module: schedule blocks, planned and due tasks, goal deadlines
+   and bills. Worked out on each load; the calendar stores nothing of its own. *@
+@using System.Globalization
+@using LifeHub.Core.Calendar
+@using LifeHub.Core.LifeOs
+@using LifeHub.Infrastructure.Finance
+@using LifeHub.Infrastructure.LifeOs
+@using LifeHub.Web.Finance
+@inject LifeOsService Life
+@inject FinanceStore Finance
+@inject IOptions<LifeHubOptions> AppOptions
+
+<PageTitle>Calendar · LifeHub</PageTitle>
+
+<section class="page cal">
+    <header class="page-header">
+        <div>
+            <h1>Calendar</h1>
+            <p class="muted">Everything with a date, from LifeOS and Finance.</p>
+        </div>
+        <div class="row">
+            <div class="fin-seg" role="group" aria-label="View">
+                <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(_week ? "false" : "true")" @onclick="() => SetViewAsync(false)">Month</button>
+                <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(_week ? "true" : "false")" @onclick="() => SetViewAsync(true)">Week</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="row-between cal-nav">
+        <div class="row">
+            <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="@(_week ? "Previous week" : "Previous month")" @onclick="() => MoveAsync(-1)"><Icon Path="@Icons.Material.Rounded.ChevronLeft" /></button>
+            <h2 class="cal-range" aria-live="polite">@RangeTitle()</h2>
+            <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="@(_week ? "Next week" : "Next month")" @onclick="() => MoveAsync(1)"><Icon Path="@Icons.Material.Rounded.ChevronRight" /></button>
+        </div>
+        <button type="button" class="btn btn-sm" @onclick="GoTodayAsync">Today</button>
+    </div>
+
+    <div class="chips cal-filters" role="group" aria-label="Show">
+        @foreach (var (label, kinds) in Filters)
+        {
+            var on = !_hidden.Overlaps(kinds);
+            <button type="button" class="chip" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(kinds)">
+                <span class="cal-swatch @Swatch(kinds[0])" aria-hidden="true"></span>@label
+            </button>
+        }
+    </div>
+
+    @if (_problem is not null)
+    {
+        <p class="fin-problem-inline" role="status"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p>
+    }
+
+    @if (_entries is null)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else
+    {
+        var shown = _entries.Where(e => !_hidden.Contains(e.Kind)).ToList();
+        var byDay = shown.ToLookup(e => e.Date);
+
+        @if (_week)
+        {
+            <ol class="cal-week" aria-label="Week of @_anchor.ToString("MMMM d", CultureInfo.InvariantCulture)">
+                @foreach (var day in CalendarViews.WeekGrid(_anchor))
+                {
+                    var items = byDay[day].ToList();
+                    <li class="card cal-week-day @(day == _today ? "cal-today" : null)">
+                        <h3>
+                            <button type="button" class="cal-day-link" aria-pressed="@(_day == day ? "true" : "false")" @onclick="() => _day = day">
+                                @day.ToString("ddd d", CultureInfo.InvariantCulture)@if (day == _today) { <span class="badge">Today</span> }
+                            </button>
+                        </h3>
+                        @if (items.Count == 0) { <p class="subtle">Nothing</p> }
+                        else
+                        {
+                            <ul class="cal-items">@foreach (var e in items) { @Entry(e) }</ul>
+                        }
+                    </li>
+                }
+            </ol>
+        }
+        else
+        {
+            var grid = CalendarViews.MonthGrid(_anchor);
+            <div class="cal-month">
+                <div class="cal-row" aria-hidden="true">
+                    @foreach (var d in new[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" })
+                    {
+                        <span class="cal-dow">@d[..3]</span>
+                    }
+                </div>
+                @for (var w = 0; w < grid.Count / 7; w++)
+                {
+                    <div class="cal-row">
+                        @foreach (var day in grid.Skip(w * 7).Take(7))
+                        {
+                            var items = byDay[day].ToList();
+                            var outside = day.Month != _anchor.Month;
+                            <span class="cal-cell">
+                                <button type="button" class="cal-day @(outside ? "cal-outside" : null) @(day == _today ? "cal-today" : null)" aria-pressed="@(_day == day ? "true" : "false")" @onclick="() => _day = day">
+                                    <span class="num cal-num">@day.Day</span><span class="visually-hidden">@($" {day.ToString("MMMM, dddd", CultureInfo.InvariantCulture)}: {Count(items.Count)}{(day == _today ? ", today" : "")}")</span>
+                                    @foreach (var e in items.Take(3))
+                                    {
+                                        <span class="cal-mark @Swatch(e.Kind) @(e.Done ? "cal-done" : null)" aria-hidden="true">@(e.Start is { } s ? s.ToString("HH:mm", CultureInfo.InvariantCulture) + " " : "")@e.Title</span>
+                                    }
+                                    @if (items.Count > 3) { <span class="cal-more" aria-hidden="true">+@(items.Count - 3) more</span> }
+                                    @if (items.Count > 0) { <span class="cal-dots" aria-hidden="true">@foreach (var e in items.Take(4)) { <span class="cal-dot @Swatch(e.Kind)"></span> }</span> }
+                                </button>
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        var selected = byDay[_day].ToList();
+        <section class="card cal-agenda" aria-labelledby="agenda-title">
+            <h2 class="card-title" id="agenda-title">@_day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)@(_day == _today ? " · Today" : "")</h2>
+            @if (_week)
+            {
+                <p class="subtle">The week above lists this day's items. Pick another day to add a block there.</p>
+            }
+            else if (selected.Count == 0)
+            {
+                <p class="muted">Nothing on this day.</p>
+            }
+            else
+            {
+                <ul class="cal-items cal-items-full">@foreach (var e in selected) { @Entry(e, full: true) }</ul>
+            }
+
+            <details class="cal-add">
+                <summary>Add a schedule block on this day</summary>
+                <form class="lo-block-form" @onsubmit="AddBlockAsync" @onsubmit:preventDefault>
+                    <label class="field lo-grow"><span>What</span><input class="input" @bind="_title" @bind:event="oninput" maxlength="300" required /></label>
+                    <label class="field"><span>Starts</span><input type="time" class="input" @bind="_start" required /></label>
+                    <label class="field"><span>Ends</span><input type="time" class="input" @bind="_end" required /></label>
+                    <label class="field">
+                        <span>Kind</span>
+                        <select class="input" @bind="_kind">
+                            @foreach (var k in Enum.GetValues<BlockKind>()) { <option value="@k">@LifeOsViews.KindLabel(k)</option> }
+                        </select>
+                    </label>
+                    <button type="submit" class="btn btn-primary">Add block</button>
+                </form>
+                <p class="subtle" role="status">@_status</p>
+            </details>
+        </section>
+    }
+</section>
+
+@code {
+    private static readonly (string Label, EntryKind[] Kinds)[] Filters =
+    [
+        ("Schedule", [EntryKind.Block]),
+        ("Tasks", [EntryKind.Planned, EntryKind.TaskDue]),
+        ("Goals", [EntryKind.Goal]),
+        ("Bills", [EntryKind.Bill]),
+    ];
+
+    private IReadOnlyList<CalendarEntry>? _entries;
+    private readonly HashSet<EntryKind> _hidden = [];
+    private DateOnly _today, _anchor, _day;
+    private bool _week;
+    private string? _problem;
+
+    private string? _title, _status;
+    private TimeOnly _start = new(9, 0), _end = new(10, 0);
+    private BlockKind _kind = BlockKind.DeepWork;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _today = Life.Today;
+        _anchor = _day = _today;
+        await LoadAsync();
+    }
+
+    private (DateOnly From, DateOnly To) Range()
+    {
+        var days = _week ? CalendarViews.WeekGrid(_anchor) : CalendarViews.MonthGrid(_anchor);
+        return (days[0], days[^1]);
+    }
+
+    private async Task LoadAsync()
+    {
+        var (from, to) = Range();
+        var blocks = await Life.BlocksAsync(from, to);
+        var tasks = await Life.TasksAsync();
+        var goals = await Life.GoalsAsync();
+
+        IReadOnlyList<LifeHub.Core.Finance.UpcomingBill> bills = [];
+        _problem = null;
+        // Sample figures outside the demo are someone else's bills: leave them off.
+        if (!Finance.Source.IsSample || AppOptions.Value.Demo)
+        {
+            var snapshot = await Finance.GetAsync(CancellationToken.None);
+            bills = snapshot.Bills;
+            if (snapshot.Problems.Count > 0) _problem = "Bills may be incomplete: " + snapshot.Problems[0];
+        }
+        _entries = CalendarViews.Build(blocks, tasks, goals, bills, Life.Zone, from, to);
+    }
+
+    private async Task SetViewAsync(bool week)
+    {
+        _week = week;
+        _anchor = _day;
+        await LoadAsync();
+    }
+
+    private async Task MoveAsync(int step)
+    {
+        _anchor = _week ? _anchor.AddDays(7 * step) : new DateOnly(_anchor.Year, _anchor.Month, 1).AddMonths(step);
+        _day = _week ? LifeOsViews.WeekStart(_anchor) : _anchor;
+        if (_week && CalendarViews.WeekGrid(_anchor).Contains(_today)) _day = _today;
+        if (!_week && _anchor.Month == _today.Month && _anchor.Year == _today.Year) _day = _today;
+        await LoadAsync();
+    }
+
+    private async Task GoTodayAsync()
+    {
+        _anchor = _day = _today;
+        await LoadAsync();
+    }
+
+    private void Toggle(EntryKind[] kinds)
+    {
+        if (_hidden.Overlaps(kinds)) _hidden.ExceptWith(kinds);
+        else _hidden.UnionWith(kinds);
+    }
+
+    private async Task AddBlockAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_title)) return;
+        if (_end <= _start) { _status = "The end time needs to be after the start."; return; }
+        var title = _title.Trim();
+        await Life.AddBlockAsync(title, _day, _start, _end, _kind);
+        _status = $"Added {title}, {_start.ToString("HH:mm", CultureInfo.InvariantCulture)} to {_end.ToString("HH:mm", CultureInfo.InvariantCulture)}.";
+        _title = null;
+        await LoadAsync();
+    }
+
+    private string RangeTitle()
+    {
+        if (!_week) return _anchor.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        var days = CalendarViews.WeekGrid(_anchor);
+        return days[0].Month == days[^1].Month
+            ? $"{days[0].ToString("MMM d", CultureInfo.InvariantCulture)} – {days[^1].Day}, {days[^1].Year}"
+            : $"{days[0].ToString("MMM d", CultureInfo.InvariantCulture)} – {days[^1].ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
+    }
+
+    private static string Count(int n) => n switch { 0 => "nothing on", 1 => "1 item", _ => $"{n} items" };
+
+    private static string Swatch(EntryKind kind) => kind switch
+    {
+        EntryKind.Bill => "cal-k-bill",
+        EntryKind.Block => "cal-k-block",
+        EntryKind.Goal => "cal-k-goal",
+        _ => "cal-k-task",
+    };
+
+    private RenderFragment Entry(CalendarEntry e, bool full = false) => __builder =>
+    {
+        <li class="cal-item @Swatch(e.Kind) @(e.Done ? "cal-done" : null)">
+            <span class="cal-when num">@(e.Start is { } s ? $"{s.ToString("HH:mm", CultureInfo.InvariantCulture)}–{e.End!.Value.ToString("HH:mm", CultureInfo.InvariantCulture)}" : "All day")</span>
+            <span class="cal-what">
+                <a href="@e.Href">@e.Title</a>
+                <span class="subtle">
+                    @CalendarViews.KindLabel(e.Kind)@(e.Done ? (e.Kind == EntryKind.Bill ? " · paid" : " · done") : "")@(e.Amount is { } a ? $" · {Cash.Amount(a)}" : "")@(full && e.Detail is { } d ? $" · {d}" : "")
+                </span>
+            </span>
+        </li>
+    };
+}

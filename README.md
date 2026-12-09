@@ -1,6 +1,6 @@
 # LifeHub
 
-A self-hosted personal platform: one signed-in shell with three modules.
+A self-hosted personal platform: one signed-in shell with three modules and a shared calendar.
 
 - **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first.
 - **Finance**, a new view of your Google Sheets budget. The sheet stays the master copy; LifeHub
@@ -10,6 +10,8 @@ A self-hosted personal platform: one signed-in shell with three modules.
   timeline, a task board, habits, goals (including Finance goals) and a guided weekly review.
   It can import your Airtable Command Center once, from its Google Sheets backup, after you
   confirm.
+- **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and
+  due tasks, goal deadlines and Finance bills, by month or week.
 
 - **Private by default.** One owner account, HTTPS everywhere, nothing personal in the image, the
   repository or the seed data.
