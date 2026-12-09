@@ -20,9 +20,7 @@ public sealed class InsightService(
 {
     public async Task<InsightInputs> InputsAsync(CancellationToken ct = default)
     {
-        // Sample figures outside the demo are someone else's money: no finance cards from them.
-        var money = finance.Source.IsSample && !options.Value.Demo ? null : await finance.GetAsync(ct);
-        if (money is { Problems.Count: > 0 } && money.Transactions.Count == 0) money = null;
+        var money = await finance.OwnAsync(options.Value.Demo, ct);
         return new InsightInputs(
             life.Today,
             clock.GetUtcNow().UtcDateTime,

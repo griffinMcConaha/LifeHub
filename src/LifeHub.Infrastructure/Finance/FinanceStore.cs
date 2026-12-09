@@ -35,6 +35,17 @@ public sealed class FinanceStore(IFinanceSource source, FinanceOptions options, 
         }
     }
 
+    /// <summary>
+    /// The owner's own figures, for answers and summaries outside Finance: null when no budget sheet
+    /// is connected (sample figures outside the demo are someone else's money) or the read failed.
+    /// </summary>
+    public async Task<FinanceSnapshot?> OwnAsync(bool demo, CancellationToken cancellationToken)
+    {
+        if (source.IsSample && !demo) return null;
+        var money = await GetAsync(cancellationToken);
+        return money is { Problems.Count: > 0 } && money.Transactions.Count == 0 ? null : money;
+    }
+
     public async Task<WriteResult> CategorizeAsync(FinanceTransaction transaction, string category, string? needWant, CancellationToken cancellationToken)
     {
         var result = await source.CategorizeAsync(transaction, category, needWant, cancellationToken);

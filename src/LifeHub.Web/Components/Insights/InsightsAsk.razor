@@ -15,7 +15,7 @@
                 <input id="ask-input" class="input" @bind="_question" @bind:event="oninput" maxlength="@AskService.MaxQuestionLength"
                        autocomplete="off" placeholder="How much did I spend on groceries this month?" />
             </label>
-            <button type="submit" class="btn btn-primary"><Icon Path="@Icons.Material.Rounded.Send" />Ask</button>
+            <button type="submit" class="btn btn-primary">Ask</button>
         </form>
         <div class="ask-examples">
             <span class="subtle" id="ask-try">Try:</span>
@@ -55,13 +55,10 @@
                             <AskDraftForm Draft="a.Draft" OnSaved="msg => Saved(msg)" />
                         }
                         <div class="row-between ask-foot">
-                            <span class="subtle">
-                                Looked up: @entry.Result.Request.Describe() ·
-                                @(entry.Result.ByModel ? $"read by {Ask.ModelName} on your server" : "read by built-in rules")
-                            </span>
+                            <span class="subtle">@Foot(entry.Result)</span>
                             @if (a.Href is not null)
                             {
-                                <a class="btn btn-sm btn-ghost" href="@a.Href">@(a.LinkText ?? "Open")<Icon Path="@Icons.Material.Rounded.ChevronRight" /></a>
+                                <a class="btn btn-sm btn-ghost" href="@a.Href">Open @(a.LinkText ?? "page")</a>
                             }
                         </div>
                     </li>
@@ -73,6 +70,14 @@
 
 @code {
     private sealed record Entry(int Id, AskResult Result);
+
+    /// <summary>A question sent from the home page or the command palette, answered on arrival.</summary>
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(Q)) await AskAsync(Q);
+    }
 
     private readonly List<Entry> _log = [];
     private string _question = "";
@@ -106,4 +111,13 @@
     }
 
     private void Saved(string message) => _status = message;
+
+    /// <summary>How the question was read, in a sentence, so a misreading is easy to spot.</summary>
+    private string Foot(AskResult r)
+    {
+        var who = r.ByModel ? $"{Ask.ModelName} on your server" : "the built-in rules";
+        if (r.Request.Tool is AskTool.DraftTask or AskTool.DraftReminder) return $"Drafted from your words by {who}.";
+        var what = r.Request.Describe();
+        return $"Looked up {char.ToLowerInvariant(what[0])}{what[1..]}, read by {who}.";
+    }
 }

@@ -36,7 +36,7 @@ public sealed class AskService(
         var q = (question ?? "").Trim();
         if (q.Length > MaxQuestionLength) q = q[..MaxQuestionLength];
 
-        var money = await FinanceAsync(ct);
+        var money = await finance.OwnAsync(options.Value.Demo, ct);
         var tiles = (await library.LoadAsync(ct)).Tiles;
         var context = new AskContext(life.Today,
             money is null ? [] : FinanceViews.Categories(money),
@@ -67,14 +67,6 @@ public sealed class AskService(
         var day = draft.Date ?? reminders.Today;
         await reminders.AddAsync(new ReminderInput(title, day, draft.Time, ReminderRepeat.None, null, null), ct);
         return $"Reminder saved for {day:ddd MMM d}{(draft.Time is { } t ? $" at {t:h:mm tt}" : "")}.";
-    }
-
-    private async Task<FinanceSnapshot?> FinanceAsync(CancellationToken ct)
-    {
-        // Sample figures outside the demo aren't the owner's money: answer that Finance isn't connected.
-        if (finance.Source.IsSample && !options.Value.Demo) return null;
-        var money = await finance.GetAsync(ct);
-        return money is { Problems.Count: > 0 } && money.Transactions.Count == 0 ? null : money;
     }
 
     private async Task<AskData> DataAsync(AskTool tool, AskRange? range, FinanceSnapshot? money, IReadOnlyList<Core.MediaVault.Services.LibraryTile> tiles, CancellationToken ct)

@@ -15,7 +15,7 @@ else if (_discarded)
 else
 {
     <form class="ask-draft" @onsubmit="SaveAsync" @onsubmit:preventDefault aria-label="@(IsTask ? "Draft task" : "Draft reminder")">
-        <p class="ins-tone"><Icon Path="@(IsTask ? Icons.Material.Rounded.TaskAlt : Icons.Material.Rounded.NotificationsActive)" />@(IsTask ? "Draft task" : "Draft reminder") · not saved yet</p>
+        <p class="ins-tone"><Icon Path="@(IsTask ? Icons.Material.Rounded.TaskAlt : Icons.Material.Rounded.NotificationsActive)" />@(IsTask ? "Draft task" : "Draft reminder"), not saved yet</p>
         <label class="field"><span>@(IsTask ? "Task" : "Remind me to")</span><input class="input" @bind="_title" @bind:event="oninput" maxlength="300" required autocomplete="off" /></label>
         <div class="row rem-when">
             <label class="field"><span>@(IsTask ? "Plan for" : "Date") @if (IsTask) { <span class="subtle">(optional)</span> }</span><input type="date" class="input" @bind="_date" required="@(!IsTask)" /></label>

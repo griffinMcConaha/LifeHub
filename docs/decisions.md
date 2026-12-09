@@ -242,3 +242,9 @@ Asked and answered with the owner:
 - **Draft, you confirm** (the owner's choice). "Remind me to…" and "Add a task to…" come back as a draft with every field editable. Only Save writes, through the same services the rest of LifeHub uses. Discard leaves nothing behind.
 - **Every answer says how it was read** ("Looked up: Spending on Dining out, this month · read by built-in rules") and links to the rows behind it, so a misread question is easy to spot.
 - **No chat history is stored.** Answers live on the page until it is closed (the last 20). They are derived values, so there is no reason to keep them.
+
+## 029 · Home page and Insights follow the frontend-design guidance
+
+- **Plan:** the subject is one person's day. The one bold element is the date, set large as the page headline, with the day summed up in one plain sentence under it ("6 tasks left today and 2 reminders due. Now: Case study writing, until 7:30 PM."). Today's list is the single main panel; reminders, money, tonight's pick and one insight sit in a quiet column beside it, separated by space and headings rather than five identical cards. It stacks into one column below 1100px.
+- **Removed from the new pages:** all-caps tracked labels (insight tone now reads "Going well in LifeOS"), meta joined with middle dots ("Looked up spending on Dining out, this month, read by the built-in rules."), arrows after link text (links name the action: "Open Finance", "Log a play"), and the big-number-with-small-label figure (money is a sentence: "You've spent $1,164.04 so far in December.").
+- **Kept:** Inter and the existing color tokens. They are the app's identity from Phase 0, and changing them is a whole-app decision for the owner.
