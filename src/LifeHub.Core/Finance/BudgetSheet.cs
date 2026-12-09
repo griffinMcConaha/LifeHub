@@ -1,0 +1,101 @@
+namespace LifeHub.Core.Finance;
+
+/// <summary>
+/// The layout of the owner's budget workbook: which tabs LifeHub reads and the headers that
+/// identify each table. Tables are found by header, so only these names have to stay stable.
+/// </summary>
+public static class BudgetSheet
+{
+    public const string TransactionsTab = "Transactions";
+    public const string AccountsTab = "Accounts & Goals";
+    public const string BillsTab = "Recurring Bills";
+    public const string NetWorthTab = "Net Worth History";
+    public const string ReviewTab = "Review Inbox";
+    public const string RulesTab = "Categorization Rules";
+
+    /// <summary>The ranges fetched in one batch. Wide enough for the tables' current size with room to grow.</summary>
+    public static IReadOnlyList<string> Ranges { get; } =
+    [
+        $"'{TransactionsTab}'!A1:Z5000",
+        $"'{AccountsTab}'!A1:Z300",
+        $"'{BillsTab}'!A1:P400",
+        $"'{NetWorthTab}'!A1:P400",
+        $"'{ReviewTab}'!A1:H400",
+        $"'{RulesTab}'!A1:N500",
+    ];
+
+    /// <summary>Columns LifeHub may write on a transaction row (after the owner confirms).</summary>
+    public const string CategoryColumn = "Category";
+    public const string NeedWantColumn = "Need / Want";
+
+    /// <summary>Builds a snapshot from the grids of <see cref="Ranges"/>, keyed by tab name.</summary>
+    public static FinanceSnapshot Parse(IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyList<string>>> tabs, DateTimeOffset readAt, string sourceName)
+    {
+        ArgumentNullException.ThrowIfNull(tabs);
+        var problems = new List<string>();
+        IReadOnlyList<IReadOnlyList<string>> Tab(string name)
+        {
+            if (tabs.TryGetValue(name, out var grid)) return grid;
+            problems.Add($"The {name} tab wasn't found.");
+            return [];
+        }
+        IReadOnlyList<SheetTableRow> Table(string tab, string[] required, string key, int blanks = 0)
+        {
+            var rows = SheetTable.Read(Tab(tab), required, key, maxBlankRows: blanks);
+            if (rows.Count == 0 && tabs.ContainsKey(tab)) problems.Add($"No rows under \"{string.Join(", ", required)}\" on {tab}.");
+            return rows;
+        }
+
+        var transactions = Table(TransactionsTab, ["Date", "Description", "Amount", "Type", "Category"], "Date")
+            .Select(r => SheetValues.Date(r["Date"]) is { } date && SheetValues.Money(r["Amount"]) is { } amount
+                ? new FinanceTransaction(r.SheetRow, date, r["Description"] ?? "", amount, r["Type"], r["Category"], r["Account"], r["Need / Want"],
+                    SheetValues.Bool(r["Recurring?"]), SheetValues.Bool(r["Cleared?"]), SheetValues.Month(r["Spending Month"]),
+                    SheetValues.Money(r["Net spending"]), r["Budget section"], r["Transaction notes"])
+                : null)
+            .OfType<FinanceTransaction>()
+            .ToList();
+
+        var accounts = Table(AccountsTab, ["Account", "Institution", "Balance class", "Balance"], "Account", blanks: 2)
+            .Select(r => SheetValues.Money(r["Balance"]) is { } bal
+                ? new FinanceAccount(r["Account"]!, r["Institution"], r["Account type"],
+                    string.Equals(r["Balance class"], "Liability", StringComparison.OrdinalIgnoreCase) ? BalanceClass.Liability : BalanceClass.Asset,
+                    bal, SheetValues.Date(r["As of / basis"]), r["Notes"])
+                : null)
+            .OfType<FinanceAccount>()
+            .ToList();
+
+        var recurring = Table(AccountsTab, ["Recurring charge", "Cadence", "Monthly equivalent"], "Recurring charge")
+            .Select(r => new RecurringCharge(r["Recurring charge"]!, SheetValues.Money(r["Amount"]) ?? 0, r["Cadence"], r["Status"],
+                SheetValues.Money(r["Monthly equivalent"]), SheetValues.Date(r["Next date"])))
+            .ToList();
+
+        var goals = Table(AccountsTab, ["Goal", "Target", "Allocated / YTD"], "Goal")
+            .Select(r => new FinanceGoal(r["Goal"]!, SheetValues.Money(r["Target"]) ?? 0, SheetValues.Money(r["Allocated / YTD"]) ?? 0,
+                SheetValues.Money(r["Monthly plan"]), r["Status"], r["Notes"]))
+            .ToList();
+
+        var bills = Table(BillsTab, ["Name", "Due date", "Paid"], "Name")
+            .Select(r => new UpcomingBill(r.SheetRow, r["Name"]!, SheetValues.Money(r["Amount"]), SheetValues.Date(r["Due date"]), r["Type"], r["Status"],
+                SheetValues.Bool(r["Paid"]), r.ColumnLetter("Paid")))
+            .ToList();
+
+        var netWorth = Table(NetWorthTab, ["Month", "Assets", "Liabilities", "Net worth"], "Month")
+            .Select(r => SheetValues.Month(r["Month"]) is { } m && SheetValues.Money(r["Net worth"]) is { } nw
+                ? new NetWorthSnapshot(m, SheetValues.Money(r["Assets"]) ?? 0, SheetValues.Money(r["Liabilities"]) ?? 0, nw, r["Notes"])
+                : null)
+            .OfType<NetWorthSnapshot>()
+            .OrderBy(s => s.Month)
+            .ToList();
+
+        var review = Table(ReviewTab, ["Item", "Next action", "Status"], "Item")
+            .Select(r => new ReviewItem(r["Item"]!, r["Amount / status"], r["Current treatment"], r["Next action"], r["Status"] ?? "Open"))
+            .ToList();
+
+        var rules = Table(RulesTab, ["Categorization Rules", "Match field"], "Categorization Rules")
+            .Select(r => new CategoryRule(r["Categorization Rules"]!, r["Match field"], r["Suggested type"], r["PCC category"], r["Need / Want"],
+                r["Budget section"], r["Confidence"], r["Notes"]))
+            .ToList();
+
+        return new FinanceSnapshot(transactions, accounts, recurring, goals, bills, netWorth, review, rules, readAt, sourceName, problems);
+    }
+}
