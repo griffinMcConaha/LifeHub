@@ -1,0 +1,42 @@
+# Checking LifeHub on a real phone
+
+These checks need your own server and phone, so the automated tests can't do them. The tests use stand-ins for push, email and calendar apps. Each check takes a few minutes. Do them after [deploying](../deploy/README.md) with HTTPS working.
+
+Tick each box as you go. If something doesn't match, note what you saw and which phone and app you used.
+
+## 1. Home screen app
+
+- [ ] **Install.** On iPhone, open your LifeHub address in Safari, then Share › **Add to Home Screen**. On Android, use Chrome › **Install app**.
+  - *Expect:* the dark "LH" icon, named LifeHub.
+- [ ] **Open from the icon.** It opens without the browser's address bar, the status bar is dark, and you're still signed in (or sign in once).
+- [ ] **Shortcuts.** Long-press the icon. On Android it offers Ask, Reminders, Calendar and Log a play, and each opens the right page. iPhone doesn't show these; that's expected.
+- [ ] **Rotate and scroll.** The tab bar stays at the bottom, nothing hides under the notch or home bar, and tables in Finance scroll sideways inside their card.
+- [ ] **Text size.** Set the phone's text size one or two steps larger (iPhone: Settings › Display & Brightness › Text Size). LifeHub's text grows and nothing overlaps.
+
+## 2. Calendar feed
+
+- [ ] **Make a link.** In LifeHub, open Settings › Calendar feed and create a link.
+  - *Expect:* the address is shown once and starts with `https://`.
+- [ ] **Subscribe.** On iPhone, choose **Subscribe on this device**; the Calendar app asks to subscribe, and you accept. On Android with Google Calendar, add the link on a computer under Other calendars › From URL.
+- [ ] **Events appear.** Within a few minutes (Google can take hours), the calendar shows tasks due, bills and reminders. Bills show their name but **no amount**.
+- [ ] **Updates.** Add a reminder in LifeHub for tomorrow. It appears in the phone calendar at its next refresh, about an hour on iPhone.
+- [ ] **Turn it off.** Press **Turn off** next to the link in Settings. At the next refresh the subscription stops updating, and opening the old address in a browser gives an error (404).
+
+## 3. Reminders and the weekly digest
+
+Set up at least one channel first ([Reminders on your phone or by email](../deploy/README.md#reminders-on-your-phone-or-by-email-optional-free)).
+
+- [ ] **Test push.** Settings › Reminders › **Send a test** next to ntfy. The ntfy app shows a notification within a few seconds, even with the app closed.
+- [ ] **Test email.** **Send a test** next to email. The message arrives, and isn't in spam. If it is, mark it "not spam" once.
+- [ ] **A real reminder.** Create a reminder for 5 minutes from now. It arrives by each channel on time, give or take a minute. Tapping **Done** in LifeHub stops it repeating.
+- [ ] **Weekly digest.** Settings › Weekly digest › **Send it now**. You get one short message: the week's tasks and bills by name and day, with **no amounts**.
+- [ ] **Scheduled digest.** Turn the digest on for a day and time an hour from now. It arrives once, at that hour, and doesn't arrive again until the next week.
+
+## 4. A quick look at the new pages
+
+- [ ] **MediaVault › Discover.** "Look them up on MusicBrainz" lists albums by your artists within a few seconds per artist. "Find a pressing" opens Add with the search filled in.
+- [ ] **Finance › Spending and Cash flow.** The numbers match your sheet: this month's spending against your own sense of it, and today's checking balance as the starting point.
+
+## When something is off
+
+Note the step, what you expected and what you saw, plus the phone, its OS version and the app (Safari, Chrome, ntfy, Gmail…). Don't include amounts or screenshots of the Finance pages: describe them instead.

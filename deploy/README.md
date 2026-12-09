@@ -160,7 +160,7 @@ Anyone with the link can read the feed, so treat it like a password. If it leaks
 
 ### Put LifeHub on your home screen (optional)
 
-On iPhone, open your LifeHub address in Safari, tap Share, then **Add to Home Screen**. On Android or a computer, use Chrome's or Edge's **Install** option. LifeHub then opens in its own window, and a long press on the icon offers Ask, Reminders, Calendar and Log a play. Nothing is stored on the device for offline use, so it needs a connection, just like the website.
+On iPhone, open your LifeHub address in Safari, tap Share, then **Add to Home Screen**. On Android or a computer, use Chrome's or Edge's **Install** option. LifeHub then opens in its own window. On Android, a long press on the icon offers Ask, Reminders, Calendar and Log a play (iPhone doesn't support these shortcuts for home-screen apps). Nothing is stored on the device for offline use, so it needs a connection, just like the website.
 
 ## 4. Start
 
@@ -183,6 +183,8 @@ arrived), create it empty with `touch secrets/<name> && chmod 600 secrets/<name>
 again. An empty secret leaves that feature off.
 
 Migrations run on start. A backup before updating is a good habit: Settings → **Back up now**.
+
+Once it's running, [docs/phone-check.md](../docs/phone-check.md) walks through checking the home-screen app, the calendar feed, reminders and the digest on a real phone.
 
 ## 5. Backups
 
