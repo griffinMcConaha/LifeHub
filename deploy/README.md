@@ -129,6 +129,8 @@ Reminders always show in LifeHub. To also get each one when it goes off (all-day
 
 Settings → Reminders shows which channels are on and has a **Send a test** button for each.
 
+Once a channel works, **Settings › Weekly digest** can also send a short look at the week ahead (off by default; bill amounts left out).
+
 ### Ask with a local model (optional, free)
 
 Insights → Ask answers questions about your own data ("how much did I spend on groceries last

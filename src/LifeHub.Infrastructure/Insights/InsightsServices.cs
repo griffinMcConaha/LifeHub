@@ -18,6 +18,7 @@ public static class InsightsServices
         services.AddSingleton<IReminderChannel, NtfyChannel>();
         services.AddSingleton<IReminderChannel, EmailChannel>();
         services.AddSingleton<ReminderDispatcher>();
+        services.AddSingleton<DigestService>();
         // The public demo never sends anything anywhere.
         if (!demo) services.AddHostedService<ReminderDispatchService>();
 

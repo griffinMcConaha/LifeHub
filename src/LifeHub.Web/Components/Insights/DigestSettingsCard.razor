@@ -1,0 +1,121 @@
+@* Settings → Weekly digest: a short look at the week, sent through the reminder channels. Off by default. *@
+@using LifeHub.Core.Insights
+@using LifeHub.Infrastructure.Insights
+@using System.Globalization
+@inject DigestService Digest
+@inject IOptions<LifeHubOptions> AppOptions
+
+<article class="card settings-card" id="digest" aria-labelledby="digest-title">
+    <h2 class="card-title" id="digest-title"><Icon Path="@Icons.Material.Rounded.MarkEmailUnread" />Weekly digest</h2>
+    <p class="card-note">Once a week, a few lines on what's due in the next seven days and how the last seven went, sent wherever reminders go. Bill amounts are left out.</p>
+
+    @if (_schedule is { } s)
+    {
+        @if (!AppOptions.Value.Demo)
+        {
+            <form class="digest-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                <label class="check-row">
+                    <input type="checkbox" @bind="_on" />
+                    <span>Send me a weekly digest</span>
+                </label>
+                <div class="row">
+                    <label for="digest-day">Day</label>
+                    <select id="digest-day" class="input" @bind="_day">
+                        @foreach (var d in Days)
+                        {
+                            <option value="@d">@d</option>
+                        }
+                    </select>
+                    <label for="digest-hour">Time</label>
+                    <select id="digest-hour" class="input" @bind="_hour">
+                        @for (var h = 5; h <= 22; h++)
+                        {
+                            <option value="@h">@HourLabel(h)</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-sm">Save</button>
+                </div>
+            </form>
+            @if (!Digest.CanSend)
+            {
+                <p class="subtle card-note">Nothing will go out until ntfy push or email is set up under <a href="#reminders">Reminders</a>.</p>
+            }
+        }
+        <div class="row">
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="PreviewAsync" aria-expanded="@(_preview is not null ? "true" : "false")" aria-controls="digest-preview">Show this week's digest</button>
+            @if (Digest.CanSend)
+            {
+                <button type="button" class="btn btn-sm btn-ghost" disabled="@_sending" @onclick="SendAsync">Send it now</button>
+            }
+        </div>
+        <div id="digest-preview">
+            @if (_preview is { } p)
+            {
+                <div class="digest-preview">
+                    <h3>@p.Title</h3>
+                    @if (p.Lines.Count == 0)
+                    {
+                        <p class="subtle">A quiet week: nothing due and nothing logged.</p>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (var line in p.Lines)
+                            {
+                                <li>@line</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+        </div>
+    }
+    <p class="subtle" role="status">@_status</p>
+</article>
+
+@code {
+    private static readonly DayOfWeek[] Days = [DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday];
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    private DigestSchedule? _schedule;
+    private bool _on;
+    private DayOfWeek _day;
+    private int _hour;
+    private DigestText? _preview;
+    private bool _sending;
+    private string? _status;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _schedule = await Digest.ScheduleAsync();
+        (_on, _day, _hour) = (_schedule.On, _schedule.Day, _schedule.Hour);
+    }
+
+    private static string HourLabel(int h) => new TimeOnly(h, 0).ToString("h:mm tt", Us);
+
+    private async Task SaveAsync()
+    {
+        _schedule = new DigestSchedule(_on, _day, _hour);
+        await Digest.SaveScheduleAsync(_schedule);
+        _status = _on ? $"Saved. The next digest goes out {_day} at {HourLabel(_hour)}." : "Saved. The weekly digest is off.";
+    }
+
+    private async Task PreviewAsync() => _preview = await Digest.PreviewAsync();
+
+    private async Task SendAsync()
+    {
+        _sending = true;
+        _status = "Sending…";
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var sent = await Digest.SendNowAsync(cts.Token);
+            _status = sent == 0 ? "No channel took it. Try the test buttons under Reminders." : $"Sent to {sent} channel{(sent == 1 ? "" : "s")}.";
+        }
+        catch (OperationCanceledException)
+        {
+            _status = "It took too long. Try again in a moment.";
+        }
+        finally { _sending = false; }
+    }
+}

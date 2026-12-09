@@ -93,8 +93,8 @@ public sealed partial class ReminderDispatcher(
     private static partial void LogFailed(ILogger logger, string channel, string error);
 }
 
-/// <summary>Checks once a minute. Registered only outside the demo.</summary>
-public sealed partial class ReminderDispatchService(ReminderDispatcher dispatcher, TimeProvider clock, ILogger<ReminderDispatchService> logger) : BackgroundService
+/// <summary>Checks once a minute for due reminders and the weekly digest. Registered only outside the demo.</summary>
+public sealed partial class ReminderDispatchService(ReminderDispatcher dispatcher, DigestService digest, TimeProvider clock, ILogger<ReminderDispatchService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -103,7 +103,11 @@ public sealed partial class ReminderDispatchService(ReminderDispatcher dispatche
         {
             try
             {
-                if (dispatcher.AnyConfigured) await dispatcher.SendDueAsync(stoppingToken);
+                if (dispatcher.AnyConfigured)
+                {
+                    await dispatcher.SendDueAsync(stoppingToken);
+                    await digest.SendIfDueAsync(stoppingToken);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

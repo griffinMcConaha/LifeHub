@@ -261,3 +261,11 @@ Asked and answered with the owner:
 - **Install, don't cache.** LifeHub ships a web app manifest and icons, so it can be added to a phone's home screen or installed from Chrome and Edge as its own window, with shortcuts to Ask, Reminders, Calendar and Log a play. It has no service worker, so nothing personal is ever cached on the device for offline use. It is a live Blazor Server app, so offline pages would only be stale copies of private data.
 - **What that costs:** no offline screen beyond the browser's own, and no web push. Push already goes through ntfy (decision 026), which works with the app closed.
 - **Icons** are the favicon's "LH" tile, rendered to PNG at 192 and 512 with a full-bleed maskable version and a 180px Apple touch icon. They are public static files, like the stylesheet; they hold nothing personal.
+
+## 032 · Weekly digest: off by default, sent through the reminder channels
+
+- **Off until the owner turns it on** in Settings › Weekly digest, which sets a day and an hour (Sunday at 6:00 PM by default). It goes out through ntfy and email, the same channels as reminders (decision 026), so there is nothing new to set up and no new secret.
+- **Written fresh, never stored.** The digest is built when it is sent, from the same answers Ask gives (tasks due and planned in the next 7 days, tasks finished in the last 7, reminders, sleep with 3+ nights logged, plays), plus bills by name and day and one "Worth a look" insight. Only the last slot sent is stored, so each week goes out once.
+- **No amounts.** Bills are listed by name and day only, and there is no spending figure, because a digest may pass through the public ntfy.sh server or a mail provider. The app has the numbers.
+- **No backlog.** Turning it on, or changing the time, marks the most recent slot as sent, and a slot more than 12 hours old is skipped, so a server that was down over the weekend doesn't send a stale digest on Monday afternoon. If every channel fails, that week is skipped rather than retried every minute.
+- **Settings shows a preview** of exactly what would be sent, and "Send it now" sends one immediately. The demo shows the preview and never sends.

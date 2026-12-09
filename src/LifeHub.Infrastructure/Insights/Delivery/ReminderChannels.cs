@@ -6,7 +6,8 @@ using Microsoft.Extensions.Options;
 
 namespace LifeHub.Infrastructure.Insights.Delivery;
 
-public sealed record ReminderMessage(string Title, string Body, string? Url);
+/// <summary>A message for any channel. <paramref name="Subject"/> replaces the email subject's "Reminder:" line.</summary>
+public sealed record ReminderMessage(string Title, string Body, string? Url, string? Subject = null);
 
 /// <summary>One way a reminder can reach the owner outside the app.</summary>
 public interface IReminderChannel
@@ -67,7 +68,7 @@ public sealed class EmailChannel(IOptions<ReminderDeliveryOptions> options) : IR
         if (!IsConfigured) throw new InvalidOperationException("Email isn't set up.");
         using var mail = new MailMessage(O.From!.Trim(), O.To!.Trim())
         {
-            Subject = "Reminder: " + message.Title,
+            Subject = message.Subject ?? "Reminder: " + message.Title,
             Body = message.Body + (message.Url is { } url ? "\n\n" + url : "") + "\n\nSent by your LifeHub.",
             IsBodyHtml = false,
         };

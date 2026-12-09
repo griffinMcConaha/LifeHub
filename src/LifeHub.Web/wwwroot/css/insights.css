@@ -91,3 +91,11 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .ins-plain .ins-card { background: none; border: 0; padding: 0; border-radius: 0; }
 .home-date { text-wrap: balance; }
 .ask-try { display: flex; gap: var(--space-2); align-items: flex-end; flex-wrap: wrap; }
+
+/* ---------- Weekly digest (Settings) ---------- */
+.digest-form { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }
+.digest-form .row { align-items: center; flex-wrap: wrap; }
+.digest-form select { width: auto; min-width: 9rem; }
+.digest-preview { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-decorative); border-radius: var(--radius-md); }
+.digest-preview h3 { margin: 0 0 var(--space-2); font-size: var(--font-size-md); }
+.digest-preview ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-1); }
