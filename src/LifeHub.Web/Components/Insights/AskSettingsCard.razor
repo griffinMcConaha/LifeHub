@@ -1,0 +1,86 @@
+@* Settings → Ask: is the local model set up, and what does it make of a question? *@
+@inject AskService Ask
+@inject IOptions<LifeHubOptions> AppOptions
+
+<article class="card settings-card" id="ask" aria-labelledby="ask-settings-title">
+    <h2 class="card-title" id="ask-settings-title"><Icon Path="@Icons.Material.Rounded.QuestionAnswer" />Ask</h2>
+    <p class="card-note">Ask answers questions about your data from LifeHub's own figures. A local model, if you run one, only decides which question you asked.</p>
+
+    @if (_status is null)
+    {
+        <p class="muted">Checking the model…</p>
+    }
+    else
+    {
+        <p class="@(_status.State == ModelState.Ready ? "status status-success" : "status")">
+            <Icon Path="@(_status.State switch { ModelState.Ready => Icons.Material.Rounded.CheckCircle, ModelState.Off => Icons.Material.Rounded.RemoveCircleOutline, _ => Icons.Material.Rounded.ErrorOutline })" />
+            @StatusText(_status)
+        </p>
+        @if (_status.State == ModelState.ModelMissing)
+        {
+            <p class="card-note">Download it on the server with <code>docker compose exec ollama ollama pull @_status.Model</code>.@(_status.Available.Count > 0 ? $" Models there now: {string.Join(", ", _status.Available)}." : "")</p>
+        }
+        else if (_status.State == ModelState.Off && !AppOptions.Value.Demo)
+        {
+            <p class="subtle card-note">To use one, start the <code>ask</code> profile and set <code>ASK_OLLAMA_URL</code>. The deploy guide has the steps.</p>
+        }
+
+        @if (_status.State == ModelState.Ready)
+        {
+            <form class="ask-try" @onsubmit="TryAsync" @onsubmit:preventDefault>
+                <label class="field ask-field"><span>Try a question on the model</span>
+                    <input class="input" @bind="_question" @bind:event="oninput" maxlength="@AskService.MaxQuestionLength" autocomplete="off" />
+                </label>
+                <button type="submit" class="btn">Try it</button>
+            </form>
+        }
+        @if (_trial is not null) { <p role="status">@_trial</p> }
+
+        @if (!AppOptions.Value.Demo && _status.State != ModelState.Off)
+        {
+            <div class="row card-actions"><button type="button" class="btn btn-sm btn-ghost" @onclick="CheckAsync">Check again</button></div>
+        }
+    }
+</article>
+
+@code {
+    private ModelStatus? _status;
+    private string _question = "what am I on the hook for this week";
+    private string? _trial;
+    private bool _trying;
+
+    protected override Task OnInitializedAsync() => CheckAsync();
+
+    private async Task CheckAsync()
+    {
+        _status = null;
+        _status = await Ask.ModelStatusAsync();
+    }
+
+    private string StatusText(ModelStatus s) => s.State switch
+    {
+        ModelState.Ready => $"{s.Model} is ready on your server.",
+        ModelState.ModelMissing => $"Your Ollama server answers, but {s.Model} hasn't been downloaded yet. Ask uses the built-in rules until it is.",
+        ModelState.Unreachable => $"The model server can't be reached. {s.Problem} Ask uses the built-in rules meanwhile.",
+        _ => AppOptions.Value.Demo ? "The demo always uses the built-in rules." : "No model is set up, so the built-in rules read questions. Nothing leaves your server either way.",
+    };
+
+    private async Task TryAsync()
+    {
+        if (_trying || string.IsNullOrWhiteSpace(_question)) return;
+        _trying = true;
+        _trial = "Asking the model…";
+        try
+        {
+            var (request, took) = await Ask.TryModelAsync(_question);
+            var seconds = took.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
+            _trial = request is null
+                ? $"The model didn't give a usable answer ({seconds} s). Ask would use the built-in rules for this one."
+                : $"The model read it as: {request.Describe()}. It took {seconds} s.";
+        }
+        finally
+        {
+            _trying = false;
+        }
+    }
+}

@@ -60,6 +60,8 @@ public sealed class AskServiceTests : IDisposable
         Assert.Equal("http://ollama:11434/api/chat", _model.Uris[0].ToString());
         Assert.Contains("what am I on the hook for", sent, StringComparison.Ordinal);
         Assert.Contains("\"model\":\"test-model\"", sent, StringComparison.Ordinal);
+        // A sized body, not a chunked stream: some proxies in front of Ollama refuse chunked requests.
+        Assert.Equal(System.Text.Encoding.UTF8.GetByteCount(sent), _model.Lengths[0]);
         // The task itself never goes to the model; only the question does.
         Assert.DoesNotContain("Pay rent", sent, StringComparison.Ordinal);
     }
@@ -120,16 +122,51 @@ public sealed class AskServiceTests : IDisposable
         Assert.Equal(("Renew the car registration", (DateOnly?)new DateOnly(2026, 12, 11)), (t.Title, t.PlannedFor));
     }
 
+    [Fact]
+    public async Task Settings_can_tell_whether_the_model_is_ready()
+    {
+        Assert.Equal(ModelState.Off, (await Build().Ask.ModelStatusAsync()).State);
+        Assert.Equal(ModelState.Off, (await Build(demo: true, ollamaUrl: "http://ollama:11434").Ask.ModelStatusAsync()).State);
+
+        var (ask, _, _) = Build(ollamaUrl: "http://ollama:11434");
+        var ready = await ask.ModelStatusAsync();
+        Assert.Equal((ModelState.Ready, "test-model"), (ready.State, ready.Model));
+        Assert.Equal(["qwen2.5:3b", "test-model:latest"], ready.Available);
+
+        _model.Tags = """{"models":[{"name":"qwen2.5:3b"}]}""";
+        Assert.Equal(ModelState.ModelMissing, (await ask.ModelStatusAsync()).State);
+        _model.Status = HttpStatusCode.BadGateway;
+        var down = await ask.ModelStatusAsync();
+        Assert.Equal((ModelState.Unreachable, "The server answered 502."), (down.State, down.Problem));
+    }
+
+    [Fact]
+    public async Task Trying_a_question_shows_the_model_alone_with_no_fallback()
+    {
+        _model.Reply = """{"tool":"sleep","period":"this_week"}""";
+        var (ask, _, _) = Build(ollamaUrl: "http://ollama:11434");
+        var (request, _) = await ask.TryModelAsync("how was my rest");
+        Assert.Equal("Sleep, this week", request!.Describe());
+
+        _model.Reply = "nonsense";
+        Assert.Null((await ask.TryModelAsync("how did I sleep this week")).Request);
+    }
+
     private sealed class Model : HttpMessageHandler
     {
         public string Reply { get; set; } = """{"tool":"help"}""";
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+        public string Tags { get; set; } = """{"models":[{"name":"test-model:latest"},{"name":"qwen2.5:3b"}]}""";
         public List<string> Bodies { get; } = [];
         public List<Uri> Uris { get; } = [];
+        public List<long?> Lengths { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             Uris.Add(request.RequestUri!);
+            if (request.RequestUri!.AbsolutePath == "/api/tags")
+                return new HttpResponseMessage(Status) { Content = new StringContent(Tags, Encoding.UTF8, "application/json") };
+            Lengths.Add(request.Content!.Headers.ContentLength);
             Bodies.Add(await request.Content!.ReadAsStringAsync(ct));
             var json = System.Text.Json.JsonSerializer.Serialize(new { message = new { role = "assistant", content = Reply } });
             return new HttpResponseMessage(Status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };

@@ -26,6 +26,11 @@ public sealed class AskOptions
         Uri.TryCreate(OllamaUrl?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? u : null;
 }
 
+public enum ModelState { Off, Unreachable, ModelMissing, Ready }
+
+/// <summary>Whether the local model can be used, and what's wrong if not. Never holds a question.</summary>
+public sealed record ModelStatus(ModelState State, string Model, IReadOnlyList<string> Available, string? Problem = null);
+
 /// <summary>
 /// Asks a local Ollama model which one of Ask's queries a question means, as JSON that has to fit a
 /// schema. The model sees the question, today's date and the budget category names; it answers with
@@ -41,6 +46,35 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
 
     private static readonly string[] Tools = ["help", "spending", "net_worth", "bills", "tasks_due", "sleep", "reminders", "plays", "draft_task", "draft_reminder"];
     private static readonly string[] Periods = ["none", "today", "yesterday", "tomorrow", "this_week", "last_week", "next_week", "this_month", "last_month", "this_year", "last_year", "last_7_days", "last_30_days", "next_7_days", "next_30_days", "month"];
+
+    /// <summary>Checks the server answers and the configured model has been pulled.</summary>
+    public async Task<ModelStatus> StatusAsync(CancellationToken ct)
+    {
+        var model = options.Value.Model;
+        if (options.Value.OllamaUri is not { } root) return new(ModelState.Off, model, []);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        try
+        {
+            using var response = await http.CreateClient(ClientName).GetAsync(new Uri(root, "/api/tags"), timeout.Token);
+            if (!response.IsSuccessStatusCode) return new(ModelState.Unreachable, model, [], $"The server answered {(int)response.StatusCode}.");
+            var tags = await response.Content.ReadFromJsonAsync<JsonObject>(timeout.Token);
+            var names = (tags?["models"] as JsonArray ?? [])
+                .Select(m => m?["name"]?.GetValue<string>()).OfType<string>().Order(StringComparer.Ordinal).ToList();
+            var wanted = model.Contains(':', StringComparison.Ordinal) ? model : model + ":latest";
+            return names.Contains(wanted, StringComparer.OrdinalIgnoreCase) || names.Contains(model, StringComparer.OrdinalIgnoreCase)
+                ? new(ModelState.Ready, model, names)
+                : new(ModelState.ModelMissing, model, names);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new(ModelState.Unreachable, model, [], "No answer within 10 seconds.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or NotSupportedException)
+        {
+            return new(ModelState.Unreachable, model, [], ex is HttpRequestException ? "The address didn't answer." : "The answer wasn't Ollama's.");
+        }
+    }
 
     public async Task<AskRequest?> InterpretAsync(string question, AskContext context, CancellationToken ct)
     {
@@ -62,7 +96,9 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
                     new JsonObject { ["role"] = "user", ["content"] = question },
                 },
             };
-            using var response = await http.CreateClient(ClientName).PostAsJsonAsync(new Uri(root, "/api/chat"), body, timeout.Token);
+            // A sized body rather than a chunked stream, which some proxies in front of Ollama refuse.
+            using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+            using var response = await http.CreateClient(ClientName).PostAsync(new Uri(root, "/api/chat"), payload, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Ask: the local model answered {Status}; using the built-in rules.", (int)response.StatusCode);

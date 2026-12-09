@@ -90,3 +90,4 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .ins-plain { list-style: none; margin: 0; padding: 0; }
 .ins-plain .ins-card { background: none; border: 0; padding: 0; border-radius: 0; }
 .home-date { text-wrap: balance; }
+.ask-try { display: flex; gap: var(--space-2); align-items: flex-end; flex-wrap: wrap; }

@@ -37,10 +37,7 @@ public sealed class AskService(
         if (q.Length > MaxQuestionLength) q = q[..MaxQuestionLength];
 
         var money = await finance.OwnAsync(options.Value.Demo, ct);
-        var tiles = (await library.LoadAsync(ct)).Tiles;
-        var context = new AskContext(life.Today,
-            money is null ? [] : FinanceViews.Categories(money),
-            [.. tiles.Select(t => t.Primary.ArtistDisplay).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase)]);
+        var (context, tiles) = await ContextAsync(money, ct);
 
         var rules = AskRules.Parse(q, context);
         AskRequest? fromModel = null;
@@ -51,6 +48,26 @@ public sealed class AskService(
 
         var data = await DataAsync(request.Tool, request.Range, money, tiles, ct);
         return new AskResult(q, request, AskAnswers.Answer(request, data), byModel);
+    }
+
+    /// <summary>Whether the local model is set up and ready; Off in the demo.</summary>
+    public Task<ModelStatus> ModelStatusAsync(CancellationToken ct = default) =>
+        options.Value.Demo ? Task.FromResult(new ModelStatus(ModelState.Off, model.Model, [])) : model.StatusAsync(ct);
+
+    /// <summary>
+    /// Settings' "Try a question": what the model alone makes of a question and how long it took,
+    /// with no rules fallback, so the owner can judge the model. Nothing is looked up or saved.
+    /// </summary>
+    public async Task<(AskRequest? Request, TimeSpan Took)> TryModelAsync(string question, CancellationToken ct = default)
+    {
+        if (!UsesModel) return (null, TimeSpan.Zero);
+        var q = (question ?? "").Trim();
+        if (q.Length == 0) return (null, TimeSpan.Zero);
+        if (q.Length > MaxQuestionLength) q = q[..MaxQuestionLength];
+        var context = await ContextAsync(await finance.OwnAsync(options.Value.Demo, ct), ct);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var request = await model.InterpretAsync(q, context.Context, ct);
+        return (request, watch.Elapsed);
     }
 
     /// <summary>Saves a draft the owner has checked. The only write Ask can make.</summary>
@@ -67,6 +84,16 @@ public sealed class AskService(
         var day = draft.Date ?? reminders.Today;
         await reminders.AddAsync(new ReminderInput(title, day, draft.Time, ReminderRepeat.None, null, null), ct);
         return $"Reminder saved for {day:ddd MMM d}{(draft.Time is { } t ? $" at {t:h:mm tt}" : "")}.";
+    }
+
+    /// <summary>The names a question can mention: budget categories and the library's artists.</summary>
+    private async Task<(AskContext Context, IReadOnlyList<Core.MediaVault.Services.LibraryTile> Tiles)> ContextAsync(FinanceSnapshot? money, CancellationToken ct)
+    {
+        var tiles = (await library.LoadAsync(ct)).Tiles;
+        var context = new AskContext(life.Today,
+            money is null ? [] : FinanceViews.Categories(money),
+            [.. tiles.Select(t => t.Primary.ArtistDisplay).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase)]);
+        return (context, tiles);
     }
 
     private async Task<AskData> DataAsync(AskTool tool, AskRange? range, FinanceSnapshot? money, IReadOnlyList<Core.MediaVault.Services.LibraryTile> tiles, CancellationToken ct)
