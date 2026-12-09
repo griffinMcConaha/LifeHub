@@ -288,3 +288,11 @@ Asked and answered with the owner:
 - **No middle-dot meta strings.** Details are joined the way a sentence would join them ("Top 3, Money, 5 min"; "VG+ (Very Good Plus)"; "Wednesday, December 9 (today)"). Browser-tab titles keep their separator.
 - **Finance opens with two sentences, not four number tiles**: the net worth line is the headline, and cash, this month's spending and upcoming bills follow in one muted paragraph. The weekly review states what got done as a sentence too.
 - **Still kept: Inter and the colour tokens.** Changing the typeface is a change to the app's identity, so it stays the owner's call.
+
+## 036 · Atkinson Hyperlegible Next for text, Fraunces for headlines
+
+- **The owner's pick** from a side-by-side of five options (Inter, Atkinson Hyperlegible Next, IBM Plex Sans, Fraunces with Atkinson, Bricolage Grotesque with Inter). Replaces Inter, which decisions 029 and 035 had left to the owner.
+- **Atkinson Hyperlegible Next is the body face** (`--font-family-sans`). It was designed for low-vision readers, so 1, l and I and 0 and O are clearly different. It has fixed-width digits, so `.num` still lines amounts up. Its zero is slashed everywhere, which is part of the design and not a setting.
+- **Fraunces is the display face** (`--font-family-display`), only for page titles (h1) and the headline sentences: the home date, the Finance net-worth line, the year-in-review title and the weekly review lead. It is set at weight 600 with a soft, slightly irregular style. Fraunces has no fixed-width digits, so it is never used for tables or amount columns.
+- **Self-hosted under the SIL Open Font License**, with each licence beside the files in `wwwroot/fonts`. Latin and Latin Extended are split by `unicode-range`, as before, and only the body face is preloaded.
+- **One knock-on fix:** Atkinson is narrower than Inter, so the "LifeOS" breadcrumb fell to 41px wide. Breadcrumb links now have a 44px minimum width.

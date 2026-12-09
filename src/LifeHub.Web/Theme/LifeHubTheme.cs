@@ -9,7 +9,7 @@ namespace LifeHub.Web.Theme;
 /// </summary>
 public static class LifeHubTheme
 {
-    private static readonly string[] FontStack = ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"];
+    private static readonly string[] FontStack = ["Atkinson Hyperlegible Next", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"];
 
     public static MudTheme Theme { get; } = new()
     {

@@ -65,7 +65,7 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 
 /* Home (Overview): the date is the one bold thing; the rest stays quiet. */
 .home-head { display: flex; flex-direction: column; gap: var(--space-2); max-width: 62ch; }
-.home-date { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); font-weight: 750; line-height: 1.05; letter-spacing: -.025em; color: var(--text-primary); }
+.home-date { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1.05; letter-spacing: -.01em; color: var(--text-primary); }
 .home-day { margin: 0; font-size: var(--font-size-lg); line-height: 1.5; color: var(--text-muted); }
 .home-ask { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; max-width: 46rem; }
 .home-ask .input { flex: 1 1 16rem; }
@@ -102,7 +102,7 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 
 /* ---------- Year in review ---------- */
 .year-head { display: flex; flex-direction: column; gap: var(--space-2); max-width: 62ch; margin: var(--space-2) 0 var(--space-6); }
-.year-title { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); font-weight: 750; line-height: 1.05; letter-spacing: -.025em; }
+.year-title { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1.05; letter-spacing: -.01em; }
 .year-summary { margin: 0; font-size: var(--font-size-lg); line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
 .year-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-6) var(--space-8); margin-bottom: var(--space-8); }
 .year-section { max-width: 62ch; }

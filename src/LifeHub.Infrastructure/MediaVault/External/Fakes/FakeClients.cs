@@ -181,8 +181,8 @@ public sealed class FixtureImageFetcher : IImageFetcher
               <rect width="{width}" height="{height}" fill="url(#g)"/>
               <circle cx="{cx}" cy="{cy}" r="150" fill="{b}" opacity=".85"/>
               <circle cx="{cx + 60}" cy="{cy + 40}" r="70" fill="none" stroke="#F1F5FA" stroke-width="3" opacity=".6"/>
-              <text x="40" y="{height - 100}" font-family="Inter, sans-serif" font-size="{ts}" font-weight="800" fill="#F1F5FA">{t}</text>
-              <text x="40" y="{height - 52}" font-family="Inter, sans-serif" font-size="{asz}" font-weight="500" fill="#F1F5FA" opacity=".85">{ar}</text>
+              <text x="40" y="{height - 100}" font-family="Atkinson Hyperlegible Next, sans-serif" font-size="{ts}" font-weight="800" fill="#F1F5FA">{t}</text>
+              <text x="40" y="{height - 52}" font-family="Atkinson Hyperlegible Next, sans-serif" font-size="{asz}" font-weight="500" fill="#F1F5FA" opacity=".85">{ar}</text>
             </svg>
             """;
     }

@@ -76,7 +76,7 @@
 .breadcrumbs ol { list-style: none; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: 0; font-size: var(--font-size-sm); }
 .breadcrumbs li { display: flex; align-items: center; gap: var(--space-2); color: var(--shell-text-muted); }
 .breadcrumbs li + li::before { content: "/"; color: var(--shell-text-muted); }
-.breadcrumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--shell-text-muted); text-decoration: none; }
+.breadcrumbs a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; color: var(--shell-text-muted); text-decoration: none; }
 .breadcrumbs a:hover { color: var(--shell-text); text-decoration: underline; }
 .breadcrumbs [aria-current="page"] { color: var(--shell-text); font-weight: 650; }
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
