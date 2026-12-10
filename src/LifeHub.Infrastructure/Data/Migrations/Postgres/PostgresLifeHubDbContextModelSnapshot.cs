@@ -850,6 +850,45 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.ToTable("mv_copies", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.CopyLoan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Borrower")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("CopyId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("DueBack")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("LentOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateOnly?>("ReturnedOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CopyId", "ReturnedOn");
+
+                    b.ToTable("mv_copy_loans", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.CopyRunoutReading", b =>
                 {
                     b.Property<int>("Id")
@@ -1874,6 +1913,17 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.Navigation("ShelfSession");
                 });
 
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.CopyLoan", b =>
+                {
+                    b.HasOne("LifeHub.Core.MediaVault.Entities.Copy", "Copy")
+                        .WithMany("Loans")
+                        .HasForeignKey("CopyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Copy");
+                });
+
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.CopyRunoutReading", b =>
                 {
                     b.HasOne("LifeHub.Core.MediaVault.Entities.Copy", "Copy")
@@ -2103,6 +2153,8 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
 
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Copy", b =>
                 {
+                    b.Navigation("Loans");
+
                     b.Navigation("RunoutReadings");
                 });
 

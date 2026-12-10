@@ -154,6 +154,16 @@ public sealed class SampleData(
                 width: 600, height: svgKey == "starfall" ? 840 : 900);
             title.CoverPath = await storage.SaveCoverAsync(title.Id, new StoredImage(System.Text.Encoding.UTF8.GetBytes(svg), "image/svg+xml"), null, ct);
         }
+
+        // Loans (decision 049): one past its back-by day, one not due yet, one already back.
+        var today = DateOnly.FromDateTime(now);
+        var vinyl = await db.Copies.Where(c => c.Release!.IsSample && c.Release.Format == ReleaseFormat.Vinyl).OrderBy(c => c.Id).Take(3).ToListAsync(ct);
+        if (vinyl.Count == 3)
+        {
+            db.CopyLoans.Add(new CopyLoan { CopyId = vinyl[0].Id, Borrower = "Sam Ortega", LentOn = today.AddDays(-45), DueBack = today.AddDays(-15), CreatedAt = now.AddDays(-45) });
+            db.CopyLoans.Add(new CopyLoan { CopyId = vinyl[1].Id, Borrower = "Priya", LentOn = today.AddDays(-6), DueBack = today.AddDays(24), Notes = "Took the inner sleeve too", CreatedAt = now.AddDays(-6) });
+            db.CopyLoans.Add(new CopyLoan { CopyId = vinyl[2].Id, Borrower = "Grandma Rose", LentOn = today.AddDays(-80), DueBack = today.AddDays(-50), ReturnedOn = today.AddDays(-52), CreatedAt = now.AddDays(-80) });
+        }
         await db.SaveChangesAsync(ct);
     }
 

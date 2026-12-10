@@ -1,5 +1,6 @@
 @page "/media/item/{Key}"
 @implements IAsyncDisposable
+@inject LoanService LoanClock
 @inject LibraryQueries Queries
 @inject LibraryEditor Editor
 @inject ShellState Shell
@@ -52,6 +53,14 @@
                     <p class="detail-kicker">@KindText(_primary)@(copies > 1 ? $", {copies} copies" : "")</p>
                     <h1 tabindex="-1" data-mv-title>@_primary.Title</h1>
                     <p class="detail-artist">@_primary.ArtistDisplay</p>
+                    @foreach (var loan in _releases.SelectMany(r => r.Copies.Select(c => (Release: r, Loan: c.CurrentLoan))).Where(x => x.Loan is not null))
+                    {
+                        var v = Loans.View(loan.Loan!, loan.Release, LoanClock.Today);
+                        <p class="status @(v.Overdue ? "status-warning" : "") detail-loan">
+                            <Icon Path="@(v.Overdue ? Icons.Material.Rounded.Schedule : Icons.Material.Rounded.Handshake)" />
+                            <span>Lent to @v.Borrower. @Loans.Status(v, LoanClock.Today).</span>
+                        </p>
+                    }
                 </div>
 
                 <dl class="fact-strip">
@@ -106,6 +115,7 @@
                         <button type="button" class="btn btn-primary" @onclick="LogPlayAsync"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
                     }
                     <button type="button" class="btn" @onclick="EditFirstCopy"><Icon Path="@Icons.Material.Rounded.Edit" />Edit copy</button>
+                    <button type="button" class="btn btn-ghost" @onclick="() => SelectTab(DetailTab.Copies)"><Icon Path="@Icons.Material.Rounded.Handshake" />@(_releases.Any(r => r.Copies.Any(c => c.CurrentLoan is not null)) ? "Got it back…" : "Lend…")</button>
                     @if (_primary.MediaType == MediaType.Music)
                     {
                         <a class="btn btn-ghost" href="@($"/media/tags?release={_primary.Id}")"><Icon Path="@Icons.Material.Rounded.Nfc" />NFC tag</a>

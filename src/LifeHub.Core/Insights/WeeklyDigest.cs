@@ -93,6 +93,11 @@ public static class WeeklyDigest
             if (wins > 0) lines.Add($"You logged {Count(wins, "work win")} this week.");
         }
 
+        if (data.Loans?.Where(v => v.Overdue).ToList() is { Count: > 0 } lateLoans)
+        {
+            lines.Add(lateLoans.Count == 1 ? $"Ask {lateLoans[0].Borrower} for {lateLoans[0].Title} back." : $"{lateLoans.Count} lent records are past their back-by day.");
+        }
+
         var reminders = AskAnswers.Reminders(data, ahead);
         if (!reminders.Text.StartsWith("No reminders", StringComparison.Ordinal)) lines.Add(reminders.Text);
 

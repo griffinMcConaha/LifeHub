@@ -5,7 +5,7 @@ using LifeHub.Core.MediaVault.Entities;
 namespace LifeHub.Core.MediaVault.Services;
 
 /// <summary>One copy in its place on a shelf.</summary>
-public sealed record ShelfEntry(int CopyId, string Title, string Artist, string SortArtist, int? Year, ReleaseFormat Format, MediaType MediaType, string? CatalogNumber, string GroupKey);
+public sealed record ShelfEntry(int CopyId, string Title, string Artist, string SortArtist, int? Year, ReleaseFormat Format, MediaType MediaType, string? CatalogNumber, string GroupKey, string? LentTo = null);
 
 /// <summary>A shelf, its copies in order, and the letters it runs from and to (for a divider).</summary>
 public sealed record ShelfGroup(string? Name, IReadOnlyList<ShelfEntry> Entries)
@@ -63,7 +63,7 @@ public static partial class ShelfMap
             .Select(a => a.Artist)
             .FirstOrDefault(a => a is not null);
         var sort = primary is null ? r.Title : string.IsNullOrWhiteSpace(primary.SortName) ? primary.Name : primary.SortName;
-        return new ShelfEntry(c.Id, r.Title, r.ArtistDisplay, sort, r.Year, r.Format, r.MediaType, r.CatalogNumber, r.GroupKey);
+        return new ShelfEntry(c.Id, r.Title, r.ArtistDisplay, sort, r.Year, r.Format, r.MediaType, r.CatalogNumber, r.GroupKey, c.CurrentLoan?.Borrower);
     }
 
     /// <summary>Pads each run of digits so "Shelf 2" sorts before "Shelf 10".</summary>

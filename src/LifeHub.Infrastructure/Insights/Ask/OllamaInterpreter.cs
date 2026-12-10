@@ -44,7 +44,7 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
     public bool IsConfigured => options.Value.OllamaUri is not null;
     public string Model => options.Value.Model;
 
-    private static readonly string[] Tools = ["help", "spending", "net_worth", "bills", "tasks_due", "sleep", "reminders", "plays", "habits", "goals", "wishlist", "waiting", "people", "wins", "decisions", "study", "draft_task", "draft_reminder"];
+    private static readonly string[] Tools = ["help", "spending", "net_worth", "bills", "tasks_due", "sleep", "reminders", "plays", "habits", "goals", "wishlist", "waiting", "people", "wins", "decisions", "study", "loans", "draft_task", "draft_reminder"];
     private static readonly string[] Periods = ["none", "today", "yesterday", "tomorrow", "this_week", "last_week", "next_week", "this_month", "last_month", "this_year", "last_year", "last_7_days", "last_30_days", "next_7_days", "next_30_days", "month"];
 
     /// <summary>Checks the server answers and the configured model has been pulled.</summary>
@@ -147,6 +147,7 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
             - wins: work wins or accomplishments the user logged, over a period.
             - decisions: decisions the user logged and ones ready to look back on.
             - study: flash cards due to study.
+            - loans: records the user lent out and who has them.
             - draft_task: the user asks to add a task. Put the task in "title" without the date words; put any date in "date".
             - draft_reminder: the user asks to be reminded. Put what to remember in "title" without date or time words; "date" and "time" if given.
             - help: anything else.
@@ -200,7 +201,7 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
             "spending" => AskTool.Spending, "net_worth" => AskTool.NetWorth, "bills" => AskTool.Bills,
             "tasks_due" => AskTool.TasksDue, "sleep" => AskTool.Sleep, "reminders" => AskTool.Reminders,
             "plays" => AskTool.Plays, "habits" => AskTool.Habits, "goals" => AskTool.Goals, "wishlist" => AskTool.Wishlist,
-            "waiting" => AskTool.Waiting, "people" => AskTool.People, "wins" => AskTool.Wins, "decisions" => AskTool.Decisions, "study" => AskTool.Study,
+            "waiting" => AskTool.Waiting, "people" => AskTool.People, "wins" => AskTool.Wins, "decisions" => AskTool.Decisions, "study" => AskTool.Study, "loans" => AskTool.Loans,
             "draft_task" => AskTool.DraftTask, "draft_reminder" => AskTool.DraftReminder,
             "help" => AskTool.Help, _ => (AskTool?)null,
         };

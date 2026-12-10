@@ -92,6 +92,7 @@
                                     <li>
                                         <a href="@($"/media/item/{Uri.EscapeDataString(e.GroupKey)}")">@e.Title</a><span class="muted"> · @e.Artist</span>
                                         <span class="subtle">@Meta(e)</span>
+                                        @if (e.LentTo is { } who) { <span class="subtle shelf-lent">, lent to @who</span> }
                                     </li>
                                 }
                             </ol>

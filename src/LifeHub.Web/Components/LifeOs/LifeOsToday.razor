@@ -2,6 +2,7 @@
 @inject LifeOsService Life
 @inject LifeHub.Infrastructure.Insights.ReminderService Reminders
 @inject LifeOsLogsService Logs
+@inject LifeHub.Infrastructure.MediaVault.Library.LoanService Loans
 
 <PageTitle>Today · LifeOS</PageTitle>
 
@@ -91,7 +92,7 @@
                     </section>
                 }
 
-                @if (_nudges is { Any: true } n)
+                @if (_nudges is { } n && (n.Any || _lateLoans.Count > 0))
                 {
                     <section class="card" aria-labelledby="also-title">
                         <h2 class="card-title" id="also-title"><Icon Path="@Icons.Material.Rounded.Inbox" />Also today</h2>
@@ -112,6 +113,10 @@
                             @if (n.Waiting.Count > 0)
                             {
                                 <li><a href="/lifeos/people"><Icon Path="@Icons.Material.Rounded.HourglassTop" /><span><b>Waiting on @Names(n.Waiting.Select(g => g.Person).ToList())</b><span class="subtle">@Plural(n.WaitingTasks, "thing") to follow up</span></span></a></li>
+                            }
+                            @if (_lateLoans.Count > 0)
+                            {
+                                <li><a href="/media/loans"><Icon Path="@Icons.Material.Rounded.Handshake" /><span><b>@(_lateLoans.Count == 1 ? $"Ask {_lateLoans[0].Borrower} for {_lateLoans[0].Title} back" : $"{_lateLoans.Count} records to get back")</b><span class="subtle">Past the back-by day</span></span></a></li>
                             }
                         </ul>
                     </section>
@@ -168,6 +173,7 @@
     private CheckIn? _checkIn;
     private WeeklyReview? _review;
     private LogNudges? _nudges;
+    private IReadOnlyList<LifeHub.Core.MediaVault.Services.LoanView> _lateLoans = [];
     private int _capacity = LifeOsService.DefaultCapacity;
     private string? _newTask;
     private string? _status;
@@ -193,6 +199,7 @@
         _capacity = await Life.CapacityMinutesAsync();
         _review = await Life.ReviewAsync(LifeOsViews.ReviewWeek(today));
         _nudges = await Logs.NudgesAsync();
+        _lateLoans = [.. (await Loans.OutAsync()).Where(v => v.Overdue)];
         _tomorrowBlocks = (await Life.BlocksAsync(today.AddDays(1), today.AddDays(1))).Where(b => b.Kind is BlockKind.Anchor or BlockKind.Event).ToList();
         // Due now, plus anything still to go off today.
         var now = Reminders.NowLocal;

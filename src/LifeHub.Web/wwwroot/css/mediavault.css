@@ -594,3 +594,16 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
   .shelf-labels { grid-template-columns: repeat(3, 2.625in); gap: 0 .125in; }
   .shelf-label { height: 1in; overflow: hidden; border: 0; padding: .08in .12in; font-size: 9pt; align-content: center; }
 }
+
+/* Loans (decision 049) */
+.loan-box { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-decorative); }
+.loan-status { font-weight: 400; align-items: flex-start; }
+.loan-status svg { margin-top: 2px; }
+.loan-history { font-size: var(--font-size-sm); margin: 0; }
+.loan-list { list-style: none; margin: 0; padding: 0; }
+.loan-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; }
+.loan-list > li + li { border-top: 1px solid var(--border-decorative); }
+.loan-list .loan-what { display: flex; flex-direction: column; min-width: 0; }
+.loan-list .loan-what a { font-weight: 600; overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: 44px; align-self: flex-start; }
+.shelf-lent { font-style: italic; }
+.detail-loan { font-weight: 400; margin-top: var(--space-2); }

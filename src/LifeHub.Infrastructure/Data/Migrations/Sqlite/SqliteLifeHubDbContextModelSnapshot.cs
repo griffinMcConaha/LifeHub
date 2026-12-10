@@ -813,6 +813,43 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.ToTable("mv_copies", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.CopyLoan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Borrower")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CopyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("DueBack")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("LentOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("ReturnedOn")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CopyId", "ReturnedOn");
+
+                    b.ToTable("mv_copy_loans", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.CopyRunoutReading", b =>
                 {
                     b.Property<int>("Id")
@@ -1799,6 +1836,17 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Navigation("ShelfSession");
                 });
 
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.CopyLoan", b =>
+                {
+                    b.HasOne("LifeHub.Core.MediaVault.Entities.Copy", "Copy")
+                        .WithMany("Loans")
+                        .HasForeignKey("CopyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Copy");
+                });
+
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.CopyRunoutReading", b =>
                 {
                     b.HasOne("LifeHub.Core.MediaVault.Entities.Copy", "Copy")
@@ -2028,6 +2076,8 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
 
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Copy", b =>
                 {
+                    b.Navigation("Loans");
+
                     b.Navigation("RunoutReadings");
                 });
 
