@@ -132,6 +132,7 @@ empty values. **Never commit real values.**
 | `Ask:OllamaUrl` | A local Ollama server for Insights → Ask. Empty = built-in rules only; never used in the demo | — |
 | `Ask:Model` / `Ask:TimeoutSeconds` | The Ollama model, and how long to wait before the rules answer instead | `llama3.2:3b` / `30` |
 | `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
+| `GoogleCalendar:CalendarId` | A Google calendar shared with the Finance service account (Make changes to events). LifeHub writes its calendar there every 15 minutes. Empty = off; never in the demo | — |
 
 Development secrets:
 

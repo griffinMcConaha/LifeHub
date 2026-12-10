@@ -1,0 +1,108 @@
+@* Settings → Google Calendar: LifeHub writing its calendar into a Google calendar shared with the service account. *@
+@using LifeHub.Infrastructure.Calendar
+@using LifeHub.Infrastructure.Finance
+@using LifeHub.Infrastructure.Options
+@using System.Globalization
+@implements IDisposable
+@inject GoogleCalendarWriter Writer
+@inject IServiceProvider Services
+@inject IOptions<LifeHubOptions> AppOptions
+@inject TimeProvider Clock
+
+<article class="card settings-card" id="google-calendar" aria-labelledby="gcal-title">
+    <h2 class="card-title" id="gcal-title"><Icon Path="@Icons.Material.Rounded.EditCalendar" />Google Calendar</h2>
+    <p class="card-note">LifeHub writes your schedule blocks, planned and due tasks, goal deadlines, bills and reminders into a Google calendar as real events, so they show on your phone within minutes. Bill amounts and notes are left out.</p>
+
+    @if (AppOptions.Value.Demo)
+    {
+        <p class="subtle card-note">The demo doesn't write to Google Calendar.</p>
+    }
+    else if (!Writer.Available)
+    {
+        var email = Writer.ServiceAccountEmail ?? Services.GetService<GoogleSheetsClient>()?.ServiceAccountEmail;
+        <dl class="settings-fields">
+            <div><dt>Status</dt><dd><span class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />Not set up</span></dd></div>
+        </dl>
+        <ol class="card-note gcal-steps">
+            @if (email is null)
+            {
+                <li>Set up the Google service account first (the Finance card above). The calendar uses the same key.</li>
+            }
+            <li>In Google Calendar, add a new calendar named <b>LifeHub</b> (Other calendars › + › Create new calendar).</li>
+            @if (email is null)
+            {
+                <li>In its Settings and sharing, share it with the service account's email and choose <b>Make changes to events</b>.</li>
+            }
+            else
+            {
+                <li>In its Settings and sharing, share it with <code>@email</code> and choose <b>Make changes to events</b>.</li>
+            }
+            <li>Copy its <b>Calendar ID</b> (Integrate calendar) into <code>GoogleCalendar__CalendarId</code> on the server and restart LifeHub.</li>
+        </ol>
+    }
+    else
+    {
+        var last = Writer.Last;
+        <dl class="settings-fields">
+            <div><dt>Writes to</dt><dd>@(Writer.CalendarName ?? "Your calendar")</dd></div>
+            <div><dt>Signs in as</dt><dd><code>@Writer.ServiceAccountEmail</code></dd></div>
+            <div>
+                <dt>Last sync</dt>
+                <dd>
+                    @if (last is null)
+                    {
+                        <text>Not yet. It runs a minute after LifeHub starts, then every 15 minutes.</text>
+                    }
+                    else if (!last.Ok)
+                    {
+                        <span class="status status-danger"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@last.Problem</span>
+                    }
+                    else
+                    {
+                        <text>@Ago(last.At): @Summary(last)</text>
+                    }
+                </dd>
+            </div>
+        </dl>
+        <div class="row">
+            <button type="button" class="btn btn-sm" @onclick="SyncAsync" disabled="@_busy">@(_busy ? "Syncing…" : "Sync now")</button>
+        </div>
+        <p class="subtle card-note">LifeHub only changes events it wrote itself. Anything else in that calendar is left alone. Done tasks and past items drop off; edit things in LifeHub, since changes made in Google are written over.</p>
+    }
+    <p class="visually-hidden" role="status">@_status</p>
+</article>
+
+@code {
+    private bool _busy;
+    private string? _status;
+
+    protected override void OnInitialized() => Writer.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SyncAsync()
+    {
+        _busy = true;
+        try
+        {
+            var result = await Writer.SyncAsync();
+            _status = result.Ok ? $"Synced: {Summary(result)}" : result.Problem;
+        }
+        finally { _busy = false; }
+    }
+
+    private static string Summary(CalendarSyncResult r) =>
+        r.Inserted + r.Updated + r.Deleted == 0
+            ? $"everything up to date ({Count(r.Unchanged, "event")})"
+            : string.Join(", ", new[] { (r.Inserted, "added"), (r.Updated, "changed"), (r.Deleted, "removed") }.Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}"));
+
+    private static string Count(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
+
+    private string Ago(DateTime atUtc)
+    {
+        var minutes = (int)(Clock.GetUtcNow().UtcDateTime - atUtc).TotalMinutes;
+        return minutes < 1 ? "Just now" : minutes < 60 ? $"{Count(minutes, "minute")} ago" : atUtc.ToLocalTime().ToString("MMM d, h:mm tt", CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    public void Dispose() => Writer.Changed -= OnChanged;
+}

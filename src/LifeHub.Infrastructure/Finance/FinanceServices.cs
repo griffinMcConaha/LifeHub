@@ -43,6 +43,18 @@ public static class FinanceServices
                 var json = o.LoadKeyJson() ?? throw new InvalidOperationException("Finance:ServiceAccountKeyFile doesn't exist.");
                 return new GoogleSheetsClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Google), ServiceAccountKey.Parse(json), sp.GetRequiredService<TimeProvider>());
             });
+
+            // Google Calendar writes use the same key, with their own token for the Calendar scope.
+            if (!string.IsNullOrWhiteSpace(configuration[$"{Calendar.GoogleCalendarOptions.SectionName}:CalendarId"]))
+            {
+                services.AddSingleton(sp =>
+                {
+                    var json = sp.GetRequiredService<FinanceOptions>().LoadKeyJson()!;
+                    var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient(Google);
+                    var tokens = new GoogleTokenSource(http, ServiceAccountKey.Parse(json), Calendar.GoogleCalendarClient.Scope, sp.GetRequiredService<TimeProvider>());
+                    return new Calendar.GoogleCalendarClient(http, tokens);
+                });
+            }
         }
 
         if (app.Demo || !options.IsConfigured)
