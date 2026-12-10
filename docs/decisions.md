@@ -386,3 +386,10 @@ Asked and answered with the owner:
 - **What to buy next → Check prices** looks each album up on Discogs only when you press it. It searches for the album and artist, keeps results whose cleaned title matches, prefers a vinyl release, and reads that release's lowest listing and how many are for sale. Results are kept for a day (in memory), so pressing again costs no Discogs calls. A failed lookup isn't kept, so the next press tries again. It needs the Discogs token, like every Discogs price. Without one, the page says so.
 - **These are pointers, not pressings.** The pick is the first matching vinyl release Discogs returns, not necessarily the pressing you'd want. So the line names the format, and **Find it** still opens Add to choose.
 - **Wishlist → Plan a shop.** Given a budget, it picks the order to buy in: priority, then Spotify signs (decision 043), then the cheaper record. It skips anything that doesn't fit what's left, so a cheaper record further down can still fit. It uses each record's latest lowest-listing snapshot from the weekly price check. Records without one are listed separately, never guessed. Nothing is bought or changed.
+
+## 045 · Shelf map, dividers and labels
+
+- **Shelves come from each copy's Shelf field.** No new data is stored. Shelves sort naturally (Shelf 2 before Shelf 10). Copies with no shelf come last under "Not on a shelf", with a pointer to Edit copy.
+- **Filing order:** within a shelf, by the primary artist's sort name (Discogs and MusicBrainz give "Okafor, Mira"), then year, then title. A divider's range is the first and last letter in that order. Accents are ignored, and anything not A–Z files under #.
+- **Three printable views** at `/media/shelves`: **Map** (two columns on paper), **Dividers** (two to a page, big letters), and **Labels** (three across, one inch tall, close to Avery 5160 / L7160). Any view can be narrowed to one shelf. The **Print** button opens the browser's print dialog. A small module does this, since the CSP allows no inline handlers.
+- **Print styles** hide the app around the page (demo banner, navigation, tab bar, controls) and print black on white whatever the theme.

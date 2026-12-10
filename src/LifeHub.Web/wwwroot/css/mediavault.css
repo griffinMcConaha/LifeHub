@@ -557,3 +557,40 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .plan-form .input { width: 8rem; }
 .plan-picks { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-1); }
 .plan-picks .num { margin-left: var(--space-2); color: var(--text-muted); }
+
+/* Shelf map, dividers and labels (decision 045) */
+.shelf-controls { align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); flex-wrap: wrap; }
+.shelf-controls .segmented .btn { width: auto; padding-inline: var(--space-3); display: inline-flex; align-items: center; }
+.shelf-controls .segmented .btn[aria-current="page"] { background: var(--accent); color: var(--text-on-accent); }
+.shelf-controls select { width: auto; min-width: 12rem; }
+.shelf-map { display: grid; gap: var(--space-6); grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); align-items: start; }
+.shelf-group h2 { font-size: var(--font-size-md); margin: 0 0 var(--space-2); display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; }
+.shelf-group h2 .subtle { font-weight: 400; font-size: var(--font-size-sm); }
+.shelf-entries { margin: 0; padding-left: 2rem; display: grid; gap: var(--space-1); }
+.shelf-entries li .subtle { display: block; font-size: var(--font-size-sm); }
+.shelf-entries a { display: inline-block; padding-block: 10px; margin-block: -10px; }
+.shelf-dividers, .shelf-labels { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.shelf-dividers { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.shelf-divider { border: 2px solid var(--border-strong, var(--control-border)); border-radius: var(--radius-md, 12px); padding: var(--space-5); display: grid; gap: var(--space-1); min-height: 9rem; align-content: center; text-align: center; break-inside: avoid; }
+.divider-name { font-size: 1.75rem; font-weight: 700; }
+.divider-range { font-size: 2.5rem; font-weight: 800; letter-spacing: .04em; }
+.divider-count { color: var(--text-muted); }
+.shelf-labels { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.shelf-label { border: 1px dashed var(--control-border); border-radius: 6px; padding: var(--space-2) var(--space-3); display: grid; gap: 2px; break-inside: avoid; }
+.label-artist { font-size: var(--font-size-sm); color: var(--text-muted); }
+.label-title { font-weight: 700; }
+.label-meta { font-size: var(--font-size-sm); }
+
+@media print {
+  .demo-banner, .sidenav, .topbar, .tabbar, .no-print, .skip-link, .reconnect, #blazor-error-ui { display: none !important; }
+  .shell, .shell-main, .shell-content { display: block !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  body, .shell-content { background: #fff !important; color: #000 !important; }
+  .shelf-page :is(a, .muted, .subtle, .label-artist, .divider-count) { color: #000 !important; text-decoration: none; }
+  .shelf-map { grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .shelf-group { break-inside: avoid-page; }
+  .shelf-divider { border-color: #000; min-height: 3in; }
+  .shelf-dividers { grid-template-columns: 1fr 1fr; }
+  /* About Avery 5160 / L7160: three across, one inch tall. */
+  .shelf-labels { grid-template-columns: repeat(3, 2.625in); gap: 0 .125in; }
+  .shelf-label { height: 1in; overflow: hidden; border: 0; padding: .08in .12in; font-size: 9pt; align-content: center; }
+}
