@@ -44,6 +44,8 @@ services:
       Finance__AllowWrites: ${FINANCE_ALLOW_WRITES:-true}
       # LifeOS one-time import from the Command Center backup sheet. Empty = import off.
       LifeOs__ImportSpreadsheetId: ${LIFEOS_IMPORT_SPREADSHEET_ID:-}
+      # Google Calendar writes (same service account). Empty = off.
+      GoogleCalendar__CalendarId: ${GOOGLE_CALENDAR_ID:-}
       # Reminders beyond the app. Each channel is off until its values are set.
       Reminders__PublicUrl: https://${LIFEHUB_DOMAIN}
       Reminders__Ntfy__Url: ${NTFY_URL:-}

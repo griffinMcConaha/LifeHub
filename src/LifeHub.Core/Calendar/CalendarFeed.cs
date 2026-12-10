@@ -76,11 +76,18 @@ public static class CalendarFeed
     };
 
     /// <summary>Stable across fetches for the same item on the same day, so apps update rather than duplicate.</summary>
-    private static string Uid(CalendarEntry e)
+    private static string Uid(CalendarEntry e) => ItemHash(e) + "@lifehub";
+
+    /// <summary>32 hex characters naming one item on one day (and start time). Shared with the Google Calendar sync.</summary>
+    public static string ItemHash(CalendarEntry e)
     {
+        ArgumentNullException.ThrowIfNull(e);
         var key = string.Join('|', e.Kind, e.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture), e.Start?.ToString("HHmm", CultureInfo.InvariantCulture), e.Title);
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32] + "@lifehub";
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32];
     }
+
+    /// <summary>A local date and time as UTC; a time skipped by a clock change moves to the hour after.</summary>
+    public static DateTime LocalToUtc(DateOnly date, TimeOnly time, TimeZoneInfo zone) => ToUtc(date, time, zone);
 
     private static DateTime ToUtc(DateOnly date, TimeOnly time, TimeZoneInfo zone)
     {

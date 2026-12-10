@@ -175,6 +175,25 @@ Settings › Calendar feed makes a private link that any calendar app can subscr
 
 Anyone with the link can read the feed, so treat it like a password. If it leaks, turn it off in Settings and make a new one.
 
+### Write to Google Calendar (optional, free)
+
+Instead of (or as well as) the feed, LifeHub can write its calendar into Google Calendar as real
+events, within a minute of adding a block and every 15 minutes otherwise. It uses the service
+account from *Connect your budget sheet*.
+
+1. In Google Calendar on a computer, create a new calendar named **LifeHub** (Other calendars ›
+   + › Create new calendar). A calendar of its own keeps LifeHub's events together, so you can
+   hide or color them in one go.
+2. In that calendar's **Settings and sharing › Share with specific people**, add the service
+   account's email (Settings › Google Calendar shows it) with **Make changes to events**.
+3. Copy the **Calendar ID** from *Integrate calendar* into `GOOGLE_CALENDAR_ID` in `.env`, and
+   restart the app.
+4. Settings › Google Calendar shows the last sync, and **Sync now** writes at once.
+
+LifeHub only changes or deletes events it wrote itself (they carry a private marker), so
+anything else in that calendar is left alone. Edit items in LifeHub: changes made to its events
+in Google are written over at the next sync. Bill amounts and notes are left out, as in the feed.
+
 ### Put LifeHub on your home screen (optional)
 
 On iPhone, open your LifeHub address in Safari, tap Share, then **Add to Home Screen**. On Android or a computer, use Chrome's or Edge's **Install** option. LifeHub then opens in its own window. On Android, a long press on the icon offers Ask, Reminders, Calendar and Log a play (iPhone doesn't support these shortcuts for home-screen apps). Nothing is stored on the device for offline use, so it needs a connection, just like the website.

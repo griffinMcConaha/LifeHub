@@ -13,6 +13,9 @@ public static class InsightsServices
         services.AddSingleton<InsightService>();
         services.AddSingleton<YearReviewService>();
         services.AddSingleton<Calendar.CalendarFeedService>();
+        services.Configure<Calendar.GoogleCalendarOptions>(configuration.GetSection(Calendar.GoogleCalendarOptions.SectionName));
+        services.AddSingleton<Calendar.GoogleCalendarWriter>();
+        if (!demo) services.AddHostedService<Calendar.GoogleCalendarSyncService>();
 
         services.Configure<ReminderDeliveryOptions>(configuration.GetSection(ReminderDeliveryOptions.SectionName));
         services.AddHttpClient(NtfyChannel.ClientName, http => http.Timeout = TimeSpan.FromSeconds(15));
