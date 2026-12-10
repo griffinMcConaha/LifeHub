@@ -40,7 +40,7 @@ public sealed record PhotoReading
     public IReadOnlyList<string> FormatHints { get; init; } = [];
     public IReadOnlyList<RunoutSideReading> Runouts { get; init; } = [];
     public PhotoSubject Subject { get; init; } = PhotoSubject.Unknown;
-    /// <summary>Who read it, shown to the owner ("barcode on this device", "qwen3-vl:2b", "sample reader").</summary>
+    /// <summary>Who read it, shown to the owner ("barcode on this device", "qwen3-vl:2b-instruct", "sample reader").</summary>
     public string ReadBy { get; init; } = "";
 
     public static PhotoReading Empty { get; } = new();

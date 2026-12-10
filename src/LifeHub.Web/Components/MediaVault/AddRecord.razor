@@ -295,7 +295,7 @@
                 @if (PhotoFinder.ReaderState == PhotoReaderState.Ready)
                 {
                     <div class="row">
-                        <label class="btn btn-sm file-button" aria-disabled="@(_readingRunout ? "true" : null)">
+                        <label class="btn file-button" aria-disabled="@(_readingRunout ? "true" : null)">
                             <Icon Path="@Icons.Material.Rounded.PhotoCamera" />@(_runoutPhoto is null ? "Read it from a photo" : "Read another photo")
                             <InputFile class="visually-hidden" accept="image/*" OnChange="ReadRunoutPhotoAsync" disabled="@_readingRunout" />
                         </label>

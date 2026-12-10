@@ -18,8 +18,8 @@ public sealed class PhotoReaderOptions
     /// <summary>Your own Ollama server, e.g. http://ollama:11434 from the optional compose service (the same one Ask uses).</summary>
     public string? OllamaUrl { get; set; }
 
-    /// <summary>A small vision model that reads printed text well. Swap for qwen3-vl:4b or qwen2.5vl:7b on a bigger machine.</summary>
-    public string Model { get; set; } = "qwen3-vl:2b";
+    /// <summary>A small vision model that reads printed text well. Swap for qwen3-vl:4b-instruct or qwen2.5vl:7b on a bigger machine.</summary>
+    public string Model { get; set; } = "qwen3-vl:2b-instruct";
 
     /// <summary>How long to wait for one photo before falling back to the barcode or Match later.</summary>
     public int TimeoutSeconds { get; set; } = 120;

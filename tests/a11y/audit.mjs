@@ -14,6 +14,8 @@ const EMAIL = 'demo@lifehub.example';
 const PASSWORD = 'vinyl-demo-2026';
 const MIN_TARGET = 44;
 const MAX_TABS = 120;
+// A small plain photo for "From a photo"; the demo's sample reader reads it as a sample record.
+const SAMPLE_PHOTO = 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAAS0lEQVR4nO3OMQHAIADAMEDNRKATvfv39GRHoiDz7Gf8ybod+BIqQkWoCBWhIlSEilARKkJFqAgVoSJUhIpQESpCRagIFaEiVITKC8FbAVo1H3Y9AAAAAElFTkSuQmCC';
 
 const viewports = [
   { name: 'desktop', viewport: { width: 1280, height: 900 } },
@@ -28,6 +30,13 @@ const screens = [
   { name: 'Record', path: '/media', then: async p => { await p.locator('a[href^="/media/item/"]').first().click(); await settle(p); } },
   { name: 'Add', path: '/media/add' },
   { name: 'Add, results', path: '/media/add', then: async p => { await p.fill('#add-query', 'a'); await p.press('#add-query', 'Enter'); await settle(p, 2500); } },
+  { name: 'Add, from a photo', path: '/media/add', then: async p => {
+    await p.setInputFiles('.snap-card input[type=file]', { name: 'sleeve.png', mimeType: 'image/png', buffer: Buffer.from(SAMPLE_PHOTO, 'base64') });
+    await p.waitForSelector('.snap-thumb img');
+    await p.click('text=Find this record');
+    await p.waitForSelector('#r-artist', { timeout: 20000 });
+    await settle(p, 2500);
+  } },
   { name: 'Bulk add', path: '/media/bulk' },
   { name: 'Bulk paste', path: '/media/bulk/paste' },
   { name: 'Bulk shelf', path: '/media/bulk/shelf' },

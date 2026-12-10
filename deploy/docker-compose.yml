@@ -53,6 +53,10 @@ services:
       # Insights → Ask. Empty = built-in rules only. With the "ask" profile: http://ollama:11434
       Ask__OllamaUrl: ${ASK_OLLAMA_URL:-}
       Ask__Model: ${ASK_MODEL:-llama3.2:3b}
+      # MediaVault → Add → From a photo. Empty = barcodes only. With the "ask" profile: http://ollama:11434
+      Photos__OllamaUrl: ${PHOTOS_OLLAMA_URL:-}
+      Photos__Model: ${PHOTOS_MODEL:-qwen3-vl:2b-instruct}
+      Photos__TimeoutSeconds: ${PHOTOS_TIMEOUT_SECONDS:-120}
       # "Today" for bills and the spending month.
       TZ: ${TZ:-UTC}
     secrets:
@@ -114,7 +118,7 @@ services:
     # Needs the database and, for the off-server copy, the internet.
     networks: [internal, edge]
 
-  # Optional local model for Insights → Ask (see deploy/README.md). Off unless started with
+  # Optional local models for Insights → Ask and MediaVault's photo reader (see deploy/README.md). Off unless started with
   # `docker compose --profile ask up -d`. No port is published: only LifeHub talks to it.
   ollama:
     image: ollama/ollama:latest

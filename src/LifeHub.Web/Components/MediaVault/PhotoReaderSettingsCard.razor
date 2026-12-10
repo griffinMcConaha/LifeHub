@@ -1,0 +1,112 @@
+@* Settings → Photo reader: is the local vision model set up, how long does one photo take, and what does it read? *@
+@using System.Globalization
+@using LifeHub.Core.MediaVault.Photos
+@using LifeHub.Infrastructure.Insights.Ask
+@using LifeHub.Infrastructure.MediaVault.Photos
+@using Microsoft.AspNetCore.Components.Forms
+@inject OllamaPhotoReader Model
+@inject PhotoLookup Photos
+
+<article class="card settings-card" id="photo-reader" aria-labelledby="photo-reader-title">
+    <h2 class="card-title" id="photo-reader-title"><Icon Path="@Icons.Material.Rounded.AddAPhoto" />Photo reader</h2>
+    <p class="card-note">"From a photo" on Add reads barcodes on your phone. For records without one, a local vision model reads the label, catalog number and runout text; LifeHub then does the searching. Photos never leave your server.</p>
+
+    @if (Photos.ReaderIsSample)
+    {
+        <p class="status"><Icon Path="@Icons.Material.Rounded.Info" />This instance uses a sample reader that never looks at the photo: any photo reads as one of the sample records. No model is called.</p>
+    }
+    else if (_status is null)
+    {
+        <p class="muted">Checking the model…</p>
+    }
+    else
+    {
+        <p class="@(_status.State == ModelState.Ready ? "status status-success" : "status")">
+            <Icon Path="@(_status.State switch { ModelState.Ready => Icons.Material.Rounded.CheckCircle, ModelState.Off => Icons.Material.Rounded.RemoveCircleOutline, _ => Icons.Material.Rounded.ErrorOutline })" />
+            @StatusText(_status)
+        </p>
+        @if (_status.State == ModelState.ModelMissing)
+        {
+            <p class="card-note">Download it on the server with <code>docker compose exec ollama ollama pull @_status.Model</code>.@(_status.Available.Count > 0 ? $" Models there now: {string.Join(", ", _status.Available)}." : "")</p>
+        }
+        else if (_status.State == ModelState.Off)
+        {
+            <p class="subtle card-note">To use one, start the <code>ask</code> profile, pull a vision model and set <code>PHOTOS_OLLAMA_URL</code>. The deploy guide has the steps.</p>
+        }
+        @if (_status.State != ModelState.Off)
+        {
+            <div class="row card-actions"><button type="button" class="btn btn-sm btn-ghost" @onclick="CheckAsync">Check again</button></div>
+        }
+    }
+
+    @if (Photos.ReaderState == PhotoReaderState.Ready)
+    {
+        <div class="row">
+            <label class="btn file-button" aria-disabled="@(_trying ? "true" : null)">
+                <Icon Path="@Icons.Material.Rounded.PhotoCamera" />Try a photo
+                <InputFile class="visually-hidden" accept="image/*" OnChange="TryAsync" disabled="@_trying" />
+            </label>
+            <span class="subtle">Times one photo and shows what was read. Nothing is saved.</span>
+        </div>
+    }
+    @if (_trial is not null) { <p role="status">@_trial</p> }
+</article>
+
+@code {
+    private ModelStatus? _status;
+    private string? _trial;
+    private bool _trying;
+
+    protected override Task OnInitializedAsync() => Photos.ReaderIsSample ? Task.CompletedTask : CheckAsync();
+
+    private async Task CheckAsync()
+    {
+        _status = null;
+        _status = await Model.StatusAsync(CancellationToken.None);
+    }
+
+    private static string StatusText(ModelStatus s) => s.State switch
+    {
+        ModelState.Ready => $"{s.Model} is ready on your server.",
+        ModelState.ModelMissing => $"Your Ollama server answers, but {s.Model} hasn't been downloaded yet. Until it is, only barcodes are read from photos.",
+        ModelState.Unreachable => $"The model server can't be reached. {s.Problem} Only barcodes are read from photos meanwhile.",
+        _ => "No photo reader is set up, so only barcodes are read from photos.",
+    };
+
+    private async Task TryAsync(InputFileChangeEventArgs e)
+    {
+        if (_trying) return;
+        _trying = true;
+        _trial = "Reading the photo…";
+        try
+        {
+            var resized = await e.File.RequestImageFileAsync("image/jpeg", 1600, 1600);
+            await using var stream = resized.OpenReadStream(8 * 1024 * 1024);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            var reading = await Photos.FindAsync([new SnapPhoto(new(buffer.ToArray(), "image/jpeg"), null)], _ => { });
+            var seconds = started.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
+            _trial = reading.ModelFailed
+                ? $"The model didn't give a usable answer ({seconds} s)."
+                : reading.Reading.HasAnything
+                    ? $"Read in {seconds} s, searches included: {Describe(reading.Reading)}."
+                    : $"Nothing readable was found ({seconds} s).";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            _trial = "That photo couldn't be loaded.";
+        }
+        finally
+        {
+            _trying = false;
+        }
+    }
+
+    private static string Describe(PhotoReading r)
+    {
+        var text = PhotoSearch.Describe(r);
+        if (r.Runouts.Count > 0) text += (text.Length > 0 ? "; " : "") + "runout " + string.Join(", ", r.Runouts.Select(x => $"side {x.Side}: {x.Text}"));
+        return text;
+    }
+}

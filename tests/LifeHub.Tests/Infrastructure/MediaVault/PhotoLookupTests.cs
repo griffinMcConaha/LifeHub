@@ -165,14 +165,14 @@ public sealed class OllamaPhotoReaderTests
     [Fact]
     public void A_good_answer_becomes_a_reading()
     {
-        var r = OllamaPhotoReader.Read(Good, "qwen3-vl:2b");
+        var r = OllamaPhotoReader.Read(Good, "qwen3-vl:2b-instruct");
         Assert.NotNull(r);
         Assert.Equal(PhotoSubject.BackSleeve, r.Subject);
         Assert.Equal("Harbour Lights", r.Title?.Text);
         Assert.Equal(ReadValue.Medium, r.Label?.Confidence);
         Assert.Equal("5012345678900", r.Barcode?.Text);
         Assert.Equal(["LP", "Stereo"], r.FormatHints);
-        Assert.Equal("qwen3-vl:2b", r.ReadBy);
+        Assert.Equal("qwen3-vl:2b-instruct", r.ReadBy);
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public sealed class OllamaPhotoReaderTests
 
     private static OllamaPhotoReader Reader(Model model) => new(
         new Factory(model),
-        Microsoft.Extensions.Options.Options.Create(new PhotoReaderOptions { OllamaUrl = "http://ollama:11434", Model = "qwen3-vl:2b" }),
+        Microsoft.Extensions.Options.Options.Create(new PhotoReaderOptions { OllamaUrl = "http://ollama:11434", Model = "qwen3-vl:2b-instruct" }),
         NullLogger<OllamaPhotoReader>.Instance);
 
     private sealed class Model : HttpMessageHandler
@@ -263,7 +263,7 @@ public sealed class OllamaPhotoReaderTests
         public string Reply { get; set; } = "{}";
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
         public TimeSpan Delay { get; set; }
-        public string Tags { get; set; } = """{"models":[{"name":"qwen3-vl:2b"}]}""";
+        public string Tags { get; set; } = """{"models":[{"name":"qwen3-vl:2b-instruct"}]}""";
         public List<string> Bodies { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
