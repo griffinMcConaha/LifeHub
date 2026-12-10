@@ -222,3 +222,60 @@ internal sealed class ShelfSessionConfiguration : IEntityTypeConfiguration<Shelf
         b.Ignore(x => x.IsActive);
     }
 }
+
+internal sealed class StreamedTrackConfiguration : IEntityTypeConfiguration<StreamedTrack>
+{
+    public void Configure(EntityTypeBuilder<StreamedTrack> b)
+    {
+        b.ToTable("mv_streamed_tracks");
+        b.Property(x => x.SpotifyTrackId).HasMaxLength(64);
+        b.Property(x => x.SpotifyAlbumId).HasMaxLength(64);
+        b.Property(x => x.TrackName).HasMaxLength(500);
+        b.Property(x => x.AlbumName).HasMaxLength(500);
+        b.Property(x => x.ArtistName).HasMaxLength(500);
+        // Spotify's recently-played list overlaps between syncs: the pair is the identity.
+        b.HasIndex(x => new { x.SpotifyTrackId, x.PlayedAt }).IsUnique();
+        b.HasIndex(x => x.PlayedAt);
+        b.HasOne<Play>().WithMany().HasForeignKey(x => x.PlayId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class GamePlaytimeConfiguration : IEntityTypeConfiguration<GamePlaytime>
+{
+    public void Configure(EntityTypeBuilder<GamePlaytime> b)
+    {
+        b.ToTable("mv_game_playtime");
+        b.Property(x => x.Name).HasMaxLength(500);
+        b.HasIndex(x => new { x.SteamAppId, x.Date }).IsUnique();
+        b.HasIndex(x => x.Date);
+        b.HasOne<Play>().WithMany().HasForeignKey(x => x.PlayId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class SpotifyTopItemConfiguration : IEntityTypeConfiguration<SpotifyTopItem>
+{
+    public void Configure(EntityTypeBuilder<SpotifyTopItem> b)
+    {
+        b.ToTable("mv_spotify_top");
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.Range).HasConversion<string>().HasMaxLength(12);
+        b.Property(x => x.SpotifyId).HasMaxLength(64);
+        b.Property(x => x.Name).HasMaxLength(500);
+        b.Property(x => x.ArtistName).HasMaxLength(500);
+        b.Property(x => x.AlbumName).HasMaxLength(500);
+        b.Property(x => x.Genres).HasMaxLength(1000);
+        b.HasIndex(x => new { x.Kind, x.Range, x.Rank }).IsUnique();
+    }
+}
+
+internal sealed class SpotifySavedAlbumConfiguration : IEntityTypeConfiguration<SpotifySavedAlbum>
+{
+    public void Configure(EntityTypeBuilder<SpotifySavedAlbum> b)
+    {
+        b.ToTable("mv_spotify_saved_albums");
+        b.Property(x => x.SpotifyAlbumId).HasMaxLength(64);
+        b.Property(x => x.Name).HasMaxLength(500);
+        b.Property(x => x.ArtistName).HasMaxLength(500);
+        b.HasIndex(x => x.SpotifyAlbumId).IsUnique();
+    }
+}

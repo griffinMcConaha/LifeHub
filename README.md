@@ -113,6 +113,11 @@ empty values. **Never commit real values.**
 | `MusicBrainz:ContactEmail` | Sent in the MusicBrainz User-Agent, as their API asks | — |
 | `Discogs:Username` | Your Discogs username | — |
 | `Discogs:Token` | Free Discogs personal access token. Server-side only, never sent to the browser | — |
+| `Spotify:ClientId` | Client id of your own Spotify developer app. Empty = Spotify sync off | — |
+| `Spotify:ClientSecret` | That app's client secret (Docker secret `Spotify__ClientSecret`). Server-side only | — |
+| `Spotify:RedirectUri` | Override for the callback the app registers; normally `https://<your domain>/settings/spotify/callback` | from `Reminders:PublicUrl` |
+| `Steam:ApiKey` | Steam Web API key (Docker secret `Steam__ApiKey`). Server-side only. Empty = Steam sync off | — |
+| `Steam:SteamId` | Your 17-digit SteamID64. Game details must be public on your Steam profile | — |
 | `Finance:SpreadsheetId` | Id of your Google Sheets budget. Empty = labelled sample figures | — |
 | `Finance:ServiceAccountJson` | Google service-account key JSON (Docker secret `Finance__ServiceAccountJson`). Server-side only | — |
 | `Finance:ServiceAccountKeyFile` | Or a path to that key file (handy in development) | — |

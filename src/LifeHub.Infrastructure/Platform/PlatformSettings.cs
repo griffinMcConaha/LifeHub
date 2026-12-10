@@ -30,6 +30,12 @@ public sealed class PlatformSettings(IDbContextFactory<LifeHubDbContext> dbFacto
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task DeleteAsync(string key, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        await db.AppSettings.Where(s => s.Key == key).ExecuteDeleteAsync(cancellationToken);
+    }
+
     /// <summary>Sets the Bulk add target. Returns false (and changes nothing) for a value outside 1–100,000.</summary>
     public async Task<bool> SetCollectionTargetAsync(int target, CancellationToken cancellationToken = default)
     {

@@ -34,13 +34,14 @@ public static class NavRegistry
     public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums");
     public static readonly NavItem MediaDiscover = new("Discover", "/media/discover", Icons.Material.Rounded.Explore, MediaModule, Keywords: "rediscover quiet unplayed musicbrainz more by artist recommend");
     public static readonly NavItem MediaStats = new("Stats", "/media/stats", Icons.Material.Rounded.BarChart, MediaModule, Keywords: "statistics most played genres decades labels counts");
+    public static readonly NavItem MediaStreaming = new("Spotify & Steam", "/media/streaming", Icons.Material.Rounded.Headphones, MediaModule, Keywords: "spotify steam streaming listening top artists tracks playtime games hours buy next");
     public static readonly NavItem MediaWishlist = new("Wishlist", "/media/wishlist", Icons.Material.Rounded.FavoriteBorder, MediaModule, Keywords: "want buy");
     public static readonly NavItem MediaMatchLater = new("Match later", "/media/match-later", Icons.Material.Rounded.PendingActions, MediaModule, Keywords: "queue unmatched");
     public static readonly NavItem MediaBulkAdd = new("Bulk add", "/media/bulk", Icons.Material.Rounded.LibraryAdd, MediaModule, Keywords: "import discogs shelf session paste list");
     public static readonly NavItem MediaAdd = new("Add", "/media/add", Icons.Material.Rounded.AddCircleOutline, MediaModule, Keywords: "scan barcode new record");
 
     public static readonly NavItem MediaVault = new("MediaVault", "/media", Icons.Material.Rounded.Album, MediaModule,
-        [MediaLibrary, MediaDiscover, MediaStats, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd], "music vinyl");
+        [MediaLibrary, MediaDiscover, MediaStats, MediaStreaming, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd], "music vinyl");
 
     public static readonly NavItem Calendar = new("Calendar", "/calendar", Icons.Material.Rounded.CalendarMonth);
     public static readonly NavItem InsightsOverview = new("Overview", "/insights", Icons.Material.Rounded.AutoGraph, Keywords: "patterns trends stats");

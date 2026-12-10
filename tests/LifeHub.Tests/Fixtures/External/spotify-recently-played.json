@@ -1,0 +1,27 @@
+{
+  "_note": "Hand-written to the documented shape of GET /v1/me/player/recently-played, with fictional data (decision 041).",
+  "items": [
+    {
+      "track": {
+        "id": "trk2", "name": "Copper Sky", "duration_ms": 251000,
+        "artists": [{ "name": "Mira Okafor" }],
+        "album": { "id": "alb1", "name": "Salt & Static (Deluxe Edition)", "total_tracks": 12, "artists": [{ "name": "Mira Okafor" }] }
+      },
+      "played_at": "2026-12-10T20:44:04.589Z"
+    },
+    {
+      "track": {
+        "id": "trk1", "name": "Low Tide", "duration_ms": 198000,
+        "artists": [{ "name": "Guest Singer" }, { "name": "Mira Okafor" }],
+        "album": { "id": "alb1", "name": "Salt & Static (Deluxe Edition)", "total_tracks": 12, "artists": [{ "name": "Mira Okafor" }] }
+      },
+      "played_at": "2026-12-10T20:40:00Z"
+    },
+    {
+      "track": { "id": null, "name": "A local file", "duration_ms": 1000, "artists": [], "album": { "name": "" } },
+      "played_at": "2026-12-10T20:30:00Z"
+    }
+  ],
+  "next": null,
+  "limit": 50
+}

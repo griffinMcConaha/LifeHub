@@ -36,6 +36,9 @@ services:
       ConnectionStrings__LifeHub: "Host=db;Port=5432;Database=lifehub;Username=lifehub;Gss Encryption Mode=Disable"
       MusicBrainz__ContactEmail: ${MUSICBRAINZ_CONTACT:-}
       Discogs__Username: ${DISCOGS_USERNAME:-}
+      # Spotify and Steam listening/playtime sync. Empty = off. Secrets are below.
+      Spotify__ClientId: ${SPOTIFY_CLIENT_ID:-}
+      Steam__SteamId: ${STEAM_ID:-}
       # Finance reads your Google budget sheet. Empty id = sample figures, clearly labelled.
       Finance__SpreadsheetId: ${FINANCE_SPREADSHEET_ID:-}
       Finance__AllowWrites: ${FINANCE_ALLOW_WRITES:-true}
@@ -66,6 +69,10 @@ services:
         target: Reminders__Ntfy__Token
       - source: smtp_password
         target: Reminders__Email__Password
+      - source: spotify_client_secret
+        target: Spotify__ClientSecret
+      - source: steam_api_key
+        target: Steam__ApiKey
     volumes:
       - app_data:/data
     depends_on:
@@ -136,6 +143,10 @@ secrets:
     file: ./secrets/ntfy_token
   smtp_password:
     file: ./secrets/smtp_password
+  spotify_client_secret:
+    file: ./secrets/spotify_client_secret
+  steam_api_key:
+    file: ./secrets/steam_api_key
 
 volumes:
   caddy_data:

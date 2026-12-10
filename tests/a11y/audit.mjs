@@ -38,6 +38,8 @@ const screens = [
   { name: 'Match later', path: '/media/match-later' },
   { name: 'Played', path: '/media/played' },
   { name: 'Stats', path: '/media/stats' },
+  { name: 'Spotify & Steam', path: '/media/streaming' },
+  { name: 'Spotify & Steam, all time', path: '/media/streaming', then: async p => { await p.getByRole('button', { name: 'All time' }).click(); await settle(p, 300); } },
   { name: 'NFC tags', path: '/media/tags' },
   { name: 'Sticker confirm', path: '/media/tags', then: async p => { const id = await p.locator('#tag-record').inputValue(); await p.goto(BASE + '/media/tap/' + id); await settle(p); } },
   { name: 'Sticker logged', path: '/media/tags', then: async p => { const id = await p.locator('#tag-record').inputValue(); await p.goto(BASE + '/media/tap/' + id); await settle(p); await p.getByRole('button', { name: 'Log a play' }).click(); await p.locator('.tap-status').waitFor(); await settle(p, 300); } },
