@@ -151,3 +151,12 @@
 .lo-verdicts { justify-content: flex-start; }
 .lo-verdicts legend { float: none; margin-bottom: var(--space-2); }
 .lo-verdicts .btn { padding-inline: var(--space-3); }
+
+/* Today: Also today (People, Journal, Study) */
+.lo-nudges { list-style: none; margin: 0; padding: 0; }
+.lo-nudges li + li { border-top: 1px solid var(--border-decorative); }
+.lo-nudges a { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: var(--space-2) 0; color: inherit; text-decoration: none; }
+.lo-nudges a:hover b { text-decoration: underline; }
+.lo-nudges a > span { display: flex; flex-direction: column; min-width: 0; }
+.lo-nudges b { overflow-wrap: anywhere; }
+.lo-nudges svg { width: 20px; height: 20px; fill: var(--accent-text, currentColor); flex: none; }

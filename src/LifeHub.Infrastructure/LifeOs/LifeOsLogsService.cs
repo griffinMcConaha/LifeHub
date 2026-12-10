@@ -13,6 +13,16 @@ public sealed class LifeOsLogsService(IDbContextFactory<LifeHubDbContext> dbFact
     private static string Text(string value, int max) { var t = value.Trim(); return t.Length <= max ? t : t[..max]; }
     private static string? Optional(string? value, int max) => string.IsNullOrWhiteSpace(value) ? null : Text(value, max);
 
+    /// <summary>People, waiting tasks, decisions, wins and cards in one read, for Today, the bell, the digest and Ask.</summary>
+    public async Task<LifeOsLogData> DataAsync(CancellationToken ct = default) => new(
+        await ConnectionsAsync(ct),
+        await WaitingTasksAsync(ct),
+        await DecisionsAsync(ct),
+        await WinsAsync(ct),
+        await CardsAsync(ct));
+
+    public async Task<LogNudges> NudgesAsync(CancellationToken ct = default) => LifeOsLogs.Nudges(await DataAsync(ct), Today);
+
     // ---------- People ----------
 
     public async Task<List<Connection>> ConnectionsAsync(CancellationToken ct = default)

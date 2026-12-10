@@ -26,7 +26,8 @@ public sealed partial class DigestService(
     ReminderDispatcher dispatcher,
     IOptions<ReminderDeliveryOptions> delivery,
     IOptions<LifeHubOptions> options,
-    ILogger<DigestService> logger)
+    ILogger<DigestService> logger,
+    LifeOsLogsService? logs = null)
 {
     public const string OnKey = "insights.digest.on";
     public const string DayKey = "insights.digest.day";
@@ -68,7 +69,8 @@ public sealed partial class DigestService(
             await life.TasksAsync(7, ct),
             await life.RecentCheckInsAsync(8, ct),
             await reminders.OpenAsync(ct),
-            (await library.LoadAsync(ct)).Tiles);
+            (await library.LoadAsync(ct)).Tiles,
+            Logs: logs is null ? null : await logs.DataAsync(ct));
         var (cards, _) = await insights.CardsAsync(ct);
         return WeeklyDigest.Write(data, cards.FirstOrDefault(c => c.Tone == InsightTone.Watch));
     }

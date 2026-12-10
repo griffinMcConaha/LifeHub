@@ -1,5 +1,6 @@
 using System.Globalization;
 using LifeHub.Core.Finance;
+using LifeHub.Core.LifeOs;
 using LifeHub.Core.Insights.Ask;
 
 namespace LifeHub.Core.Insights;
@@ -76,6 +77,20 @@ public static class WeeklyDigest
             var late = FinanceViews.BillsDue(money, today, 0).Count(b => b.DueDate < today);
             if (bills.Count > 0) lines.Add($"{Count(bills.Count, "bill")} due: {Join([.. bills.Take(4).Select(b => $"{b.Name} ({b.DueDate!.Value.ToString("ddd", Us)})")])}{(bills.Count > 4 ? " and more" : "")}.");
             if (late > 0) lines.Add($"{Count(late, "bill")} {(late == 1 ? "is" : "are")} past due.");
+        }
+
+        if (data.Logs is { } logs)
+        {
+            var nudges = LifeOsLogs.Nudges(logs, today);
+            if (nudges.CardsDue.Count > 0) lines.Add($"Study: {Count(nudges.CardsDue.Count, "card")} due today.");
+            if (nudges.PeopleDue.Count > 0) lines.Add($"Time to reach out to {Join([.. nudges.PeopleDue.Take(3).Select(v => v.Connection.Name)])}{(nudges.PeopleDue.Count > 3 ? " and others" : "")}.");
+            // Counts only: the digest leaves LifeHub by email, and decisions and wins are often work things.
+            if (nudges.DecisionsDue.Count > 0)
+                lines.Add(nudges.DecisionsDue.Count == 1 ? "A decision is ready to look back on." : $"{nudges.DecisionsDue.Count} decisions are ready to look back on.");
+            if (nudges.Waiting.Count > 0)
+                lines.Add($"Waiting on {(nudges.Waiting.Count == 1 ? nudges.Waiting[0].Person : $"{nudges.Waiting.Count} people")} for {Count(nudges.WaitingTasks, "thing")}.");
+            var wins = logs.Wins.Count(w => back.Contains(w.Date));
+            if (wins > 0) lines.Add($"You logged {Count(wins, "work win")} this week.");
         }
 
         var reminders = AskAnswers.Reminders(data, ahead);
