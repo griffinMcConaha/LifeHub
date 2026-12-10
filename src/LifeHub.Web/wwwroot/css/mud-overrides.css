@@ -18,6 +18,21 @@ body, [data-module] {
   --mud-palette-lines-inputs: var(--border-interactive);
   --mud-palette-divider: var(--border-decorative);
   --mud-palette-action-default: var(--text-muted);
+  --mud-palette-action-disabled: var(--text-subtle);
+  --mud-palette-action-disabled-background: var(--border-decorative);
+  --mud-palette-divider-light: var(--border-decorative);
+  --mud-palette-table-lines: var(--border-decorative);
+  --mud-palette-overlay-dark: var(--surface-overlay);
+  --mud-palette-appbar-background: var(--shell-surface);
+  --mud-palette-appbar-text: var(--shell-text);
+  --mud-palette-drawer-background: var(--shell-surface);
+  --mud-palette-drawer-text: var(--shell-text);
+  --mud-palette-drawer-icon: var(--shell-text-muted);
+  /* Snackbar icons and text-variant alerts: same hues as LifeHub's own status colours. */
+  --mud-palette-success: var(--status-success);
+  --mud-palette-error: var(--status-danger);
+  --mud-palette-warning: var(--status-warning);
+  --mud-palette-info: var(--text-link);
   --mud-typography-default-family: var(--font-family-sans);
   --mud-default-borderradius: var(--control-radius);
 }

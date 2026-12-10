@@ -1,0 +1,48 @@
+@* Settings → Appearance: light, dark, or follow the device. Stored per browser by js/theme.js. *@
+@inject IJSRuntime JS
+
+<article class="card settings-card" id="appearance" aria-labelledby="appearance-title">
+    <h2 class="card-title" id="appearance-title"><Icon Path="@Icons.Material.Rounded.Contrast" />Appearance</h2>
+    <fieldset class="choice-group" disabled="@(_choice is null)">
+        <legend class="visually-hidden">Theme</legend>
+        @foreach (var (value, label, note) in Options)
+        {
+            <label class="check-row">
+                <input type="radio" name="theme" value="@value" checked="@(_choice == value)" @onchange="() => SetAsync(value)" />
+                <span>@label@(note is null ? "" : " ")<span class="subtle">@note</span></span>
+            </label>
+        }
+    </fieldset>
+    <p class="subtle card-note">Saved on this browser only, so your phone and computer can differ.</p>
+</article>
+
+@code {
+    private static readonly (string Value, string Label, string? Note)[] Options =
+    [
+        ("system", "Match this device", "(switches when your phone or computer does)"),
+        ("light", "Light", null),
+        ("dark", "Dark", null),
+    ];
+
+    private string? _choice;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _choice = await JS.InvokeAsync<string>("lifehubTheme.get");
+        }
+        catch (JSException)
+        {
+            _choice = "system";
+        }
+        StateHasChanged();
+    }
+
+    private async Task SetAsync(string value)
+    {
+        _choice = value;
+        await JS.InvokeAsync<string>("lifehubTheme.set", value);
+    }
+}

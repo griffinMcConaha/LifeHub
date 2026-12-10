@@ -332,3 +332,13 @@ Asked and answered with the owner:
   Card purchases can't be dated to a card payment, so the card balance is stated beside the forecast instead of guessed into it. Under $500 is called thin, and below zero gets a warning in words and an icon, not colour alone.
 - **Spending against usual** compares this month so far with the average of up to three earlier months at the same day. Only months the sheet covers from their first week count, so a half-recorded month doesn't lower the usual. The savings rate is (money in − spending) / money in for each of the last three full months with money in. Savings transfers aren't spending, so they count as kept.
 - **Sample data** gains a storage plan that went up a dollar and isn't on the recurring table, a record-shop splurge and a first visit to a garage, so the demo shows each pattern.
+
+## 039 · Light theme
+
+- **A token swap, as planned in tokens.css.** A `[data-theme="light"]` block re-points the semantic tier and the few shell tokens that used primitives directly (the avatar, the tab bar's add button, the amber banner). Components don't know which theme is on. Light-only primitives are darker hues, so that text stays at 4.5:1 or better on pale surfaces. TokenContrastTests checks both sets.
+- **Accent fills keep dark text** in both themes. The fills stay mid-tone (blue-500, teal, purple), while text in an accent colour uses the darker -700 hue.
+- **Who decides:** Settings → Appearance offers *Match this device* (the default), *Light* or *Dark*. The choice is saved per browser in localStorage, so a phone and a laptop can differ. *Match this device* follows `prefers-color-scheme` and keeps following it when the device switches at sunset.
+- **No flash:** `js/theme.js` loads in `<head>` as a plain script (the CSP allows only same-origin scripts, not inline ones) and sets `data-theme` before the body paints. It also updates `<meta name="theme-color">` from `--shell-theme-color`.
+- **MudBlazor** still runs with `IsDarkMode="true"`. mud-overrides.css points every palette variable LifeHub uses at the tokens, so MudBlazor follows the theme the same way module accents do.
+- **The accessibility audit** runs every screen in both themes (`THEMES=dark` or `THEMES=light` runs one), using the browser's colour scheme. This also checks that *Match this device* follows it.
+- **Not changed:** the iOS home-screen status bar stays `black`. iOS reads that setting only when the app launches, so it can't follow the theme.

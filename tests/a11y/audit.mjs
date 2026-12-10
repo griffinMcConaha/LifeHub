@@ -1,6 +1,7 @@
 // Accessibility audit for LifeHub, run against a demo instance (sample data, shared sign-in).
 //   BASE_URL=http://localhost:5249 node audit.mjs
-// Checks, on every screen at desktop and phone size:
+// Checks, on every screen at desktop and phone size, in the dark and light themes
+// (THEMES=dark or THEMES=light runs one; the browser's colour scheme drives "Match this device"):
 //   1. axe-core, WCAG 2.0–2.2 A and AA rules (contrast included);
 //   2. touch targets: every visible control is at least 44×44 px (links inside running text excepted,
 //      as WCAG 2.5.8 allows);
@@ -15,6 +16,7 @@ const PASSWORD = 'vinyl-demo-2026';
 const MIN_TARGET = 44;
 const MAX_TABS = 120;
 
+const themes = (process.env.THEMES ?? 'dark,light').split(',').map(t => t.trim()).filter(Boolean);
 const viewports = [
   { name: 'desktop', viewport: { width: 1280, height: 900 } },
   { name: 'phone', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
@@ -176,16 +178,17 @@ async function keyboard(page, where) {
 
 const browser = await chromium.launch();
 try {
-  for (const vp of viewports) {
-    const context = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, reducedMotion: 'reduce' });
+  for (const theme of themes) for (const vp of viewports) {
+    const options = { viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, colorScheme: theme };
+    const context = await browser.newContext({ ...options, reducedMotion: 'reduce' });
     const page = await context.newPage();
-    page.on('pageerror', e => fail(`${vp.name}`, 'page error', e.message));
+    page.on('pageerror', e => fail(`${vp.name}, ${theme}`, 'page error', e.message));
     let signedIn = false;
     for (const screen of screens) {
-      const where = `${screen.name} (${vp.name})`;
+      const where = `${screen.name} (${vp.name}, ${theme})`;
       try {
         if (screen.signedOut) {
-          const fresh = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch });
+          const fresh = await browser.newContext(options);
           const p = await fresh.newPage();
           await p.goto(BASE + screen.path); await settle(p);
           await axe(p, where); await targets(p, where); await keyboard(p, where);
@@ -194,6 +197,8 @@ try {
         }
         if (!signedIn) { await signIn(page); signedIn = true; }
         await page.goto(BASE + screen.path); await settle(page);
+        const applied = await page.evaluate(() => document.documentElement.dataset.theme);
+        if (applied !== theme) fail(where, 'theme', `expected data-theme="${theme}", got "${applied}"`);
         if (screen.then) await screen.then(page);
         await axe(page, where, screen.scope);
         await targets(page, where, screen.scope);

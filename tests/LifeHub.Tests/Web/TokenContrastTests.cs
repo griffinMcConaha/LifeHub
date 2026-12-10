@@ -55,6 +55,48 @@ public partial class TokenContrastTests
         Assert.True(Contrast("#FFFFFF", "#4388F5") < 4.5, "white on blue-500 is the documented failure");
     }
 
+    // Light theme ([data-theme="light"]): base, card/raised, sidebar, media base, media raised, shell active row.
+    private static readonly string[] LightSurfaces = ["#F3F5F8", "#FFFFFF", "#EAEEF3", "#F2F1F7", "#FAF9FD", "#DCE2EA"];
+
+    [Theory]
+    [InlineData("#12151B")] // text-primary
+    [InlineData("#465163")] // text-muted
+    [InlineData("#566174")] // text-subtle
+    [InlineData("#1D5BC4")] // text-link, blue accent text, focus ring
+    [InlineData("#0E7040")] // green
+    [InlineData("#B02E2E")] // red
+    [InlineData("#7D5000")] // amber
+    [InlineData("#6545CF")] // purple accent text
+    [InlineData("#0B6A4A")] // teal accent text
+    [InlineData("#1D222B")] // shell accent (text in the palette and snackbars)
+    public void Light_text_colours_reach_4_5_to_1_on_every_light_surface(string text)
+    {
+        Assert.Contains(text, Primitives.Values, StringComparer.OrdinalIgnoreCase);
+        foreach (var surface in LightSurfaces)
+        {
+            Assert.True(Contrast(text, surface) >= 4.5, $"{text} on {surface} is {Contrast(text, surface):0.00}:1");
+        }
+    }
+
+    [Theory]
+    [InlineData("#717A87")] // border-interactive
+    [InlineData("#1D5BC4")] // focus ring
+    [InlineData("#6545CF")] // media focus ring
+    public void Light_interactive_borders_and_focus_rings_reach_3_to_1(string colour)
+    {
+        foreach (var surface in LightSurfaces)
+        {
+            Assert.True(Contrast(colour, surface) >= 3, $"{colour} on {surface} is {Contrast(colour, surface):0.00}:1");
+        }
+    }
+
+    [Fact]
+    public void Light_fills_keep_their_text_readable()
+    {
+        Assert.True(Contrast("#0F1217", "#F2B45C") >= 4.5, "dark text on the amber banner and notification dot");
+        Assert.True(Contrast("#FFFFFF", "#1D222B") >= 4.5, "white on the shell accent (the tab bar's add button)");
+    }
+
     private static Dictionary<string, string> LoadPrimitives()
     {
         var dir = AppContext.BaseDirectory;
