@@ -3,6 +3,7 @@
 @inject LibraryEditor Editor
 @inject ShellState Shell
 @inject ISnackbar Snackbar
+@inject LifeHub.Infrastructure.MediaVault.Streaming.StreamingQueries Streaming
 
 <PageTitle>Wishlist · MediaVault</PageTitle>
 
@@ -10,7 +11,7 @@
     <header class="page-header">
         <div>
             <h1>Wishlist</h1>
-            <p>Records you're hunting for. Buying one (by any add method) closes its entry.</p>
+            <p>Records you're hunting for. Buying one (by any add method) closes its entry. Within each priority, the ones you stream most on Spotify come first.</p>
         </div>
         <a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.Search" />Find a record</a>
     </header>
@@ -50,6 +51,10 @@
                         {
                             <span class="candidate-meta">From <span class="num">@Money.Format(price.Low, price.Currency)</span> <span class="subtle">on @price.Source, checked @price.CheckedAt.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span></span>
                         }
+                        @if (_spotify.TryGetValue(release.Id, out var spotify))
+                        {
+                            <span class="candidate-meta wish-spotify"><Icon Path="@Icons.Material.Rounded.Headphones" />On Spotify lately: @string.Join(", ", spotify.Reasons)</span>
+                        }
                         @if (owned)
                         {
                             <span class="status status-success candidate-meta"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />You own another pressing</span>
@@ -75,6 +80,7 @@
 @code {
     private List<(WishlistEntry Entry, Release Release)>? _entries;
     private IReadOnlyList<Release> _all = [];
+    private IReadOnlyDictionary<int, BuyNextHint> _spotify = new Dictionary<int, BuyNextHint>();
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -82,9 +88,12 @@
     {
         var snapshot = await Queries.LoadAsync();
         _all = snapshot.Releases;
+        _spotify = await Streaming.WishlistSignalsAsync(snapshot.Wishlist);
         _entries = snapshot.Wishlist
             .SelectMany(r => r.WishlistEntries.Where(w => w.IsOpen).Select(w => (w, r)))
-            .OrderByDescending(x => x.w.Priority).ThenBy(x => x.w.AddedAt)
+            .OrderByDescending(x => x.w.Priority)
+            .ThenByDescending(x => _spotify.TryGetValue(x.r.Id, out var s) ? s.Score : 0)
+            .ThenBy(x => x.w.AddedAt)
             .ToList();
     }
 

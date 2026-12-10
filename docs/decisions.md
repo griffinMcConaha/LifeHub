@@ -370,3 +370,13 @@ Asked and answered with the owner:
 - **Steam plays carry that day's time,** and later syncs on the same day update it. So a game's **Time played** adds up Steam days and hand-logged sessions without counting anything twice.
 - **Shortcuts:** `POST /api/v1/plays` takes `minutes`, and `mediaType: "game"` makes a title search look through games. A timer Shortcut on the phone can log a session when it stops. Tag plays with minutes aren't merged as repeats: a session with a length is deliberate.
 - **Spotify & Steam page:** under Games, **Logged by hand** lists the last 30 days of sessions that didn't come from Steam, with the platform, so a Switch copy and a Steam copy of the same game stay apart.
+
+## 043 · Spotify beyond its own page
+
+- **Wishlist.** An album on the wishlist shows any Spotify sign from the last 90 days (played through, saved, top tracks) with the reasons. A single sign is enough here, since the album is already wanted. Within each priority, albums with more signs come first. The priority you set still comes first.
+- **Year in review** gains a **Spotify & games** part:
+  - Hours streamed, with "since {month}" when syncing began during the year, and the artist streamed most.
+  - The albums played through most.
+  - How many album listens were of records you own. This counts the listens that logged a play (their tracks point at it), not every play marked Spotify, so sample or imported plays don't count.
+  - Hours of games: Steam days plus sessions logged by hand. A Steam play isn't counted again, since its time is the Steam day's.
+- **Plays of records** in the review now count music only, so Steam days and game sessions don't show up as "records played".

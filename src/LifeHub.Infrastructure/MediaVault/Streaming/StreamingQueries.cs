@@ -101,6 +101,18 @@ public sealed class StreamingQueries(
             StreamingHints.BuyNext(listens, saved, top.Where(t => t.Range != SpotifyTimeRange.LongTerm), known));
     }
 
+    /// <summary>Spotify signs for wishlist albums, by release id (listening in the last 90 days).</summary>
+    public async Task<IReadOnlyDictionary<int, BuyNextHint>> WishlistSignalsAsync(IEnumerable<Release> wishlist, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(wishlist);
+        var now = clock.GetUtcNow().UtcDateTime;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var quarter = await db.StreamedTracks.AsNoTracking().Where(t => t.PlayedAt >= now.AddDays(-90)).ToListAsync(cancellationToken);
+        var top = await db.SpotifyTopItems.AsNoTracking().Where(t => t.Kind == SpotifyTopKind.Track && t.Range != SpotifyTimeRange.LongTerm).ToListAsync(cancellationToken);
+        var saved = await db.SpotifySavedAlbums.AsNoTracking().ToListAsync(cancellationToken);
+        return StreamingHints.ForWishlist(AlbumListens.Sittings(quarter), saved, top, wishlist);
+    }
+
     public async Task<SteamStats> SteamAsync(CancellationToken cancellationToken = default)
     {
         var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

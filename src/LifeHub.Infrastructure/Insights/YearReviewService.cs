@@ -1,4 +1,5 @@
 using LifeHub.Core.Insights;
+using LifeHub.Core.MediaVault.Services;
 using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Finance;
 using LifeHub.Infrastructure.LifeOs;
@@ -34,6 +35,9 @@ public sealed class YearReviewService(
         var checkIns = await db.CheckIns.AsNoTracking().Where(c => c.Date >= from && c.Date <= to).ToListAsync(ct);
         var plays = await db.Plays.AsNoTracking().Where(p => p.PlayedAt >= fromUtc && p.PlayedAt < toUtc)
             .Include(p => p.Release!).ThenInclude(r => r.Artists).ThenInclude(a => a.Artist).ToListAsync(ct);
+        var streams = await db.StreamedTracks.AsNoTracking().Where(t => t.PlayedAt >= fromUtc && t.PlayedAt < toUtc).ToListAsync(ct);
+        // Steam days are differences, so readings before the year are needed too (one row per game per day: small).
+        var steamRows = await db.GamePlaytimes.AsNoTracking().Where(g => g.Date <= to).ToListAsync(ct);
         var copies = await db.Copies.AsNoTracking().Where(c => c.AddedAt >= fromUtc && c.AddedAt < toUtc)
             .Include(c => c.Release!).ThenInclude(r => r.Artists).ThenInclude(a => a.Artist).ToListAsync(ct);
 
@@ -45,8 +49,10 @@ public sealed class YearReviewService(
             habits,
             await life.GoalsAsync(ct),
             checkIns,
-            [.. plays.Select(p => new YearPlay(p.PlayedAt, p.Release?.Title ?? "Unknown record", p.Release?.ArtistDisplay ?? ""))],
+            [.. plays.Select(p => new YearPlay(p.PlayedAt, p.Release?.Title ?? "Unknown record", p.Release?.ArtistDisplay ?? "", p.Source, p.Minutes, p.Release?.MediaType ?? LifeHub.Core.MediaVault.MediaType.Music))],
             [.. copies.Select(c => new YearCopy(c.AddedAt, c.Release?.Title ?? "Unknown record", c.Release?.ArtistDisplay ?? "", c.PricePaid))],
-            await finance.OwnAsync(options.Value.Demo, ct)));
+            await finance.OwnAsync(options.Value.Demo, ct),
+            streams,
+            GamePlaytimeDays.Days(steamRows)));
     }
 }

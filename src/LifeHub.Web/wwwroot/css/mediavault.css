@@ -546,3 +546,5 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .session-other .input { width: 6.5rem; }
 .session-choices .link-button { justify-self: start; min-height: 44px; }
 .mv-streaming .year-section > h3 { font-size: var(--font-size-md); margin: var(--space-4) 0 var(--space-2); }
+.wish-spotify { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); }
+.wish-spotify svg { width: 16px; height: 16px; flex: none; }

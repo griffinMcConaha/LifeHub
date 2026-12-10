@@ -1,6 +1,9 @@
 using LifeHub.Core.Finance;
 using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
+using LifeHub.Core.MediaVault;
+using LifeHub.Core.MediaVault.Entities;
+using LifeHub.Core.MediaVault.Services;
 
 namespace LifeHub.Tests.Core.Insights;
 
@@ -93,5 +96,43 @@ public sealed class YearReviewTests
         var lines = YearReviews.Build(Inputs(habits: [walk, read], nights: fewNights)).Sections.Single().Lines;
 
         Assert.Equal(["Your steadiest habit was Walk, on 40 days; Read on 12."], lines);
+    }
+
+    private static StreamedTrack Streamed(int month, int day, int minute, string album, string artist, int? playId = null) => new()
+    {
+        PlayId = playId,
+        PlayedAt = new DateTime(2026, month, day, 20, minute, 0, DateTimeKind.Utc), SpotifyTrackId = $"{album}-{minute}", TrackName = "t",
+        AlbumName = album, SpotifyAlbumId = album, ArtistName = artist, DurationMs = 240_000, AlbumTrackCount = 8,
+    };
+
+    [Fact]
+    public void Spotify_and_games_get_their_own_part_and_games_are_not_records()
+    {
+        // Two sittings of Kettle Pond (4 of 8 tracks each), one of Blue Hours; Kettle Pond is owned, so its listens logged plays.
+        IReadOnlyList<StreamedTrack> streams =
+        [
+            .. Enumerable.Range(0, 4).Select(i => Streamed(3, 2, i * 4, "Kettle Pond", "Juniper Vale", playId: 1)),
+            .. Enumerable.Range(0, 4).Select(i => Streamed(3, 9, i * 4, "Kettle Pond", "Juniper Vale", playId: 2)),
+            .. Enumerable.Range(0, 4).Select(i => Streamed(4, 1, i * 4, "Blue Hours", "Ada Brightwater Quartet")),
+        ];
+        var plays = new[]
+        {
+            new YearPlay(new DateTime(2026, 3, 2, 20, 0, 0), "Kettle Pond", "Juniper Vale", PlaySource.Spotify),
+            new YearPlay(new DateTime(2026, 3, 9, 20, 0, 0), "Kettle Pond", "Juniper Vale", PlaySource.Spotify),
+            new YearPlay(new DateTime(2026, 1, 9, 20, 0, 0), "Kettle Pond", "Juniper Vale", PlaySource.Spotify),   // from before syncing: not a listen here
+            new YearPlay(new DateTime(2026, 5, 1, 20, 0, 0), "Starfall Tactics", "Brightmoss", PlaySource.Manual, 90, MediaType.Game),
+            new YearPlay(new DateTime(2026, 5, 2, 20, 0, 0), "Lighthouse Keeper", "Tidewater", PlaySource.Steam, 40, MediaType.Game),
+        };
+        var steam = new[] { new GameDay(1, "Lighthouse Keeper", new DateOnly(2026, 5, 2), 40), new GameDay(1, "Lighthouse Keeper", new DateOnly(2025, 12, 30), 500) };
+
+        var r = YearReviews.Build(Inputs(plays: plays) with { Streams = streams, SteamDays = steam });
+
+        var part = r.Sections.Single(s => s.Module == "Spotify & games");
+        Assert.Equal("You streamed 48 minutes on Spotify since March, most of it Juniper Vale.", part.Lines[0]);
+        Assert.Equal("Albums you played through most: Kettle Pond (twice) and Blue Hours (once).", part.Lines[1]);
+        Assert.Equal("2 of those 3 album listens were records you own.", part.Lines[2]);
+        // Steam's day counts once (not its play as well); last year's Steam day is left out.
+        Assert.Equal("You played 2.2 hours of games, most of it Starfall Tactics (1.5 hours), then Lighthouse Keeper.", part.Lines[3]);
+        Assert.Equal("You logged 3 plays across 1 record.", r.Sections.Single(s => s.Module == "MediaVault").Lines[0]);
     }
 }

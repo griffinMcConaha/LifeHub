@@ -159,4 +159,20 @@ public sealed class StreamingTests
         Assert.Equal(["saved on Spotify", "a top track"], hints[0].Reasons);
         Assert.Equal("Harbour Lights The Lantern Choir", hints[0].Query);
     }
+
+    [Fact]
+    public void A_wishlist_album_shows_any_spotify_sign_even_a_single_one()
+    {
+        var saved = new[] { new SpotifySavedAlbum { SpotifyAlbumId = "1", Name = "Second Kettle - 2024 Remaster", ArtistName = "Juniper Vale" } };
+        var wished = Build.Release("Second Kettle", "Juniper Vale");
+        wished.Id = 7;
+        var other = Build.Release("Chambres", "Odile Renard");
+        other.Id = 8;
+
+        var signs = StreamingHints.ForWishlist([], saved, [], [wished, other]);
+
+        var sign = Assert.Single(signs);
+        Assert.Equal(7, sign.Key);                       // matched despite "- 2024 Remaster"
+        Assert.Equal(["saved on Spotify"], sign.Value.Reasons);
+    }
 }
