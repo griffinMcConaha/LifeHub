@@ -67,6 +67,7 @@
                         Estimate for <span class="num">@v.Valued.Count</span> of <span class="num">@(v.Valued.Count + v.NotValued.Count)</span> copies,
                         from @string.Join(", ", v.Sources), checked @When(v.NewestCheck).
                     </p>
+                    <DiscogsCredit />
                     @if (v.NotValued.Count > 0)
                     {
                         <p class="subtle card-note">

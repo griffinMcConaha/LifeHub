@@ -169,6 +169,10 @@
                     </ul>
                 </fieldset>
                 <p class="subtle field-hint">Pick the one whose label, catalog number and country match your sleeve. Nothing is added automatically.</p>
+                @if (_results.Any(m => m.Candidate.Source == LookupSource.Discogs))
+                {
+                    <DiscogsCredit />
+                }
             }
             break;
 

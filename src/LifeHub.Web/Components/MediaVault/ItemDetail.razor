@@ -74,6 +74,10 @@
                         <dd class="num">@(value.HasAny ? Money.Range(value.Low, value.High, value.Currency) : "—")</dd>
                     </div>
                 </dl>
+                @if (_releases.Any(r => r.DiscogsReleaseId is not null))
+                {
+                    <DiscogsCredit />
+                }
 
                 @if (_releases.Count > 1)
                 {
