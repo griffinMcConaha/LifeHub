@@ -1,0 +1,153 @@
+@page "/media/tags"
+@* How to set up NFC stickers that log plays: one by the turntable, or one per record. See docs/nfc-tags.md. *@
+@implements IAsyncDisposable
+@inject LibraryQueries Queries
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject IOptions<LifeHubOptions> Options
+@inject ISnackbar Snackbar
+
+<PageTitle>NFC tags · MediaVault</PageTitle>
+
+<section class="page tags-page">
+    <header class="page-header">
+        <div>
+            <h1>NFC tags</h1>
+            <p>Stickers that log what you play. Any blank NFC sticker works (NTAG213 or bigger).</p>
+        </div>
+    </header>
+
+    <div class="tags-grid">
+        <article class="card settings-card" aria-labelledby="turntable-title">
+            <h2 class="card-title" id="turntable-title"><Icon Path="@Icons.Material.Rounded.Album" />By the turntable</h2>
+            <p class="card-note">One sticker for everything. Tapping it opens "What's on the turntable?", and one more tap on the record logs it.</p>
+            <TagUrl Url="@TurntableUrl" Label="Turntable sticker link" CanWrite="_canWrite" OnCopy="CopyAsync" OnWrite="WriteAsync" />
+        </article>
+
+        <article class="card settings-card" aria-labelledby="record-title">
+            <h2 class="card-title" id="record-title"><Icon Path="@Icons.Material.Rounded.Sell" />On a record</h2>
+            <p class="card-note">A sticker inside one sleeve. Tapping it opens that record with a big "Log a play" button, so a stray tap never counts.</p>
+            @if (_music is null)
+            {
+                <div class="skeleton skeleton-line" style="width:70%"></div>
+            }
+            else if (_music.Count == 0)
+            {
+                <p class="muted">Add some music first, then come back to tag it.</p>
+            }
+            else
+            {
+                <label for="tag-record">Record</label>
+                <select id="tag-record" class="input" value="@_releaseId" @onchange="e => PickRecord(e.Value?.ToString())">
+                    @foreach (var t in _music)
+                    {
+                        <option value="@t.Primary.Id">@t.Primary.Title · @t.Primary.ArtistDisplay</option>
+                    }
+                </select>
+                <TagUrl Url="@RecordUrl" Label="Record sticker link" CanWrite="_canWrite" OnCopy="CopyAsync" OnWrite="WriteAsync" />
+            }
+        </article>
+
+        <article class="card settings-card tags-howto" aria-labelledby="iphone-title">
+            <h2 class="card-title" id="iphone-title"><Icon Path="@Icons.Material.Rounded.PhoneIphone" />Writing a sticker on iPhone</h2>
+            <ol class="steps">
+                <li>Copy a link above.</li>
+                <li>In a free tag app such as NFC Tools, choose <b>Write</b>, then <b>Add a record</b>, then <b>URL</b>, and paste.</li>
+                <li>Choose <b>Write</b> and hold the top of the phone to the sticker.</li>
+            </ol>
+            <p class="card-note subtle">Tapping a written sticker shows a banner on an unlocked iPhone; tap the banner to open LifeHub. On Android with Chrome, the <b>Write to a sticker</b> button does it directly.</p>
+        </article>
+
+        <article class="card settings-card tags-howto" aria-labelledby="shortcut-title">
+            <h2 class="card-title" id="shortcut-title"><Icon Path="@Icons.Material.Rounded.Bolt" />No confirm tap: an iPhone automation</h2>
+            @if (Options.Value.Demo)
+            {
+                <p class="card-note subtle">The demo has no API, so this needs your own LifeHub.</p>
+            }
+            <p class="card-note">For a record you play a lot, an automation can log it the moment the phone touches the sticker. It uses a Shortcuts token, not your password, and a second tap within five minutes isn't counted twice.</p>
+            <ol class="steps">
+                <li>Make a token in <a href="/settings#tokens">Settings → iPhone Shortcuts</a>.</li>
+                <li>In Shortcuts, open <b>Automation</b>, tap <b>+</b>, choose <b>NFC</b>, scan the sticker and pick <b>Run Immediately</b>.</li>
+                <li>Add <b>Get Contents of URL</b> with:
+                    <dl class="request">
+                        <div><dt>URL</dt><dd><code>@ApiUrl</code></dd></div>
+                        <div><dt>Method</dt><dd><code>POST</code></dd></div>
+                        <div><dt>Header</dt><dd><code>Authorization</code> = <code>Bearer</code> and your token</dd></div>
+                        <div><dt>Body (JSON)</dt><dd><code>releaseId</code> = <code class="num">@_releaseId</code>, <code>source</code> = <code>nfcTag</code></dd></div>
+                    </dl>
+                </li>
+                <li>Optionally add <b>Show Notification</b> with the result's <code>title</code>.</li>
+            </ol>
+            <p class="card-note subtle">The release id follows the record picked above. iPhone automations recognise each sticker individually, so each record needs its own.</p>
+        </article>
+    </div>
+</section>
+
+@code {
+    /// <summary>The record to tag, when arriving from a record's page.</summary>
+    [SupplyParameterFromQuery(Name = "release")] public int? Release { get; set; }
+
+    private IReadOnlyList<LibraryTile>? _music;
+    private int _releaseId;
+    private bool _canWrite;
+    private IJSObjectReference? _js;
+    private string TurntableUrl => Nav.BaseUri + "media/played?via=nfc";
+    private string RecordUrl => Nav.BaseUri + "media/tap/" + _releaseId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private string ApiUrl => Nav.BaseUri + "api/v1/plays";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var snapshot = await Queries.LoadAsync();
+        _music = snapshot.Tiles
+            .Where(t => t.Primary.MediaType == MediaType.Music)
+            .OrderBy(t => t.Primary.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        var wanted = Release is { } id ? _music.SelectMany(t => t.Releases).FirstOrDefault(r => r.Id == id) : null;
+        _releaseId = wanted?.Id ?? _music.FirstOrDefault()?.Primary.Id ?? 0;
+        // The list shows each album once; a specific pressing asked for by id is still the one written.
+        if (wanted is not null && !_music.Any(t => t.Primary.Id == wanted.Id))
+        {
+            _music = [.. _music.Select(t => t.Releases.Any(r => r.Id == wanted.Id) ? t with { Primary = wanted } : t)];
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _js = await JS.InvokeAsync<IJSObjectReference>("import", "./js/nfc.js");
+        _canWrite = await _js.InvokeAsync<bool>("canWrite");
+        if (_canWrite) StateHasChanged();
+    }
+
+    private void PickRecord(string? value)
+    {
+        if (int.TryParse(value, out var id)) _releaseId = id;
+    }
+
+    private async Task CopyAsync(string url)
+    {
+        if (_js is null) return;
+        var ok = await _js.InvokeAsync<bool>("copy", url);
+        Snackbar.Add(ok ? "Link copied" : "Couldn't copy. Select the link and copy it instead.", ok ? Severity.Success : Severity.Warning);
+    }
+
+    private async Task WriteAsync(string url)
+    {
+        if (_js is null) return;
+        Snackbar.Add("Hold the phone to the sticker now", Severity.Info);
+        var result = await _js.InvokeAsync<string>("writeUrl", url);
+        switch (result)
+        {
+            case "written": Snackbar.Add("Sticker written", Severity.Success); break;
+            case "not-allowed": Snackbar.Add("NFC permission was declined. Allow it in the browser's site settings to write stickers.", Severity.Warning); break;
+            case "cancelled": break;
+            default: Snackbar.Add("Couldn't write that sticker. Try again, holding it still for a second.", Severity.Warning); break;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_js is not null) await _js.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

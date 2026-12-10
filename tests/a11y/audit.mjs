@@ -38,6 +38,9 @@ const screens = [
   { name: 'Match later', path: '/media/match-later' },
   { name: 'Played', path: '/media/played' },
   { name: 'Stats', path: '/media/stats' },
+  { name: 'NFC tags', path: '/media/tags' },
+  { name: 'Sticker confirm', path: '/media/tags', then: async p => { const id = await p.locator('#tag-record').inputValue(); await p.goto(BASE + '/media/tap/' + id); await settle(p); } },
+  { name: 'Sticker logged', path: '/media/tags', then: async p => { const id = await p.locator('#tag-record').inputValue(); await p.goto(BASE + '/media/tap/' + id); await settle(p); await p.getByRole('button', { name: 'Log a play' }).click(); await p.locator('.tap-status').waitFor(); await settle(p, 300); } },
   { name: 'Discover', path: '/media/discover' },
   { name: 'Discover, artists looked up', path: '/media/discover', then: async p => { await p.getByRole('button', { name: /Look them up/ }).click(); await p.getByRole('button', { name: /Look them up again/ }).waitFor({ timeout: 15000 }); await settle(p, 300); } },
   { name: 'Insights', path: '/insights' },
@@ -75,6 +78,8 @@ const screens = [
   { name: 'Notifications', path: '/', then: async p => { await p.getByRole('button', { name: /notifications/i }).first().click(); await settle(p, 600); }, scope: '#notifications-panel' },
 ];
 
+// ONLY=regex checks just the screens whose name matches, for a quick local run.
+const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
 const failures = [];
 const fail = (where, kind, detail) => failures.push({ where, kind, detail });
 
@@ -184,7 +189,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', e => fail(`${vp.name}, ${theme}`, 'page error', e.message));
     let signedIn = false;
-    for (const screen of screens) {
+    for (const screen of screens.filter(s => !only || only.test(s.name))) {
       const where = `${screen.name} (${vp.name}, ${theme})`;
       try {
         if (screen.signedOut) {

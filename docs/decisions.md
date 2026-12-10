@@ -342,3 +342,12 @@ Asked and answered with the owner:
 - **MudBlazor** still runs with `IsDarkMode="true"`. mud-overrides.css points every palette variable LifeHub uses at the tokens, so MudBlazor follows the theme the same way module accents do.
 - **The accessibility audit** runs every screen in both themes (`THEMES=dark` or `THEMES=light` runs one), using the browser's colour scheme. This also checks that *Match this device* follows it.
 - **Not changed:** the iOS home-screen status bar stays `black`. iOS reads that setting only when the app launches, so it can't follow the theme.
+
+## 040 · NFC stickers
+
+- **Two kinds of sticker, no extra app.** A sticker by the turntable opens `/media/played?via=nfc`: one list for every record, then one more tap. A sticker in a sleeve opens `/media/tap/{releaseId}`, which shows that record and a **Log a play** button. Both are plain URL stickers, so they need no Shortcut, and they work on Android too.
+- **A link never logs a play on its own.** Opening `/media/tap/…` only asks. A GET that changed data could be triggered by any link, prefetcher or preview, so it's one tap to confirm, as elsewhere in LifeHub (propose, don't execute). The tap target is 64px tall and the button has focus when the page opens.
+- **One tap, no confirm, needs a token.** An iPhone automation calls `POST /api/v1/plays` with `source: nfcTag`, using a Shortcuts token (decision 017). iOS identifies each sticker by its own id, so this means one automation per record. The NFC tags page fills in the release id.
+- **Double reads count once.** A tag play of the same release within 5 minutes of its last play (from any source) returns that play, marked already logged, rather than adding another (`LibraryEditor.LogPlayOnceAsync`). Five minutes is shorter than any side of a record. Manual, list and Shortcut plays are unaffected, because those are deliberate.
+- **Writing stickers:** Chrome on Android writes them straight from the page with Web NFC. On iPhone, Safari can't write NFC, so the page gives steps for a free tag app.
+- The links use the address LifeHub is reached at (`NavigationManager.BaseUri`). Behind a proxy, write stickers from the public address.

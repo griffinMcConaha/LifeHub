@@ -91,6 +91,25 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
     }
 
     [Fact]
+    public async Task An_nfc_tap_is_counted_once_and_a_shortcut_play_every_time()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var music = (await client.GetFromJsonAsync<List<ApiEndpoints.MusicItem>>("/api/v1/music"))!;
+        var id = music[^1].ReleaseId;
+
+        var first = await (await client.PostAsJsonAsync("/api/v1/plays", new { releaseId = id, source = "nfcTag" })).Content.ReadFromJsonAsync<ApiEndpoints.LogPlayResponse>();
+        var again = await (await client.PostAsJsonAsync("/api/v1/plays", new { releaseId = id, source = "nfcTag" })).Content.ReadFromJsonAsync<ApiEndpoints.LogPlayResponse>();
+        Assert.False(first!.AlreadyLogged);
+        Assert.True(again!.AlreadyLogged);
+        Assert.Equal(first.PlayId, again.PlayId);
+
+        // Without the tag source it's an ordinary Shortcut play, always added.
+        var shortcut = await (await client.PostAsJsonAsync("/api/v1/plays", new { releaseId = id })).Content.ReadFromJsonAsync<ApiEndpoints.LogPlayResponse>();
+        Assert.False(shortcut!.AlreadyLogged);
+        Assert.NotEqual(first.PlayId, shortcut.PlayId);
+    }
+
+    [Fact]
     public async Task Logging_by_exact_title_works_and_an_ambiguous_title_is_refused()
     {
         var client = Client(await _factory.CreateTokenAsync());

@@ -91,6 +91,10 @@
                 <div class="row">
                     <button type="button" class="btn btn-primary" @onclick="LogPlayAsync"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
                     <button type="button" class="btn" @onclick="EditFirstCopy"><Icon Path="@Icons.Material.Rounded.Edit" />Edit copy</button>
+                    @if (_primary.MediaType == MediaType.Music)
+                    {
+                        <a class="btn btn-ghost" href="@($"/media/tags?release={_primary.Id}")"><Icon Path="@Icons.Material.Rounded.Nfc" />NFC tag</a>
+                    }
                 </div>
             </div>
         </div>

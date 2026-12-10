@@ -38,6 +38,36 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
         return play.Id;
     }
 
+    /// <summary>How close a second tag tap must be to count as the same play (decision 040).</summary>
+    public static readonly TimeSpan RepeatWindow = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Logs a play from a tag unless this release was already played in the last few minutes:
+    /// phones often read a sticker twice, and a record isn't played twice in five minutes.
+    /// Returns the play that counts and whether it was already there.
+    /// </summary>
+    public async Task<(int PlayId, bool AlreadyLogged)> LogPlayOnceAsync(int releaseId, int? copyId, PlaySource source, CancellationToken cancellationToken = default)
+    {
+        var since = clock.GetUtcNow().UtcDateTime - RepeatWindow;
+        await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
+        {
+            var recent = await db.Plays
+                .Where(p => p.ReleaseId == releaseId && p.PlayedAt >= since)
+                .OrderByDescending(p => p.PlayedAt)
+                .Select(p => (int?)p.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (recent is { } id) return (id, true);
+        }
+        return (await LogPlayAsync(releaseId, copyId, source, cancellationToken: cancellationToken), false);
+    }
+
+    /// <summary>When this release was last played, if ever.</summary>
+    public async Task<DateTime?> LastPlayedAsync(int releaseId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Plays.Where(p => p.ReleaseId == releaseId).MaxAsync(p => (DateTime?)p.PlayedAt, cancellationToken);
+    }
+
     public async Task DeletePlayAsync(int playId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);

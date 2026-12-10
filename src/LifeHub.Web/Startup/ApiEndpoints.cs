@@ -14,7 +14,8 @@ public static class ApiEndpoints
     public sealed record MusicItem(int ReleaseId, string Title, string Artist, string? LastPlayed);
     public sealed record PickResponse(int ReleaseId, string Title, string Artist, string Reason);
     public sealed record LogPlayRequest(int? ReleaseId, string? Title, PlaySource? Source);
-    public sealed record LogPlayResponse(int PlayId, int ReleaseId, string Title, string Artist);
+    /// <summary><c>AlreadyLogged</c>: an NFC tap within a few minutes of the last play of this record, so no new play was added.</summary>
+    public sealed record LogPlayResponse(int PlayId, int ReleaseId, string Title, string Artist, bool AlreadyLogged = false);
 
     public sealed record ReminderItem(int Id, string Title, string Date, string? Time, string Status, string Repeat, string? Notes);
     public sealed record NewReminderRequest(string? Title, string? Date, string? Time, ReminderRepeat? Repeat, string? Notes);
@@ -70,6 +71,11 @@ public static class ApiEndpoints
             var release = body.ReleaseId is { } rid ? tile.Releases.First(r => r.Id == rid) : tile.Primary;
             var copy = release.Copies.OrderBy(c => c.AddedAt).FirstOrDefault();
             var source = body.Source is PlaySource.NfcTag ? PlaySource.NfcTag : PlaySource.Shortcut;
+            if (source == PlaySource.NfcTag)
+            {
+                var (tagPlayId, repeat) = await editor.LogPlayOnceAsync(release.Id, copy?.Id, source, ct);
+                return Results.Ok(new LogPlayResponse(tagPlayId, release.Id, release.Title, release.ArtistDisplay, repeat));
+            }
             var playId = await editor.LogPlayAsync(release.Id, copy?.Id, source, cancellationToken: ct);
             return Results.Ok(new LogPlayResponse(playId, release.Id, release.Title, release.ArtistDisplay));
         });
