@@ -1,0 +1,283 @@
+@page "/lifeos/journal"
+@inject LifeOsLogsService Logs
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>@(Wins ? "Work wins" : "Decisions") · Journal · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Journal" Current="NavRegistry.LifeOsJournal" Subtitle="Write down why you decided something, and look back later. Keep the wins you'd otherwise forget by review time." />
+
+    <nav class="library-tabs lo-subtabs" aria-label="Journal">
+        <a href="/lifeos/journal" class="library-tab" aria-current="@(Wins ? null : "page")"><Icon Path="@Icons.Material.Rounded.AltRoute" />Decisions</a>
+        <a href="/lifeos/journal?tab=wins" class="library-tab" aria-current="@(Wins ? "page" : null)"><Icon Path="@Icons.Material.Rounded.EmojiEvents" />Work wins</a>
+    </nav>
+
+    @if (!Wins && _decisions is { } decisions)
+    {
+        var today = Logs.Today;
+        var due = LifeOsLogs.DueForReview(decisions, today);
+
+        @if (due.Count > 0)
+        {
+            <section class="card" aria-labelledby="due-title">
+                <h2 class="card-title" id="due-title"><Icon Path="@Icons.Material.Rounded.Update" />Time to look back</h2>
+                @foreach (var d in due)
+                {
+                    <article class="lo-decision" aria-labelledby="@($"dec-{d.Id}")">
+                        <h3 id="@($"dec-{d.Id}")">@d.Title</h3>
+                        <p class="subtle">Decided @Day(d.Date)</p>
+                        @if (!string.IsNullOrWhiteSpace(d.Why)) { <p><strong>Why:</strong> @d.Why</p> }
+                        @if (!string.IsNullOrWhiteSpace(d.Expected)) { <p><strong>You expected:</strong> @d.Expected</p> }
+                        @if (_reviewing == d.Id)
+                        {
+                            <form class="lo-review-form" @onsubmit="() => ReviewAsync(d)">
+                                <label class="field"><span>What actually happened?</span><textarea class="input" rows="3" @bind="_outcome" maxlength="4000"></textarea></label>
+                                <fieldset class="lo-scale lo-verdicts">
+                                    <legend>Looking back, it was</legend>
+                                    <div class="row">
+                                        @foreach (var v in Enum.GetValues<DecisionVerdict>())
+                                        {
+                                            <button type="button" class="btn" aria-pressed="@(_verdict == v ? "true" : "false")" @onclick="() => _verdict = v">@VerdictLabel(v)</button>
+                                        }
+                                    </div>
+                                </fieldset>
+                                <div class="row">
+                                    <button type="submit" class="btn btn-primary" disabled="@(_verdict is null)">Save review</button>
+                                    <button type="button" class="btn btn-ghost" @onclick="() => _reviewing = null">Cancel</button>
+                                </div>
+                            </form>
+                        }
+                        else
+                        {
+                            <div class="row">
+                                <button type="button" class="btn btn-primary" @onclick="() => StartReview(d)" aria-label="@($"Review it: {d.Title}")">Review it</button>
+                                <button type="button" class="btn btn-ghost" @onclick="() => PostponeAsync(d)" aria-label="@($"Ask again in a month: {d.Title}")">Ask again in a month</button>
+                            </div>
+                        }
+                    </article>
+                }
+            </section>
+        }
+
+        <section class="card" aria-labelledby="add-decision-title">
+            <h2 class="card-title" id="add-decision-title"><Icon Path="@Icons.Material.Rounded.AddCircleOutline" />Log a decision</h2>
+            <form class="lo-stack-form" @onsubmit="AddDecisionAsync">
+                <label class="field"><span>What did you decide?</span><input class="input" @bind="_title" maxlength="300" required placeholder="e.g. Take the team lead role" /></label>
+                <label class="field"><span>Why (optional)</span><textarea class="input" rows="2" @bind="_why" maxlength="4000"></textarea></label>
+                <label class="field"><span>What do you expect to happen? (optional)</span><textarea class="input" rows="2" @bind="_expected" maxlength="2000"></textarea></label>
+                <div class="lo-block-form">
+                    <label class="field"><span>Look back on</span><input class="input" type="date" @bind="_reviewOn" min="@today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></label>
+                    <button type="submit" class="btn btn-primary">Log decision</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card" aria-labelledby="all-decisions-title">
+            <h2 class="card-title" id="all-decisions-title"><Icon Path="@Icons.Material.Rounded.AltRoute" />All decisions</h2>
+            @if (decisions.Count == 0) { <p class="muted">None yet.</p> }
+            <ul class="lo-tasks">
+                @foreach (var d in decisions)
+                {
+                    <li class="lo-task">
+                        <div class="lo-task-text lo-grow">
+                            <span class="lo-task-title">@d.Title</span>
+                            <span class="subtle">@Day(d.Date)@Status(d, today)</span>
+                            @if (d.Verdict is not null && !string.IsNullOrWhiteSpace(d.Outcome)) { <span>@d.Outcome</span> }
+                        </div>
+                        @if (d.Verdict is { } verdict) { <span class="badge lo-verdict-@verdict.ToString().ToLowerInvariant()">@VerdictLabel(verdict)</span> }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+    else if (Wins && _wins is { } wins)
+    {
+        var today = Logs.Today;
+        <div class="lo-grid">
+            <section class="card" aria-labelledby="wins-title">
+                <h2 class="card-title" id="wins-title"><Icon Path="@Icons.Material.Rounded.EmojiEvents" />Your wins</h2>
+                @if (wins.Count == 0) { <p class="muted">None yet. Shipped something, fixed something, helped someone? Add it while it's fresh.</p> }
+                @foreach (var month in wins.GroupBy(w => new DateOnly(w.Date.Year, w.Date.Month, 1)))
+                {
+                    <h3 class="lo-person">@month.Key.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</h3>
+                    <ul class="lo-tasks">
+                        @foreach (var w in month)
+                        {
+                            <li class="lo-task">
+                                <div class="lo-task-text lo-grow">
+                                    <span class="lo-task-title">@w.Title</span>
+                                    @if (!string.IsNullOrWhiteSpace(w.Impact)) { <span>@w.Impact</span> }
+                                    <span class="subtle">@Day(w.Date)@(string.IsNullOrWhiteSpace(w.Tag) ? "" : $" · {w.Tag}")</span>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _deleteWin = w" aria-label="@($"Delete {w.Title}")">Delete…</button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <div class="lo-side">
+                <section class="card" aria-labelledby="add-win-title">
+                    <h2 class="card-title" id="add-win-title"><Icon Path="@Icons.Material.Rounded.AddCircleOutline" />Add a win</h2>
+                    <form class="lo-stack-form" @onsubmit="AddWinAsync">
+                        <label class="field"><span>What happened?</span><input class="input" @bind="_winTitle" maxlength="500" required placeholder="e.g. Shipped the billing export" /></label>
+                        <label class="field"><span>Why it mattered (optional)</span><input class="input" @bind="_impact" maxlength="2000" placeholder="e.g. Saves finance 2 hours a week" /></label>
+                        <div class="lo-block-form">
+                            <label class="field lo-grow"><span>Tag (optional)</span><input class="input" @bind="_tag" maxlength="100" list="win-tags" /></label>
+                            <datalist id="win-tags">@foreach (var t in wins.Select(w => w.Tag).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)) { <option value="@t"></option> }</datalist>
+                            <label class="field"><span>Date</span><input class="input" type="date" @bind="_winDate" max="@today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></label>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Add win</button>
+                    </form>
+                </section>
+
+                <section class="card" aria-labelledby="summary-title">
+                    <h2 class="card-title" id="summary-title"><Icon Path="@Icons.Material.Rounded.ContentCopy" />Summary for a review</h2>
+                    <label class="field"><span>Covering</span>
+                        <select class="input" @bind="_months">
+                            <option value="3">Last 3 months</option>
+                            <option value="6">Last 6 months</option>
+                            <option value="12">Last 12 months</option>
+                        </select>
+                    </label>
+                    <label class="field"><span>Plain text, ready to paste</span>
+                        <textarea class="input lo-summary" rows="10" readonly>@LifeOsLogs.WinsSummary(wins, today.AddMonths(-_months).AddDays(1), today)</textarea>
+                    </label>
+                    <button type="button" class="btn" @onclick="() => CopyAsync(LifeOsLogs.WinsSummary(wins, today.AddMonths(-_months).AddDays(1), today))">Copy summary</button>
+                    <span class="subtle" role="status">@_copied</span>
+                </section>
+            </div>
+        </div>
+    }
+    <p class="visually-hidden" role="status">@_status</p>
+</section>
+
+<Sheet Open="_deleteWin is not null" Title="Delete this win?" OnClose="() => _deleteWin = null">
+    @if (_deleteWin is { } w)
+    {
+        <p><strong>@w.Title</strong> will be gone for good.</p>
+        <div class="row">
+            <button type="button" class="btn btn-danger" @onclick="DeleteWinAsync">Delete</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _deleteWin = null">Keep it</button>
+        </div>
+    }
+</Sheet>
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    private bool Wins => string.Equals(Tab, "wins", StringComparison.OrdinalIgnoreCase);
+
+    private List<DecisionEntry>? _decisions;
+    private List<WorkWin>? _wins;
+    private IJSObjectReference? _js;
+    private string? _status, _copied;
+
+    private string? _title, _why, _expected;
+    private DateOnly? _reviewOn;
+    private int? _reviewing;
+    private string? _outcome;
+    private DecisionVerdict? _verdict;
+
+    private string? _winTitle, _impact, _tag;
+    private DateOnly? _winDate;
+    private int _months = 6;
+    private WorkWin? _deleteWin;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _reviewOn ??= Logs.Today.AddDays(90);
+        _winDate ??= Logs.Today;
+        if (Wins) _wins = await Logs.WinsAsync();
+        else _decisions = await Logs.DecisionsAsync();
+    }
+
+    private static string Day(DateOnly d) => d.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+
+    private static string VerdictLabel(DecisionVerdict v) => v switch
+    {
+        DecisionVerdict.Good => "A good call",
+        DecisionVerdict.Mixed => "Mixed",
+        _ => "Not a good call",
+    };
+
+    private static string Status(DecisionEntry d, DateOnly today)
+    {
+        if (d.ReviewedAt is { } at) return $" · looked back {at.ToString("MMM d", CultureInfo.InvariantCulture)}";
+        if (d.ReviewOn is not { } on) return "";
+        return on.DayNumber > today.DayNumber ? $" · look back {on.ToString("MMM d", CultureInfo.InvariantCulture)}" : " · ready to look back";
+    }
+
+    private void StartReview(DecisionEntry d)
+    {
+        _reviewing = d.Id;
+        _outcome = null;
+        _verdict = null;
+    }
+
+    private async Task ReviewAsync(DecisionEntry d)
+    {
+        if (_verdict is not { } v) return;
+        await Logs.ReviewDecisionAsync(d.Id, v, _outcome);
+        _status = $"Saved your review of {d.Title}.";
+        _reviewing = null;
+        _decisions = await Logs.DecisionsAsync();
+    }
+
+    private async Task PostponeAsync(DecisionEntry d)
+    {
+        await Logs.PostponeReviewAsync(d.Id, 30);
+        _status = $"You'll be asked about {d.Title} again in a month.";
+        _decisions = await Logs.DecisionsAsync();
+    }
+
+    private async Task AddDecisionAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_title)) return;
+        var d = await Logs.AddDecisionAsync(_title, _why, _expected, _reviewOn);
+        _status = $"Logged {d.Title}.";
+        _title = _why = _expected = null;
+        _reviewOn = Logs.Today.AddDays(90);
+        _decisions = await Logs.DecisionsAsync();
+    }
+
+    private async Task AddWinAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_winTitle)) return;
+        var w = await Logs.AddWinAsync(_winTitle, _impact, _tag, _winDate);
+        _status = $"Added {w.Title}.";
+        _winTitle = _impact = _tag = null;
+        _winDate = Logs.Today;
+        _wins = await Logs.WinsAsync();
+    }
+
+    private async Task DeleteWinAsync()
+    {
+        if (_deleteWin is not { } w) return;
+        await Logs.DeleteWinAsync(w.Id);
+        _status = $"Deleted {w.Title}.";
+        _deleteWin = null;
+        _wins = await Logs.WinsAsync();
+    }
+
+    private async Task CopyAsync(string text)
+    {
+        try
+        {
+            _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/nfc.js");
+            var ok = await _js.InvokeAsync<bool>("copy", text);
+            _copied = ok ? "Copied." : "Couldn't copy. Select the text and copy it instead.";
+        }
+        catch (JSException)
+        {
+            _copied = "Couldn't copy. Select the text and copy it instead.";
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_js is not null) await _js.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

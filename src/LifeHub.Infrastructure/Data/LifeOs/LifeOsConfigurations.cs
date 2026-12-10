@@ -155,3 +155,52 @@ internal sealed class WeeklyReviewConfiguration : IEntityTypeConfiguration<Weekl
         b.HasIndex(x => x.WeekOf).IsUnique();
     }
 }
+
+internal sealed class ConnectionConfiguration : IEntityTypeConfiguration<Connection>
+{
+    public void Configure(EntityTypeBuilder<Connection> b)
+    {
+        b.ToTable("lo_connections");
+        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Context).HasMaxLength(300);
+        b.Property(x => x.Notes).HasMaxLength(4000);
+    }
+}
+
+internal sealed class DecisionEntryConfiguration : IEntityTypeConfiguration<DecisionEntry>
+{
+    public void Configure(EntityTypeBuilder<DecisionEntry> b)
+    {
+        b.ToTable("lo_decisions");
+        b.Property(x => x.Title).HasMaxLength(300).IsRequired();
+        b.Property(x => x.Why).HasMaxLength(4000);
+        b.Property(x => x.Expected).HasMaxLength(2000);
+        b.Property(x => x.Outcome).HasMaxLength(4000);
+        b.Property(x => x.Verdict).HasConversion<string>().HasMaxLength(10);
+        b.HasIndex(x => x.ReviewOn);
+    }
+}
+
+internal sealed class WorkWinConfiguration : IEntityTypeConfiguration<WorkWin>
+{
+    public void Configure(EntityTypeBuilder<WorkWin> b)
+    {
+        b.ToTable("lo_work_wins");
+        b.Property(x => x.Title).HasMaxLength(500).IsRequired();
+        b.Property(x => x.Impact).HasMaxLength(2000);
+        b.Property(x => x.Tag).HasMaxLength(100);
+        b.HasIndex(x => x.Date);
+    }
+}
+
+internal sealed class StudyCardConfiguration : IEntityTypeConfiguration<StudyCard>
+{
+    public void Configure(EntityTypeBuilder<StudyCard> b)
+    {
+        b.ToTable("lo_study_cards");
+        b.Property(x => x.Deck).HasMaxLength(100).IsRequired();
+        b.Property(x => x.Front).HasMaxLength(2000).IsRequired();
+        b.Property(x => x.Back).HasMaxLength(4000).IsRequired();
+        b.HasIndex(x => new { x.Deck, x.DueOn });
+    }
+}

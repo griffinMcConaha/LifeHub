@@ -27,9 +27,12 @@ public static class NavRegistry
     public static readonly NavItem LifeOsHabits = new("Habits", "/lifeos/habits", Icons.Material.Rounded.Repeat, LifeOsModule, Keywords: "routines rates");
     public static readonly NavItem LifeOsGoals = new("Goals", "/lifeos/goals", Icons.Material.Rounded.Flag, LifeOsModule, Keywords: "projects milestones steps");
     public static readonly NavItem LifeOsReview = new("Weekly review", "/lifeos/review", Icons.Material.Rounded.EventNote, LifeOsModule, Keywords: "week slipped top three");
+    public static readonly NavItem LifeOsPeople = new("People", "/lifeos/people", Icons.Material.Rounded.People, LifeOsModule, Keywords: "waiting on connections keep in touch follow up");
+    public static readonly NavItem LifeOsJournal = new("Journal", "/lifeos/journal", Icons.Material.Rounded.MenuBook, LifeOsModule, Keywords: "decision log work wins brag");
+    public static readonly NavItem LifeOsStudy = new("Study", "/lifeos/study", Icons.Material.Rounded.School, LifeOsModule, Keywords: "flashcards cards spaced repetition");
 
     public static readonly NavItem LifeOs = new("LifeOS", "/lifeos", Icons.Material.Rounded.TaskAlt, LifeOsModule,
-        [LifeOsToday, LifeOsTimeline, LifeOsBoard, LifeOsHabits, LifeOsGoals, LifeOsReview], "tasks habits");
+        [LifeOsToday, LifeOsTimeline, LifeOsBoard, LifeOsHabits, LifeOsGoals, LifeOsReview, LifeOsPeople, LifeOsJournal, LifeOsStudy], "tasks habits");
 
     public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums");
     public static readonly NavItem MediaDiscover = new("Discover", "/media/discover", Icons.Material.Rounded.Explore, MediaModule, Keywords: "rediscover quiet unplayed musicbrainz more by artist recommend");

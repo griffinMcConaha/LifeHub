@@ -33,6 +33,10 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         await db.ScheduleBlocks.ExecuteDeleteAsync(ct);
         await db.CheckIns.ExecuteDeleteAsync(ct);
         await db.WeeklyReviews.ExecuteDeleteAsync(ct);
+        await db.Connections.ExecuteDeleteAsync(ct);
+        await db.Decisions.ExecuteDeleteAsync(ct);
+        await db.WorkWins.ExecuteDeleteAsync(ct);
+        await db.StudyCards.ExecuteDeleteAsync(ct);
         await db.Reminders.ExecuteDeleteAsync(ct);
         await db.DismissedInsights.ExecuteDeleteAsync(ct);
     }
@@ -155,6 +159,28 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
             new Reminder { Title = "Pay rent", Date = new DateOnly(today.Year, today.Month, 1).AddMonths(1), Time = new TimeOnly(9, 0), Repeat = ReminderRepeat.Monthly, Link = "/finance/recurring", CreatedAt = now },
             new Reminder { Title = "Book club: bring the book back", Date = today.AddDays(3), Time = new TimeOnly(18, 30), CreatedAt = now },
             new Reminder { Title = "Order a birthday card for Sam", Date = today.AddDays(-3), CreatedAt = now, DoneAt = now.AddDays(-2) });
+
+        // People, Journal and Study (decision 046). All fictional.
+        db.Connections.AddRange(
+            new Connection { Name = "Sam Ortega", Context = "College roommate", EveryDays = 30, LastContact = today.AddDays(-41), CreatedAt = now },
+            new Connection { Name = "Priya Nair", Context = "Mentor from the first job", EveryDays = 90, LastContact = today.AddDays(-20), CreatedAt = now },
+            new Connection { Name = "Landlord", Context = "Building manager", CreatedAt = now },
+            new Connection { Name = "Grandma Rose", Context = "Family", EveryDays = 14, LastContact = today.AddDays(-9), CreatedAt = now });
+        db.Decisions.AddRange(
+            new DecisionEntry { Date = today.AddDays(-95), Title = "Switch to the later gym slot", Why = "Mornings kept getting cancelled by early meetings.", Expected = "Three sessions a week, most weeks.", ReviewOn = today.AddDays(-5), CreatedAt = now },
+            new DecisionEntry { Date = today.AddDays(-40), Title = "Cancel the second streaming service", Why = "Watched it twice in three months.", Expected = "Save $16 a month without missing it.", ReviewOn = today.AddDays(50), CreatedAt = now },
+            new DecisionEntry { Date = today.AddDays(-200), Title = "Buy records used before new", Why = "Most new pressings sound no better.", Expected = "Spend less per record.", ReviewOn = today.AddDays(-110), Outcome = "Average price paid dropped by about a third.", Verdict = DecisionVerdict.Good, ReviewedAt = now.AddDays(-108), CreatedAt = now });
+        db.WorkWins.AddRange(
+            new WorkWin { Date = today.AddDays(-3), Title = "Shipped the invoice export", Impact = "Finance stopped building it by hand each month.", Tag = "Billing", CreatedAt = now },
+            new WorkWin { Date = today.AddDays(-19), Title = "Ran the onboarding session for two new hires", Tag = "Team", CreatedAt = now },
+            new WorkWin { Date = today.AddDays(-47), Title = "Found the cause of the slow search", Impact = "Page load went from 4 s to under 1 s.", Tag = "Performance", CreatedAt = now },
+            new WorkWin { Date = today.AddDays(-120), Title = "Wrote the incident checklist", Impact = "Used in both outages since.", Tag = "Process", CreatedAt = now });
+        db.StudyCards.AddRange(
+            new StudyCard { Deck = "Spanish", Front = "the bill (at a restaurant)", Back = "la cuenta", Box = 1, DueOn = today, CreatedAt = now },
+            new StudyCard { Deck = "Spanish", Front = "to borrow", Back = "pedir prestado", Box = 2, DueOn = today, Reviews = 2, Lapses = 1, CreatedAt = now },
+            new StudyCard { Deck = "Spanish", Front = "the weekend", Back = "el fin de semana", Box = 4, DueOn = today.AddDays(9), Reviews = 5, CreatedAt = now },
+            new StudyCard { Deck = "SQL", Front = "Which runs first: WHERE or HAVING?", Back = "WHERE filters rows before grouping; HAVING filters groups after.", Box = 1, DueOn = today, CreatedAt = now },
+            new StudyCard { Deck = "SQL", Front = "What does a LEFT JOIN keep?", Back = "Every row from the left table, with NULLs where the right has no match.", Box = 3, DueOn = today.AddDays(4), Reviews = 3, CreatedAt = now });
 
         await db.SaveChangesAsync(ct);
     }
