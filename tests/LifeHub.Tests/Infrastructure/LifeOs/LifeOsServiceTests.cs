@@ -114,7 +114,8 @@ public sealed class LifeOsServiceTests : IDisposable
         await using var db = _db.CreateDbContext();
         var lab = await db.Projects.Include(p => p.Steps).SingleAsync(p => p.Name == "Practice Lab");
         Assert.Equal(3, lab.Steps.Count);
-        Assert.Equal(4, await db.LifeTasks.CountAsync());
+        Assert.Equal(6, await db.LifeTasks.CountAsync()); // 4 actions and 2 waiting-on items
+        Assert.Equal(2, await db.Decisions.CountAsync());
     }
 
     [Fact]

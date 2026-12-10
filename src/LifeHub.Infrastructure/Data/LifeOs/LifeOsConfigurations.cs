@@ -178,6 +178,8 @@ internal sealed class DecisionEntryConfiguration : IEntityTypeConfiguration<Deci
         b.Property(x => x.Outcome).HasMaxLength(4000);
         b.Property(x => x.Verdict).HasConversion<string>().HasMaxLength(10);
         b.HasIndex(x => x.ReviewOn);
+        b.Property(x => x.ImportKey).HasMaxLength(40);
+        b.HasIndex(x => x.ImportKey);
     }
 }
 

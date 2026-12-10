@@ -37,6 +37,9 @@ public class DecisionEntry
     public DecisionVerdict? Verdict { get; set; }
     public DateTime? ReviewedAt { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>The Command Center record id, when it came from the Decision Log.</summary>
+    public string? ImportKey { get; set; }
 }
 
 /// <summary>Something that went well at work, kept for reviews and résumés.</summary>
