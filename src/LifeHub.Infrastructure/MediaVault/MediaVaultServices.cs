@@ -37,6 +37,9 @@ public static class MediaVaultServices
         services.AddHttpClient(OllamaPhotoReader.ClientName, http => http.Timeout = TimeSpan.FromMinutes(16));
         services.AddSingleton<OllamaPhotoReader>();
         services.AddSingleton<PhotoLookup>();
+        services.AddSingleton<MatchPhotoSignal>();
+        services.AddSingleton<MatchPhotoReader>();
+        services.AddHostedService<MatchPhotoReadingService>();
         // Every metadata client is also an IMetadataSource for the coordinator.
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IMusicBrainzClient>());
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IDiscogsClient>());

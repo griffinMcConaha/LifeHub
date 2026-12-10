@@ -1,0 +1,73 @@
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
+{
+    /// <inheritdoc />
+    public partial class MatchLaterPhotoReading : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AddColumn<DateTime>(
+                name: "ReadAt",
+                table: "mv_match_queue",
+                type: "TEXT",
+                nullable: true);
+
+            migrationBuilder.AddColumn<int>(
+                name: "ReadAttempts",
+                table: "mv_match_queue",
+                type: "INTEGER",
+                nullable: false,
+                defaultValue: 0);
+
+            migrationBuilder.AddColumn<string>(
+                name: "ReadSummary",
+                table: "mv_match_queue",
+                type: "TEXT",
+                maxLength: 500,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "SecondPhotoPath",
+                table: "mv_match_queue",
+                type: "TEXT",
+                maxLength: 300,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "Suggestions",
+                table: "mv_match_queue",
+                type: "TEXT",
+                maxLength: 8000,
+                nullable: true);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropColumn(
+                name: "ReadAt",
+                table: "mv_match_queue");
+
+            migrationBuilder.DropColumn(
+                name: "ReadAttempts",
+                table: "mv_match_queue");
+
+            migrationBuilder.DropColumn(
+                name: "ReadSummary",
+                table: "mv_match_queue");
+
+            migrationBuilder.DropColumn(
+                name: "SecondPhotoPath",
+                table: "mv_match_queue");
+
+            migrationBuilder.DropColumn(
+                name: "Suggestions",
+                table: "mv_match_queue");
+        }
+    }
+}

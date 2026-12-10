@@ -1,5 +1,8 @@
 @page "/media/match-later"
+@using LifeHub.Core.MediaVault.Photos
+@using LifeHub.Infrastructure.MediaVault.Photos
 @inject MatchQueue Queue
+@inject PhotoLookup Photos
 @inject ShellState Shell
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -10,7 +13,7 @@
     <header class="page-header">
         <div>
             <h1>Match later</h1>
-            <p>Barcodes, photos and lines a lookup couldn't place. Search again when you have a moment; nothing is added until you pick.</p>
+            <p>Barcodes, photos and lines a lookup couldn't place. Search again when you have a moment; nothing is added until you pick.@(Photos.ReaderState == PhotoReaderState.Ready ? " Photos are read in the background and get suggestions." : "")</p>
         </div>
     </header>
 
@@ -44,9 +47,13 @@
                         }
                     </span>
                     <span class="candidate-text">
-                        <span class="candidate-title @(e.Kind == MatchKind.Barcode ? "num" : null)">@(e.Value ?? "Photo only")</span>
-                        <span class="subtle candidate-meta">@KindText(e.Kind), saved @e.CreatedAt.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
+                        <span class="candidate-title @(e.Kind == MatchKind.Barcode ? "num" : null)">@(e.Value ?? (e.ReadSummary is { Length: > 0 } read ? read : "Photo only"))</span>
+                        <span class="subtle candidate-meta">@KindText(e)@(e.ReadSummary is not null && e.Value is null ? ", read from the photo" : ""), saved @e.CreatedAt.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
                         @if (e.Note is { } note) { <span class="muted candidate-meta">@note</span> }
+                        @if (PhotoState(e) is { } state)
+                        {
+                            <span class="subtle candidate-meta" role="status">@state</span>
+                        }
                     </span>
                     <form class="match-actions" @onsubmit="() => Search(e)" @onsubmit:preventDefault>
                         <label class="visually-hidden" for="mq-@e.Id">Search for this entry</label>
@@ -54,6 +61,27 @@
                         <button type="submit" class="btn btn-sm btn-primary"><Icon Path="@Icons.Material.Rounded.Search" />Search</button>
                         <button type="button" class="btn btn-sm btn-ghost" @onclick="() => DismissAsync(e)">Dismiss</button>
                     </form>
+                    @if (MatchSuggestion.Parse(e.Suggestions) is { Count: > 0 } suggestions)
+                    {
+                        <div class="match-suggestions">
+                            <p class="subtle">Is it one of these?</p>
+                            <ul>
+                                @foreach (var sug in suggestions)
+                                {
+                                    <li>
+                                        <a class="btn btn-sm match-suggestion" href="@SuggestionHref(e, sug)">
+                                            <span class="stack-sm">
+                                                <span><strong>@sug.Title</strong>, @sug.Artist</span>
+                                                <span class="subtle">@Describe(sug)</span>
+                                                <span class="status @(sug.Agrees.Contains(PhotoSearch.BarcodeField) || sug.Agrees.Contains(PhotoSearch.CatalogField) ? "status-success" : null)">Matches: @string.Join(", ", sug.Agrees)</span>
+                                            </span>
+                                            <Icon Path="@Icons.Material.Rounded.ChevronRight" />
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
                 </li>
             }
         </ul>
@@ -66,12 +94,26 @@
 
     protected override async Task OnInitializedAsync() => _entries = await Queue.WaitingAsync();
 
-    private static string KindText(MatchKind k) => k switch
+    private static string KindText(MatchQueueEntry e) => e.Kind switch
     {
         MatchKind.Barcode => "Barcode",
-        MatchKind.Photo => "Photo",
+        MatchKind.Photo => e.SecondPhotoPath is null ? "Photo" : "2 photos",
         _ => "Text",
     };
+
+    private string? PhotoState(MatchQueueEntry e)
+    {
+        if (e.Kind != MatchKind.Photo || e.PhotoPath is null) return null;
+        if (e.ReadAt is null) return Photos.ReaderState == PhotoReaderState.Ready ? "Reading the photo in the background…" : null;
+        return e.Suggestions is null ? "Nothing found from the photo. Type what's on the sleeve and search." : null;
+    }
+
+    private static string SuggestionHref(MatchQueueEntry e, MatchSuggestion s) =>
+        $"/media/add?match={e.Id}&q={Uri.EscapeDataString(s.Query)}&pick={Uri.EscapeDataString(s.Key)}";
+
+    private static string Describe(MatchSuggestion s) =>
+        string.Join(", ", new[] { s.Label, s.CatalogNumber, s.Country, s.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), s.Format }
+            .Where(x => !string.IsNullOrWhiteSpace(x)));
 
     private void Search(MatchQueueEntry e)
     {

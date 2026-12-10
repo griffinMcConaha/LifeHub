@@ -254,6 +254,10 @@
                                         <span class="candidate-title">@c.Title</span>
                                         <span class="muted">@c.ArtistDisplay</span>
                                         <span class="subtle candidate-meta">@AddFlow.Describe(c)</span>
+                                        @if (c.Key == SuggestedKey)
+                                        {
+                                            <span class="status status-success candidate-agrees"><Icon Path="@Icons.Material.Rounded.PhotoCamera" />Suggested from your photo</span>
+                                        }
                                         @if (AgreementFor(c) is { Agrees.Count: > 0 } agreement)
                                         {
                                             <span class="status @(agreement.PinsPressing ? "status-success" : null) candidate-agrees"><Icon Path="@Icons.Material.Rounded.PhotoCamera" />Matches the photo: @string.Join(", ", agreement.Agrees)</span>
@@ -472,6 +476,8 @@
     [SupplyParameterFromQuery(Name = "match")] public int? MatchId { get; set; }
     /// <summary>A running shelf session: its shelf and default grades fill in each copy.</summary>
     [SupplyParameterFromQuery(Name = "session")] public int? SessionId { get; set; }
+    /// <summary>A pressing suggested on Match later: shown first and marked.</summary>
+    [SupplyParameterFromQuery(Name = "pick")] public string? SuggestedKey { get; set; }
 
     private ShelfSessionInfo? _session;
 
@@ -684,6 +690,7 @@
                 _statuses[status.Source] = status;
                 StateHasChanged();
             }), _cts.Token);
+            if (SuggestedKey is { } suggested) _results = [.. _results.Where(m => m.Candidate.Key == suggested), .. _results.Where(m => m.Candidate.Key != suggested)];
             _anyFailed = _statuses.Values.Any(s => s.State == SourceState.Failed);
         }
         catch (OperationCanceledException)
@@ -707,6 +714,18 @@
 
     private async Task SaveToMatchLaterAsync()
     {
+        if (_snaps.Count > 0)
+        {
+            // The photos go along, and are read again in the background for suggestions.
+            var summary = _photo is null ? null : PhotoSearch.Describe(_readForm.Apply(_photo.Reading));
+            await Queue.SaveAsync(MatchKind.Photo, null, _snaps[0].Image, null, _snaps.ElementAtOrDefault(1)?.Image, summary);
+            Shell.NotifyDataChanged();
+            Snackbar.Add(PhotoFinder.ReaderState == PhotoReaderState.Ready
+                ? "Saved to Match later with the photos. Suggestions appear there once they're read."
+                : "Saved to Match later with the photos.", Severity.Info);
+            StartOver();
+            return;
+        }
         var kind = _lastQuery?.Kind == LookupKind.Barcode ? MatchKind.Barcode : MatchKind.Text;
         await Queue.SaveAsync(kind, _lastQuery?.Value, _matchPhoto, null);
         Shell.NotifyDataChanged();
