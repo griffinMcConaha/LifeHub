@@ -3,9 +3,13 @@
 @using LifeHub.Core.MediaVault.Storage
 @using LifeHub.Infrastructure.MediaVault.Lookup
 @using LifeHub.Infrastructure.MediaVault.Bulk
+@using LifeHub.Infrastructure.MediaVault.Photos
+@using LifeHub.Core.MediaVault.Photos
 @using Microsoft.AspNetCore.Components.Forms
 @implements IAsyncDisposable
 @inject LookupCoordinator Lookup
+@inject PhotoLookup PhotoFinder
+@inject IMediaStorage Storage
 @inject LibraryWriter Writer
 @inject LibraryQueries Queries
 @inject MatchQueue Queue
@@ -77,6 +81,46 @@
                     }
                 </div>
 
+                <div class="card scan-card snap-card">
+                    <Icon Path="@Icons.Material.Rounded.AddAPhoto" Class="empty-icon" />
+                    <h2>From a photo</h2>
+                    <p class="muted">@SnapHint</p>
+                    @if (_snaps.Count > 0)
+                    {
+                        <ul class="snap-thumbs" aria-label="Photos to read">
+                            @for (var i = 0; i < _snaps.Count; i++)
+                            {
+                                var index = i;
+                                var snap = _snaps[index];
+                                <li class="snap-thumb">
+                                    <img src="@snap.Preview" alt="@SnapLabel(index)" />
+                                    <span class="subtle">@SnapLabel(index)@(snap.Barcode is not null ? ", barcode read" : "")</span>
+                                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemoveSnap(index)" aria-label="Remove @SnapLabel(index)"><Icon Path="@Icons.Material.Rounded.Close" />Remove</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (_snapBusy)
+                    {
+                        <p class="muted" role="status">Loading the photo…</p>
+                    }
+                    @if (_snaps.Count < 2)
+                    {
+                        <label class="btn @(_snaps.Count == 0 ? "btn-primary btn-block" : null) file-button" aria-disabled="@(_snapBusy ? "true" : null)">
+                            <Icon Path="@Icons.Material.Rounded.PhotoCamera" />@(_snaps.Count == 0 ? "Take or choose a photo" : "Add the label too")
+                            <InputFile @ref="_snapInput" class="visually-hidden" accept="image/*" OnChange="AddSnapAsync" disabled="@_snapBusy" />
+                        </label>
+                    }
+                    @if (_snaps.Count > 0)
+                    {
+                        <button type="button" class="btn btn-primary btn-block" @onclick="FindFromPhotosAsync" disabled="@_snapBusy"><Icon Path="@Icons.Material.Rounded.Search" />Find this record</button>
+                    }
+                    @if (_snapError is not null)
+                    {
+                        <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_snapError</p>
+                    }
+                </div>
+
                 <form class="card stack" @onsubmit="SearchAsync" @onsubmit:preventDefault>
                     <h2>Or type it</h2>
                     <div class="field">
@@ -104,7 +148,65 @@
                 }
             </div>
 
-            <p class="muted">Searched for <strong>@_lastQuery?.Value</strong> <span class="subtle">(@(_lastQuery?.Kind switch { LookupKind.Barcode => "barcode", LookupKind.CatalogNumber => "catalog number", _ => "text" }))</span></p>
+            @if (_snaps.Count > 0)
+            {
+                <section class="card stack read-card" aria-labelledby="read-title">
+                    <div class="read-head">
+                        <ul class="snap-thumbs snap-thumbs-small" aria-hidden="true">
+                            @foreach (var snap in _snaps) { <li class="snap-thumb"><img src="@snap.Preview" alt="" /></li> }
+                        </ul>
+                        <div class="stack-sm">
+                            <h2 id="read-title" class="section-title">What was read</h2>
+                            @if (_photoWorking)
+                            {
+                                <p class="muted" role="status">@(_photoMessage ?? "Working…")</p>
+                            }
+                            else if (_photo is not null)
+                            {
+                                <p class="subtle">@ReadByText(_photo)</p>
+                            }
+                        </div>
+                    </div>
+                    @if (_photo is { ModelFailed: true })
+                    {
+                        <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />The photo reader didn't answer in time, so only what's below was used. Type what's on the sleeve, or save it to Match later, where it's read again in the background.</p>
+                    }
+                    else if (_photo is not null && !_photo.ModelUsed && !_photo.Reading.HasAnything)
+                    {
+                        <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />No barcode in @(_snaps.Count > 1 ? "these photos" : "this photo"), and no photo reader is set up to read the rest (Settings › Photo reader). Type what's on the sleeve below.</p>
+                    }
+                    @if (!_photoWorking)
+                    {
+                        <form class="stack" @onsubmit="SearchEditedAsync" @onsubmit:preventDefault>
+                            <div class="form-grid">
+                                <div class="field"><label for="r-artist">Artist</label><input id="r-artist" class="input" autocomplete="off" @bind="_readForm.Artist" /></div>
+                                <div class="field"><label for="r-title">Title</label><input id="r-title" class="input" autocomplete="off" @bind="_readForm.Title" /></div>
+                                <div class="field"><label for="r-label">Label</label><input id="r-label" class="input" autocomplete="off" @bind="_readForm.Label" /></div>
+                                <div class="field"><label for="r-cat">Catalog number</label><input id="r-cat" class="input" autocomplete="off" spellcheck="false" @bind="_readForm.Catalog" /></div>
+                                <div class="field">
+                                    <label for="r-barcode">Barcode</label>
+                                    <input id="r-barcode" class="input num" inputmode="numeric" autocomplete="off" @bind="_readForm.Barcode" aria-describedby="@(_readForm.BarcodeInvalid ? "r-barcode-error" : null)" />
+                                    @if (_readForm.BarcodeInvalid)
+                                    {
+                                        <span id="r-barcode-error" class="field-error"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />Not a complete barcode: check the digits.</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="row">
+                                <button type="submit" class="btn" disabled="@_searching"><Icon Path="@Icons.Material.Rounded.Search" />Search with these</button>
+                                @if (_photo is { Tried.Count: > 0 } tried)
+                                {
+                                    <span class="subtle">Searched by @string.Join(", then ", tried.Tried.Select(t => t.From)).</span>
+                                }
+                            </div>
+                        </form>
+                    }
+                </section>
+            }
+            else
+            {
+                <p class="muted">Searched for <strong>@_lastQuery?.Value</strong> <span class="subtle">(@(_lastQuery?.Kind switch { LookupKind.Barcode => "barcode", LookupKind.CatalogNumber => "catalog number", _ => "text" }))</span></p>
+            }
 
             @if (_searching)
             {
@@ -119,15 +221,18 @@
             {
                 <div class="card empty-state">
                     <h2>No match found</h2>
-                    <p class="muted">@(_anyFailed ? "A source couldn't be reached, so this may be temporary." : "Neither source knows this one.") Save it and match it later, or search by artist and title.</p>
+                    <p class="muted">@(_anyFailed ? "A source couldn't be reached, so this may be temporary." : _snaps.Count > 0 && _photo?.Tried.Count == 0 ? "Nothing could be searched yet." : "Neither source knows this one.") @(_snaps.Count > 0 ? "Save it to Match later with the photos, or correct what was read above." : "Save it and match it later, or search by artist and title.")</p>
                     <div class="row">
                         <button type="button" class="btn btn-primary" @onclick="SaveToMatchLaterAsync"><Icon Path="@Icons.Material.Rounded.PendingActions" />Save to Match later</button>
                         <button type="button" class="btn" @onclick="StartOver">Search again</button>
                     </div>
-                    <label class="btn btn-sm btn-ghost">
-                        <Icon Path="@Icons.Material.Rounded.PhotoCamera" />@(_matchPhoto is null ? "Add a photo of the cover (optional)" : "Photo attached, replace")
-                        <InputFile class="visually-hidden" accept="image/*" capture="environment" OnChange="PickMatchPhotoAsync" />
-                    </label>
+                    @if (_snaps.Count == 0)
+                    {
+                        <label class="btn btn-sm btn-ghost">
+                            <Icon Path="@Icons.Material.Rounded.PhotoCamera" />@(_matchPhoto is null ? "Add a photo of the cover (optional)" : "Photo attached, replace")
+                            <InputFile class="visually-hidden" accept="image/*" capture="environment" OnChange="PickMatchPhotoAsync" />
+                        </label>
+                    }
                 </div>
             }
             else
@@ -149,6 +254,10 @@
                                         <span class="candidate-title">@c.Title</span>
                                         <span class="muted">@c.ArtistDisplay</span>
                                         <span class="subtle candidate-meta">@AddFlow.Describe(c)</span>
+                                        @if (AgreementFor(c) is { Agrees.Count: > 0 } agreement)
+                                        {
+                                            <span class="status @(agreement.PinsPressing ? "status-success" : null) candidate-agrees"><Icon Path="@Icons.Material.Rounded.PhotoCamera" />Matches the photo: @string.Join(", ", agreement.Agrees)</span>
+                                        }
                                         @if (m.Ownership.Kind != OwnershipKind.New)
                                         {
                                             <span class="status status-success candidate-owned"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />@(m.Ownership.Kind == OwnershipKind.SameRelease ? "In your library" : "You own another pressing")</span>
@@ -179,6 +288,20 @@
         case AddStep.Runout:
             <div class="card stack runout-card">
                 <p>Tilt the record under a light and read the text etched or stamped between the last track and the label. Type what you can; extra marks like <code>STERLING</code> or <code>RE1</code> help.</p>
+                @if (PhotoFinder.ReaderState == PhotoReaderState.Ready)
+                {
+                    <div class="row">
+                        <label class="btn btn-sm file-button" aria-disabled="@(_readingRunout ? "true" : null)">
+                            <Icon Path="@Icons.Material.Rounded.PhotoCamera" />@(_runoutPhoto is null ? "Read it from a photo" : "Read another photo")
+                            <InputFile class="visually-hidden" accept="image/*" OnChange="ReadRunoutPhotoAsync" disabled="@_readingRunout" />
+                        </label>
+                        @if (_readingRunout) { <span class="muted" role="status">Reading the runout…</span> }
+                    </div>
+                }
+                @if (_runoutNote is not null)
+                {
+                    <p class="status @(_runoutNoteWarn ? "status-warning" : null)" role="status"><Icon Path="@(_runoutNoteWarn ? Icons.Material.Rounded.Schedule : Icons.Material.Rounded.Info)" />@_runoutNote</p>
+                }
                 <div class="runout-inputs">
                     @for (var i = 0; i < _readings.Count; i++)
                     {
@@ -354,6 +477,54 @@
 
     private sealed class Reading { public required string Side { get; init; } public string Text { get; set; } = ""; }
 
+    /// <summary>A photo taken for "From a photo": the resized image, a preview, and a barcode decoded on the device.</summary>
+    private sealed class Snap
+    {
+        public required StoredImage Image { get; init; }
+        public required string Preview { get; init; }
+        public string? Barcode { get; init; }
+        public PhotoSubject Hint { get; init; }
+    }
+
+    /// <summary>The editable "What was read" line: a misread is one tap to fix.</summary>
+    private sealed class ReadForm
+    {
+        public string Artist { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Label { get; set; } = "";
+        public string Catalog { get; set; } = "";
+        public string Barcode { get; set; } = "";
+
+        public bool BarcodeInvalid => !string.IsNullOrWhiteSpace(Barcode) && Barcodes.Clean(Barcode) is null;
+
+        public static ReadForm From(PhotoReading r) => new()
+        {
+            Artist = r.Artist?.Text ?? "", Title = r.Title?.Text ?? "", Label = r.Label?.Text ?? "",
+            Catalog = r.CatalogNumber?.Text ?? "", Barcode = r.Barcode?.Text ?? "",
+        };
+
+        /// <summary>Unchanged fields keep the reader's confidence; anything the owner typed counts as sure.</summary>
+        public PhotoReading Apply(PhotoReading r) => r with
+        {
+            Artist = V(Artist, r.Artist), Title = V(Title, r.Title), Label = V(Label, r.Label),
+            CatalogNumber = V(Catalog, r.CatalogNumber), Barcode = V(Barcode, r.Barcode),
+        };
+
+        private static ReadValue? V(string text, ReadValue? old)
+        {
+            var t = text.Trim();
+            return t.Length == 0 ? null : old is not null && old.Text == t ? old : new ReadValue(t, ReadValue.High);
+        }
+    }
+
+    private readonly List<Snap> _snaps = [];
+    private InputFile? _snapInput;
+    private bool _snapBusy, _photoWorking, _readingRunout, _runoutNoteWarn;
+    private string? _snapError, _photoMessage, _runoutNote;
+    private PhotoLookupResult? _photo;
+    private ReadForm _readForm = new();
+    private StoredImage? _runoutPhoto;
+
     private static readonly (AddStep, string)[] Steps =
         [(AddStep.Find, "Scan"), (AddStep.Pick, "Pick"), (AddStep.Runout, "Check the runout"), (AddStep.Copy, "Your copy"), (AddStep.Done, "Done")];
 
@@ -397,7 +568,7 @@
 
     private string StepHint => _step switch
     {
-        AddStep.Find => "Scan the barcode or type what's on the sleeve.",
+        AddStep.Find => "Scan the barcode, snap a photo, or type what's on the sleeve.",
         AddStep.Pick => "Results from every source, as they arrive.",
         AddStep.Runout => "Optional: compares the dead-wax text with each pressing on file.",
         AddStep.Copy => "Condition, shelf and what you paid. All optional.",
@@ -495,6 +666,9 @@
         if (string.IsNullOrWhiteSpace(_query)) return;
         await _cts.CancelAsync();
         _cts = new CancellationTokenSource();
+        // Typing a search replaces any photos taken so far.
+        _snaps.Clear();
+        _photo = null;
         _lastQuery = LookupQuery.Guess(_query);
         _statuses.Clear();
         foreach (var s in Lookup.Sources) _statuses[s] = new SourceStatus(s, SourceState.Searching);
@@ -540,6 +714,141 @@
         StartOver();
     }
 
+    // ----- From a photo -----
+    private string SnapHint => PhotoFinder.ReaderIsSample
+        ? "The back sleeve plus the label work best. Barcodes are read on this device. This demo reads everything else with a sample reader, not a model: any photo reads as one of the sample records."
+        : PhotoFinder.ReaderState == PhotoReaderState.Ready
+        ? "The back sleeve plus the label work best. Barcodes are read on this device; the rest is read on your own server. Nothing is added until you pick."
+        : "The back sleeve works best. Its barcode is read on this device. Without a photo reader set up, only barcodes are read from photos.";
+
+    private string SnapLabel(int index) => _snaps.Count > 1 ? (index == 0 ? "First photo" : "Second photo") : "Your photo";
+
+    private async Task AddSnapAsync(InputFileChangeEventArgs e)
+    {
+        _snapError = null;
+        _snapBusy = true;
+        try
+        {
+            // The barcode is decoded in the browser, from the original photo, before anything is sent.
+            string? barcode = null;
+            if (_snapInput?.Element is { } input)
+            {
+                try
+                {
+                    _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/mediavault.js");
+                    barcode = await _module.InvokeAsync<string?>("readBarcodeFromInput", input, 0);
+                }
+                catch (JSException) { /* no barcode then; the reader can still try */ }
+            }
+            var image = await LoadImageAsync(e.File, 1600);
+            var preview = await LoadImageAsync(e.File, 320);
+            _snaps.Add(new Snap
+            {
+                Image = image,
+                Preview = "data:image/jpeg;base64," + Convert.ToBase64String(preview.Bytes),
+                Barcode = barcode,
+                Hint = _snaps.Count == 0 ? PhotoSubject.Unknown : PhotoSubject.Label,
+            });
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or JSException)
+        {
+            _snapError = "That photo couldn't be loaded. Try another, or a smaller one.";
+        }
+        finally
+        {
+            _snapBusy = false;
+        }
+    }
+
+    private static async Task<StoredImage> LoadImageAsync(IBrowserFile file, int maxSide)
+    {
+        var resized = await file.RequestImageFileAsync("image/jpeg", maxSide, maxSide);
+        await using var stream = resized.OpenReadStream(8 * 1024 * 1024);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        return new StoredImage(buffer.ToArray(), "image/jpeg");
+    }
+
+    private void RemoveSnap(int index)
+    {
+        if (index >= 0 && index < _snaps.Count) _snaps.RemoveAt(index);
+    }
+
+    private async Task FindFromPhotosAsync()
+    {
+        if (_snaps.Count == 0) return;
+        await _cts.CancelAsync();
+        _cts = new CancellationTokenSource();
+        _photo = null;
+        _photoMessage = null;
+        _statuses.Clear();
+        _results = [];
+        _anyFailed = false;
+        _searching = _photoWorking = true;
+        _step = AddStep.Pick;
+        StateHasChanged();
+        try
+        {
+            var photos = _snaps.Select(s => new SnapPhoto(s.Image, s.Barcode, s.Hint)).ToList();
+            ApplyPhoto(await PhotoFinder.FindAsync(photos, OnPhotoProgress, _cts.Token));
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            _searching = _photoWorking = false;
+        }
+    }
+
+    private async Task SearchEditedAsync()
+    {
+        if (_photo is null) return;
+        await _cts.CancelAsync();
+        _cts = new CancellationTokenSource();
+        var reading = _readForm.Apply(_photo.Reading);
+        var previous = _photo;
+        _statuses.Clear();
+        _results = [];
+        _searching = _photoWorking = true;
+        StateHasChanged();
+        try
+        {
+            var result = await PhotoFinder.SearchAsync(reading, OnPhotoProgress, _cts.Token);
+            ApplyPhoto(result with { Subjects = previous.Subjects, ModelUsed = previous.ModelUsed });
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            _searching = _photoWorking = false;
+        }
+    }
+
+    private void OnPhotoProgress(PhotoProgress p) => _ = InvokeAsync(() =>
+    {
+        _photoMessage = p.Message;
+        if (p.Source is { } status) _statuses[status.Source] = status;
+        StateHasChanged();
+    });
+
+    private void ApplyPhoto(PhotoLookupResult result)
+    {
+        _photo = result;
+        _results = result.Matches;
+        _anyFailed = result.AnyFailed;
+        _lastQuery = result.BestQuery;
+        _readForm = ReadForm.From(result.Reading);
+    }
+
+    private PhotoMatch? AgreementFor(ReleaseCandidate c) => _photo?.Ranking.FirstOrDefault(r => r.Candidate.Key == c.Key);
+
+    private static string ReadByText(PhotoLookupResult r) =>
+        r.Reading.ReadBy is { Length: > 0 } by ? $"Read by {by}. Check it against your record; correct anything and search again." : "Nothing could be read. Type what's on the sleeve.";
+
     // ----- Pick -----
     private async Task PickAsync(LookupMatch match)
     {
@@ -562,6 +871,7 @@
                 var sides = details.Media.Count > 0 ? Math.Max(2, details.Media.Count * 2) : 2;
                 _readings = Enumerable.Range(0, Math.Min(sides, 8)).Select(i => new Reading { Side = ((char)('A' + i)).ToString() }).ToList();
                 _ranking = null;
+                if (_photo?.Reading.Runouts is { Count: > 0 } snapped) FillRunouts(snapped);
                 _skippedRunout = false;
                 _step = AddStep.Runout;
             }
@@ -588,6 +898,54 @@
 
     // ----- Runout -----
     private void AddSide() => _readings.Add(new Reading { Side = NextSide.ToString() });
+
+    private async Task ReadRunoutPhotoAsync(InputFileChangeEventArgs e)
+    {
+        _readingRunout = true;
+        _runoutNote = null;
+        try
+        {
+            var photo = await LoadImageAsync(e.File, 1600);
+            _runoutPhoto = photo;
+            var sides = await PhotoFinder.ReadRunoutAsync(photo, _cts.Token);
+            if (sides is null || sides.Count == 0)
+            {
+                _runoutNoteWarn = true;
+                _runoutNote = sides is null
+                    ? "The photo reader didn't answer in time. Type what you see; the photo is still saved with your copy."
+                    : "No runout text could be read from that photo. Try closer, with the light at an angle, or type it.";
+                return;
+            }
+            FillRunouts(sides);
+            _runoutNoteWarn = sides.Any(r => r.Confidence < ReadValue.High);
+            _runoutNote = $"Read by {PhotoFinder.ReaderName}. Check each side against the record and correct it{(_runoutNoteWarn ? ": some characters were hard to make out" : "")}. The photo is saved with your copy.";
+            await CheckRunoutAsync();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            _runoutNoteWarn = true;
+            _runoutNote = "That photo couldn't be loaded. Try another.";
+        }
+        finally
+        {
+            _readingRunout = false;
+        }
+    }
+
+    /// <summary>Puts read runout text into the side boxes, adding sides as needed; never overwrites what was typed.</summary>
+    private void FillRunouts(IReadOnlyList<RunoutSideReading> sides)
+    {
+        foreach (var side in sides)
+        {
+            var box = _readings.FirstOrDefault(r => string.Equals(r.Side, side.Side, StringComparison.OrdinalIgnoreCase));
+            while (box is null && _readings.Count < 8)
+            {
+                AddSide();
+                box = _readings.FirstOrDefault(r => string.Equals(r.Side, side.Side, StringComparison.OrdinalIgnoreCase));
+            }
+            if (box is not null && string.IsNullOrWhiteSpace(box.Text)) box.Text = side.Text;
+        }
+    }
 
     private async Task CheckRunoutAsync()
     {
@@ -632,7 +990,7 @@
         Store = _draftStore,
         PurchaseDate = _draftDate,
         Notes = _draftNotes,
-        Source = _session is not null ? CopySource.ShelfSession : _lastQuery?.Kind == LookupKind.Barcode ? CopySource.Scan : CopySource.Manual,
+        Source = _session is not null ? CopySource.ShelfSession : _snaps.Count > 0 ? CopySource.Photo : _lastQuery?.Kind == LookupKind.Barcode ? CopySource.Scan : CopySource.Manual,
         ShelfSessionId = _session?.Id,
         RunoutReadings = _readings.Where(r => !string.IsNullOrWhiteSpace(r.Text)).Select(r => new RunoutReading(r.Side, r.Text.Trim())).ToList(),
     };
@@ -642,9 +1000,10 @@
         _adding = true;
         try
         {
+            var draft = await WithPhotosAsync(Draft());
             _added = _existing is not null
-                ? await Writer.AddCopyToExistingAsync(_existing.Id, Draft())
-                : await Writer.AddCopyAsync(_picked!, Draft());
+                ? await Writer.AddCopyToExistingAsync(_existing.Id, draft)
+                : await Writer.AddCopyAsync(_picked!, draft);
             _push = await Sync.PushAsync(_added.CopyId);
             if (MatchId is { } m) await Queue.SetStatusAsync(m, MatchStatus.Resolved);
             if (_session is not null) _session = await Sessions.GetAsync(_session.Id);
@@ -654,6 +1013,25 @@
             _step = AddStep.Done;
         }
         finally { _adding = false; }
+    }
+
+    /// <summary>The photos taken on the way in become the copy's sleeve, label and runout photos.</summary>
+    private async Task<CopyDraft> WithPhotosAsync(CopyDraft draft)
+    {
+        var paths = new Dictionary<PhotoKind, string>();
+        for (var i = 0; i < _snaps.Count; i++)
+        {
+            var subject = _photo?.Subjects.ElementAtOrDefault(i) is { } s && s != PhotoSubject.Unknown ? s : _snaps[i].Hint;
+            var kind = subject switch { PhotoSubject.Label => PhotoKind.Label, PhotoSubject.Runout => PhotoKind.Runout, _ => PhotoKind.Sleeve };
+            if (!paths.ContainsKey(kind)) paths[kind] = await Storage.SavePhotoAsync(kind, _snaps[i].Image, CancellationToken.None);
+        }
+        if (_runoutPhoto is not null) paths[PhotoKind.Runout] = await Storage.SavePhotoAsync(PhotoKind.Runout, _runoutPhoto, CancellationToken.None);
+        return draft with
+        {
+            SleevePhotoPath = paths.GetValueOrDefault(PhotoKind.Sleeve),
+            LabelPhotoPath = paths.GetValueOrDefault(PhotoKind.Label),
+            RunoutPhotoPath = paths.GetValueOrDefault(PhotoKind.Runout),
+        };
     }
 
     private async Task WishlistAsync()
@@ -695,6 +1073,12 @@
         _ranking = null;
         _readings = [];
         _matchPhoto = null;
+        _snaps.Clear();
+        _photo = null;
+        _photoMessage = null;
+        _readForm = new();
+        _runoutPhoto = null;
+        _runoutNote = null;
         _added = null;
         _draftMedia = null; _draftSleeve = null; _draftPaid = null; _draftDate = null; _draftNotes = null; _draftStore = null;
         ApplySessionDefaults();

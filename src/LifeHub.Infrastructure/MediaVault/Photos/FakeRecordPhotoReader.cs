@@ -24,7 +24,7 @@ public sealed class FakeRecordPhotoReader(TimeSpan? latency = null) : IRecordPho
     {
         ArgumentNullException.ThrowIfNull(photo);
         await Task.Delay(_latency, cancellationToken);
-        var pressing = Choose(photo.Bytes, out var none);
+        var pressing = Choose(photo.Bytes, hint == PhotoSubject.Runout, out var none);
         if (none || pressing is null) return new PhotoReading { ReadBy = Name };
 
         if (hint == PhotoSubject.Runout)
@@ -53,7 +53,7 @@ public sealed class FakeRecordPhotoReader(TimeSpan? latency = null) : IRecordPho
         };
     }
 
-    private static FixturePressing? Choose(byte[] bytes, out bool none)
+    private static FixturePressing? Choose(byte[] bytes, bool needsRunouts, out bool none)
     {
         none = false;
         var text = Encoding.ASCII.GetString(bytes);
@@ -68,7 +68,7 @@ public sealed class FakeRecordPhotoReader(TimeSpan? latency = null) : IRecordPho
             }
             return FixtureCatalog.Pressings.FirstOrDefault(p => p.Key == key);
         }
-        var music = FixtureCatalog.Pressings.Where(p => p.MediaType == Core.MediaVault.MediaType.Music).ToList();
+        var music = FixtureCatalog.Pressings.Where(p => p.MediaType == Core.MediaVault.MediaType.Music && (!needsRunouts || p.Runouts.Length > 0)).ToList();
         var hash = SHA256.HashData(bytes);
         return music[BitConverter.ToUInt16(hash, 0) % music.Count];
     }

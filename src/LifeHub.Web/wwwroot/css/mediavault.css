@@ -502,3 +502,16 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 
 /* The Discogs API terms ask for "Data provided by Discogs" next to Discogs data. */
 .discogs-credit { font-size: var(--font-size-sm); margin: 0; }
+
+/* ---------- Snap to add ---------- */
+.file-button { cursor: pointer; }
+.file-button:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.file-button[aria-disabled="true"] { opacity: .6; pointer-events: none; }
+.snap-thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.snap-thumb { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; }
+.snap-thumb img { width: 112px; height: 112px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-decorative); }
+.snap-thumbs-small .snap-thumb img { width: 64px; height: 64px; }
+.read-card { margin-bottom: var(--space-4); }
+.read-head { display: flex; gap: var(--space-3); align-items: flex-start; }
+.read-head .section-title { margin-bottom: 0; }
+.candidate-agrees { font-weight: 500; }

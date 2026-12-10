@@ -125,6 +125,7 @@ public sealed partial class LibraryWriter(
         if (copy?.Release is null) return;
         var release = copy.Release;
         db.Copies.Remove(copy);
+        foreach (var photo in new[] { copy.SleevePhotoPath, copy.LabelPhotoPath, copy.RunoutPhotoPath }) await storage.DeleteAsync(photo, cancellationToken);
         // Re-open wishlist entries this add closed.
         foreach (var w in release.WishlistEntries.Where(w => w.BoughtAt == copy.AddedAt)) w.BoughtAt = null;
         var releaseOrphaned = release.Copies.Count == 1 && release.WishlistEntries.Count == 0

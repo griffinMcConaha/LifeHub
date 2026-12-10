@@ -22,6 +22,9 @@ public sealed record PhotoLookupResult(
     bool ModelUsed,
     bool ModelFailed)
 {
+    /// <summary>What each photo shows, in the order given (from the reader, else the owner's hint).</summary>
+    public IReadOnlyList<PhotoSubject> Subjects { get; init; } = [];
+
     /// <summary>The query a later "Search again" should repeat: the most precise one that found something, else the first tried.</summary>
     public LookupQuery? BestQuery =>
         Tried.FirstOrDefault(q => Ranking.Any(r => r.Agrees.Contains(q.From)))?.Query ?? Tried.FirstOrDefault()?.Query;
@@ -38,6 +41,9 @@ public sealed class PhotoLookup(LookupCoordinator lookup, IRecordPhotoReader rea
     public PhotoReaderState ReaderState => reader.State;
     public string ReaderName => reader.Name;
 
+    /// <summary>The demo's sample reader, which reads every photo as one of the sample records.</summary>
+    public bool ReaderIsSample => reader is FakeRecordPhotoReader;
+
     public async Task<PhotoLookupResult> FindAsync(IReadOnlyList<SnapPhoto> photos, Action<PhotoProgress> progress, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(photos);
@@ -47,30 +53,37 @@ public sealed class PhotoLookup(LookupCoordinator lookup, IRecordPhotoReader rea
             .Select(p => PhotoReading.FromDeviceBarcode(p.DeviceBarcode!))
             .Aggregate(PhotoReading.Empty, PhotoReading.Merge);
 
+        var subjects = photos.Select(p => p.Hint).ToArray();
+
         // 1. A barcode the device decoded pins the pressing on its own: no model needed.
         PhotoLookupResult? byBarcode = null;
         if (reading.Barcode is not null)
         {
-            byBarcode = await SearchAsync(reading, progress, cancellationToken);
+            byBarcode = await SearchAsync(reading, progress, cancellationToken) with { Subjects = subjects };
             if (byBarcode.Ranking.Any(r => r.PinsPressing)) return byBarcode;
         }
 
         // 2. The reader, one photo at a time, merged.
         if (reader.State != PhotoReaderState.Ready || photos.Count == 0)
         {
-            return byBarcode ?? Empty(reading);
+            return byBarcode ?? Empty(reading) with { Subjects = subjects };
         }
         var modelFailed = false;
         for (var i = 0; i < photos.Count; i++)
         {
             progress(new PhotoProgress(PhotoPhase.Reading, photos.Count > 1 ? $"Reading photo {i + 1} of {photos.Count}…" : "Reading the photo…"));
             var read = await reader.ReadAsync(photos[i].Image, photos[i].Hint, cancellationToken);
-            if (read is null) modelFailed = true;
-            else reading = PhotoReading.Merge(reading, read with { Subject = read.Subject == PhotoSubject.Unknown ? photos[i].Hint : read.Subject });
+            if (read is null)
+            {
+                modelFailed = true;
+                continue;
+            }
+            if (read.Subject != PhotoSubject.Unknown) subjects[i] = read.Subject;
+            reading = PhotoReading.Merge(reading, read);
         }
 
         var result = await SearchAsync(reading, progress, cancellationToken);
-        return result with { ModelUsed = true, ModelFailed = modelFailed };
+        return result with { ModelUsed = true, ModelFailed = modelFailed, Subjects = subjects };
     }
 
     /// <summary>Searches with a reading as it stands (also after the owner corrects it): most precise first, stopping once a pressing is pinned.</summary>
