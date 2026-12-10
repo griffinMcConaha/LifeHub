@@ -2,6 +2,7 @@
 @* Spotify & Steam beside the shelf: listening, top lists, what to buy next, and playtime. Decision 041. *@
 @using LifeHub.Infrastructure.MediaVault.Streaming
 @inject StreamingQueries Streaming
+@inject BuyNextPrices Prices
 
 <PageTitle>Spotify &amp; Steam · MediaVault</PageTitle>
 
@@ -78,11 +79,30 @@
                         @foreach (var h in sp.BuyNext)
                         {
                             <li>
-                                <span><b>@h.Album</b><span class="muted"> by @h.Artist</span><br /><span class="subtle">@string.Join(", ", h.Reasons)</span></span>
+                                <span>
+                                    <b>@h.Album</b><span class="muted"> by @h.Artist</span><br /><span class="subtle">@string.Join(", ", h.Reasons)</span>
+                                    @if (_prices?.FirstOrDefault(p => p.Album == h.Album && p.Artist == h.Artist) is { } price)
+                                    {
+                                        <br /><span class="buy-price">@PriceText(price)</span>
+                                    }
+                                </span>
                                 <a class="btn btn-sm" href="@($"/media/add?q={Uri.EscapeDataString(h.Query)}")" aria-label="@($"Find it: {h.Album}")">Find it</a>
                             </li>
                         }
                     </ul>
+                    @if (Prices.Available)
+                    {
+                        <div class="row buy-prices">
+                            <button type="button" class="btn btn-sm" disabled="@_checking" @onclick="CheckPricesAsync">
+                                <Icon Path="@Icons.Material.Rounded.Sell" />@(_checking ? "Checking Discogs…" : _prices is null ? "Check prices" : "Check again")
+                            </button>
+                            <span class="subtle" role="status">@_priceNote</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="subtle">Prices need a Discogs token (Settings).</p>
+                    }
                 }
             </section>
 
@@ -198,6 +218,27 @@
     private SpotifyStats? _spotify;
     private SteamStats? _steam;
     private SpotifyTimeRange _range = SpotifyTimeRange.ShortTerm;
+    private IReadOnlyList<BuyNextPrice>? _prices;
+    private bool _checking;
+    private string? _priceNote;
+
+    private async Task CheckPricesAsync()
+    {
+        if (_spotify is null) return;
+        _checking = true;
+        _priceNote = null;
+        try
+        {
+            _prices = await Prices.CheckAsync(_spotify.BuyNext);
+            var found = _prices.Count(p => p.Lowest is not null);
+            _priceNote = found == _spotify.BuyNext.Count ? "Lowest Discogs listings, checked today." : $"Found listings for {found} of {_spotify.BuyNext.Count}.";
+        }
+        finally { _checking = false; }
+    }
+
+    private static string PriceText(BuyNextPrice p) => p.Lowest is { } low
+        ? $"From {Money.Format(low, p.Currency)} on Discogs, {p.ForSale} for sale{(p.Format is { } f ? $" ({f})" : "")}"
+        : p.DiscogsReleaseId is null ? "Not found on Discogs" : "None for sale on Discogs right now";
 
     protected override async Task OnInitializedAsync()
     {

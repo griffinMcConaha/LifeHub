@@ -36,6 +36,37 @@
     }
     else
     {
+        <section class="card plan-shop" aria-labelledby="plan-h">
+            <h2 id="plan-h">Plan a shop</h2>
+            <p class="muted">Enter a budget to see what fits: highest priority first, then what you stream most, then the cheaper one. It uses the lowest Discogs listing for each record.</p>
+            <form class="row plan-form" @onsubmit="PlanShop">
+                <label for="plan-budget">Budget</label>
+                <input id="plan-budget" class="input num" type="number" inputmode="decimal" min="1" step="1" @bind="_budget" />
+                <button type="submit" class="btn">Plan</button>
+            </form>
+            @if (_plan is { } plan)
+            {
+                @if (plan.Picks.Count == 0)
+                {
+                    <p role="status">Nothing with a price fits @Money.Format(_budget ?? 0, _currency) yet.</p>
+                }
+                else
+                {
+                    <ol class="plan-picks" aria-label="What fits">
+                        @foreach (var pick in plan.Picks)
+                        {
+                            <li>@pick.Title <span class="num">@Money.Format(pick.Price, _currency)</span></li>
+                        }
+                    </ol>
+                    <p role="status"><b>@Money.Format(plan.Total, _currency)</b> for @plan.Picks.Count @(plan.Picks.Count == 1 ? "record" : "records"), @Money.Format(plan.Left, _currency) left over.</p>
+                }
+                @if (plan.NoPrice.Count > 0)
+                {
+                    <p class="subtle">No price yet for @string.Join(", ", plan.NoPrice.Select(n => n.Title)). Prices are checked weekly with a Discogs token.</p>
+                }
+            }
+        </section>
+
         <ul class="candidates">
             @foreach (var (entry, release) in _entries)
             {
@@ -81,6 +112,22 @@
     private List<(WishlistEntry Entry, Release Release)>? _entries;
     private IReadOnlyList<Release> _all = [];
     private IReadOnlyDictionary<int, BuyNextHint> _spotify = new Dictionary<int, BuyNextHint>();
+    private decimal? _budget;
+    private BudgetPlan? _plan;
+    private string _currency = "USD";
+
+    private static PriceSnapshot? LowestListing(Release r) =>
+        r.PriceSnapshots.Where(p => p.Low is not null).OrderByDescending(p => p.CheckedAt).FirstOrDefault();
+
+    private void PlanShop()
+    {
+        if (_entries is null || _budget is not > 0) { _plan = null; return; }
+        _currency = _entries.Select(e => LowestListing(e.Release)?.Currency).FirstOrDefault(c => c is not null) ?? "USD";
+        _plan = WishlistBudget.Plan(
+            _entries.Select(e => new BudgetItem(e.Entry.Id, e.Release.Title, e.Entry.Priority,
+                _spotify.TryGetValue(e.Release.Id, out var s) ? s.Score : 0, LowestListing(e.Release)?.Low)),
+            _budget.Value);
+    }
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 

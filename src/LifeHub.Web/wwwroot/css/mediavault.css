@@ -548,3 +548,12 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .mv-streaming .year-section > h3 { font-size: var(--font-size-md); margin: var(--space-4) 0 var(--space-2); }
 .wish-spotify { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); }
 .wish-spotify svg { width: 16px; height: 16px; flex: none; }
+.buy-prices { align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.buy-price { font-size: var(--font-size-sm); }
+.plan-shop { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+.plan-shop h2 { font-size: var(--font-size-lg, 1.125rem); margin: 0; }
+.plan-shop p { margin: 0; }
+.plan-form { align-items: center; gap: var(--space-2); }
+.plan-form .input { width: 8rem; }
+.plan-picks { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-1); }
+.plan-picks .num { margin-left: var(--space-2); color: var(--text-muted); }

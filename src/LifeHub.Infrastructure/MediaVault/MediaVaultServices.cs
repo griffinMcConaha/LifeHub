@@ -33,6 +33,8 @@ public static class MediaVaultServices
         services.AddSingleton<Streaming.SpotifyAccount>();
         services.AddSingleton<Streaming.StreamingSync>();
         services.AddSingleton<Streaming.StreamingQueries>();
+        services.AddMemoryCache();
+        services.AddSingleton<Streaming.BuyNextPrices>();
         // Spotify every 30 minutes, Steam every 3 hours, against the fakes too (the demo shows them).
         services.AddHostedService<Streaming.StreamingSyncService>();
         // Every metadata client is also an IMetadataSource for the coordinator.

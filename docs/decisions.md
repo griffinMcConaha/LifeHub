@@ -380,3 +380,9 @@ Asked and answered with the owner:
   - How many album listens were of records you own. This counts the listens that logged a play (their tracks point at it), not every play marked Spotify, so sample or imported plays don't count.
   - Hours of games: Steam days plus sessions logged by hand. A Steam play isn't counted again, since its time is the Steam day's.
 - **Plays of records** in the review now count music only, so Steam days and game sessions don't show up as "records played".
+
+## 044 · Prices for what to buy
+
+- **What to buy next → Check prices** looks each album up on Discogs only when you press it. It searches for the album and artist, keeps results whose cleaned title matches, prefers a vinyl release, and reads that release's lowest listing and how many are for sale. Results are kept for a day (in memory), so pressing again costs no Discogs calls. A failed lookup isn't kept, so the next press tries again. It needs the Discogs token, like every Discogs price. Without one, the page says so.
+- **These are pointers, not pressings.** The pick is the first matching vinyl release Discogs returns, not necessarily the pressing you'd want. So the line names the format, and **Find it** still opens Add to choose.
+- **Wishlist → Plan a shop.** Given a budget, it picks the order to buy in: priority, then Spotify signs (decision 043), then the cheaper record. It skips anything that doesn't fit what's left, so a cheaper record further down can still fit. It uses each record's latest lowest-listing snapshot from the weekly price check. Records without one are listed separately, never guessed. Nothing is bought or changed.
