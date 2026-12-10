@@ -1,0 +1,178 @@
+@page "/lifeos/study"
+@inject LifeOsLogsService Logs
+
+<PageTitle>Study · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Study" Current="NavRegistry.LifeOsStudy" Subtitle="Flash cards that come back when you're about to forget them: a right answer spaces a card out, a miss brings it back tomorrow." />
+
+    @if (_cards is { } cards)
+    {
+        var today = Logs.Today;
+        var decks = cards.GroupBy(c => c.Deck, StringComparer.CurrentCultureIgnoreCase).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var dueTotal = cards.Count(c => LifeOsLogs.IsDue(c, today));
+
+        <div class="lo-grid">
+            <section class="card" aria-labelledby="session-title">
+                <h2 class="card-title" id="session-title"><Icon Path="@Icons.Material.Rounded.School" />@(_session is null ? "Ready to study" : $"Studying {_sessionDeck ?? "all decks"}")</h2>
+                @if (_session is null)
+                {
+                    @if (cards.Count == 0)
+                    {
+                        <p class="muted">No cards yet. Add a few below, a word, a formula, a command, and come back each day.</p>
+                    }
+                    else if (dueTotal == 0)
+                    {
+                        <p>Nothing due today. Next card: @Next(cards, today).</p>
+                    }
+                    else
+                    {
+                        <p class="muted">@Count(dueTotal, "card") due today.</p>
+                        <div class="row lo-decks">
+                            @if (decks.Count > 1) { <button type="button" class="btn btn-primary" @onclick="() => Start(null)">Study all (@dueTotal)</button> }
+                            @foreach (var d in decks)
+                            {
+                                var due = d.Count(c => LifeOsLogs.IsDue(c, today));
+                                <button type="button" class="btn @(decks.Count == 1 ? "btn-primary" : null)" @onclick="() => Start(d.Key)" disabled="@(due == 0)">@d.Key (@due)</button>
+                            }
+                        </div>
+                    }
+                }
+                else if (_index < _session.Count)
+                {
+                    var card = _session[_index];
+                    <p class="subtle num">Card @(_index + 1) of @_session.Count · @card.Deck</p>
+                    <div class="lo-flash">
+                        <p class="lo-flash-front">@card.Front</p>
+                        @if (_shown) { <p class="lo-flash-back">@card.Back</p> }
+                    </div>
+                    @if (!_shown)
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="() => _shown = true">Show answer</button>
+                    }
+                    else
+                    {
+                        <div class="row">
+                            <button type="button" class="btn btn-primary" @onclick="() => AnswerAsync(card, true)">Got it</button>
+                            <button type="button" class="btn" @onclick="() => AnswerAsync(card, false)">Missed it</button>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p>Done: @_right of @_session.Count right. @(_right == _session.Count ? "Nice." : "The ones you missed come back tomorrow.")</p>
+                    <button type="button" class="btn" @onclick="() => _session = null">Back to decks</button>
+                }
+                <p class="visually-hidden" role="status">@_status</p>
+            </section>
+
+            <div class="lo-side">
+                <section class="card" aria-labelledby="add-card-title">
+                    <h2 class="card-title" id="add-card-title"><Icon Path="@Icons.Material.Rounded.AddCircleOutline" />Add a card</h2>
+                    <form class="lo-stack-form" @onsubmit="AddAsync">
+                        <label class="field"><span>Deck</span><input class="input" @bind="_deck" maxlength="100" list="study-decks" required placeholder="e.g. Spanish" /></label>
+                        <datalist id="study-decks">@foreach (var d in decks) { <option value="@d.Key"></option> }</datalist>
+                        <label class="field"><span>Front</span><textarea class="input" rows="2" @bind="_front" maxlength="2000" required></textarea></label>
+                        <label class="field"><span>Back</span><textarea class="input" rows="2" @bind="_back" maxlength="4000" required></textarea></label>
+                        <button type="submit" class="btn btn-primary">Add card</button>
+                    </form>
+                </section>
+
+                @if (cards.Count > 0)
+                {
+                    <section class="card" aria-labelledby="cards-title">
+                        <h2 class="card-title" id="cards-title"><Icon Path="@Icons.Material.Rounded.Style" />Your cards</h2>
+                        @foreach (var d in decks)
+                        {
+                            <details class="lo-steps">
+                                <summary><h3>@d.Key <span class="subtle num">@Count(d.Count(), "card")</span></h3></summary>
+                                <ul class="lo-tasks">
+                                    @foreach (var c in d)
+                                    {
+                                        <li class="lo-task">
+                                            <div class="lo-task-text lo-grow">
+                                                <span class="lo-task-title">@c.Front</span>
+                                                <span class="subtle">Box @c.Box of @LifeOsLogs.MaxBox · @(LifeOsLogs.IsDue(c, today) ? "due today" : $"next {c.DueOn.ToString("MMM d", CultureInfo.InvariantCulture)}")</span>
+                                            </div>
+                                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _delete = c" aria-label="@($"Delete card {c.Front}")">Delete…</button>
+                                        </li>
+                                    }
+                                </ul>
+                            </details>
+                        }
+                    </section>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+<Sheet Open="_delete is not null" Title="Delete this card?" OnClose="() => _delete = null">
+    @if (_delete is { } c)
+    {
+        <p><strong>@c.Front</strong> and its progress will be gone for good.</p>
+        <div class="row">
+            <button type="button" class="btn btn-danger" @onclick="DeleteAsync">Delete</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _delete = null">Keep it</button>
+        </div>
+    }
+</Sheet>
+
+@code {
+    private List<StudyCard>? _cards;
+    private List<StudyCard>? _session;
+    private string? _sessionDeck;
+    private int _index, _right;
+    private bool _shown;
+    private StudyCard? _delete;
+    private string? _deck, _front, _back, _status;
+
+    protected override async Task OnInitializedAsync() => _cards = await Logs.CardsAsync();
+
+    private static string Count(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
+
+    private static string Next(List<StudyCard> cards, DateOnly today)
+    {
+        var next = cards.Min(c => c.DueOn);
+        var days = next.DayNumber - today.DayNumber;
+        return days == 1 ? "tomorrow" : $"in {days} days ({next.ToString("MMM d", CultureInfo.InvariantCulture)})";
+    }
+
+    private void Start(string? deck)
+    {
+        var today = Logs.Today;
+        _sessionDeck = deck;
+        _session = [.. (_cards ?? []).Where(c => LifeOsLogs.IsDue(c, today) && (deck is null || string.Equals(c.Deck, deck, StringComparison.CurrentCultureIgnoreCase)))
+            .OrderBy(c => c.Box).ThenBy(c => c.DueOn).ThenBy(c => c.Id)];
+        _index = _right = 0;
+        _shown = false;
+    }
+
+    private async Task AnswerAsync(StudyCard card, bool gotIt)
+    {
+        var after = await Logs.AnswerAsync(card.Id, gotIt);
+        if (gotIt) _right++;
+        _status = gotIt ? $"Got it. Back in {Count(LifeOsLogs.BoxDays[after.Box - 1], "day")}." : "Missed. It comes back tomorrow.";
+        _index++;
+        _shown = false;
+        _cards = await Logs.CardsAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_deck) || string.IsNullOrWhiteSpace(_front) || string.IsNullOrWhiteSpace(_back)) return;
+        var c = await Logs.AddCardAsync(_deck, _front, _back);
+        _status = $"Added a card to {c.Deck}. It's due today.";
+        _front = _back = null;
+        _cards = await Logs.CardsAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_delete is not { } c) return;
+        await Logs.DeleteCardAsync(c.Id);
+        _status = "Card deleted.";
+        _delete = null;
+        _cards = await Logs.CardsAsync();
+    }
+}

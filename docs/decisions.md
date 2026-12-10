@@ -195,7 +195,7 @@ Kept different on purpose:
 - **Import is one-time and confirmed.** LifeHub reads the backup sheet (same free service account as Finance), shows how many of each it would add and any rows it can't use, and adds nothing until the owner presses Import. Each row keeps its Airtable record id, so importing again only brings across what's new. Select suffixes (" [sel…]") are stripped; links (" [rec…]") join steps to their projects.
 - **Nothing derived is stored**: project progress (done steps over all steps), goal progress (entries in the current day/week/month/year, a project's steps, or the Finance goal of the same name), habit rates (last 7 and 30 days, no streaks), today's capacity, and the weekly review's done and slipped lists are all worked out when shown. The Command Center's stored "Progress %", "Current" and score columns are not imported.
 - **Suggestions are rules, not a model**: capacity follows the morning check-in (energy 1–2 takes a third off, 5 adds an hour), and next week's top-three ideas are what slipped, then open Top 3 / High tasks, then each active project's next step. The owner picks; nothing is planned for them.
-- **Not brought across (yet):** Waiting On (kept as a field on tasks), Decision Log, Connections, Sinking Funds (Finance has these) and the JOB-* tables (the job search keeps its own tracker).
+- **Not brought across (yet):** Waiting On (kept as a field on tasks), Decision Log, Connections, Sinking Funds (Finance has these) and the JOB-* tables (the job search keeps its own tracker). Decision 046 later added LifeOS pages for waiting on, decisions and people, and the import now reads the Waiting On and Decision Log tabs. The Connections tab lists services (GitHub, Gmail…), not people, so it stays out.
 
 ## 024 · Calendar is a view over the modules, not a store of its own
 
@@ -332,3 +332,73 @@ Asked and answered with the owner:
   Card purchases can't be dated to a card payment, so the card balance is stated beside the forecast instead of guessed into it. Under $500 is called thin, and below zero gets a warning in words and an icon, not colour alone.
 - **Spending against usual** compares this month so far with the average of up to three earlier months at the same day. Only months the sheet covers from their first week count, so a half-recorded month doesn't lower the usual. The savings rate is (money in − spending) / money in for each of the last three full months with money in. Savings transfers aren't spending, so they count as kept.
 - **Sample data** gains a storage plan that went up a dollar and isn't on the recurring table, a record-shop splurge and a first visit to a garage, so the demo shows each pattern.
+
+## 039 · Light theme
+
+- **A token swap, as planned in tokens.css.** A `[data-theme="light"]` block re-points the semantic tier and the few shell tokens that used primitives directly (the avatar, the tab bar's add button, the amber banner). Components don't know which theme is on. Light-only primitives are darker hues, so that text stays at 4.5:1 or better on pale surfaces. TokenContrastTests checks both sets.
+- **Accent fills keep dark text** in both themes. The fills stay mid-tone (blue-500, teal, purple), while text in an accent colour uses the darker -700 hue.
+- **Who decides:** Settings → Appearance offers *Match this device* (the default), *Light* or *Dark*. The choice is saved per browser in localStorage, so a phone and a laptop can differ. *Match this device* follows `prefers-color-scheme` and keeps following it when the device switches at sunset.
+- **No flash:** `js/theme.js` loads in `<head>` as a plain script (the CSP allows only same-origin scripts, not inline ones) and sets `data-theme` before the body paints. It also updates `<meta name="theme-color">` from `--shell-theme-color`.
+- **MudBlazor** still runs with `IsDarkMode="true"`. mud-overrides.css points every palette variable LifeHub uses at the tokens, so MudBlazor follows the theme the same way module accents do.
+- **The accessibility audit** runs every screen in both themes (`THEMES=dark` or `THEMES=light` runs one), using the browser's colour scheme. This also checks that *Match this device* follows it.
+- **Not changed:** the iOS home-screen status bar stays `black`. iOS reads that setting only when the app launches, so it can't follow the theme.
+
+## 040 · NFC stickers
+
+- **Two kinds of sticker, no extra app.** A sticker by the turntable opens `/media/played?via=nfc`: one list for every record, then one more tap. A sticker in a sleeve opens `/media/tap/{releaseId}`, which shows that record and a **Log a play** button. Both are plain URL stickers, so they need no Shortcut, and they work on Android too.
+- **A link never logs a play on its own.** Opening `/media/tap/…` only asks. A GET that changed data could be triggered by any link, prefetcher or preview, so it's one tap to confirm, as elsewhere in LifeHub (propose, don't execute). The tap target is 64px tall and the button has focus when the page opens.
+- **One tap, no confirm, needs a token.** An iPhone automation calls `POST /api/v1/plays` with `source: nfcTag`, using a Shortcuts token (decision 017). iOS identifies each sticker by its own id, so this means one automation per record. The NFC tags page fills in the release id.
+- **Double reads count once.** A tag play of the same release within 5 minutes of its last play (from any source) returns that play, marked already logged, rather than adding another (`LibraryEditor.LogPlayOnceAsync`). Five minutes is shorter than any side of a record. Manual, list and Shortcut plays are unaffected, because those are deliberate.
+- **Writing stickers:** Chrome on Android writes them straight from the page with Web NFC. On iPhone, Safari can't write NFC, so the page gives steps for a free tag app.
+- The links use the address LifeHub is reached at (`NavigationManager.BaseUri`). Behind a proxy, write stickers from the public address.
+
+## 041 · Spotify and Steam sync
+
+- **Your own developer app, server-side.** Spotify uses the authorization-code flow with the app's client secret kept on the server. The refresh token is stored encrypted with ASP.NET Data Protection; the OAuth `state` is a time-limited protected value (10 minutes). If Spotify refuses the token, or the key ring is lost, LifeHub disconnects and says so in Settings rather than retrying forever. Steam needs only a Web API key and a SteamID64; it never leaves the server.
+- **Stats, not just plays.** Each Spotify sync stores recently played tracks, top artists and tracks for all three spans (4 weeks, 6 months, all time) and saved albums. Each part is fetched and reported on its own, so one refused endpoint (Spotify's February 2026 development-mode limits: Premium owner, five users) doesn't stop the rest.
+- **When streaming counts as a play.** Spotify only lists the last 50 tracks, so syncing runs every 30 minutes. Tracks of one album with gaps under 30 minutes are one sitting. A sitting counts as a listen of the album when it has half its tracks, at least 2 and at most 5 (5 when the track count is unknown; singles never count). A listen of an album on the shelf logs a play with source Spotify, dated when the sitting started, with no copy: the vinyl wasn't on the turntable.
+- **Matching** is by artist and cleaned title: edition notes in brackets or after a dash (Deluxe, Remaster, 2024 …) are dropped. Steam games match only PC copies (no platform, PC, Steam, Windows, Mac, Linux), so a console copy of the same game isn't credited.
+- **Steam days.** Steam reports lifetime minutes only, so LifeHub keeps one row per game per day and takes differences; the first sync is a baseline. A day of 15 minutes or more on an owned game logs one Steam play for that day.
+- **What to buy next** scores albums not on the shelf or wishlist: 3 per listen in the last 30 days, 2 if saved, 1 per top track. A score of 3 is needed. It's a suggestion with its reasons and a link to Add; nothing is added on its own.
+- **PS5 and Switch** aren't synced: neither has a public API. The unofficial routes use account tokens equal to a password (PSN's NPSSO) and break without notice.
+- **Demo** uses fake clients with fictional albums and games, and connects the fake Spotify account itself.
+
+## 042 · Game sessions logged by hand
+
+- **Why:** Switch, PlayStation and Epic have no supported way to read playtime (decision 041). Logging time by hand is the reliable option.
+- **A play can have a length.** `Play.Minutes` is optional, 1 to 1440 (one day). On a game's page, **Log a session** offers 30 min, 1 h, 2 h and 3 h, any number of minutes, or a play with no time. Records keep **Played this**.
+- **Steam plays carry that day's time,** and later syncs on the same day update it. So a game's **Time played** adds up Steam days and hand-logged sessions without counting anything twice.
+- **Shortcuts:** `POST /api/v1/plays` takes `minutes`, and `mediaType: "game"` makes a title search look through games. A timer Shortcut on the phone can log a session when it stops. Tag plays with minutes aren't merged as repeats: a session with a length is deliberate.
+- **Spotify & Steam page:** under Games, **Logged by hand** lists the last 30 days of sessions that didn't come from Steam, with the platform, so a Switch copy and a Steam copy of the same game stay apart.
+
+## 043 · Spotify beyond its own page
+
+- **Wishlist.** An album on the wishlist shows any Spotify sign from the last 90 days (played through, saved, top tracks) with the reasons. A single sign is enough here, since the album is already wanted. Within each priority, albums with more signs come first. The priority you set still comes first.
+- **Year in review** gains a **Spotify & games** part:
+  - Hours streamed, with "since {month}" when syncing began during the year, and the artist streamed most.
+  - The albums played through most.
+  - How many album listens were of records you own. This counts the listens that logged a play (their tracks point at it), not every play marked Spotify, so sample or imported plays don't count.
+  - Hours of games: Steam days plus sessions logged by hand. A Steam play isn't counted again, since its time is the Steam day's.
+- **Plays of records** in the review now count music only, so Steam days and game sessions don't show up as "records played".
+
+## 044 · Prices for what to buy
+
+- **What to buy next → Check prices** looks each album up on Discogs only when you press it. It searches for the album and artist, keeps results whose cleaned title matches, prefers a vinyl release, and reads that release's lowest listing and how many are for sale. Results are kept for a day (in memory), so pressing again costs no Discogs calls. A failed lookup isn't kept, so the next press tries again. It needs the Discogs token, like every Discogs price. Without one, the page says so.
+- **These are pointers, not pressings.** The pick is the first matching vinyl release Discogs returns, not necessarily the pressing you'd want. So the line names the format, and **Find it** still opens Add to choose.
+- **Wishlist → Plan a shop.** Given a budget, it picks the order to buy in: priority, then Spotify signs (decision 043), then the cheaper record. It skips anything that doesn't fit what's left, so a cheaper record further down can still fit. It uses each record's latest lowest-listing snapshot from the weekly price check. Records without one are listed separately, never guessed. Nothing is bought or changed.
+
+## 045 · Shelf map, dividers and labels
+
+- **Shelves come from each copy's Shelf field.** No new data is stored. Shelves sort naturally (Shelf 2 before Shelf 10). Copies with no shelf come last under "Not on a shelf", with a pointer to Edit copy.
+- **Filing order:** within a shelf, by the primary artist's sort name (Discogs and MusicBrainz give "Okafor, Mira"), then year, then title. A divider's range is the first and last letter in that order. Accents are ignored, and anything not A–Z files under #.
+- **Three printable views** at `/media/shelves`: **Map** (two columns on paper), **Dividers** (two to a page, big letters), and **Labels** (three across, one inch tall, close to Avery 5160 / L7160). Any view can be narrowed to one shelf. The **Print** button opens the browser's print dialog. A small module does this, since the CSP allows no inline handlers.
+- **Print styles** hide the app around the page (demo banner, navigation, tab bar, controls) and print black on white whatever the theme.
+
+## 046 · People, Journal and Study in LifeOS
+
+- **People** (`/lifeos/people`) puts two lists side by side. **Waiting on** is a view, not a table: open tasks in the Waiting state or with a Waiting On name, grouped by that name. **Follow up today** adds a 5-minute task for today. **Keep in touch** is a small table of people, each with an optional cadence (every 2 weeks to every year) and the day you last talked. People who are due come first. A Waiting On note matches a person by full or first name, so "Dana" counts toward Dana Lee.
+- **Journal** (`/lifeos/journal`) has two tabs. **Decisions:** what, why, what you expect, and a day to look back (90 days by default). When that day comes, the decision asks for what happened and a verdict (good call, mixed, not a good call), or asks again in a month. **Work wins:** what, why it mattered, a tag and a date, grouped by month. A plain-text summary for the last 3, 6 or 12 months is ready to copy into a review.
+- **Study** (`/lifeos/study`) has flash cards in decks, spaced Leitner-style. A right answer moves a card up one of 5 boxes (back in 1, 3, 7, 14, then 30 days). A miss sends it to box 1, due tomorrow. New cards are due the day they're added. No streaks, so nothing resets.
+- **All four tables** (`lo_connections`, `lo_decisions`, `lo_work_wins`, `lo_study_cards`) are in the LifeOS JSON export.
+- **Import from the Command Center.** The Decision Log comes across as decisions: Decision becomes the title, Decision Date the date (or the day the row was made), Review Date the look-back day. The rule, notes, what it applies to, a status other than Active and the link go into "why", one paragraph each, so nothing is lost. Waiting On rows become tasks in the Waiting state, with Counterparty as who, Expected By as the due date and Follow-Up Date as the day it's planned. Resolved or cancelled rows come in as done or dropped. Both tabs use "Record ID" rather than "_Record ID", and re-imports skip rows by it, as with the other tabs. They are read in a second request that may fail, so a backup without them still imports the rest.
+- **The Connections tab is not imported.** In the backup it lists services and integrations (GitHub, Gmail, Airtable…), not people, so it doesn't belong in Keep in touch.

@@ -14,6 +14,9 @@ public static class RealClients
     private const string MusicBrainz = "musicbrainz";
     private const string Discogs = "discogs";
     private const string Images = "cover-images";
+    private const string SpotifyApi = "spotify-api";
+    private const string SpotifyAccounts = "spotify-accounts";
+    private const string Steam = "steam";
 
     private static SocketsHttpHandler Pooled() => new() { PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
 
@@ -67,6 +70,32 @@ public static class RealClients
         services.AddSingleton<IMusicBrainzClient>(sp => new MusicBrainzClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(MusicBrainz), sp.GetRequiredService<IMemoryCache>()));
         services.AddSingleton<IDiscogsClient>(sp => new DiscogsClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Discogs), sp.GetRequiredService<IMemoryCache>(), sp.GetRequiredService<IOptions<DiscogsOptions>>()));
         services.AddSingleton<IImageFetcher>(sp => new HttpImageFetcher(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Images)));
+
+        // Spotify and Steam (decision 041). Unconfigured, they report IsConfigured = false and are never called.
+        services.Configure<SpotifyOptions>(configuration.GetSection(SpotifyOptions.SectionName));
+        services.Configure<SteamOptions>(configuration.GetSection(SteamOptions.SectionName));
+        services.AddHttpClient(SpotifyApi, http => http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent.For(null)))
+            .ConfigurePrimaryHttpMessageHandler(Pooled)
+            .AddResilience();
+        // The token endpoint is never retried: a code can be exchanged only once.
+        services.AddHttpClient(SpotifyAccounts, http =>
+            {
+                http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent.For(null));
+                http.Timeout = TimeSpan.FromSeconds(20);
+            })
+            .ConfigurePrimaryHttpMessageHandler(Pooled);
+        services.AddHttpClient(Steam, http =>
+            {
+                http.BaseAddress = new Uri(SteamClient.BaseUrl);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent.For(null));
+            })
+            .ConfigurePrimaryHttpMessageHandler(Pooled)
+            .AddResilience();
+        services.AddSingleton<Core.MediaVault.Streaming.ISpotifyClient>(sp => new SpotifyClient(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(SpotifyApi), sp.GetRequiredService<IHttpClientFactory>().CreateClient(SpotifyAccounts),
+            sp.GetRequiredService<IOptions<SpotifyOptions>>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<Core.MediaVault.Streaming.ISteamClient>(sp => new SteamClient(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(Steam), sp.GetRequiredService<IOptions<SteamOptions>>()));
 
         return services;
     }

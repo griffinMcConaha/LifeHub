@@ -15,7 +15,7 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("LifeHub.Core.Insights.DismissedInsight", b =>
                 {
@@ -121,6 +121,94 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.HasIndex("ImportKey");
 
                     b.ToTable("lo_check_ins", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.LifeOs.Connection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Context")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("EveryDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("LastContact")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("lo_connections", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.LifeOs.DecisionEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Expected")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImportKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("ReviewOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Verdict")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Why")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportKey");
+
+                    b.HasIndex("ReviewOn");
+
+                    b.ToTable("lo_decisions", (string)null);
                 });
 
             modelBuilder.Entity("LifeHub.Core.LifeOs.Goal", b =>
@@ -495,6 +583,49 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.ToTable("lo_schedule_blocks", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.LifeOs.StudyCard", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Back")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Box")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Deck")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("DueOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Front")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Lapses")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Reviews")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Deck", "DueOn");
+
+                    b.ToTable("lo_study_cards", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.LifeOs.WeeklyReview", b =>
                 {
                     b.Property<int>("Id")
@@ -532,6 +663,38 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .IsUnique();
 
                     b.ToTable("lo_weekly_reviews", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.LifeOs.WorkWin", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Impact")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tag")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.ToTable("lo_work_wins", (string)null);
                 });
 
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Artist", b =>
@@ -691,6 +854,41 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.ToTable("mv_favorite_tracks", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.GamePlaytime", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PlayId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SteamAppId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TotalMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("PlayId");
+
+                    b.HasIndex("SteamAppId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("mv_game_playtime", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Genre", b =>
                 {
                     b.Property<int>("Id")
@@ -781,6 +979,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("CopyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Minutes")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("PlayedAt")
@@ -1029,6 +1230,153 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.HasKey("Id");
 
                     b.ToTable("mv_shelf_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.SpotifySavedAlbum", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ArtistName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("SavedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpotifyAlbumId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TrackCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SpotifyAlbumId")
+                        .IsUnique();
+
+                    b.ToTable("mv_spotify_saved_albums", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.SpotifyTopItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AlbumName")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ArtistName")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Genres")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Range")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SpotifyId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("SyncedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "Range", "Rank")
+                        .IsUnique();
+
+                    b.ToTable("mv_spotify_top", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.StreamedTrack", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AlbumName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AlbumTrackCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ArtistName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Counted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PlayId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("PlayedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpotifyAlbumId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SpotifyTrackId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TrackName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayId");
+
+                    b.HasIndex("PlayedAt");
+
+                    b.HasIndex("SpotifyTrackId", "PlayedAt")
+                        .IsUnique();
+
+                    b.ToTable("mv_streamed_tracks", (string)null);
                 });
 
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Track", b =>
@@ -1480,6 +1828,14 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Navigation("Track");
                 });
 
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.GamePlaytime", b =>
+                {
+                    b.HasOne("LifeHub.Core.MediaVault.Entities.Play", null)
+                        .WithMany()
+                        .HasForeignKey("PlayId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Medium", b =>
                 {
                     b.HasOne("LifeHub.Core.MediaVault.Entities.Release", "Release")
@@ -1567,6 +1923,14 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .IsRequired();
 
                     b.Navigation("Release");
+                });
+
+            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.StreamedTrack", b =>
+                {
+                    b.HasOne("LifeHub.Core.MediaVault.Entities.Play", null)
+                        .WithMany()
+                        .HasForeignKey("PlayId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Track", b =>

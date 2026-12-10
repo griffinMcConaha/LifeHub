@@ -66,6 +66,7 @@ openssl rand -base64 32 | tr -d '/+=' > secrets/postgres_password
 printf '%s' 'YOUR_DISCOGS_TOKEN' > secrets/discogs_token   # or leave the file empty
 touch secrets/finance_key                                     # filled in below, or left empty
 touch secrets/ntfy_token secrets/smtp_password                # reminders by push or email, or left empty
+touch secrets/spotify_client_secret secrets/steam_api_key     # Spotify / Steam sync, or left empty
 chmod 600 secrets/*
 ```
 
@@ -110,6 +111,22 @@ Sheets backup (one "PCC - …" tab per table):
 4. **Settings → LifeOS → Preview import** shows what would be added and which rows would be
    left out. Nothing is written until you press **Import**. Running it again adds only rows
    that are new since last time, and never changes the sheet.
+
+### Spotify and Steam (optional, free)
+
+LifeHub can read what you stream and play and show it beside the shelf (**MediaVault → Spotify &
+Steam**). Albums you play through on Spotify, and Steam days of 15 minutes or more, count as plays
+of records and games you own.
+
+- **Spotify.** At developer.spotify.com, create an app (Web API). Add the redirect URI
+  `https://<LIFEHUB_DOMAIN>/settings/spotify/callback`, put its client id in `SPOTIFY_CLIENT_ID`
+  and its client secret in `secrets/spotify_client_secret`. Then **Settings → Spotify & Steam →
+  Connect Spotify**. Since February 2026 the app owner needs Spotify Premium, and a development-mode
+  app allows at most five users (add yourself under User Management).
+- **Steam.** Get a Web API key at steamcommunity.com/dev/apikey and put it in
+  `secrets/steam_api_key`. Set `STEAM_ID` to your 17-digit SteamID64, and make *Game details*
+  public in your Steam privacy settings. Steam only reports lifetime totals, so daily time starts
+  counting from the first sync.
 
 ### Reminders on your phone or by email (optional, free)
 

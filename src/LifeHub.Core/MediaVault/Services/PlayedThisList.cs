@@ -9,10 +9,10 @@ namespace LifeHub.Core.MediaVault.Services;
 /// </summary>
 public static class PlayedThisList
 {
-    public static IReadOnlyList<LibraryTile> Order(IEnumerable<LibraryTile> tiles, string? pickGroupKey, string? query, int limit = 8)
+    public static IReadOnlyList<LibraryTile> Order(IEnumerable<LibraryTile> tiles, string? pickGroupKey, string? query, int limit = 8, MediaType kind = MediaType.Music)
     {
         ArgumentNullException.ThrowIfNull(tiles);
-        var music = tiles.Where(t => t.Primary.MediaType == MediaType.Music).ToList();
+        var music = tiles.Where(t => t.Primary.MediaType == kind).ToList();
         var q = query?.Trim();
         if (!string.IsNullOrEmpty(q))
         {

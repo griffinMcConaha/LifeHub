@@ -85,6 +85,50 @@ public sealed class PccImportTests
     {
         var plan = PccImport.Plan(new Dictionary<string, IReadOnlyList<IReadOnlyList<string>>>(), new HashSet<string>(), Now);
         Assert.Equal(0, plan.Total);
-        Assert.Equal(6, plan.Problems.Count);
+        Assert.Equal(6, plan.Problems.Count); // Waiting On and Decision Log are optional: older backups lack them
     }
+
+    [Fact]
+    public void Waiting_on_rows_become_waiting_tasks_and_resolved_ones_are_done()
+    {
+        var waiting = Plan().Waiting;
+        Assert.Equal(2, waiting.Count);
+        var refund = waiting.Single(t => t.Title == "Deposit refund");
+        Assert.Equal((TaskState.Waiting, "Landlord", "Money", TaskPriority.High), (refund.State, refund.WaitingOn, refund.Area, refund.Priority));
+        Assert.Equal((new DateOnly(2026, 8, 30), new DateOnly(2026, 8, 24)), (refund.DueDate!.Value, refund.PlannedFor!.Value));
+        Assert.Equal(new DateTime(2026, 8, 10, 12, 0, 0, DateTimeKind.Utc), refund.CreatedAt);
+        Assert.Equal("recWWWWWWWWWWWWW1", refund.ImportKey);
+        var card = waiting.Single(t => t.Title == "Insurance card");
+        Assert.Equal(TaskState.Done, card.State);
+        Assert.Equal(new DateTime(2026, 8, 12, 12, 0, 0, DateTimeKind.Utc), card.CompletedAt);
+    }
+
+    [Fact]
+    public void Decision_log_rows_keep_the_rule_notes_and_review_date()
+    {
+        var decisions = Plan().Decisions;
+        Assert.Equal(2, decisions.Count);
+        var three = decisions.Single(d => d.Title == "Keep the daily list to three");
+        Assert.Equal((new DateOnly(2026, 8, 16), new DateOnly(2026, 11, 16)), (three.Date, three.ReviewOn!.Value));
+        Assert.Equal("Pick three things a day; the rest waits.\n\nPriority is importance; the three are today's choice.\n\nApplies to: Today page; Actions", three.Why);
+        Assert.Equal("recDDDDDDDDDDDDD1", three.ImportKey);
+
+        var old = decisions.Single(d => d.Title == "Old budgeting rule");
+        Assert.Equal(new DateOnly(2026, 8, 15), old.Date); // no decision date: the day it was created
+        Assert.Equal("Status: Superseded\n\nLink: https://example.com/rule", old.Why);
+        Assert.Null(old.ReviewOn);
+
+        var again = Plan("recDDDDDDDDDDDDD1", "recWWWWWWWWWWWWW1");
+        Assert.Single(again.Decisions);
+        Assert.Single(again.Waiting);
+        Assert.Equal(2, again.AlreadyImported);
+    }
+
+    [Theory]
+    [InlineData("Waiting [selW1]", TaskState.Waiting)]
+    [InlineData("Received", TaskState.Done)]
+    [InlineData("Cancelled", TaskState.Dropped)]
+    [InlineData(null, TaskState.Waiting)]
+    public void Waiting_on_statuses_map_to_task_states(string? status, TaskState state) =>
+        Assert.Equal(state, PccImport.WaitingStateOf(PccImport.Clean(status)));
 }

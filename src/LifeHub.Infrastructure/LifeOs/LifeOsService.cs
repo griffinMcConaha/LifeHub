@@ -43,7 +43,13 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             await db.ScheduleBlocks.AsNoTracking().ToListAsync(ct),
             await db.CheckIns.AsNoTracking().ToListAsync(ct),
             await db.WeeklyReviews.AsNoTracking().ToListAsync(ct),
-            await db.Reminders.AsNoTracking().ToListAsync(ct));
+            await db.Reminders.AsNoTracking().ToListAsync(ct))
+        {
+            Connections = await db.Connections.AsNoTracking().ToListAsync(ct),
+            Decisions = await db.Decisions.AsNoTracking().ToListAsync(ct),
+            Wins = await db.WorkWins.AsNoTracking().ToListAsync(ct),
+            StudyCards = await db.StudyCards.AsNoTracking().ToListAsync(ct),
+        };
     }
 
     public async Task<LifeTask> AddTaskAsync(string title, int? minutes, DateOnly? plannedFor, string? area = null, TaskPriority priority = TaskPriority.Normal, CancellationToken ct = default)

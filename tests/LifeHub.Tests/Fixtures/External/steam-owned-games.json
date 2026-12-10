@@ -1,0 +1,10 @@
+{
+  "_note": "Hand-written to the documented shape of IPlayerService/GetOwnedGames/v1 with include_appinfo=1, fictional data.",
+  "response": {
+    "game_count": 2,
+    "games": [
+      { "appid": 900002, "name": "Lighthouse Keeper", "playtime_forever": 412, "img_icon_url": "abc", "rtime_last_played": 1765400000 },
+      { "appid": 900004, "name": "Paper Moons", "playtime_forever": 0, "rtime_last_played": 0 }
+    ]
+  }
+}

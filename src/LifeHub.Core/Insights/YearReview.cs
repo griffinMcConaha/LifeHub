@@ -1,11 +1,14 @@
 using System.Globalization;
 using LifeHub.Core.Finance;
 using LifeHub.Core.LifeOs;
+using LifeHub.Core.MediaVault;
+using LifeHub.Core.MediaVault.Entities;
+using LifeHub.Core.MediaVault.Services;
 
 namespace LifeHub.Core.Insights;
 
-/// <summary>A play, flattened for the year: when, and what it was.</summary>
-public sealed record YearPlay(DateTime PlayedAtUtc, string Title, string Artist);
+/// <summary>A play, flattened for the year: when, what it was, where it came from, and (games) how long.</summary>
+public sealed record YearPlay(DateTime PlayedAtUtc, string Title, string Artist, PlaySource Source = PlaySource.Manual, int? Minutes = null, MediaType Kind = MediaType.Music);
 
 /// <summary>A copy added to the library, flattened for the year.</summary>
 public sealed record YearCopy(DateTime AddedAtUtc, string Title, string Artist, decimal? PricePaid);
@@ -21,7 +24,9 @@ public sealed record YearInputs(
     IReadOnlyList<CheckIn> CheckIns,
     IReadOnlyList<YearPlay> Plays,
     IReadOnlyList<YearCopy> Copies,
-    FinanceSnapshot? Finance);
+    FinanceSnapshot? Finance,
+    IReadOnlyList<StreamedTrack>? Streams = null,
+    IReadOnlyList<GameDay>? SteamDays = null);
 
 /// <summary>One month's counts. <see cref="Spent"/> is null when no spending was recorded that month (or Finance isn't connected).</summary>
 public sealed record YearMonth(DateOnly Month, int TasksDone, int Plays, int RecordsAdded, decimal? Spent);
@@ -53,7 +58,9 @@ public static class YearReviews
         DateOnly Local(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), input.Zone));
 
         var done = input.Tasks.Where(t => t.State == TaskState.Done && t.CompletedAt is { } c && In(Local(c))).ToList();
-        var plays = input.Plays.Where(p => In(Local(p.PlayedAtUtc))).ToList();
+        var allPlays = input.Plays.Where(p => In(Local(p.PlayedAtUtc))).ToList();
+        // Records only below: a Steam day or a game session isn't a record played.
+        var plays = allPlays.Where(p => p.Kind == MediaType.Music).ToList();
         var copies = input.Copies.Where(c => In(Local(c.AddedAtUtc))).ToList();
         var nights = input.CheckIns.Where(c => In(c.Date) && c.SleepHours is not null).ToList();
         var spending = input.Finance?.Transactions.Where(t => In(t.Date) && t.NetSpending is > 0 or < 0).ToList();
@@ -129,6 +136,39 @@ public static class YearReviews
         }
         if (media.Count > 0) sections.Add(new("MediaVault", media, "/media/played", "Played"));
 
+        // ---------- Spotify & games ----------
+        var streamed = new List<string>();
+        var tracks = (input.Streams ?? []).Where(t => In(Local(t.PlayedAt))).ToList();
+        if (tracks.Count > 0)
+        {
+            var hours = tracks.Sum(t => (long)t.DurationMs) / 3_600_000.0;
+            var since = Local(tracks.Min(t => t.PlayedAt));
+            var from = since > first.AddDays(14) ? $" since {MonthName(since.Month)}" : "";
+            var artist = tracks.GroupBy(t => t.ArtistName, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Sum(t => (long)t.DurationMs)).ThenBy(g => g.Key, StringComparer.Ordinal).First();
+            streamed.Add($"You streamed {Hours(hours)} on Spotify{from}, most of it {artist.Key}.");
+            var listens = AlbumListens.Sittings(tracks).Where(l => l.IsListen).ToList();
+            if (listens.Count > 0)
+            {
+                var albums = listens.GroupBy(l => l.AlbumKey).OrderByDescending(g => g.Count()).ThenBy(g => g.First().AlbumName, StringComparer.Ordinal)
+                    .Take(3).Select(g => $"{StreamingMatch.CleanTitle(g.First().AlbumName)} ({Times(g.Count())})").ToList();
+                streamed.Add($"Albums you played through most: {Join(albums)}.");
+                // A listen of an owned album logged a play, and its tracks point at it (decision 041).
+                var onShelf = Math.Min(listens.Count, tracks.Where(t => t.PlayId is not null).Select(t => t.PlayId).Distinct().Count());
+                streamed.Add($"{onShelf} of those {Count(listens.Count, "album listen")} {(onShelf == 1 ? "was" : "were")} records you own.");
+            }
+        }
+        var games = (input.SteamDays ?? []).Where(d => In(d.Date)).Select(d => (d.Name, d.Minutes))
+            .Concat(allPlays.Where(p => p.Kind == MediaType.Game && p.Source != PlaySource.Steam && p.Minutes is not null).Select(p => (Name: p.Title, Minutes: p.Minutes!.Value)))
+            .ToList();
+        if (games.Count > 0)
+        {
+            var top = games.GroupBy(g => g.Name, StringComparer.OrdinalIgnoreCase).Select(g => (Name: g.Key, Minutes: g.Sum(x => x.Minutes)))
+                .OrderByDescending(g => g.Minutes).ThenBy(g => g.Name, StringComparer.Ordinal).ToList();
+            streamed.Add($"You played {Hours(games.Sum(g => g.Minutes) / 60.0)} of games, most of it {top[0].Name} ({Hours(top[0].Minutes / 60.0)})" +
+                (top.Count > 1 ? $", then {Join([.. top.Skip(1).Take(2).Select(g => g.Name)])}." : "."));
+        }
+        if (streamed.Count > 0) sections.Add(new("Spotify & games", streamed, "/media/streaming", "Spotify & Steam"));
+
         // ---------- month by month ----------
         var monthRows = Enumerable.Range(1, last.Month).Select(m => new YearMonth(
             new DateOnly(year, m, 1),
@@ -152,6 +192,12 @@ public static class YearReviews
     private static string Money(decimal value) => (value < 0 ? "−$" : "$") + Math.Abs(value).ToString("N0", Us);
     private static string Count(int n, string noun) => $"{n.ToString("N0", Us)} {noun}{(n == 1 ? "" : "s")}";
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+    private static string Hours(double hours)
+    {
+        if (hours < 1) return Count(Math.Max(1, (int)Math.Round(hours * 60)), "minute");
+        var text = hours.ToString(hours < 10 ? "0.#" : "N0", Us);
+        return text == "1" ? "1 hour" : $"{text} hours";
+    }
     private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
     private static string Join(List<string> parts) => parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " and " + parts[^1];
 }

@@ -50,5 +50,17 @@ public static class SamplePccBackup
             R("_Record ID", "_Created Time", "Check-in", "Date", "Sleep Hours", "Sleep Quality", "Energy", "Mood", "Movement Minutes", "Workout", "Capacity"),
             R("recHHHHHHHHHHHHH1", "2026-08-15T12:00:00.000Z", "Aug 15", "2026-08-15", "7.5", "4", "3", "4", "30", "Walk", ""),
         ],
+        ["PCC - Waiting On"] =
+        [
+            R("Record ID", "Created Time", "Waiting On", "Area", "Status", "Counterparty", "Started Date", "Expected By", "Follow-Up Date", "Priority", "Related Actions", "Source", "Link", "Last Checked", "Resolved Date", "Notes"),
+            R("recWWWWWWWWWWWWW1", "2026-08-16T10:00:00.000Z", "Deposit refund", "Money [selMoney1234567]", "Waiting [selWait12345678]", "Landlord", "2026-08-10", "2026-08-30", "2026-08-24", "High [selgU0IG1NRpBBj14]", "", "", "https://example.com/lease", "", "", "Sent the forwarding address."),
+            R("recWWWWWWWWWWWWW2", "2026-08-16T10:00:00.000Z", "Insurance card", "Admin [selAdmin1234567]", "Resolved [selResolved1234]", "Insurer", "2026-08-01", "", "", "", "", "", "", "", "2026-08-12", ""),
+        ],
+        ["PCC - Decision Log"] =
+        [
+            R("Record ID", "Created Time", "Decision", "Area", "Status", "Decision Date", "Rule / Preference", "Applies To", "Source", "Confidence", "Review Date", "Supersedes", "Link", "Notes"),
+            R("recDDDDDDDDDDDDD1", "2026-08-16T04:22:43.000Z", "Keep the daily list to three", "System [selSystem123456]", "Active [selActive123456]", "2026-08-16", "Pick three things a day; the rest waits.", "Today page; Actions", "User confirmed [selUser12345678]", "Confirmed [selConfirmed123]", "2026-11-16", "", "", "Priority is importance; the three are today's choice."),
+            R("recDDDDDDDDDDDDD2", "2026-08-15T19:47:33.000Z", "Old budgeting rule", "Money [selMoney1234567]", "Superseded [selSuperseded12]", "", "", "", "", "", "", "", "https://example.com/rule", ""),
+        ],
     };
 }

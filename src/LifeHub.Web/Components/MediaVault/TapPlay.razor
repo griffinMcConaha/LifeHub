@@ -1,0 +1,119 @@
+@page "/media/tap/{ReleaseId:int}"
+@* Opened by a record's own NFC sticker. Asks once before logging: a link alone never adds a play (decision 040). *@
+@using System.Globalization
+@inject LibraryQueries Queries
+@inject LibraryEditor Editor
+@inject ShellState Shell
+@inject TimeProvider Clock
+
+<PageTitle>Played this · MediaVault</PageTitle>
+
+<section class="page tap-page">
+    @if (!_loaded)
+    {
+        <div class="card tap-card" aria-hidden="true">
+            <div class="skeleton" style="width:160px;height:160px"></div>
+            <div class="skeleton skeleton-line" style="width:60%"></div>
+        </div>
+    }
+    else if (_release is null)
+    {
+        <div class="card empty-state">
+            <h1>This tag points at a record that isn't in the library</h1>
+            <p class="muted">It may have been removed. Write the tag again from the record's page, or pick from the list.</p>
+            <a class="btn btn-primary" href="/media/played?via=nfc">What's on the turntable?</a>
+        </div>
+    }
+    else
+    {
+        <div class="card tap-card">
+            <div class="tap-cover"><CoverArt Release="_release" Thumbnail="false" Decorative="true" /></div>
+            <div class="tap-text">
+                <h1>@_release.Title</h1>
+                <p class="muted">@_release.ArtistDisplay</p>
+            </div>
+
+            @if (_logged is { } logged)
+            {
+                <p class="status status-success tap-status" role="status">
+                    <Icon Path="@Icons.Material.Rounded.CheckCircle" />
+                    @(logged.AlreadyLogged ? $"Already logged {Ago(_lastPlayed)}, so it isn't counted twice." : "Play logged.")
+                </p>
+                <div class="row tap-actions">
+                    @if (!logged.AlreadyLogged)
+                    {
+                        <button type="button" class="btn" @onclick="UndoAsync">Undo</button>
+                    }
+                    <a class="btn btn-ghost" href="@($"/media/item/{Uri.EscapeDataString(_groupKey!)}")">Open the record</a>
+                </div>
+            }
+            else
+            {
+                @if (_lastPlayed is { } last)
+                {
+                    <p class="subtle">Last played @Ago(last).</p>
+                }
+                <button type="button" class="btn btn-primary tap-log" autofocus disabled="@_busy" @onclick="LogAsync">
+                    <Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Log a play
+                </button>
+                <a class="tap-other" href="/media/played?via=nfc">Something else is playing</a>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public int ReleaseId { get; set; }
+
+    private bool _loaded;
+    private Release? _release;
+    private string? _groupKey;
+    private DateTime? _lastPlayed;
+    private (int PlayId, bool AlreadyLogged)? _logged;
+    private bool _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var snapshot = await Queries.LoadAsync();
+        var tile = snapshot.Tiles.FirstOrDefault(t => t.Releases.Any(r => r.Id == ReleaseId));
+        _release = tile?.Releases.First(r => r.Id == ReleaseId);
+        _groupKey = tile?.GroupKey;
+        _lastPlayed = _release is null ? null : await Editor.LastPlayedAsync(ReleaseId);
+        _logged = null;
+        _loaded = true;
+    }
+
+    private async Task LogAsync()
+    {
+        if (_release is null || _busy) return;
+        _busy = true;
+        try
+        {
+            var copy = _release.Copies.OrderBy(c => c.AddedAt).FirstOrDefault();
+            _logged = await Editor.LogPlayOnceAsync(_release.Id, copy?.Id, PlaySource.NfcTag);
+            if (!_logged.Value.AlreadyLogged) _lastPlayed = Clock.GetUtcNow().UtcDateTime;
+            Shell.NotifyDataChanged();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task UndoAsync()
+    {
+        if (_logged is not { AlreadyLogged: false } logged) return;
+        await Editor.DeletePlayAsync(logged.PlayId);
+        _logged = null;
+        _lastPlayed = await Editor.LastPlayedAsync(ReleaseId);
+        Shell.NotifyDataChanged();
+    }
+
+    private string Ago(DateTime? utc)
+    {
+        if (utc is null) return "";
+        var span = Clock.GetUtcNow().UtcDateTime - utc.Value;
+        if (span < TimeSpan.FromMinutes(1)) return "just now";
+        if (span < TimeSpan.FromHours(1)) return $"{(int)span.TotalMinutes} min ago";
+        if (span < TimeSpan.FromDays(1)) return $"{(int)span.TotalHours} h ago";
+        var local = TimeZoneInfo.ConvertTimeFromUtc(utc.Value, Clock.LocalTimeZone);
+        return "on " + local.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+    }
+}

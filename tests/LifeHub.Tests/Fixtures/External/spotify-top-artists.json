@@ -1,0 +1,8 @@
+{
+  "_note": "Hand-written to the documented shape of GET /v1/me/top/artists, fictional data.",
+  "items": [
+    { "id": "art1", "name": "Juniper Vale", "genres": ["folk", "pastoral folk"] },
+    { "id": "art2", "name": "Low Orbit", "genres": [] }
+  ],
+  "total": 2, "limit": 50, "offset": 0, "next": null
+}

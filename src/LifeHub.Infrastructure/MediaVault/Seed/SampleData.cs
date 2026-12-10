@@ -127,6 +127,11 @@ public sealed class SampleData(
         game.Artists.Add(new ReleaseArtist { Release = game, Artist = studio, Role = ArtistRole.Developer });
         game.Genres.Add(new ReleaseGenre { Release = game, Genre = await GenreAsync(db, "Strategy", ct) });
         game.Copies.Add(new Copy { Release = game, AddedAt = now.AddDays(-20), Shelf = "Games", Rating = 4, MediaCondition = MediaCondition.NearMint, SleeveCondition = SleeveCondition.NearMint, Source = CopySource.Manual });
+        // Sessions logged by hand: a Switch has no sync (decision 042). Steam's Starfall Tactics isn't credited here.
+        foreach (var (daysAgo, minutes) in new[] { (2, 90), (6, 45), (9, 120), (16, 60) })
+        {
+            game.Plays.Add(new Play { Release = game, PlayedAt = now.AddDays(-daysAgo).AddHours(-3), Source = PlaySource.Manual, Minutes = minutes });
+        }
         db.Releases.Add(game);
 
         var author = new Artist { Name = "Elena Marsh", SortName = "Marsh, Elena" };

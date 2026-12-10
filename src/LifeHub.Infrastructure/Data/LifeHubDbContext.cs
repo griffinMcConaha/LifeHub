@@ -41,6 +41,10 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<FavoriteTrack> FavoriteTracks => Set<FavoriteTrack>();
     public DbSet<MatchQueueEntry> MatchQueue => Set<MatchQueueEntry>();
     public DbSet<ShelfSession> ShelfSessions => Set<ShelfSession>();
+    public DbSet<StreamedTrack> StreamedTracks => Set<StreamedTrack>();
+    public DbSet<GamePlaytime> GamePlaytimes => Set<GamePlaytime>();
+    public DbSet<SpotifyTopItem> SpotifyTopItems => Set<SpotifyTopItem>();
+    public DbSet<SpotifySavedAlbum> SpotifySavedAlbums => Set<SpotifySavedAlbum>();
 
     // LifeOS
     public DbSet<LifeTask> LifeTasks => Set<LifeTask>();
@@ -53,6 +57,10 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
     public DbSet<CheckIn> CheckIns => Set<CheckIn>();
     public DbSet<WeeklyReview> WeeklyReviews => Set<WeeklyReview>();
+    public DbSet<Connection> Connections => Set<Connection>();
+    public DbSet<DecisionEntry> Decisions => Set<DecisionEntry>();
+    public DbSet<WorkWin> WorkWins => Set<WorkWin>();
+    public DbSet<StudyCard> StudyCards => Set<StudyCard>();
 
     // Insights
     public DbSet<Reminder> Reminders => Set<Reminder>();

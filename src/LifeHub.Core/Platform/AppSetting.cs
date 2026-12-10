@@ -15,4 +15,13 @@ public static class SettingKeys
     public const string PriceRefreshLastRun = "mediavault.priceRefreshLastRun";
     public const string PriceRefreshStatus = "mediavault.priceRefreshStatus";
     public const string BackupRequestedAt = "platform.backupRequestedAt";
+
+    // Spotify and Steam (decision 041). The refresh token is encrypted with ASP.NET Data Protection.
+    public const string SpotifyRefreshToken = "streaming.spotify.refreshToken";
+    public const string SpotifyAccountName = "streaming.spotify.accountName";
+    public const string SpotifyConnectedAt = "streaming.spotify.connectedAt";
+    public const string SpotifyLastSync = "streaming.spotify.lastSync";
+    public const string SpotifyStatus = "streaming.spotify.status";
+    public const string SteamLastSync = "streaming.steam.lastSync";
+    public const string SteamStatus = "streaming.steam.status";
 }

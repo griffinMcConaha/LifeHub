@@ -21,7 +21,13 @@ public sealed record PccImportPlan(
     int AlreadyImported,
     IReadOnlyList<string> Problems)
 {
-    public int Total => Projects.Count + Steps.Count + Tasks.Count + Goals.Count + Blocks.Count + CheckIns.Count;
+    /// <summary>Rows of the Waiting On tab, as tasks in the Waiting state.</summary>
+    public IReadOnlyList<LifeTask> Waiting { get; init; } = [];
+
+    /// <summary>Rows of the Decision Log tab.</summary>
+    public IReadOnlyList<DecisionEntry> Decisions { get; init; } = [];
+
+    public int Total => Projects.Count + Steps.Count + Tasks.Count + Goals.Count + Blocks.Count + CheckIns.Count + Waiting.Count + Decisions.Count;
 }
 
 /// <summary>
@@ -37,11 +43,19 @@ public static partial class PccImport
     public const string GoalsTab = "PCC - Goals";
     public const string ScheduleTab = "PCC - Daily Schedule";
     public const string HealthTab = "PCC - Health & Energy";
+    public const string WaitingTab = "PCC - Waiting On";
+    public const string DecisionsTab = "PCC - Decision Log";
 
     public static IReadOnlyList<string> Ranges { get; } =
         [$"'{ActionsTab}'!A1:Z2000", $"'{ProjectsTab}'!A1:Z500", $"'{StepsTab}'!A1:Z2000", $"'{GoalsTab}'!A1:Z500", $"'{ScheduleTab}'!A1:Z5000", $"'{HealthTab}'!A1:Z5000"];
 
+    /// <summary>Tabs that later backups added. Read separately, so an older backup without them still imports.</summary>
+    public static IReadOnlyList<string> OptionalRanges { get; } = [$"'{WaitingTab}'!A1:Z2000", $"'{DecisionsTab}'!A1:Z2000"];
+
     private const string Id = "_Record ID";
+
+    // The Waiting On and Decision Log tabs name their id and created columns without the underscore.
+    private const string PlainId = "Record ID";
 
     public static PccImportPlan Plan(IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyList<string>>> tabs, IReadOnlySet<string> existingKeys, DateTime nowUtc)
     {
@@ -58,12 +72,20 @@ public static partial class PccImport
             return rows.Where(r => !string.IsNullOrWhiteSpace(r[Id])).ToList();
         }
 
-        bool Fresh(SheetTableRow r)
+        bool Fresh(SheetTableRow r) => FreshKey(r[Id]!.Trim());
+
+        bool FreshKey(string key)
         {
-            if (!existingKeys.Contains(r[Id]!.Trim())) return true;
+            if (!existingKeys.Contains(key)) return true;
             already++;
             return false;
         }
+
+        // A missing optional tab is not a problem: older backups don't have it.
+        IReadOnlyList<SheetTableRow> PlainRows(string tab, string key, params string[] required) =>
+            tabs.TryGetValue(tab, out var grid)
+                ? [.. SheetTable.Read(grid, [PlainId, .. required], key, maxBlankRows: 5).Where(r => !string.IsNullOrWhiteSpace(r[PlainId])).Where(r => FreshKey(r[PlainId]!.Trim()))]
+                : [];
 
         var projects = Rows(ProjectsTab, "Project", "Project", "Status").Where(Fresh).Select(r => new Project
         {
@@ -169,7 +191,43 @@ public static partial class PccImport
                 ImportKey = x.Row[Id]!.Trim(),
             }).ToList();
 
-        return new(projects, steps, tasks, goals, blocks, checkIns, already, problems);
+        var waiting = PlainRows(WaitingTab, "Waiting On", "Waiting On").Select(r =>
+        {
+            var state = WaitingStateOf(Clean(r["Status"]));
+            var resolved = SheetValues.Date(r["Resolved Date"]);
+            var started = SheetValues.Date(r["Started Date"]);
+            return new LifeTask
+            {
+                Title = Clean(r["Waiting On"])!,
+                Area = Clean(r["Area"]),
+                State = state,
+                Priority = PriorityOf(Clean(r["Priority"]), TaskPriority.Normal),
+                WaitingOn = Clean(r["Counterparty"]),
+                DueDate = SheetValues.Date(r["Expected By"]),
+                PlannedFor = state == TaskState.Waiting ? SheetValues.Date(r["Follow-Up Date"]) : null,
+                Link = Clean(r["Link"]),
+                Notes = Clean(r["Notes"]),
+                CreatedAt = started?.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc) ?? PlainCreated(r, nowUtc),
+                CompletedAt = state is TaskState.Done or TaskState.Dropped ? (resolved?.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc) ?? nowUtc) : null,
+                ImportKey = r[PlainId]!.Trim(),
+            };
+        }).ToList();
+
+        var decisions = PlainRows(DecisionsTab, "Decision", "Decision").Select(r =>
+        {
+            var created = PlainCreated(r, nowUtc);
+            return new DecisionEntry
+            {
+                Title = Cap(Clean(r["Decision"])!, 300),
+                Date = SheetValues.Date(r["Decision Date"]) ?? DateOnly.FromDateTime(created),
+                Why = DecisionWhy(r),
+                ReviewOn = SheetValues.Date(r["Review Date"]),
+                CreatedAt = created,
+                ImportKey = r[PlainId]!.Trim(),
+            };
+        }).ToList();
+
+        return new(projects, steps, tasks, goals, blocks, checkIns, already, problems) { Waiting = waiting, Decisions = decisions };
     }
 
     /// <summary>"Career [selCiK0QwUD4NVb2n]" → "Career"; links "Job Search [recOQJ…]" → "Job Search".</summary>
@@ -185,6 +243,31 @@ public static partial class PccImport
         var m = value is null ? Match.Empty : LinkPattern().Match(value);
         return m.Success ? m.Groups[1].Value : null;
     }
+
+    /// <summary>
+    /// The Decision Log's rule is the "why"; notes, what it applies to, a link and a status other
+    /// than Active are kept below it, so nothing in the row is lost.
+    /// </summary>
+    private static string? DecisionWhy(SheetTableRow r)
+    {
+        var parts = new List<string>();
+        if (Clean(r["Rule / Preference"]) is { } rule) parts.Add(rule);
+        if (Clean(r["Notes"]) is { } notes) parts.Add(notes);
+        if (Clean(r["Applies To"]) is { } applies) parts.Add($"Applies to: {applies}");
+        if (Clean(r["Status"]) is { } status && Key(status) != "active") parts.Add($"Status: {status}");
+        if (Clean(r["Link"]) is { } link) parts.Add($"Link: {link}");
+        return parts.Count == 0 ? null : Cap(string.Join("\n\n", parts), 4000);
+    }
+
+    /// <summary>Waiting On statuses: anything resolved is done, anything cancelled is dropped, the rest still waits.</summary>
+    public static TaskState WaitingStateOf(string? s) => Key(s) switch
+    {
+        "resolved" or "received" or "done" or "complete" or "completed" or "closed" => TaskState.Done,
+        "dropped" or "cancelled" or "canceled" or "abandoned" => TaskState.Dropped,
+        _ => TaskState.Waiting,
+    };
+
+    private static string Cap(string s, int max) => s.Length <= max ? s : s[..max];
 
     public static TaskState TaskStateOf(string? s) => Key(s) switch
     {
@@ -267,6 +350,8 @@ public static partial class PccImport
         DateTimeOffset.TryParse(s?.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var d) ? d.UtcDateTime : null;
 
     private static DateTime Created(SheetTableRow r, DateTime fallback) => Instant(r["_Created Time"]) ?? fallback;
+
+    private static DateTime PlainCreated(SheetTableRow r, DateTime fallback) => Instant(r["Created Time"]) ?? fallback;
 
     private static string Key(string? s) => s is null ? "" : new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
 

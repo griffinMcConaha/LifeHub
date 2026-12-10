@@ -11,7 +11,8 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   your usual by this day of the month, your savings rate, charges that stand out, repeating
   charges (with price rises and ones missing from the sheet) and a 30-day checking forecast.
 - **LifeOS**, a daily planner: Today with a capacity that follows your morning check-in, a
-  timeline, a task board, habits, goals (including Finance goals) and a guided weekly review.
+  timeline, a task board, habits, goals (including Finance goals), a guided weekly review, People (waiting on and keep in
+  touch), a Journal of decisions and work wins, and Study flash cards.
   It can import your Airtable Command Center once, from its Google Sheets backup, after you
   confirm.
 - **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and
@@ -113,6 +114,11 @@ empty values. **Never commit real values.**
 | `MusicBrainz:ContactEmail` | Sent in the MusicBrainz User-Agent, as their API asks | — |
 | `Discogs:Username` | Your Discogs username | — |
 | `Discogs:Token` | Free Discogs personal access token. Server-side only, never sent to the browser | — |
+| `Spotify:ClientId` | Client id of your own Spotify developer app. Empty = Spotify sync off | — |
+| `Spotify:ClientSecret` | That app's client secret (Docker secret `Spotify__ClientSecret`). Server-side only | — |
+| `Spotify:RedirectUri` | Override for the callback the app registers; normally `https://<your domain>/settings/spotify/callback` | from `Reminders:PublicUrl` |
+| `Steam:ApiKey` | Steam Web API key (Docker secret `Steam__ApiKey`). Server-side only. Empty = Steam sync off | — |
+| `Steam:SteamId` | Your 17-digit SteamID64. Game details must be public on your Steam profile | — |
 | `Finance:SpreadsheetId` | Id of your Google Sheets budget. Empty = labelled sample figures | — |
 | `Finance:ServiceAccountJson` | Google service-account key JSON (Docker secret `Finance__ServiceAccountJson`). Server-side only | — |
 | `Finance:ServiceAccountKeyFile` | Or a path to that key file (handy in development) | — |
@@ -179,6 +185,6 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 | --- | --- |
 | `GET /api/v1/pick` | Tonight's pick: `releaseId`, `title`, `artist`, `reason` |
 | `GET /api/v1/music?q=salt` | Search music by title or artist (25 max) |
-| `POST /api/v1/plays` `{"releaseId": 12}` or `{"title": "Salt"}` | Log a play. An ambiguous title returns 409 with the matches and logs nothing. Add `"source": "NfcTag"` from an NFC automation. |
+| `POST /api/v1/plays` `{"releaseId": 12}` or `{"title": "Salt"}` | Log a play. An ambiguous title returns 409 with the matches and logs nothing. Add `"source": "nfcTag"` from an NFC automation: a repeat tap on the same record within five minutes returns the first play with `"alreadyLogged": true` instead of adding another. For a game, add `"minutes": 45` (1 to 1440); a title search looks through games when you send `"mediaType": "game"`. |
 
-For an NFC tag on the turntable without a token, point the tag's Shortcut at `/media/played` instead: it opens the Played this list after sign-in.
+NFC stickers can also work without a token: **MediaVault → a record → NFC tag** (or `/media/tags`) gives a link for a sticker by the turntable and one per record. See [`docs/nfc-tags.md`](docs/nfc-tags.md).

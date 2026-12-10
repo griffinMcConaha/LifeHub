@@ -20,6 +20,8 @@
     <link rel="stylesheet" href="@Assets["css/calendar.css"]" />
     <link rel="stylesheet" href="@Assets["css/insights.css"]" />
     <link rel="stylesheet" href="@Assets["LifeHub.Web.styles.css"]" />
+    @* After the stylesheets so it can read --shell-theme-color; before <body> so there's no dark flash in light mode. *@
+    <script src="@Assets["js/theme.js"]"></script>
     <link rel="icon" type="image/svg+xml" href="@Assets["favicon.svg"]" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
