@@ -155,7 +155,7 @@ public static partial class AskDates
     [GeneratedRegex(@"\b(?:in\s+the\s+)?(?:last|past)\s+(\d{1,3})\s+(day|week|month)s?\b", RegexOptions.IgnoreCase)]
     private static partial Regex LastN();
 
-    [GeneratedRegex(@"\b(this|last|next)\s+(week|month|year)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(this|last|next)\s+(week|month|quarter|year)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ThisLast();
 
     [GeneratedRegex(@"\b(?:in|during|for)?\s*(" + Months + @")\.?(?:\s+(\d{4}))?\b", RegexOptions.IgnoreCase)]
@@ -187,6 +187,9 @@ public static partial class AskDates
                 case "month":
                     var first = new DateOnly(today.Year, today.Month, 1).AddMonths(shift);
                     return new(first, first.AddMonths(1).AddDays(-1), label);
+                case "quarter":
+                    var q = new DateOnly(today.Year, (today.Month - 1) / 3 * 3 + 1, 1).AddMonths(3 * shift);
+                    return new(q, q.AddMonths(3).AddDays(-1), label);
                 default:
                     var jan = new DateOnly(today.Year + shift, 1, 1);
                     return new(jan, new DateOnly(jan.Year, 12, 31), label);

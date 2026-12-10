@@ -22,7 +22,8 @@ public sealed record AskData(
     IReadOnlyList<LibraryTile>? Library = null,
     IReadOnlyList<Habit>? Habits = null,
     IReadOnlyList<Goal>? Goals = null,
-    IReadOnlyList<Release>? Wishlist = null);
+    IReadOnlyList<Release>? Wishlist = null,
+    LifeOsLogData? Logs = null);
 
 /// <summary>
 /// Turns a request into an answer from the owner's own rows. Every number in an answer is counted
@@ -49,6 +50,11 @@ public static class AskAnswers
             AskTool.Habits => Habits(data, request.Range ?? new AskRange(data.Today.AddDays(-6), data.Today, "the last 7 days"), request.Name),
             AskTool.Goals => Goals(data, request.Name),
             AskTool.Wishlist => Wishlist(data, request.Under),
+            AskTool.Waiting => Waiting(data),
+            AskTool.People => People(data),
+            AskTool.Wins => Wins(data, request.Range ?? new AskRange(data.Today.AddMonths(-3).AddDays(1), data.Today, "the last 3 months")),
+            AskTool.Decisions => Decisions(data),
+            AskTool.Study => Study(data),
             AskTool.DraftTask => Draft(AskDraftKind.Task, request),
             AskTool.DraftReminder => Draft(AskDraftKind.Reminder, request),
             _ => Help(),
@@ -64,6 +70,9 @@ public static class AskAnswers
         "How are my habits going?",
         "Am I on pace with my goals?",
         "What's on my wishlist under $30?",
+        "What am I waiting on?",
+        "Who should I reach out to?",
+        "What were my wins this quarter?",
         "Remind me to call the dentist tomorrow at 9am",
         "Add a task to renew the car registration on Friday",
     ];
@@ -73,6 +82,8 @@ public static class AskAnswers
         ["Money: spending by category or month, bills coming up, net worth",
          "LifeOS: what's due or planned, how you've slept, your habits and goals",
          "Reminders: what's coming up",
+         "People and Journal: what you're waiting on, who to reach out to, your work wins and decisions to look back on",
+         "Study: flash cards due today",
          "MediaVault: what you've played, how often you've played an artist, and your wishlist",
          "Comparisons: add \"than last month\" or \"vs last week\" to spending, sleep or plays",
          "Drafts: \"Remind me to…\" or \"Add a task to…\""]);
@@ -372,6 +383,102 @@ public static class AskAnswers
             ? "Here's the task. Check it, then save it, or change anything first."
             : "Here's the reminder. Check the date and time, then save it.";
         return new(text, [], Draft: draft);
+    }
+
+    // ---------- people, journal, study ----------
+
+    public static AskAnswer Waiting(AskData data)
+    {
+        var logs = data.Logs ?? LifeOsLogData.Empty;
+        var groups = LifeOsLogs.Waiting(logs.WaitingTasks, logs.People);
+        if (groups.Count == 0) return AskAnswer.Plain("You're not waiting on anyone right now.", "/lifeos/people", "People");
+        var tasks = groups.Sum(g => g.Tasks.Count);
+        var text = groups.Count == 1
+            ? $"You're waiting on {groups[0].Person} for {Count(tasks, "thing")}."
+            : $"You're waiting on {Count(groups.Count, "person").Replace("persons", "people", StringComparison.Ordinal)} for {Count(tasks, "thing")}.";
+        var oldest = groups.SelectMany(g => g.Tasks).Min(t => t.CreatedAt);
+        var days = data.Today.DayNumber - DateOnly.FromDateTime(oldest).DayNumber;
+        if (days >= 7) text += $" The oldest has waited {Count(days, "day")}.";
+        var details = groups.SelectMany(g => g.Tasks.Select(t => (g.Person, Task: t)))
+            .OrderBy(x => x.Task.CreatedAt)
+            .Select(x => $"{x.Person}: {x.Task.Title}" + (x.Task.DueDate is { } d ? $" (expected {Day(d, data.Today)})" : ""))
+            .Take(MaxDetails).ToList();
+        return new(text, details, "/lifeos/people", "People");
+    }
+
+    public static AskAnswer People(AskData data)
+    {
+        var logs = data.Logs ?? LifeOsLogData.Empty;
+        var views = LifeOsLogs.Connections(logs.People, LifeOsLogs.Waiting(logs.WaitingTasks, logs.People), data.Today);
+        if (views.Count == 0) return AskAnswer.Plain("There's nobody on your Keep in touch list yet.", "/lifeos/people", "People");
+        var due = views.Where(v => v.IsDue).ToList();
+        var text = due.Count == 0
+            ? "Nobody is due a catch-up right now."
+            : due.Count == 1 ? $"Time to reach out to {due[0].Connection.Name}." : $"Time to reach out to {Join([.. due.Take(4).Select(v => v.Connection.Name)])}{(due.Count > 4 ? " and others" : "")}.";
+        var next = views.Where(v => !v.IsDue && v.DueInDays is not null).OrderBy(v => v.DueInDays).FirstOrDefault();
+        if (next is not null) text += $" Next up: {next.Connection.Name}, in {Count(next.DueInDays!.Value, "day")}.";
+        var details = due.Select(v => v.DaysSince is { } s ? $"{v.Connection.Name}: last talked {Count(s, "day")} ago" : $"{v.Connection.Name}: not talked yet")
+            .Take(MaxDetails).ToList();
+        return new(text, details, "/lifeos/people", "People");
+    }
+
+    public static AskAnswer Wins(AskData data, AskRange range)
+    {
+        var wins = (data.Logs ?? LifeOsLogData.Empty).Wins.Where(w => range.Contains(w.Date)).OrderByDescending(w => w.Date).ThenByDescending(w => w.Id).ToList();
+        if (wins.Count == 0) return AskAnswer.Plain($"No work wins logged {Span(range)}.", "/lifeos/journal?tab=wins", "Work wins");
+        var text = $"You logged {Count(wins.Count, "win")} {Span(range)}.";
+        var tags = wins.Where(w => !string.IsNullOrWhiteSpace(w.Tag)).GroupBy(w => w.Tag!.Trim(), StringComparer.CurrentCultureIgnoreCase)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Take(3).Select(g => g.Key).ToList();
+        if (tags.Count > 0) text += $" Mostly {Join(tags)}.";
+        var details = wins.Select(w => $"{w.Date.ToString("MMM d", Us)}: {w.Title}" + (string.IsNullOrWhiteSpace(w.Impact) ? "" : $" ({w.Impact})")).Take(MaxDetails).ToList();
+        return new(text, details, "/lifeos/journal?tab=wins", "Work wins");
+    }
+
+    public static AskAnswer Decisions(AskData data)
+    {
+        var all = (data.Logs ?? LifeOsLogData.Empty).Decisions;
+        if (all.Count == 0) return AskAnswer.Plain("No decisions logged yet.", "/lifeos/journal", "Decisions");
+        var due = LifeOsLogs.DueForReview(all, data.Today);
+        var reviewed = all.Where(d => d.Verdict is not null).ToList();
+        var text = due.Count switch
+        {
+            0 => $"{Count(all.Count, "decision")} logged, none waiting to be looked back on.",
+            1 => $"1 decision is ready to look back on: {due[0].Title}.",
+            _ => $"{due.Count} decisions are ready to look back on.",
+        };
+        if (reviewed.Count > 0)
+        {
+            var good = reviewed.Count(d => d.Verdict == DecisionVerdict.Good);
+            var mixed = reviewed.Count(d => d.Verdict == DecisionVerdict.Mixed);
+            var poor = reviewed.Count(d => d.Verdict == DecisionVerdict.Poor);
+            var parts = new List<string>();
+            if (good > 0) parts.Add(Count(good, "good call"));
+            if (mixed > 0) parts.Add($"{mixed} mixed");
+            if (poor > 0) parts.Add($"{poor} not");
+            text += $" Of {Count(reviewed.Count, "decision")} looked back on: {Join(parts)}.";
+        }
+        var upcoming = all.Where(d => d.ReviewedAt is null && d.ReviewOn is { } r && r > data.Today).OrderBy(d => d.ReviewOn);
+        var details = due.Select(d => $"{d.Title}: decided {d.Date.ToString("MMM d", Us)}, ready now")
+            .Concat(upcoming.Select(d => $"{d.Title}: look back {Day(d.ReviewOn!.Value, data.Today)}"))
+            .Take(MaxDetails).ToList();
+        return new(text, details, "/lifeos/journal", "Decisions");
+    }
+
+    public static AskAnswer Study(AskData data)
+    {
+        var cards = (data.Logs ?? LifeOsLogData.Empty).Cards;
+        if (cards.Count == 0) return AskAnswer.Plain("No study cards yet.", "/lifeos/study", "Study");
+        var due = cards.Where(c => LifeOsLogs.IsDue(c, data.Today)).ToList();
+        if (due.Count == 0)
+        {
+            var next = cards.Min(c => c.DueOn);
+            return AskAnswer.Plain($"No cards due today. The next is due {Day(next, data.Today)}.", "/lifeos/study", "Study");
+        }
+        var decks = LifeOsLogs.DueByDeck(due);
+        var text = $"{Count(due.Count, "card")} due today" + (decks.Count == 1 ? $" in {decks[0].Deck}." : $": {Join([.. decks.Select(d => $"{d.Deck} ({d.Count})")])}.");
+        var learned = cards.Count(c => c.Box >= LifeOsLogs.MaxBox);
+        if (learned > 0) text += $" {learned} of {cards.Count} are in the last box.";
+        return new(text, [], "/lifeos/study", "Study now");
     }
 
     // ---------- words ----------

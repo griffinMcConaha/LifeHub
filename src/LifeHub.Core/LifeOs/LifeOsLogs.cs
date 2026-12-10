@@ -75,6 +75,29 @@ public sealed record ConnectionView(Connection Connection, int? DaysSince, int? 
 
 public sealed record WaitingGroup(string Person, IReadOnlyList<LifeTask> Tasks, Connection? Connection);
 
+/// <summary>Everything People, Journal and Study store, read at once for Today, the bell, the digest and Ask.</summary>
+public sealed record LifeOsLogData(
+    IReadOnlyList<Connection> People,
+    IReadOnlyList<LifeTask> WaitingTasks,
+    IReadOnlyList<DecisionEntry> Decisions,
+    IReadOnlyList<WorkWin> Wins,
+    IReadOnlyList<StudyCard> Cards)
+{
+    public static readonly LifeOsLogData Empty = new([], [], [], [], []);
+}
+
+/// <summary>What People, Journal and Study would like a moment of today.</summary>
+public sealed record LogNudges(
+    IReadOnlyList<StudyCard> CardsDue,
+    IReadOnlyList<ConnectionView> PeopleDue,
+    IReadOnlyList<DecisionEntry> DecisionsDue,
+    IReadOnlyList<WaitingGroup> Waiting)
+{
+    public int WaitingTasks => Waiting.Sum(g => g.Tasks.Count);
+
+    public bool Any => CardsDue.Count > 0 || PeopleDue.Count > 0 || DecisionsDue.Count > 0 || Waiting.Count > 0;
+}
+
 public static class LifeOsLogs
 {
     /// <summary>Days until the next review, by box.</summary>
@@ -143,6 +166,23 @@ public static class LifeOsLogs
             .ThenBy(g => g.Person, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
+
+    /// <summary>Cards due, people due a catch-up, decisions ready to look back on, and what's waiting on others.</summary>
+    public static LogNudges Nudges(LifeOsLogData data, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var waiting = Waiting(data.WaitingTasks, data.People);
+        return new(
+            [.. data.Cards.Where(c => IsDue(c, today)).OrderBy(c => c.DueOn).ThenBy(c => c.Id)],
+            [.. Connections(data.People, waiting, today).Where(v => v.IsDue)],
+            DueForReview(data.Decisions, today),
+            waiting);
+    }
+
+    /// <summary>Due cards by deck, biggest first: "Spanish (3) and SQL (2)".</summary>
+    public static IReadOnlyList<(string Deck, int Count)> DueByDeck(IEnumerable<StudyCard> due) =>
+        [.. due.GroupBy(c => c.Deck, StringComparer.CurrentCultureIgnoreCase).Select(g => (g.Key, g.Count()))
+            .OrderByDescending(x => x.Item2).ThenBy(x => x.Key, StringComparer.CurrentCultureIgnoreCase)];
 
     /// <summary>"Dana" matches "Dana Lee": a first name is how most Waiting On notes are written.</summary>
     public static bool SamePerson(string waitingOn, string name)

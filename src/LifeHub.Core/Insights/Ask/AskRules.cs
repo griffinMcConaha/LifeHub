@@ -68,6 +68,21 @@ public static partial class AskRules
     [GeneratedRegex(@"\b(?:than|vs\.?|versus|compared\s+(?:to|with))(?!\w)", RegexOptions.IgnoreCase)]
     private static partial Regex ThanWord();
 
+    [GeneratedRegex(@"\bwaiting\b|\bwait(?:ing)?\s+(?:on|for)\b|\bfollow[\s-]?ups?\b|\bstuck\s+on\s+(?:someone|others|people)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex WaitingWords();
+
+    [GeneratedRegex(@"\breach\s+out\b|\bkeep(?:ing)?\s+in\s+touch\b|\bcatch\s+up\s+with\b|\bwho\s+should\s+i\s+(?:call|text|talk|reach|contact|see|message)\b|\bhaven'?t\s+(?:i\s+)?(?:talked|spoken)\b|\bwho\s+(?:am\s+i|have\s+i)\s+(?:not\s+)?(?:talked|spoken)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex PeopleWords();
+
+    [GeneratedRegex(@"\bwins?\b|\baccomplish(?:ed|ments?)?\b|\bachievements?\b|\bbrag\b|\bwhat\s+did\s+i\s+(?:ship|achieve)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex WinWords();
+
+    [GeneratedRegex(@"\bdecisions?\b|\bdecided\b|\blook\s+back\b", RegexOptions.IgnoreCase)]
+    private static partial Regex DecisionWords();
+
+    [GeneratedRegex(@"\bstudy(?:ing)?\b|\bflash\s*cards?\b|\bcards?\s+(?:due|to\s+review)\b|\bdecks?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex StudyWords();
+
     private static readonly string[] CategoryStopWords = ["and", "out", "the", "for", "other", "misc", "general", "down", "payment"];
 
     public static AskRequest Parse(string question, AskContext context)
@@ -107,6 +122,12 @@ public static partial class AskRules
         if (GoalWords().IsMatch(q)) return new(AskTool.Goals, Name: goal);
         var habit = MatchName(q, context.HabitNames);
         if (HabitWords().IsMatch(q)) return new(AskTool.Habits, range ?? LastWeek(today), Name: habit);
+        // People, Journal and Study: their words don't overlap money, sleep or plays.
+        if (WaitingWords().IsMatch(q)) return new(AskTool.Waiting);
+        if (PeopleWords().IsMatch(q)) return new(AskTool.People);
+        if (WinWords().IsMatch(q)) return new(AskTool.Wins, range);
+        if (DecisionWords().IsMatch(q)) return new(AskTool.Decisions);
+        if (StudyWords().IsMatch(q) && habit is null) return new(AskTool.Study);
         if (NetWorthWords().IsMatch(q)) return new(AskTool.NetWorth);
         if (BillWords().IsMatch(q)) return new(AskTool.Bills, range ?? new AskRange(today, today.AddDays(13), "the next two weeks"));
 
