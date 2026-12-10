@@ -61,6 +61,7 @@ public sealed partial class DigestService(
     public async Task<DigestText> PreviewAsync(CancellationToken ct = default)
     {
         var money = await finance.OwnAsync(Demo, ct);
+        LibrarySnapshot lib;
         var data = new AskData(
             life.Today,
             reminders.NowLocal,
@@ -69,8 +70,9 @@ public sealed partial class DigestService(
             await life.TasksAsync(7, ct),
             await life.RecentCheckInsAsync(8, ct),
             await reminders.OpenAsync(ct),
-            (await library.LoadAsync(ct)).Tiles,
-            Logs: logs is null ? null : await logs.DataAsync(ct));
+            (lib = await library.LoadAsync(ct)).Tiles,
+            Logs: logs is null ? null : await logs.DataAsync(ct),
+            Loans: LifeHub.Core.MediaVault.Services.Loans.Out(lib.Releases, life.Today));
         var (cards, _) = await insights.CardsAsync(ct);
         return WeeklyDigest.Write(data, cards.FirstOrDefault(c => c.Tone == InsightTone.Watch));
     }

@@ -57,6 +57,7 @@
                             </dd>
                         </div>
                     </dl>
+                    <LoanBox Copy="copy" OnChanged="OnChanged" />
                     @if (copy.GradingNotes is { } gn) { <p class="muted copy-note">@gn</p> }
                     @if (copy.Notes is { } n) { <p class="copy-note">@n</p> }
                     @if (copy.RunoutReadings.Count > 0)

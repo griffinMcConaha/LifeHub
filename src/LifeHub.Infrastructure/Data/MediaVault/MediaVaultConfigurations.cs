@@ -131,9 +131,23 @@ internal sealed class CopyConfiguration : IEntityTypeConfiguration<Copy>
         b.Property(x => x.LabelPhotoPath).HasMaxLength(300);
         b.Property(x => x.RunoutPhotoPath).HasMaxLength(300);
         b.Ignore(x => x.NeedsGrading);
+        b.Ignore(x => x.CurrentLoan);
         b.HasOne(x => x.Release).WithMany(r => r.Copies).HasForeignKey(x => x.ReleaseId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.ShelfSession).WithMany(s => s.Copies).HasForeignKey(x => x.ShelfSessionId).OnDelete(DeleteBehavior.SetNull);
         b.HasIndex(x => x.DiscogsInstanceId);
+    }
+}
+
+internal sealed class CopyLoanConfiguration : IEntityTypeConfiguration<CopyLoan>
+{
+    public void Configure(EntityTypeBuilder<CopyLoan> b)
+    {
+        b.ToTable("mv_copy_loans");
+        b.Property(x => x.Borrower).HasMaxLength(200);
+        b.Property(x => x.Notes).HasMaxLength(1000);
+        b.Ignore(x => x.IsOut);
+        b.HasOne(x => x.Copy).WithMany(c => c.Loans).HasForeignKey(x => x.CopyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.CopyId, x.ReturnedOn });
     }
 }
 

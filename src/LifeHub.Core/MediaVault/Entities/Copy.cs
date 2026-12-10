@@ -29,6 +29,10 @@ public class Copy
     public int? DiscogsInstanceId { get; set; }
 
     public List<CopyRunoutReading> RunoutReadings { get; set; } = [];
+    public List<CopyLoan> Loans { get; set; } = [];
+
+    /// <summary>The loan this copy is out on, if any.</summary>
+    public CopyLoan? CurrentLoan => Loans.FirstOrDefault(l => l.IsOut);
 
     public bool NeedsGrading => MediaCondition is null || SleeveCondition is null;
 }

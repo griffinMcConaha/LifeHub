@@ -23,7 +23,8 @@ public sealed record AskData(
     IReadOnlyList<Habit>? Habits = null,
     IReadOnlyList<Goal>? Goals = null,
     IReadOnlyList<Release>? Wishlist = null,
-    LifeOsLogData? Logs = null);
+    LifeOsLogData? Logs = null,
+    IReadOnlyList<LoanView>? Loans = null);
 
 /// <summary>
 /// Turns a request into an answer from the owner's own rows. Every number in an answer is counted
@@ -55,6 +56,7 @@ public static class AskAnswers
             AskTool.Wins => Wins(data, request.Range ?? new AskRange(data.Today.AddMonths(-3).AddDays(1), data.Today, "the last 3 months")),
             AskTool.Decisions => Decisions(data),
             AskTool.Study => Study(data),
+            AskTool.Loans => Loans(data),
             AskTool.DraftTask => Draft(AskDraftKind.Task, request),
             AskTool.DraftReminder => Draft(AskDraftKind.Reminder, request),
             _ => Help(),
@@ -73,6 +75,7 @@ public static class AskAnswers
         "What am I waiting on?",
         "Who should I reach out to?",
         "What were my wins this quarter?",
+        "Who has my records?",
         "Remind me to call the dentist tomorrow at 9am",
         "Add a task to renew the car registration on Friday",
     ];
@@ -84,7 +87,7 @@ public static class AskAnswers
          "Reminders: what's coming up",
          "People and Journal: what you're waiting on, who to reach out to, your work wins and decisions to look back on",
          "Study: flash cards due today",
-         "MediaVault: what you've played, how often you've played an artist, and your wishlist",
+         "MediaVault: what you've played, how often you've played an artist, your wishlist, and who has your records",
          "Comparisons: add \"than last month\" or \"vs last week\" to spending, sleep or plays",
          "Drafts: \"Remind me to…\" or \"Add a task to…\""]);
 
@@ -479,6 +482,23 @@ public static class AskAnswers
         var learned = cards.Count(c => c.Box >= LifeOsLogs.MaxBox);
         if (learned > 0) text += $" {learned} of {cards.Count} are in the last box.";
         return new(text, [], "/lifeos/study", "Study now");
+    }
+
+    // ---------- loans ----------
+
+    public static AskAnswer Loans(AskData data)
+    {
+        var loans = data.Loans ?? [];
+        if (loans.Count == 0) return AskAnswer.Plain("Nothing is lent out. Every record is home.", "/media/loans", "Lent out");
+        var who = loans.Select(v => v.Borrower).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+        var text = loans.Count == 1
+            ? $"{loans[0].Borrower} has {loans[0].Title}, since {loans[0].LentOn.ToString("MMM d", Us)}."
+            : $"{loans.Count} records are lent out, to {Join([.. who.Take(4)])}{(who.Count > 4 ? " and others" : "")}.";
+        var late = loans.Count(v => v.Overdue);
+        if (late > 0 && loans.Count > 1) text += late == 1 ? " 1 is past its back-by day." : $" {late} are past their back-by day.";
+        else if (late == 1) text += " It's past its back-by day.";
+        var details = loans.Select(v => $"{v.Title}: {v.Borrower}. {Core.MediaVault.Services.Loans.Status(v, data.Today)}").Take(MaxDetails).ToList();
+        return new(text, loans.Count == 1 ? [] : details, "/media/loans", "Lent out");
     }
 
     // ---------- words ----------

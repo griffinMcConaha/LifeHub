@@ -35,6 +35,7 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Track> Tracks => Set<Track>();
     public DbSet<Copy> Copies => Set<Copy>();
     public DbSet<CopyRunoutReading> CopyRunoutReadings => Set<CopyRunoutReading>();
+    public DbSet<CopyLoan> CopyLoans => Set<CopyLoan>();
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
     public DbSet<WishlistEntry> WishlistEntries => Set<WishlistEntry>();
     public DbSet<Play> Plays => Set<Play>();

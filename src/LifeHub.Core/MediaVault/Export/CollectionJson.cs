@@ -44,7 +44,8 @@ public static class CollectionJson
             m.Tracks.OrderBy(t => t.Sequence).Select(t => new TrackDto(t.Position, t.Title, t.LengthSeconds, favorites.Contains(t.Id) ? true : null)).ToList())).ToList(),
         r.Copies.OrderBy(c => c.AddedAt).Select(c => new CopyDto(c.Id, c.MediaCondition, c.SleeveCondition, c.GradingNotes, c.Shelf,
             c.PurchaseDate, c.PricePaid, c.Store, c.Rating, c.Notes, c.Source, c.AddedAt, c.DiscogsInstanceId,
-            c.SleevePhotoPath, c.LabelPhotoPath, c.RunoutPhotoPath)).ToList(),
+            c.SleevePhotoPath, c.LabelPhotoPath, c.RunoutPhotoPath,
+            c.Loans.OrderBy(l => l.LentOn).ThenBy(l => l.Id).Select(l => new LoanDto(l.Borrower, l.LentOn, l.DueBack, l.ReturnedOn, l.Notes)).ToList())).ToList(),
         r.Plays.OrderBy(p => p.PlayedAt).Select(p => new PlayDto(p.PlayedAt, p.Source, p.CopyId)).ToList(),
         r.WishlistEntries.OrderBy(w => w.AddedAt).Select(w => new WishlistDto(w.Priority, w.AddedAt, w.BoughtAt)).ToList());
 
@@ -55,7 +56,8 @@ public static class CollectionJson
     public sealed record MediumDto(int Number, string Format, IReadOnlyList<TrackDto> Tracks);
     public sealed record CopyDto(int Id, MediaCondition? MediaGrade, SleeveCondition? SleeveGrade, string? GradingNotes, string? Shelf,
         DateOnly? PurchaseDate, decimal? PricePaid, string? Store, int? Rating, string? Notes, CopySource Source, DateTime AddedAt,
-        int? DiscogsInstanceId, string? SleevePhoto, string? LabelPhoto, string? RunoutPhoto);
+        int? DiscogsInstanceId, string? SleevePhoto, string? LabelPhoto, string? RunoutPhoto, IReadOnlyList<LoanDto> Loans);
+    public sealed record LoanDto(string Borrower, DateOnly LentOn, DateOnly? DueBack, DateOnly? ReturnedOn, string? Notes);
     public sealed record PlayDto(DateTime PlayedAt, PlaySource Source, int? CopyId);
     public sealed record WishlistDto(WishlistPriority Priority, DateTime AddedAt, DateTime? BoughtAt);
     public sealed record ReleaseDto(int Id, string Title, IReadOnlyList<ArtistDto> Artists, MediaType MediaType, ReleaseFormat Format,

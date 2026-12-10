@@ -35,6 +35,8 @@ const screens = [
   { name: 'Bulk shelf', path: '/media/bulk/shelf' },
   { name: 'Discogs import', path: '/media/bulk/discogs' },
   { name: 'Shelf map', path: '/media/shelves' },
+  { name: 'Lent out', path: '/media/loans' },
+  { name: 'Record, lend form', path: '/media', then: async p => { await p.locator('a[href^="/media/item/"]').last().click(); await settle(p); const lend = p.getByRole('button', { name: 'Lend…' }).first(); if (await lend.count()) { await lend.click(); await settle(p, 400); } } },
   { name: 'Shelf dividers', path: '/media/shelves?view=dividers' },
   { name: 'Shelf labels', path: '/media/shelves?view=labels' },
   { name: 'Wishlist', path: '/media/wishlist' },

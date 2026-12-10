@@ -83,6 +83,9 @@ public static partial class AskRules
     [GeneratedRegex(@"\bstudy(?:ing)?\b|\bflash\s*cards?\b|\bcards?\s+(?:due|to\s+review)\b|\bdecks?\b", RegexOptions.IgnoreCase)]
     private static partial Regex StudyWords();
 
+    [GeneratedRegex(@"\blent\b|\blend(?:ing)?\b|\bloaned\b|\bon\s+loan\b|\bborrow(?:ed|ing)?\b(?!\s+(?:money|\$|cash))|\bwho\s+has\s+my\b", RegexOptions.IgnoreCase)]
+    private static partial Regex LoanWords();
+
     private static readonly string[] CategoryStopWords = ["and", "out", "the", "for", "other", "misc", "general", "down", "payment"];
 
     public static AskRequest Parse(string question, AskContext context)
@@ -128,6 +131,7 @@ public static partial class AskRules
         if (WinWords().IsMatch(q)) return new(AskTool.Wins, range);
         if (DecisionWords().IsMatch(q)) return new(AskTool.Decisions);
         if (StudyWords().IsMatch(q) && habit is null) return new(AskTool.Study);
+        if (LoanWords().IsMatch(q)) return new(AskTool.Loans);
         if (NetWorthWords().IsMatch(q)) return new(AskTool.NetWorth);
         if (BillWords().IsMatch(q)) return new(AskTool.Bills, range ?? new AskRange(today, today.AddDays(13), "the next two weeks"));
 
