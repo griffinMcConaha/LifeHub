@@ -16,6 +16,10 @@ head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$TEST_SECRETS/postgres_passwor
 : > "$TEST_SECRETS/smtp_password"
 cat > "$tmp/override.yml" <<YAML
 services:
+  caddy:
+    # The test never talks to Caddy. Binding the host's ports 80 and 443 only makes it
+    # fail when something else on the machine already holds them.
+    ports: !reset []
   app:
     environment:
       # The test needs no internet: sample data and fake metadata clients.
