@@ -78,4 +78,16 @@ public sealed class PlayLoggingTests : IDisposable
         Assert.False(other.AlreadyLogged);
         Assert.Null(await _editor.LastPlayedAsync(999));
     }
+
+    [Fact]
+    public async Task A_session_keeps_its_length_and_an_impossible_one_is_refused()
+    {
+        var releaseId = (await _writer.AddCopyAsync(Build.Details("Salt & Static", sourceId: "1"), new CopyDraft())).ReleaseId;
+
+        var id = await _editor.LogPlayAsync(releaseId, null, PlaySource.Manual, minutes: 90);
+
+        await using var db = _db.CreateDbContext();
+        Assert.Equal(90, (await db.Plays.SingleAsync(p => p.Id == id)).Minutes);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _editor.LogPlayAsync(releaseId, null, PlaySource.Manual, minutes: 0));
+    }
 }

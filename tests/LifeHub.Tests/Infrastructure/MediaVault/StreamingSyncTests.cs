@@ -158,8 +158,39 @@ public sealed class StreamingSyncTests : IDisposable
         var play = await check.Plays.SingleAsync();
         Assert.Equal(PlaySource.Steam, play.Source);
 
+        Assert.Equal(35, play.Minutes);               // the play carries that day's Steam time
+
         var third = await Sync().SyncSteamAsync();   // same day again: no second play
         Assert.Equal(0, third!.GamePlays);
+    }
+
+    [Fact]
+    public async Task Sessions_logged_by_hand_are_counted_apart_from_steam()
+    {
+        int releaseId;
+        await using (var db = _db.CreateDbContext())
+        {
+            var game = Build.Release("Starfall Tactics", "Brightmoss Studio");
+            game.MediaType = MediaType.Game;
+            game.Platform = "Switch";
+            game.Copies.Add(new Copy { AddedAt = _clock.Now });
+            db.Releases.Add(game);
+            await db.SaveChangesAsync();
+            releaseId = game.Id;
+        }
+        var editor = new LibraryEditor(_db, new InMemoryStorage(), _clock);
+        await editor.LogPlayAsync(releaseId, null, PlaySource.Manual, _clock.Now.AddDays(-2), minutes: 90);
+        await editor.LogPlayAsync(releaseId, null, PlaySource.Shortcut, _clock.Now.AddDays(-5), minutes: 30);
+        await editor.LogPlayAsync(releaseId, null, PlaySource.Manual, _clock.Now.AddDays(-3));            // no time given
+        await editor.LogPlayAsync(releaseId, null, PlaySource.Manual, _clock.Now.AddDays(-40), minutes: 60); // too long ago
+
+        await Sync().SyncSteamAsync();   // Steam's Starfall Tactics is a PC game: not this Switch copy
+        var stats = await new StreamingQueries(_db, _spotify, new FakeSteamClient(_clock), _settings, new LibraryQueries(_db), _clock).SteamAsync();
+
+        var row = Assert.Single(stats.HandLogged);
+        Assert.Equal(120, row.Minutes);
+        Assert.Equal(2, row.Sessions);
+        Assert.Equal("Switch", row.Platform);
     }
 
     [Fact]

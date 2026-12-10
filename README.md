@@ -184,6 +184,6 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 | --- | --- |
 | `GET /api/v1/pick` | Tonight's pick: `releaseId`, `title`, `artist`, `reason` |
 | `GET /api/v1/music?q=salt` | Search music by title or artist (25 max) |
-| `POST /api/v1/plays` `{"releaseId": 12}` or `{"title": "Salt"}` | Log a play. An ambiguous title returns 409 with the matches and logs nothing. Add `"source": "nfcTag"` from an NFC automation: a repeat tap on the same record within five minutes returns the first play with `"alreadyLogged": true` instead of adding another. |
+| `POST /api/v1/plays` `{"releaseId": 12}` or `{"title": "Salt"}` | Log a play. An ambiguous title returns 409 with the matches and logs nothing. Add `"source": "nfcTag"` from an NFC automation: a repeat tap on the same record within five minutes returns the first play with `"alreadyLogged": true` instead of adding another. For a game, add `"minutes": 45` (1 to 1440); a title search looks through games when you send `"mediaType": "game"`. |
 
 NFC stickers can also work without a token: **MediaVault → a record → NFC tag** (or `/media/tags`) gives a link for a sticker by the turntable and one per record. See [`docs/nfc-tags.md`](docs/nfc-tags.md).

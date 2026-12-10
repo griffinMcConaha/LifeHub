@@ -1,5 +1,6 @@
 using LifeHub.Core.MediaVault;
 using LifeHub.Core.MediaVault.Entities;
+using LifeHub.Core.MediaVault.Services;
 using LifeHub.Core.MediaVault.Storage;
 using LifeHub.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -21,8 +22,12 @@ public sealed record CopyEdit(
 /// <summary>Changes made after something is in the library: plays, favourites, copy details, photos.</summary>
 public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory, IMediaStorage storage, TimeProvider clock)
 {
-    public async Task<int> LogPlayAsync(int releaseId, int? copyId, PlaySource source, DateTime? playedAt = null, CancellationToken cancellationToken = default)
+    public async Task<int> LogPlayAsync(int releaseId, int? copyId, PlaySource source, DateTime? playedAt = null, CancellationToken cancellationToken = default, int? minutes = null)
     {
+        if (minutes is { } m && !PlayTime.IsValid(m))
+        {
+            throw new ArgumentOutOfRangeException(nameof(minutes), m, $"A session is 1 to {PlayTime.MaxMinutes} minutes.");
+        }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (!await db.Releases.AnyAsync(r => r.Id == releaseId, cancellationToken))
         {
@@ -32,7 +37,7 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
         {
             copyId = null; // a copy from another pressing: count the play against the release only
         }
-        var play = new Play { ReleaseId = releaseId, CopyId = copyId, Source = source, PlayedAt = playedAt ?? clock.GetUtcNow().UtcDateTime };
+        var play = new Play { ReleaseId = releaseId, CopyId = copyId, Source = source, PlayedAt = playedAt ?? clock.GetUtcNow().UtcDateTime, Minutes = minutes };
         db.Plays.Add(play);
         await db.SaveChangesAsync(cancellationToken);
         return play.Id;

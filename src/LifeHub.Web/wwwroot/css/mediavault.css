@@ -255,7 +255,7 @@
 .detail-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border-decorative); overflow-x: auto; scrollbar-width: none; }
 .detail-tabs .library-tab { background: none; border-top: 0; border-left: 0; border-right: 0; font: inherit; font-weight: 600; cursor: pointer; }
 .detail-tabs .library-tab[aria-selected="true"] { color: var(--text-primary); font-weight: 750; border-bottom-color: var(--accent); }
-.detail-panel { border-radius: var(--control-radius); }
+.detail-panel { border-radius: var(--control-radius); min-height: 44px; }
 .detail-panel:focus-visible { box-shadow: var(--focus-ring); }
 
 /* Tracklist */
@@ -531,7 +531,18 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .buy-next li { padding: var(--space-2) 0; }
 .mv-stats .buy-next a.btn { display: inline-flex; min-height: 44px; flex: none; }
 .steam-table { max-width: 32rem; width: 100%; }
+.steam-table th, .steam-table td { padding-inline: 0 var(--space-6); }
+.steam-table :is(th, td):last-child { padding-inline-end: 0; }
 .steam-table th { text-align: left; }
 .steam-table .num { text-align: right; }
 .steam-table th[scope="row"] { font-weight: 500; }
 .mv-stats .steam-table a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+
+/* Log a session (games) */
+.log-session { display: contents; }
+.session-choices { flex-basis: 100%; display: grid; gap: var(--space-3); padding: var(--space-4); }
+.session-q { margin: 0; font-weight: 600; }
+.session-other { align-items: center; gap: var(--space-2); }
+.session-other .input { width: 6.5rem; }
+.session-choices .link-button { justify-self: start; min-height: 44px; }
+.mv-streaming .year-section > h3 { font-size: var(--font-size-md); margin: var(--space-4) 0 var(--space-2); }

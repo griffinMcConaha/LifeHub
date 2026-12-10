@@ -362,3 +362,11 @@ Asked and answered with the owner:
 - **What to buy next** scores albums not on the shelf or wishlist: 3 per listen in the last 30 days, 2 if saved, 1 per top track. A score of 3 is needed. It's a suggestion with its reasons and a link to Add; nothing is added on its own.
 - **PS5 and Switch** aren't synced: neither has a public API. The unofficial routes use account tokens equal to a password (PSN's NPSSO) and break without notice.
 - **Demo** uses fake clients with fictional albums and games, and connects the fake Spotify account itself.
+
+## 042 · Game sessions logged by hand
+
+- **Why:** Switch, PlayStation and Epic have no supported way to read playtime (decision 041). Logging time by hand is the reliable option.
+- **A play can have a length.** `Play.Minutes` is optional, 1 to 1440 (one day). On a game's page, **Log a session** offers 30 min, 1 h, 2 h and 3 h, any number of minutes, or a play with no time. Records keep **Played this**.
+- **Steam plays carry that day's time,** and later syncs on the same day update it. So a game's **Time played** adds up Steam days and hand-logged sessions without counting anything twice.
+- **Shortcuts:** `POST /api/v1/plays` takes `minutes`, and `mediaType: "game"` makes a title search look through games. A timer Shortcut on the phone can log a session when it stops. Tag plays with minutes aren't merged as repeats: a session with a length is deliberate.
+- **Spotify & Steam page:** under Games, **Logged by hand** lists the last 30 days of sessions that didn't come from Steam, with the platform, so a Switch copy and a Steam copy of the same game stay apart.

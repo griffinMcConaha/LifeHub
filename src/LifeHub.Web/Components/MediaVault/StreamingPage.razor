@@ -125,7 +125,8 @@
             </section>
 
             <section class="year-section" aria-labelledby="st-games">
-                <h2 id="st-games" class="mv-stats-h">Steam</h2>
+                <h2 id="st-games" class="mv-stats-h">Games</h2>
+                <h3>Steam</h3>
                 @if (_steam.IsEmpty)
                 {
                     <p class="muted">@(_status.SteamConfigured ? "No playtime yet: Steam totals are compared day to day, so hours show up from the second sync." : "Steam isn't set up. See Settings.")</p>
@@ -134,7 +135,7 @@
                 {
                     <p>@Duration(_steam.MinutesThisMonth) this month, @Duration(_steam.MinutesLast30Days) in the last 30 days.</p>
                     <table class="table mv-count-table steam-table">
-                        <caption class="visually-hidden">Playtime per game, last 30 days</caption>
+                        <caption class="visually-hidden">Steam playtime per game, last 30 days</caption>
                         <thead><tr><th scope="col">Game</th><th scope="col" class="num">Time</th><th scope="col">Last played</th></tr></thead>
                         <tbody>
                             @foreach (var g in _steam.Games)
@@ -152,6 +153,29 @@
                                     </th>
                                     <td class="num">@Duration(g.Minutes)</td>
                                     <td>@g.LastPlayed.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+
+                <h3>Logged by hand</h3>
+                @if (_steam.HandLogged.Count == 0)
+                {
+                    <p class="muted">Switch, PlayStation and Epic have no way to sync. On a game's page, <b>Log a session</b> records how long you played, and it adds up here.</p>
+                }
+                else
+                {
+                    <table class="table mv-count-table steam-table">
+                        <caption class="visually-hidden">Sessions logged by hand, last 30 days</caption>
+                        <thead><tr><th scope="col">Game</th><th scope="col" class="num">Time</th><th scope="col" class="num">Sessions</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in _steam.HandLogged)
+                            {
+                                <tr>
+                                    <th scope="row"><a href="@($"/media/item/{Uri.EscapeDataString(g.GroupKey)}")">@g.Name</a>@if (g.Platform is { } platform) {<span class="subtle"> · @platform</span>}</th>
+                                    <td class="num">@Duration(g.Minutes)</td>
+                                    <td class="num">@g.Sessions</td>
                                 </tr>
                             }
                         </tbody>
@@ -184,11 +208,5 @@
 
     private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
 
-    private static string Duration(int minutes) =>
-        minutes switch
-        {
-            var m when m % 60 == 0 && m >= 60 => $"{m / 60} h",
-            var m when m >= 60 => $"{m / 60} h {m % 60} min",
-            var m => $"{m} min",
-        };
+    private static string Duration(int minutes) => PlayTime.Format(minutes);
 }

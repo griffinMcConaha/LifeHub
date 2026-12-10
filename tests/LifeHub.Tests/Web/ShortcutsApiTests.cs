@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Platform;
 using LifeHub.Web.Startup;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LifeHub.Tests.Web;
@@ -124,6 +126,33 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
 
         var empty = await client.PostAsJsonAsync("/api/v1/plays", new { });
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_game_session_can_be_logged_with_its_length()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        await using (var db = await _factory.Services.GetRequiredService<IDbContextFactory<LifeHubDbContext>>().CreateDbContextAsync())
+        {
+            if (!await db.Releases.AnyAsync(r => r.Title == "Starfall Tactics"))
+            {
+                db.Releases.Add(new LifeHub.Core.MediaVault.Entities.Release
+                {
+                    Title = "Starfall Tactics", MediaType = LifeHub.Core.MediaVault.MediaType.Game, Platform = "Switch", GroupId = "test:starfall", CreatedAt = DateTime.UtcNow,
+                    Copies = { new LifeHub.Core.MediaVault.Entities.Copy { AddedAt = DateTime.UtcNow } },
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+
+        var logged = await client.PostAsJsonAsync("/api/v1/plays", new { title = "Starfall Tactics", mediaType = "game", minutes = 45 });
+        Assert.Equal(HttpStatusCode.OK, logged.StatusCode);
+        Assert.Equal("Starfall Tactics", (await logged.Content.ReadFromJsonAsync<ApiEndpoints.LogPlayResponse>())!.Title);
+
+        // Music is searched unless a game is asked for.
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/v1/plays", new { title = "Starfall Tactics" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/plays", new { title = "Starfall Tactics", mediaType = "game", minutes = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/plays", new { title = "Starfall Tactics", mediaType = "game", minutes = 1441 })).StatusCode);
     }
 
     [Fact]

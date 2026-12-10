@@ -269,10 +269,17 @@ public sealed partial class StreamingSync(
         foreach (var day in GamePlaytimeDays.Days(recent.Concat(earlier)).Where(d => d.Minutes >= GamePlaytimeDays.MinutesForAPlay))
         {
             var row = recent.Single(r => r.SteamAppId == day.SteamAppId && r.Date == day.Date);
-            if (row.PlayId is not null || StreamingMatch.FindGame(tiles, day.Name) is not { } tile) continue;
+            if (row.PlayId is { } existing)
+            {
+                // The day went on after its play was logged: keep its length current.
+                var play = await db.Plays.FindAsync([existing], cancellationToken);
+                if (play is not null && play.Minutes != Math.Min(day.Minutes, PlayTime.MaxMinutes)) play.Minutes = Math.Min(day.Minutes, PlayTime.MaxMinutes);
+                continue;
+            }
+            if (StreamingMatch.FindGame(tiles, day.Name) is not { } tile) continue;
             var release = tile.Releases.First(r => StreamingMatch.IsPcPlatform(r.Platform));
             var at = day.Date == realToday ? clock.GetUtcNow().UtcDateTime : day.Date.ToDateTime(new TimeOnly(20, 0), DateTimeKind.Utc);
-            row.PlayId = await editor.LogPlayAsync(release.Id, null, PlaySource.Steam, at, cancellationToken);
+            row.PlayId = await editor.LogPlayAsync(release.Id, null, PlaySource.Steam, at, cancellationToken, Math.Min(day.Minutes, PlayTime.MaxMinutes));
             plays++;
         }
         await db.SaveChangesAsync(cancellationToken);

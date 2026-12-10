@@ -1,3 +1,4 @@
+using LifeHub.Core.MediaVault;
 using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.MediaVault.Services;
 using LifeHub.Core.MediaVault.Streaming;
@@ -31,7 +32,10 @@ public sealed record SpotifyStats(
 
 public sealed record GameTime(string Name, int Minutes, DateOnly LastPlayed, string? OwnedGroupKey);
 
-public sealed record SteamStats(int MinutesThisMonth, int MinutesLast30Days, IReadOnlyList<GameTime> Games)
+/// <summary>Sessions logged by hand (or by Shortcut) on games, for platforms with no sync.</summary>
+public sealed record GameSessions(string Name, string? Platform, int Minutes, int Sessions, DateOnly LastPlayed, string GroupKey);
+
+public sealed record SteamStats(int MinutesThisMonth, int MinutesLast30Days, IReadOnlyList<GameTime> Games, IReadOnlyList<GameSessions> HandLogged)
 {
     public bool IsEmpty => Games.Count == 0;
 }
@@ -111,6 +115,15 @@ public sealed class StreamingQueries(
             .OrderByDescending(g => g.Minutes)
             .ToList();
         var monthStart = new DateOnly(today.Year, today.Month, 1);
-        return new SteamStats(days.Where(d => d.Date >= monthStart).Sum(d => d.Minutes), last30.Sum(d => d.Minutes), games);
+        var since = today.AddDays(-29).ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
+        var handLogged = shelf
+            .Where(t => t.Primary.MediaType == MediaType.Game)
+            .Select(t => (Tile: t, Plays: t.Releases.SelectMany(r => r.Plays).Where(p => p.Minutes is not null && p.Source != PlaySource.Steam && p.PlayedAt >= since).ToList()))
+            .Where(x => x.Plays.Count > 0)
+            .Select(x => new GameSessions(x.Tile.Primary.Title, x.Tile.Primary.Platform, PlayTime.Total(x.Plays), x.Plays.Count,
+                DateOnly.FromDateTime(x.Plays.Max(p => p.PlayedAt).ToLocalTime()), x.Tile.GroupKey))
+            .OrderByDescending(g => g.Minutes)
+            .ToList();
+        return new SteamStats(days.Where(d => d.Date >= monthStart).Sum(d => d.Minutes), last30.Sum(d => d.Minutes), games, handLogged);
     }
 }
