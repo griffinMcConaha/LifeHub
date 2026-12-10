@@ -5,6 +5,8 @@ using LifeHub.Infrastructure.MediaVault.Library;
 using LifeHub.Infrastructure.MediaVault.Seed;
 using LifeHub.Infrastructure.MediaVault.External;
 using LifeHub.Infrastructure.MediaVault.Lookup;
+using LifeHub.Infrastructure.MediaVault.Photos;
+using LifeHub.Core.MediaVault.Photos;
 using LifeHub.Infrastructure.MediaVault.Storage;
 using LifeHub.Infrastructure.Options;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +32,11 @@ public static class MediaVaultServices
         services.AddSingleton<Discogs.DiscogsSync>();
         services.AddSingleton<CoverRepair>();
         services.AddSingleton<Discovery>();
+        // Snap to add: barcodes are decoded on the device; a local vision model (optional) reads the rest.
+        services.Configure<PhotoReaderOptions>(configuration.GetSection(PhotoReaderOptions.SectionName));
+        services.AddHttpClient(OllamaPhotoReader.ClientName, http => http.Timeout = TimeSpan.FromMinutes(16));
+        services.AddSingleton<OllamaPhotoReader>();
+        services.AddSingleton<PhotoLookup>();
         // Every metadata client is also an IMetadataSource for the coordinator.
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IMusicBrainzClient>());
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IDiscogsClient>());
@@ -39,10 +46,13 @@ public static class MediaVaultServices
             services.AddSingleton<IMusicBrainzClient>(new FakeMusicBrainzClient());
             services.AddSingleton<IDiscogsClient>(new FakeDiscogsClient());
             services.AddSingleton<IImageFetcher, FixtureImageFetcher>();
+            // The demo and tests never call a model.
+            services.AddSingleton<IRecordPhotoReader>(new FakeRecordPhotoReader());
         }
         else
         {
             services.AddRealMetadataClients(configuration);
+            services.AddSingleton<IRecordPhotoReader>(sp => sp.GetRequiredService<OllamaPhotoReader>());
             // Weekly price check, only against the real Discogs (samples carry their own prices).
             services.AddHostedService<Discogs.PriceRefreshService>();
             services.AddHostedService<CoverRepairService>();
