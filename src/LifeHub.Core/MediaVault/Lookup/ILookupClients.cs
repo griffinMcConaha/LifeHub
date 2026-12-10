@@ -46,6 +46,12 @@ public interface IMusicBrainzClient : IMetadataSource
     /// artist can't be found.
     /// </summary>
     Task<IReadOnlyList<ArtistAlbum>?> GetArtistAlbumsAsync(string artistName, Guid? artistId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The MusicBrainz release that links to this Discogs release, or null. Used to get Cover Art
+    /// Archive images, which go up to 1200 px where Discogs stops at 600.
+    /// </summary>
+    Task<Guid?> FindReleaseByDiscogsIdAsync(int discogsReleaseId, CancellationToken cancellationToken) => Task.FromResult<Guid?>(null);
 }
 
 public sealed record DiscogsCollectionItem(

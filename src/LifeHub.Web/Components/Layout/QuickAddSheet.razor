@@ -1,29 +1,52 @@
 @implements IDisposable
 @inject ShellState Shell
 @inject NavigationManager Nav
+@inject LifeHub.Infrastructure.LifeOs.LifeOsService Life
 
 <Sheet Open="@(Shell.Overlay == ShellOverlay.QuickAdd)" Title="Quick add" Class="quickadd" OnClose="Shell.Close">
-    <div class="sheet-grid">
-        <button type="button" class="sheet-big-button" @onclick='() => Go("/media/add")' autofocus>
-            <Icon Path="@Icons.Material.Rounded.QrCodeScanner" />
-            <span>Scan album<br /><small>Barcode, cover or search</small></span>
-        </button>
-        <button type="button" class="sheet-big-button" @onclick="() => Shell.Open(ShellOverlay.PlayedThis)" aria-keyshortcuts="Alt+P">
-            <Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />
-            <span>Played this…<br /><small>Log a play (Alt P)</small></span>
-        </button>
-        <button type="button" class="sheet-big-button" aria-disabled="true" aria-describedby="qa-coming-lifeos">
-            <Icon Path="@Icons.Material.Rounded.TaskAlt" />
-            <span>New task<br /><small id="qa-coming-lifeos">LifeOS is coming</small></span>
-        </button>
-        <button type="button" class="sheet-big-button" aria-disabled="true" aria-describedby="qa-coming-finance">
-            <Icon Path="@Icons.Material.Rounded.ReceiptLong" />
-            <span>Transaction<br /><small id="qa-coming-finance">Finance is coming</small></span>
-        </button>
-    </div>
+    @if (_addingTask)
+    {
+        <form class="quickadd-task" @onsubmit="AddTaskAsync">
+            <div class="field">
+                <label for="qa-task">New task for today</label>
+                <input id="qa-task" class="input" placeholder="e.g. Call the bank 15m" @bind="_taskText" @bind:event="oninput" maxlength="500" autocomplete="off" autofocus />
+                <p class="subtle">Add a duration such as 15m or 1h to set the estimate.</p>
+            </div>
+            <div class="row">
+                <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_taskText)">Add task</button>
+                <button type="button" class="btn btn-ghost" @onclick="() => _addingTask = false">Back</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <div class="sheet-grid">
+            <button type="button" class="sheet-big-button" @onclick='() => Go("/media/add")' autofocus>
+                <Icon Path="@Icons.Material.Rounded.QrCodeScanner" />
+                <span>Scan album<br /><small>Barcode, cover or search</small></span>
+            </button>
+            <button type="button" class="sheet-big-button" @onclick="() => Shell.Open(ShellOverlay.PlayedThis)" aria-keyshortcuts="Alt+P">
+                <Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />
+                <span>Played this…<br /><small>Log a play (Alt P)</small></span>
+            </button>
+            <button type="button" class="sheet-big-button" @onclick="StartTask">
+                <Icon Path="@Icons.Material.Rounded.TaskAlt" />
+                <span>New task<br /><small>Adds to Today</small></span>
+            </button>
+            <button type="button" class="sheet-big-button" @onclick='() => Go("/finance#to-review")'>
+                <Icon Path="@Icons.Material.Rounded.ReceiptLong" />
+                <span>Categorize<br /><small>Transactions to review</small></span>
+            </button>
+        </div>
+    }
+    <p class="visually-hidden" role="status">@_status</p>
 </Sheet>
 
 @code {
+    private bool _addingTask;
+    private string? _taskText;
+    private string? _status;
+
     protected override void OnInitialized() => Shell.Changed += OnChanged;
 
     private void Go(string href)
@@ -32,7 +55,30 @@
         Nav.NavigateTo(href);
     }
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private void StartTask()
+    {
+        _status = null;
+        _addingTask = true;
+    }
+
+    private async Task AddTaskAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_taskText)) return;
+        var quick = LifeHub.Core.LifeOs.LifeOsViews.ParseQuick(_taskText);
+        await Life.AddTaskAsync(quick.Title, quick.Minutes, Life.Today);
+        _status = $"Added to Today: {quick.Title}";
+        _taskText = null;
+        _addingTask = false;
+        Shell.NotifyDataChanged();
+        Shell.Close();
+    }
+
+    private void OnChanged()
+    {
+        // Reopening the sheet always starts from the four choices.
+        if (Shell.Overlay != ShellOverlay.QuickAdd) _addingTask = false;
+        InvokeAsync(StateHasChanged);
+    }
 
     public void Dispose() => Shell.Changed -= OnChanged;
 }

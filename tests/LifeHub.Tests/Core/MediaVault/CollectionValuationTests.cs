@@ -86,6 +86,29 @@ public class CollectionValuationTests
     }
 
     [Fact]
+    public void Ungraded_copies_sum_their_latest_lowest_listing_separately()
+    {
+        var graded = CopyWithPrices(MediaCondition.NearMint, Snap(Week2, low: 30m));
+        var a = CopyWithPrices(null, Snap(Week1, low: 8m), Snap(Week2, low: 10m));
+        var b = CopyWithPrices(null, Snap(Week2, low: 25m));
+        var noListing = CopyWithPrices(null, Snap(Week2, suggested: 40m, condition: MediaCondition.VeryGood));
+
+        var result = CollectionValuation.Estimate([graded, a, b, noListing]);
+
+        Assert.Equal((30m, 30m), (result.Low, result.High));
+        Assert.Equal(35m, result.Ungraded.Total);
+        Assert.Equal(2, result.Ungraded.Count);
+        Assert.Equal(Week2, result.Ungraded.NewestCheck);
+    }
+
+    [Fact]
+    public void No_ungraded_listings_means_none()
+    {
+        var result = CollectionValuation.Estimate([CopyWithPrices(null)]);
+        Assert.False(result.Ungraded.HasAny);
+    }
+
+    [Fact]
     public void No_prices_at_all_is_not_zero_it_is_nothing()
     {
         var result = CollectionValuation.Estimate([CopyWithPrices(MediaCondition.Good)]);

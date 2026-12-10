@@ -12,18 +12,18 @@
     <header class="page-header">
         <div>
             <h1>Discover</h1>
-            <p>Records on your own shelf that have gone quiet, and albums by your artists you don't have yet.</p>
+            <p>Records you own that haven't been played recently, and albums by your artists that you don't own yet.</p>
         </div>
         <a class="btn btn-ghost" href="/media/stats">See your stats</a>
     </header>
 
     @if (_sections is null)
     {
-        <p class="muted">Looking through the shelf…</p>
+        <p class="muted">Loading…</p>
     }
     else if (_sections.Count == 0)
     {
-        <p class="muted">Nothing has gone quiet. Everything you own has been played recently, so there is nothing to dig out.</p>
+        <p class="muted">Every record you own has been played recently.</p>
     }
     else
     {
@@ -78,7 +78,7 @@
                         @switch (r.Status)
                         {
                             case ArtistLookupStatus.NotFound:
-                                <p class="muted">MusicBrainz has no exact match for this name, so nothing is shown rather than a guess.</p>
+                                <p class="muted">MusicBrainz has no exact match for this artist name, so no albums are shown.</p>
                                 break;
                             case ArtistLookupStatus.Failed:
                                 <p class="muted">MusicBrainz didn't answer for this artist. Try again later.</p>

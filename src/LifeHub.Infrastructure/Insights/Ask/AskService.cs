@@ -14,8 +14,9 @@ namespace LifeHub.Infrastructure.Insights.Ask;
 public sealed record AskResult(string Question, AskRequest Request, AskAnswer Answer, bool ByModel);
 
 /// <summary>
-/// Answers questions about the owner's own data. A local model (if set up, and never in the demo)
-/// or the built-in rules decide which read-only query fits; LifeHub runs it and writes the answer.
+/// Answers questions about the owner's own data. The built-in rules decide which read-only query
+/// fits, with a local model (if set up, and never in the demo) as backup for what they can't read;
+/// LifeHub runs the query and writes the answer.
 /// Drafts are only saved through <see cref="SaveDraftAsync"/>, after the owner confirms.
 /// </summary>
 public sealed class AskService(
@@ -41,14 +42,39 @@ public sealed class AskService(
         var (context, lib, habits, goals) = await ContextAsync(money, ct);
 
         var rules = AskRules.Parse(q, context);
-        AskRequest? fromModel = null;
-        if (UsesModel && q.Length > 0) fromModel = await model.InterpretAsync(q, context, ct);
-        // The model reads more phrasings; the rules catch what it shrugs at.
-        var byModel = fromModel is not null && !(fromModel.Tool == AskTool.Help && rules.Tool != AskTool.Help);
-        var request = byModel ? fromModel! : rules;
+        var fromModel = UsesModel && q.Length > 0 && NeedsModel(rules, context) ? await model.InterpretAsync(q, context, ct) : null;
+        var (request, byModel) = Combine(rules, fromModel);
 
         var data = await DataAsync(request, money, lib, habits, goals, ct);
         return new AskResult(q, request, AskAnswers.Answer(request, data), byModel);
+    }
+
+    /// <summary>
+    /// Rules first: they are exact about dates, times, comparisons and price limits, and instant. The
+    /// model is asked only when the rules can't place the question, or found a spending question
+    /// but no budget category in it ("eating out" for Dining Out).
+    /// </summary>
+    public static bool NeedsModel(AskRequest rules, AskContext context)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(context);
+        return rules.Tool == AskTool.Help || (rules.Tool == AskTool.Spending && rules.Category is null && context.Categories.Count > 0);
+    }
+
+    /// <summary>
+    /// The request to answer, and whether the model shaped it. The model replaces the rules only
+    /// where they found nothing; otherwise it can add the category the rules missed, nothing more.
+    /// </summary>
+    public static (AskRequest Request, bool ByModel) Combine(AskRequest rules, AskRequest? fromModel)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        if (fromModel is null) return (rules, false);
+        // A bare "spending" with no category or period is the small model's guess for anything off-topic.
+        var guess = fromModel.Tool == AskTool.Help || (fromModel.Tool == AskTool.Spending && fromModel.Category is null && fromModel.Range is null);
+        if (rules.Tool == AskTool.Help) return guess ? (rules, false) : (fromModel, true);
+        if (rules.Tool == AskTool.Spending && rules.Category is null && fromModel.Tool == AskTool.Spending && fromModel.Category is { } category)
+            return (rules with { Category = category }, true);
+        return (rules, false);
     }
 
     /// <summary>Whether the local model is set up and ready; Off in the demo.</summary>

@@ -54,13 +54,15 @@ public sealed partial class CoverRepair(
             try
             {
                 var details = await source.GetDetailsAsync(id, cancellationToken);
-                var largeUrl = details?.CoverLargeUrl ?? details?.CoverThumbnailUrl;
-                if (largeUrl is null) continue;
+                if (details is null) continue;
+                var choice = await CoverUpgrade.ChooseAsync(details, sources.OfType<IMusicBrainzClient>().FirstOrDefault(), cancellationToken);
+                if (choice is null) continue;
                 sawCover = true;
-                var large = await images.FetchAsync(largeUrl, cancellationToken);
+                var large = await images.FetchAsync(choice.Large, cancellationToken);
                 if (large is null) continue;
-                var thumb = details!.CoverThumbnailUrl is { } t && t != largeUrl ? await images.FetchAsync(t, cancellationToken) : null;
+                var thumb = choice.Thumbnail is { } t ? await images.FetchAsync(t, cancellationToken) : null;
                 release.CoverPath = await storage.SaveCoverAsync(release.Id, large, thumb, cancellationToken);
+                release.MusicBrainzReleaseId ??= choice.MusicBrainzReleaseId;
                 await db.SaveChangesAsync(cancellationToken);
                 return CoverRepairOutcome.Fetched;
             }

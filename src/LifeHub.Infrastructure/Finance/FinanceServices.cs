@@ -36,6 +36,8 @@ public static class FinanceServices
                     o.Retry.Delay = TimeSpan.FromSeconds(1);
                     o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(20);
                     o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(45);
+                    // Must be at least twice AttemptTimeout, or options validation stops the app.
+                    o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
                 });
             services.AddSingleton(sp =>
             {

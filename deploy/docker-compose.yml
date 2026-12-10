@@ -60,6 +60,8 @@ services:
         target: Postgres__Password
       - source: discogs_token
         target: Discogs__Token
+      - source: tmdb_token
+        target: Tmdb__Token
       - source: finance_key
         target: Finance__ServiceAccountJson
       - source: ntfy_token
@@ -130,6 +132,9 @@ secrets:
     file: ./secrets/postgres_password
   discogs_token:
     file: ./secrets/discogs_token
+  # Films and TV lookups (Movies & TV). Empty = off. A TMDB "API Read Access Token".
+  tmdb_token:
+    file: ./secrets/tmdb_token
   finance_key:
     file: ./secrets/finance_key
   ntfy_token:

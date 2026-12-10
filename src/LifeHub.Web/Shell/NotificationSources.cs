@@ -30,7 +30,7 @@ public sealed class PlatformNotificationSource(PlatformSettings settings, IOptio
         switch (BackupHealth.Of(recent, nowUtc))
         {
             case BackupState.Failed:
-                list.Add(new("Last backup failed", $"{When(recent[0].StartedAt, nowUtc)}. Your data is safe; the copy isn't.", Icons.Material.Rounded.ErrorOutline, "/settings#backups"));
+                list.Add(new("Last backup failed", $"{When(recent[0].StartedAt, nowUtc)}. The app's data is unaffected, but no new backup copy was made.", Icons.Material.Rounded.ErrorOutline, "/settings#backups"));
                 break;
             case BackupState.Overdue:
                 var days = (int)Math.Round((nowUtc - (recent[0].FinishedAt ?? recent[0].StartedAt)).TotalDays);

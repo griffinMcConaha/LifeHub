@@ -66,13 +66,18 @@ openssl rand -base64 32 | tr -d '/+=' > secrets/postgres_password
 printf '%s' 'YOUR_DISCOGS_TOKEN' > secrets/discogs_token   # or leave the file empty
 touch secrets/finance_key                                     # filled in below, or left empty
 touch secrets/ntfy_token secrets/smtp_password                # reminders by push or email, or left empty
+touch secrets/tmdb_token                                      # film and TV lookups, or left empty
 chmod 600 secrets/*
 ```
 
 - The Discogs token is a free personal access token (Discogs → Settings → Developers). It
   stays on the server as a Docker secret and is never sent to the browser. Without one, the
   Discogs features are hidden with a note.
-- `MUSICBRAINZ_CONTACT` is sent in the User-Agent, as MusicBrainz asks of API clients.
+- `MUSICBRAINZ_CONTACT` is sent in the User-Agent, as MusicBrainz asks of API clients. Open
+  Library (book lookups by ISBN or title, no key) receives it too.
+- Films and TV are looked up on TMDB. Create a free account at themoviedb.org, then Settings →
+  API, and put the "API Read Access Token" in `secrets/tmdb_token`. Without it, film and TV
+  search is off with a note. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ### Connect your budget sheet (optional, free)
 

@@ -45,7 +45,7 @@
                     break;
                 case 1:
                     <h2 id="step-title">What slipped</h2>
-                    <p class="subtle">Decide once, then let it go. Nothing here counts against you. Changes happen when you finish.</p>
+                    <p class="subtle">Choose what to do with each item. Changes are applied when you finish the review.</p>
                     @if (slipped.Count == 0) { <p class="muted"><Icon Path="@Icons.Material.Rounded.TaskAlt" Class="lo-ok" /> Nothing slipped.</p> }
                     @foreach (var t in slipped)
                     {
@@ -62,7 +62,7 @@
                     break;
                 case 2:
                     <h2 id="step-title">Routines</h2>
-                    <p class="subtle">Days done that week. Rolling rates, no streaks.</p>
+                    <p class="subtle">Days completed that week. Streaks are not tracked.</p>
                     @foreach (var h in _habits)
                     {
                         var days = Enumerable.Range(0, 7).Select(i => h.Logs.Any(l => l.Date == _week.AddDays(i))).ToList();
@@ -109,7 +109,7 @@
                         <p><span class="lo-label">From your logs</span> @done.Count done, @slipped.Count slipped@(SlipSummary()). @string.Join(", ", _habits.Select(h => $"{h.Name} {Enumerable.Range(0, 7).Count(i => h.Logs.Any(l => l.Date == _week.AddDays(i)))} of 7")).</p>
                     </div>
                     <h3>Next week's top three</h3>
-                    @if (_top.Count == 0) { <p class="muted">None picked. That's fine.</p> }
+                    @if (_top.Count == 0) { <p class="muted">None picked.</p> }
                     <ol class="lo-top3">@foreach (var t in _top) { <li>@t</li> }</ol>
                     <label class="field"><span>Notes for yourself (optional)</span><textarea class="input" rows="3" maxlength="4000" @bind="_notes"></textarea></label>
                     break;

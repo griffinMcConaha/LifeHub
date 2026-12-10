@@ -95,12 +95,17 @@ public static class YearReviews
                 .Where(x => x.Sum > 0).OrderByDescending(x => x.Sum).Take(3).ToList();
             money.Add($"You spent {Money(total)}{(cats.Count == 0 ? "" : $", most on {Join([.. cats.Select(c => $"{c.Name} ({Money(c.Sum)})")])}")}.");
             var months = spending.GroupBy(t => t.Date.Month).Select(g => (Month: g.Key, Sum: g.Sum(t => t.NetSpending!.Value))).ToList();
-            if (months.Count >= 3)
+            // The current month is still in progress, and a month where refunds outweigh spending
+            // is not a "low" month, so neither competes for highest or lowest.
+            var complete = months.Where(m => !(soFar && m.Month == input.Today.Month) && m.Sum > 0).ToList();
+            if (complete.Count >= 3)
             {
-                var high = months.MaxBy(m => m.Sum);
-                var low = months.MinBy(m => m.Sum);
-                money.Add($"Your biggest month was {MonthName(high.Month)} at {Money(high.Sum)}; the lightest, {MonthName(low.Month)} at {Money(low.Sum)}.");
+                var high = complete.MaxBy(m => m.Sum);
+                var low = complete.MinBy(m => m.Sum);
+                money.Add($"Highest spending: {MonthName(high.Month)} ({Money(high.Sum)}). Lowest: {MonthName(low.Month)} ({Money(low.Sum)}).");
             }
+            foreach (var refundMonth in months.Where(m => m.Sum < 0).OrderBy(m => m.Month))
+                money.Add($"In {MonthName(refundMonth.Month)}, refunds and reimbursements exceeded spending by {Money(-refundMonth.Sum)}.");
             var worth = input.Finance!.NetWorth.Where(n => n.Month.Year == year).OrderBy(n => n.Month).ToList();
             if (worth.Count >= 2)
             {

@@ -91,9 +91,9 @@ public static class InsightRules
         var basis = $"{days.Count} check-ins with sleep since {days.Min(c => c.Date).ToString("MMM d", Us)}: {rested.Count} nights of 7+ hours, {short_.Count} shorter. A pattern, not proof.";
         var key = $"lifeos.sleep-tasks.{input.Today:yyyy-MM}";
         return high > low
-            ? new(key, LifeOs, InsightTone.Good, "Sleep shows up in what you get done",
+            ? new(key, LifeOs, InsightTone.Good, "More tasks finished after longer sleep",
                 $"After 7+ hours of sleep you finished {high.ToString("0.0", Us)} tasks a day on average; after less, {low.ToString("0.0", Us)}.", basis, "/lifeos", "Today")
-            : new(key, LifeOs, InsightTone.Info, "Shorter nights, more done",
+            : new(key, LifeOs, InsightTone.Info, "More tasks finished after shorter sleep",
                 $"After less than 7 hours of sleep you finished {low.ToString("0.0", Us)} tasks a day on average; after 7+ hours, {high.ToString("0.0", Us)}.", basis, "/lifeos", "Today");
     }
 
@@ -116,7 +116,7 @@ public static class InsightRules
         if (over.Count < 3) return null;
         return new($"lifeos.overplanning.{LifeOsViews.WeekStart(input.Today):yyyy-MM-dd}", LifeOs, InsightTone.Watch,
             $"Planned past your capacity {over.Count} of the last 7 days",
-            $"By {LifeOsViews.Duration((int)over.Average())} on average. Planning a little less, or setting a truer daily capacity in Settings, keeps Today honest.",
+            $"By {LifeOsViews.Duration((int)over.Average())} on average. Plan less per day, or adjust your daily capacity in Settings.",
             $"{planned} planned days, task estimates (30 min when blank) against each day's capacity after the check-in.",
             "/lifeos", "Today");
     }
@@ -241,7 +241,7 @@ public static class InsightRules
         var pick = quiet[0].Primary;
         return new($"media.unplayed.{nowUtc:yyyy-MM}", Media, InsightTone.Info,
             $"{quiet.Count} records haven't been played in a year",
-            $"Maybe tonight: {pick.Title} by {pick.ArtistDisplay}.",
+            $"Longest unplayed: {pick.Title} by {pick.ArtistDisplay}.",
             "Music you've owned for 6+ months with no play logged in the last 12.", "/media", "Library");
     }
 

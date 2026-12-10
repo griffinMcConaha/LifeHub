@@ -72,9 +72,13 @@
                         <p class="subtle card-note">
                             Not valued:
                             @NotValuedText(v)
+                            @if (v.Ungraded.HasAny)
+                            {
+                                <text> Lowest listings for the ungraded ones total @Money.Format(v.Ungraded.Total, v.Ungraded.Currency).</text>
+                            }
                             @if (v.NotValued.Any(n => n.Reason == NotValuedReason.NeedsGrading))
                             {
-                                <button type="button" class="link-button" @onclick="ShowNeedsGrading">Show the ones that need grading</button>
+                                <button type="button" class="link-button" @onclick="ShowNeedsGrading">Show copies that need grading</button>
                             }
                         </p>
                     }
@@ -96,9 +100,18 @@
                         }
                     </ul>
                 }
+                else if (_value is { Ungraded.HasAny: true } u)
+                {
+                    <p class="value-range num">@Money.Format(u.Ungraded.Total, u.Ungraded.Currency)</p>
+                    <p class="muted card-note">
+                        Sum of the lowest current Discogs listing for <span class="num">@u.Ungraded.Count</span> of <span class="num">@(u.Valued.Count + u.NotValued.Count)</span> copies, checked @When(u.Ungraded.NewestCheck).
+                        These copies are ungraded. Grade them to get a value range based on condition.
+                    </p>
+                    <div class="row card-actions"><button type="button" class="btn btn-sm" @onclick="ShowNeedsGrading">Show copies that need grading</button></div>
+                }
                 else
                 {
-                    <p class="muted card-note">No prices yet. With a Discogs token, prices are checked weekly and shown here as a range, never a single guess.</p>
+                    <p class="muted card-note">No prices yet. Prices come from Discogs and are checked weekly.</p>
                     <div class="row card-actions"><a class="btn btn-sm" href="/settings#discogs">Discogs settings</a></div>
                 }
             </article>
@@ -219,7 +232,7 @@
                 <div class="card empty-state">
                     <Icon Path="@Icons.Material.Rounded.Album" Class="empty-icon" />
                     <h2>Nothing here yet</h2>
-                    <p class="muted">Scan a barcode, import from Discogs or paste a list. You'll always confirm the pressing before anything is added.</p>
+                    <p class="muted">Scan a barcode, import from Discogs or paste a list. You confirm the pressing before anything is added.</p>
                     <div class="row"><a class="btn btn-primary" href="/media/add">Add by barcode</a><a class="btn" href="/media/bulk">Bulk add</a></div>
                 </div>
             }

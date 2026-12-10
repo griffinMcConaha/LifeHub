@@ -4,6 +4,10 @@ public enum LookupSource
 {
     MusicBrainz,
     Discogs,
+    /// <summary>Books, by ISBN or title. Open Library needs no key.</summary>
+    OpenLibrary,
+    /// <summary>Films and TV, by title. Needs a free TMDB API read token.</summary>
+    Tmdb,
 }
 
 /// <summary>A release as an external source describes it, in search results.</summary>

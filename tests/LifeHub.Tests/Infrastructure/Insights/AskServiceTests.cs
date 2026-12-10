@@ -86,6 +86,48 @@ public sealed class AskServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Questions_the_rules_understand_never_go_to_the_model()
+    {
+        _model.Reply = """{"tool":"spending","period":"this_month"}""";
+        var (ask, life, _) = Build(ollamaUrl: "http://ollama:11434");
+        await life.AddTaskAsync("Pay rent", null, life.Today);
+
+        var result = await ask.AskAsync("what's planned today?");
+
+        Assert.False(result.ByModel);
+        Assert.Equal(AskTool.TasksDue, result.Request.Tool);
+        Assert.Empty(_model.Bodies);
+    }
+
+    [Fact]
+    public void The_model_only_fills_in_what_the_rules_could_not()
+    {
+        var context = new AskContext(new DateOnly(2026, 12, 10), ["Dining Out", "Groceries"], []);
+        var november = new AskRange(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), "November");
+        var rules = new AskRequest(AskTool.Spending, november);
+
+        // A spending question without a category: the model's category is added, the rules' period kept.
+        Assert.True(AskService.NeedsModel(rules, context));
+        var (filled, byModel) = AskService.Combine(rules, new AskRequest(AskTool.Spending, null, "Dining Out"));
+        Assert.True(byModel);
+        Assert.Equal((november, "Dining Out"), (filled.Range, filled.Category));
+
+        // Anything else the rules read stands, whatever the model says.
+        var reminder = new AskRequest(AskTool.DraftReminder, Title: "Take out the trash", Date: new DateOnly(2026, 12, 11), Time: new TimeOnly(19, 0));
+        Assert.False(AskService.NeedsModel(reminder, context));
+        Assert.Equal((reminder, false), AskService.Combine(reminder, new AskRequest(AskTool.Reminders)));
+
+        // Where the rules found nothing, the model's reading is used, unless it found nothing too.
+        var help = new AskRequest(AskTool.Help);
+        Assert.Equal((AskTool.Plays, true), (AskService.Combine(help, new AskRequest(AskTool.Plays)).Request.Tool, AskService.Combine(help, new AskRequest(AskTool.Plays)).ByModel));
+        Assert.Equal((help, false), AskService.Combine(help, new AskRequest(AskTool.Help)));
+        Assert.Equal((help, false), AskService.Combine(help, null));
+        // "tell me a joke" → a bare spending guess is not an answer.
+        Assert.Equal((help, false), AskService.Combine(help, new AskRequest(AskTool.Spending)));
+        Assert.True(AskService.Combine(help, new AskRequest(AskTool.Spending, null, "Rent")).ByModel);
+    }
+
+    [Fact]
     public async Task The_public_demo_never_calls_a_model()
     {
         var (ask, _, _) = Build(demo: true, ollamaUrl: "http://ollama:11434");

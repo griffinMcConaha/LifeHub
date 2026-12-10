@@ -17,13 +17,13 @@
 
     @if (_stats is null)
     {
-        <p class="muted">Counting the shelf…</p>
+        <p class="muted">Loading…</p>
     }
     else if (_stats.IsEmpty)
     {
         <div class="card empty-state">
             <h2>Nothing to count yet</h2>
-            <p class="muted">Add a few records and log some plays, and this page fills in.</p>
+            <p class="muted">Statistics appear once you add records and log plays.</p>
             <a class="btn btn-primary" href="/media/add">Add a record</a>
         </div>
     }
@@ -102,7 +102,7 @@
                 <h2 id="st-money" class="mv-stats-h">What it cost</h2>
                 @if (s.PricedCopies == 0)
                 {
-                    <p class="muted">No prices noted. Add what you paid when you edit a copy and it adds up here.</p>
+                    <p class="muted">No purchase prices recorded. Add the price paid when you edit a copy.</p>
                 }
                 else
                 {

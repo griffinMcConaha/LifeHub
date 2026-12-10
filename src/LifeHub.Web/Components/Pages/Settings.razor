@@ -8,6 +8,7 @@
 @inject PlatformSettings Platform
 @inject ApiTokens Tokens
 @inject IDiscogsClient Discogs
+@inject LifeHub.Infrastructure.MediaVault.Library.CoverUpgrade Covers
 @inject LifeHub.Infrastructure.MediaVault.Discogs.DiscogsSync Sync
 @inject SampleData Samples
 @inject LibraryQueries Queries
@@ -85,14 +86,14 @@
                 </div>
                 <details class="settings-details">
                     <summary>How to restore</summary>
-                    <p class="muted">On the server, run <code>deploy/restore.sh</code> with the backup's date. It rebuilds the database and the covers and photos folder into a fresh stack; then sign in as usual. Practise once a month so it's familiar when it counts.</p>
+                    <p class="muted">On the server, run <code>deploy/restore.sh</code> with the backup's date. It rebuilds the database and the covers and photos folder into a fresh stack; then sign in as usual. Test a restore once a month.</p>
                 </details>
             </article>
 
             @* ---------- Export ---------- *@
             <article class="card settings-card" id="export" aria-labelledby="export-title">
                 <h2 class="card-title" id="export-title"><Icon Path="@Icons.Material.Rounded.Download" />Export</h2>
-                <p class="card-note">Your collection is yours to take anywhere: <span class="num">@_copyCount</span> @(_copyCount == 1 ? "copy" : "copies") with pressing, grades, shelf and price paid.</p>
+                <p class="card-note">Export <span class="num">@_copyCount</span> @(_copyCount == 1 ? "copy" : "copies") with pressing, grades, shelf and price paid.</p>
                 <div class="row card-actions">
                     <a class="btn btn-sm btn-primary" href="/export/mediavault.csv" download>Download CSV</a>
                     <a class="btn btn-sm" href="/export/mediavault.json" download>Download full JSON</a>
@@ -135,6 +136,15 @@
                             <Icon Path="@Icons.Material.Rounded.Refresh" />@(_checkingPrices ? "Checking prices…" : "Check prices now")
                         </button>
                         <span class="subtle">Runs weekly on its own. About a second per record.</span>
+                    </div>
+                }
+                @if (!Options.Value.UseFakeClients)
+                {
+                    <div class="row">
+                        <button type="button" class="btn btn-sm" @onclick="RefreshCoversAsync" disabled="@_refreshingCovers">
+                            <Icon Path="@Icons.Material.Rounded.Image" />@(_refreshingCovers ? "Refreshing covers…" : "Refresh covers")
+                        </button>
+                        <span class="subtle">Downloads the largest cover available for each record: 1200 px from the Cover Art Archive when MusicBrainz lists the release, otherwise 600 px from Discogs. About three seconds per record.</span>
                     </div>
                 }
                 <label class="check-row">
@@ -248,6 +258,7 @@
     private DateTime? _pricesChecked;
     private string? _priceStatus;
     private bool _checkingPrices;
+    private bool _refreshingCovers;
     private bool _pushToDiscogs;
     private int _target;
     private int _copyCount;
@@ -292,6 +303,19 @@
             Snackbar.Add(result.Failed == 0 ? $"Prices checked for {result.Checked} records" : $"Prices checked; {result.Failed} records didn't answer", result.Failed == 0 ? Severity.Success : Severity.Warning);
         }
         finally { _checkingPrices = false; }
+    }
+
+    private async Task RefreshCoversAsync()
+    {
+        _refreshingCovers = true;
+        try
+        {
+            var r = await Covers.UpgradeAllAsync();
+            Shell.NotifyDataChanged();
+            var text = $"Covers refreshed for {r.Replaced} of {r.Checked} records ({r.FromCoverArtArchive} from the Cover Art Archive)";
+            Snackbar.Add(r.Failed == 0 ? text : $"{text}. {r.Failed} could not be downloaded.", r.Failed == 0 ? Severity.Success : Severity.Warning);
+        }
+        finally { _refreshingCovers = false; }
     }
 
     private async Task BackUpNowAsync()

@@ -14,6 +14,8 @@ public static class RealClients
     private const string MusicBrainz = "musicbrainz";
     private const string Discogs = "discogs";
     private const string Images = "cover-images";
+    private const string OpenLibrary = "openlibrary";
+    private const string Tmdb = "tmdb";
 
     private static SocketsHttpHandler Pooled() => new() { PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
 
@@ -23,6 +25,7 @@ public static class RealClients
         services.AddMemoryCache();
         services.Configure<MusicBrainzOptions>(configuration.GetSection(MusicBrainzOptions.SectionName));
         services.Configure<DiscogsOptions>(configuration.GetSection(DiscogsOptions.SectionName));
+        services.Configure<TmdbOptions>(configuration.GetSection(TmdbOptions.SectionName));
 
         services.AddKeyedSingleton(MusicBrainz, (sp, _) => new RateGate(TimeSpan.FromSeconds(1.05), sp.GetRequiredService<TimeProvider>()));
         services.AddKeyedSingleton(Discogs, (sp, _) => new RateGate(TimeSpan.FromSeconds(1.05), sp.GetRequiredService<TimeProvider>()));
@@ -52,6 +55,25 @@ public static class RealClients
             // Discogs: 60 a minute with a token.
             .AddHttpMessageHandler(sp => new HostRateLimiter(sp.GetRequiredKeyedService<RateGate>(Discogs)));
 
+        services.AddHttpClient(OpenLibrary, (sp, http) =>
+            {
+                http.BaseAddress = new Uri(OpenLibraryClient.BaseUrl);
+                // Open Library asks clients to identify themselves, like MusicBrainz.
+                http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent.For(sp.GetRequiredService<IOptions<MusicBrainzOptions>>().Value.ContactEmail));
+                http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            })
+            .ConfigurePrimaryHttpMessageHandler(Pooled)
+            .AddResilience();
+
+        services.AddHttpClient(Tmdb, (sp, http) =>
+            {
+                http.BaseAddress = new Uri(TmdbClient.BaseUrl);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent.For(null));
+                http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            })
+            .ConfigurePrimaryHttpMessageHandler(Pooled)
+            .AddResilience();
+
         services.AddHttpClient(Images, http =>
             {
                 http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent.For(null));
@@ -66,6 +88,8 @@ public static class RealClients
         // whose pooled connections are recycled every few minutes (DNS changes are picked up).
         services.AddSingleton<IMusicBrainzClient>(sp => new MusicBrainzClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(MusicBrainz), sp.GetRequiredService<IMemoryCache>()));
         services.AddSingleton<IDiscogsClient>(sp => new DiscogsClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Discogs), sp.GetRequiredService<IMemoryCache>(), sp.GetRequiredService<IOptions<DiscogsOptions>>()));
+        services.AddSingleton<IMetadataSource>(sp => new OpenLibraryClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(OpenLibrary), sp.GetRequiredService<IMemoryCache>()));
+        services.AddSingleton<IMetadataSource>(sp => new TmdbClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Tmdb), sp.GetRequiredService<IMemoryCache>(), sp.GetRequiredService<IOptions<TmdbOptions>>()));
         services.AddSingleton<IImageFetcher>(sp => new HttpImageFetcher(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Images)));
 
         return services;

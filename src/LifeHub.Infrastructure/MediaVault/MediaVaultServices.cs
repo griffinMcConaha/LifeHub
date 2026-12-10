@@ -29,6 +29,7 @@ public static class MediaVaultServices
         services.AddSingleton<Bulk.ShelfSessions>();
         services.AddSingleton<Discogs.DiscogsSync>();
         services.AddSingleton<CoverRepair>();
+        services.AddSingleton<CoverUpgrade>();
         services.AddSingleton<Discovery>();
         // Every metadata client is also an IMetadataSource for the coordinator.
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IMusicBrainzClient>());

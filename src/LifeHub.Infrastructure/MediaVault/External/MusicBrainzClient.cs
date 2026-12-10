@@ -69,6 +69,29 @@ public sealed partial class MusicBrainzClient(HttpClient http, IMemoryCache cach
         });
     }
 
+    public async Task<Guid?> FindReleaseByDiscogsIdAsync(int discogsReleaseId, CancellationToken cancellationToken)
+    {
+        var resource = "https://www.discogs.com/release/" + discogsReleaseId.ToString(CultureInfo.InvariantCulture);
+        var url = $"url?resource={Uri.EscapeDataString(resource)}&inc=release-rels&fmt=json";
+        return await cache.GetOrCreateAsync("mb:discogs:" + discogsReleaseId.ToString(CultureInfo.InvariantCulture), async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = DetailsCache;
+            using var doc = await GetJsonAsync(url, cancellationToken);
+            return doc is null ? null : LinkedRelease(doc.RootElement);
+        });
+    }
+
+    /// <summary>The release a URL entity links to. Null when it links to none, or to more than one (no guessing).</summary>
+    internal static Guid? LinkedRelease(JsonElement root)
+    {
+        if (!root.TryGetProperty("relations", out var rels)) return null;
+        var ids = rels.EnumerateArray()
+            .Where(r => r.TryGetProperty("release", out _))
+            .Select(r => Guid.TryParse(Str(r.GetProperty("release"), "id"), out var g) ? g : (Guid?)null)
+            .OfType<Guid>().Distinct().ToList();
+        return ids.Count == 1 ? ids[0] : null;
+    }
+
     private async Task<Guid?> FindArtistAsync(string name, CancellationToken ct)
     {
         var url = $"artist?query={Uri.EscapeDataString("artist:\"" + Escape(name) + "\"")}&limit=5&fmt=json";
@@ -171,8 +194,9 @@ public sealed partial class MusicBrainzClient(HttpClient http, IMemoryCache cach
         Uri? large = null, thumb = null;
         if (r.TryGetProperty("cover-art-archive", out var caa) && caa.TryGetProperty("front", out var front) && front.ValueKind == JsonValueKind.True)
         {
-            large = new Uri($"https://coverartarchive.org/release/{summary.SourceId}/front-500");
-            thumb = new Uri($"https://coverartarchive.org/release/{summary.SourceId}/front-250");
+            // 1200 px for the detail page; 500 px for tiles, sharp at two times their usual size.
+            large = new Uri($"https://coverartarchive.org/release/{summary.SourceId}/front-1200");
+            thumb = new Uri($"https://coverartarchive.org/release/{summary.SourceId}/front-500");
         }
 
         var identifiers = summary.Barcode is { } b ? new List<IdentifierInfo> { new(IdentifierType.Barcode, b, null) } : [];

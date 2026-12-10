@@ -46,7 +46,7 @@ public static class Rediscover
             .OrderBy(x => x.Tile.Plays.LastPlayedAt ?? DateTime.MinValue)
             .Select(x => new RediscoverPick(x.Tile, $"You played {x.Artist} on {Day(recentArtists[x.Artist!], now)}; " + (x.Tile.Plays.LastPlayedAt is { } l ? $"this album not since {Day(l, now)}" : "this album never")))
             .ToList();
-        Add("artists", "More from artists you've been playing", "Albums you own by artists you've played this month, which haven't had a turn themselves lately.", sameArtist);
+        Add("artists", "More from artists you've been playing", "Albums you own by artists you've played this month that haven't been played in the last 90 days.", sameArtist);
 
         // 2. Rated highly, gone quiet for half a year or more.
         var favourites = music
@@ -54,7 +54,7 @@ public static class Rediscover
             .OrderByDescending(t => t.Rating).ThenBy(t => t.Plays.LastPlayedAt ?? DateTime.MinValue)
             .Select(t => new RediscoverPick(t, $"Rated {t.Rating} stars, {Since(t, now)}"))
             .ToList();
-        Add("favourites", "Favourites gone quiet", "Albums you rated 4 or 5 stars that haven't been played in six months or more.", favourites);
+        Add("favourites", "Favourites not played lately", "Albums you rated 4 or 5 stars that haven't been played in six months or more.", favourites);
 
         // 3. Never played (and not just bought).
         var never = music
@@ -62,7 +62,7 @@ public static class Rediscover
             .OrderBy(t => t.LastAddedAt)
             .Select(t => new RediscoverPick(t, $"Added {Month(t.LastAddedAt, now)}, never played"))
             .ToList();
-        Add("never", "Never played", "Albums that have been on the shelf a while without a single play logged.", never);
+        Add("never", "Never played", "Albums owned for a while with no plays logged.", never);
 
         // 4. Over a year since the last play.
         var longQuiet = music

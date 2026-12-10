@@ -41,7 +41,13 @@ public static class AddFlow
         _ => "",
     };
 
-    public static string SourceLabel(LookupSource s) => s == LookupSource.MusicBrainz ? "MusicBrainz" : "Discogs";
+    public static string SourceLabel(LookupSource s) => s switch
+    {
+        LookupSource.MusicBrainz => "MusicBrainz",
+        LookupSource.OpenLibrary => "Open Library",
+        LookupSource.Tmdb => "TMDB",
+        _ => "Discogs",
+    };
 
     public static string StatusText(SourceStatus s) => s.State switch
     {

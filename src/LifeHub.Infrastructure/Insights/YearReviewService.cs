@@ -25,8 +25,9 @@ public sealed class YearReviewService(
         var from = new DateOnly(year, 1, 1);
         var to = new DateOnly(year, 12, 31);
         // A day either side in UTC; the review keeps only what falls in the year locally.
-        var fromUtc = from.ToDateTime(TimeOnly.MinValue).AddDays(-1);
-        var toUtc = to.ToDateTime(TimeOnly.MinValue).AddDays(2);
+        // Kind must be Utc: Npgsql refuses Unspecified values for timestamptz columns.
+        var fromUtc = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(-1);
+        var toUtc = to.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(2);
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var tasks = await db.LifeTasks.AsNoTracking().Where(t => t.CompletedAt >= fromUtc && t.CompletedAt < toUtc).ToListAsync(ct);

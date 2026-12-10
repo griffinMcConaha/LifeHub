@@ -144,6 +144,7 @@
 .sheet-big-button svg { width: 30px; height: 30px; fill: var(--shell-accent); }
 .sheet-big-button small { color: var(--shell-text-muted); font-weight: 500; }
 .sheet-big-button[aria-disabled="true"] svg { fill: var(--shell-text-muted); }
+.quickadd-task { display: flex; flex-direction: column; gap: var(--space-3); }
 @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
 
 /* ---------- Tab bar (phones) ---------- */

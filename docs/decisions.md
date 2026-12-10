@@ -97,8 +97,10 @@ Enums are stored as text.
 
 ## 012 · Images without a server-side image library
 
-Covers come pre-sized from the sources (Cover Art Archive `front-250` / `front-1200`; Discogs
-`uri150` / `uri`), so there is no resizing on the server. The owner's own photos are resized in the
+Covers come pre-sized from the sources, so there is no resizing on the server. Cover Art Archive:
+`front-1200` for the detail page, `front-500` for tiles. Discogs offers only `uri` (600 px) and
+`uri150`, which is blurry on a tile, so the 600 px image serves both. A Discogs release that
+MusicBrainz links to gets its Cover Art Archive images instead, when there is a front cover. The owner's own photos are resized in the
 browser (canvas) before upload, which also keeps phone uploads small. That avoids an image
 library with native dependencies on ARM.
 

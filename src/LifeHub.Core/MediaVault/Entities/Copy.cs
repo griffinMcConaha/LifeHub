@@ -30,5 +30,6 @@ public class Copy
 
     public List<CopyRunoutReading> RunoutReadings { get; set; } = [];
 
-    public bool NeedsGrading => MediaCondition is null || SleeveCondition is null;
+    /// <summary>Record grades (Goldmine) apply to music only; books, games and films are never "needs grading".</summary>
+    public bool NeedsGrading => (Release?.MediaType ?? MediaType.Music) == MediaType.Music && (MediaCondition is null || SleeveCondition is null);
 }

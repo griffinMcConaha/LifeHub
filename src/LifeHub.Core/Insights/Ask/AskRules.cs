@@ -29,7 +29,7 @@ public static partial class AskRules
     [GeneratedRegex(@"\bbills?\b|\bdue\s+to\s+pay\b|\bpayments?\s+due\b|\brent\s+due\b", RegexOptions.IgnoreCase)]
     private static partial Regex BillWords();
 
-    [GeneratedRegex(@"\bspen[dt]\b|\bspending\b|\bcost\b|\bexpenses?\b|\bpaid\b|\bpay\s+for\b|\bbudget\b|\bmoney\b|\bhow much\b.*\b(?:on|for)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\bspen[dt]\b|\bspending\b|\bcost\b|\bexpenses?\b|\bpaid\b|\bpay\s+for\b|\bbudget\b|\bmoney\b|\bwent\s+(?:to|on|towards?)\b|\bhow much\b.*\b(?:on|for)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SpendWords();
 
     [GeneratedRegex(@"\bslept\b|\bsleep(?:ing)?\b|\bhours?\s+of\s+rest\b", RegexOptions.IgnoreCase)]

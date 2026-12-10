@@ -74,11 +74,28 @@ public sealed class YearReviewTests
         var lines = r.Sections.Single(s => s.Module == "Finance").Lines;
 
         Assert.Equal("You spent $4,750, most on Rent ($4,200) and Groceries ($550).", lines[0]);
-        Assert.Equal("Your biggest month was February at $1,700; the lightest, January at $1,400.", lines[1]);
+        Assert.Equal("Highest spending: February ($1,700). Lowest: January ($1,400).", lines[1]);
         Assert.Equal("Net worth went from $10,000 in January to $14,500 in November, up $4,500.", lines[2]);
         Assert.Equal(1700m, r.Months[1].Spent);
         Assert.Null(r.Months[5].Spent);
         Assert.EndsWith("$4,750 spent.", r.Summary);
+    }
+
+    [Fact]
+    public void A_month_of_net_refunds_is_reported_not_called_the_lowest()
+    {
+        FinanceTransaction Spend(int month, decimal amount) =>
+            new(0, new DateOnly(2026, month, 5), "x", amount, "Expense", "Rent", null, null, false, true, null, amount, "Wants", null);
+        var money = FinanceSnapshot.Empty("Test", DateTimeOffset.UnixEpoch) with
+        {
+            Transactions = [Spend(1, 900m), Spend(2, 1200m), Spend(3, 1000m), Spend(4, -300m), Spend(12, 50m)],
+        };
+
+        var lines = YearReviews.Build(Inputs(money: money)).Sections.Single(s => s.Module == "Finance").Lines;
+
+        // December is in progress, so its $50 is not the lowest month either.
+        Assert.Contains("Highest spending: February ($1,200). Lowest: January ($900).", lines);
+        Assert.Contains("In April, refunds and reimbursements exceeded spending by $300.", lines);
     }
 
     [Fact]

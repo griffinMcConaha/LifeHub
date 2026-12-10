@@ -187,7 +187,8 @@ public sealed partial class DiscogsClient(HttpClient http, IMemoryCache cache, I
             var img = images.EnumerateArray().FirstOrDefault(x => Str(x, "type") == "primary");
             if (img.ValueKind == JsonValueKind.Undefined) img = images[0];
             if (Uri.TryCreate(Str(img, "uri"), UriKind.Absolute, out var u)) large = u;
-            if (Uri.TryCreate(Str(img, "uri150"), UriKind.Absolute, out var t)) thumb = t;
+            // Discogs offers 600 px or 150 px only. 150 px is blurry on a tile, so tiles use the 600 px image too.
+            if (large is null && Uri.TryCreate(Str(img, "uri150"), UriKind.Absolute, out var t)) thumb = t;
         }
 
         var summary = new ReleaseCandidate

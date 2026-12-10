@@ -12,7 +12,7 @@ public sealed class HttpImageFetcher(HttpClient http) : IImageFetcher
     public const long MaxBytes = 15 * 1024 * 1024;
     private const int MaxRedirects = 5;
 
-    private static readonly string[] AllowedHosts = ["coverartarchive.org", "archive.org", "i.discogs.com", "img.discogs.com", "st.discogs.com"];
+    private static readonly string[] AllowedHosts = ["coverartarchive.org", "archive.org", "i.discogs.com", "img.discogs.com", "st.discogs.com", "covers.openlibrary.org", "image.tmdb.org"];
 
     public static bool IsAllowed(Uri url) =>
         url.IsAbsoluteUri

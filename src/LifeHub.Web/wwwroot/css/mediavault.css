@@ -148,7 +148,9 @@
   }
   .library-cards .card { flex: 0 0 min(86%, 360px); scroll-snap-align: start; }
   .pick-cover { width: 64px; }
-  .tile-grid { --tile-size: min(var(--tile-size), 150px); gap: var(--space-4) var(--space-3); }
+  /* Cap the column width here, not by redefining --tile-size: a property that refers to itself is
+     invalid, which dropped the grid to one full-width column. */
+  .tile-grid { grid-template-columns: repeat(auto-fill, minmax(min(var(--tile-size), 150px), 1fr)); gap: var(--space-4) var(--space-3); }
   .size-slider { display: none; }
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--space-4)); padding: 4px var(--space-4); }
   .chip { flex: none; }
@@ -185,9 +187,10 @@
 .disc-hero[data-flipped="true"] .sleeve { transform: rotateY(180deg); }
 .sleeve-face { position: absolute; inset: 0; backface-visibility: hidden; }
 .disc-hero-static .sleeve-face { position: relative; }
-.sleeve-front .cover { height: 100%; border-radius: 6px; box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset; }
+/* Same corners and border as the library tile, so the cover looks the same in both places. */
+.sleeve-front .cover { height: 100%; }
 .sleeve-back {
-  transform: rotateY(180deg); border-radius: 6px; padding: var(--space-6);
+  transform: rotateY(180deg); border-radius: var(--tile-radius); padding: var(--space-6);
   background: var(--surface-card); border: 1px solid var(--border-decorative);
   display: flex; align-items: flex-end;
 }

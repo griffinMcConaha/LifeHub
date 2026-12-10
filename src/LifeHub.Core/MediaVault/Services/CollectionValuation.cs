@@ -27,10 +27,23 @@ public sealed record ValuationResult(
     DateTime? OldestCheck,
     DateTime? NewestCheck)
 {
+    /// <summary>
+    /// Ungraded copies whose release has a lowest-listing price. Not part of the estimate (that
+    /// needs a grade); shown separately so an ungraded collection still has a market reference.
+    /// </summary>
+    public UngradedListings Ungraded { get; init; } = UngradedListings.None;
+
     public IReadOnlyList<CopyValue> TopValuable(int count) =>
         Valued.OrderByDescending(v => v.High).ThenByDescending(v => v.Low).Take(count).ToList();
 
     public bool HasAny => Valued.Count > 0;
+}
+
+/// <summary>Sum of the latest lowest-listing price over ungraded copies, in the majority currency.</summary>
+public sealed record UngradedListings(decimal Total, int Count, string? Currency, DateTime? NewestCheck)
+{
+    public static readonly UngradedListings None = new(0m, 0, null, null);
+    public bool HasAny => Count > 0;
 }
 
 public static class CollectionValuation
@@ -41,7 +54,8 @@ public static class CollectionValuation
         var valued = new List<CopyValue>();
         var notValued = new List<NotValuedCopy>();
 
-        foreach (var copy in copies)
+        // Prices come from Discogs, so only music is valued; books, games and films are left out entirely.
+        foreach (var copy in copies.Where(c => (c.Release?.MediaType ?? MediaType.Music) == MediaType.Music))
         {
             var value = ValueOf(copy);
             if (value.Value is not null) valued.Add(value.Value);
@@ -63,7 +77,22 @@ public static class CollectionValuation
             notValued,
             valued.Select(v => v.Source).Distinct().Order().ToList(),
             valued.Count > 0 ? valued.Min(v => v.CheckedAt) : null,
-            valued.Count > 0 ? valued.Max(v => v.CheckedAt) : null);
+            valued.Count > 0 ? valued.Max(v => v.CheckedAt) : null)
+        {
+            Ungraded = UngradedListingsOf(notValued.Where(n => n.Reason == NotValuedReason.NeedsGrading).Select(n => n.Copy)),
+        };
+    }
+
+    private static UngradedListings UngradedListingsOf(IEnumerable<Copy> ungraded)
+    {
+        var lows = ungraded
+            .Select(c => (c.Release?.PriceSnapshots ?? []).Where(s => s.Low is not null).OrderByDescending(s => s.CheckedAt).FirstOrDefault())
+            .OfType<PriceSnapshot>()
+            .ToList();
+        if (lows.Count == 0) return UngradedListings.None;
+        var currency = lows.GroupBy(s => s.Currency).OrderByDescending(g => g.Count()).First().Key;
+        var same = lows.Where(s => s.Currency == currency).ToList();
+        return new UngradedListings(same.Sum(s => s.Low!.Value), same.Count, currency, same.Max(s => s.CheckedAt));
     }
 
     public static (CopyValue? Value, NotValuedReason? Reason) ValueOf(Copy copy)

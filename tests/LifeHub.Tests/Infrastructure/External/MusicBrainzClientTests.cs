@@ -62,8 +62,8 @@ public sealed class MusicBrainzClientTests
         Assert.Equal(new TrackInfo("A1", "15 Step", 238), side.Tracks[0]);
         Assert.Equal(1174296, d.DiscogsReleaseId);
         Assert.Equal(Guid.Parse(Mbid), d.MusicBrainzReleaseId);
-        Assert.Equal(new Uri($"https://coverartarchive.org/release/{Mbid}/front-500"), d.CoverLargeUrl);
-        Assert.Equal(new Uri($"https://coverartarchive.org/release/{Mbid}/front-250"), d.CoverThumbnailUrl);
+        Assert.Equal(new Uri($"https://coverartarchive.org/release/{Mbid}/front-1200"), d.CoverLargeUrl);
+        Assert.Equal(new Uri($"https://coverartarchive.org/release/{Mbid}/front-500"), d.CoverThumbnailUrl);
         // The release has no genres of its own, so the album's top three are used.
         Assert.Equal(["Alternative Rock", "Rock", "Art Rock"], d.Genres);
         Assert.Equal(new ArtistCredit("Radiohead", "Radiohead", Guid.Parse("a74b1b7f-71a5-4011-9441-d0b5e4122711"), null), Assert.Single(d.Artists));

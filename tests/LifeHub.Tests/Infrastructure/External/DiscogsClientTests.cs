@@ -76,7 +76,7 @@ public sealed class DiscogsClientTests
         Assert.DoesNotContain(d.Identifiers, i => i.Type == IdentifierType.MasteringSid); // its value is "none"
         Assert.Equal(["Electronic", "Pop", "Synth-pop", "Downtempo"], d.Genres);
         Assert.Equal(new Uri("https://i.discogs.com/fixture-front.jpg"), d.CoverLargeUrl);
-        Assert.Equal(new Uri("https://i.discogs.com/fixture-front-150.jpg"), d.CoverThumbnailUrl);
+        Assert.Null(d.CoverThumbnailUrl); // the 600 px image doubles as the tile image; 150 px is too small
 
         // A/B on disc 1, C/D on disc 2; the heading is not a track.
         Assert.Equal(2, d.Media.Count);

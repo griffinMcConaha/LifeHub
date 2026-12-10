@@ -83,6 +83,7 @@ public sealed partial class LookupCoordinator(IEnumerable<IMetadataSource> sourc
     private static string UnavailableMessage(LookupSource source) => source switch
     {
         LookupSource.Discogs => "Discogs needs your free personal token on the server to search. See Settings › Discogs.",
+        LookupSource.Tmdb => "Films and TV need a free TMDB API read token on the server (deploy/secrets/tmdb_token).",
         _ => "Not configured.",
     };
 

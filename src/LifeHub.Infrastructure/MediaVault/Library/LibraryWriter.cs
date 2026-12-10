@@ -21,7 +21,8 @@ public sealed partial class LibraryWriter(
     IMediaStorage storage,
     IImageFetcher images,
     TimeProvider clock,
-    ILogger<LibraryWriter> logger)
+    ILogger<LibraryWriter> logger,
+    IMusicBrainzClient? musicBrainz = null)
 {
     public async Task<OwnershipResult> CheckOwnershipAsync(IncomingRelease incoming, CancellationToken cancellationToken = default)
     {
@@ -213,14 +214,15 @@ public sealed partial class LibraryWriter(
     private async Task EnsureCoverAsync(LifeHubDbContext db, Release release, ReleaseDetails details, CancellationToken ct)
     {
         if (release.CoverPath is not null) return;
-        var largeUrl = details.CoverLargeUrl ?? details.CoverThumbnailUrl;
-        if (largeUrl is null) return;
         try
         {
-            var large = await images.FetchAsync(largeUrl, ct);
+            var choice = await CoverUpgrade.ChooseAsync(details, musicBrainz, ct);
+            if (choice is null) return;
+            var large = await images.FetchAsync(choice.Large, ct);
             if (large is null) return;
-            var thumb = details.CoverThumbnailUrl is { } t && t != largeUrl ? await images.FetchAsync(t, ct) : null;
+            var thumb = choice.Thumbnail is { } t ? await images.FetchAsync(t, ct) : null;
             release.CoverPath = await storage.SaveCoverAsync(release.Id, large, thumb, ct);
+            release.MusicBrainzReleaseId ??= choice.MusicBrainzReleaseId;
             await db.SaveChangesAsync(ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException)

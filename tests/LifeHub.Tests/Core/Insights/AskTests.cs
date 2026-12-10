@@ -93,6 +93,9 @@ public sealed class AskTests
         Assert.Equal(new DateOnly(2026, 11, 1), r.Range!.From);
         Assert.Equal("Entertainment & hobbies", AskRules.MatchCategory("spent on hobbies", Context.Categories));
         Assert.Null(AskRules.MatchCategory("spent on stuff", Context.Categories));
+
+        var rent = AskRules.Parse("how much went to rent this year", Context);
+        Assert.Equal((AskTool.Spending, "Rent", "this year"), (rent.Tool, rent.Category, rent.Range!.Label));
     }
 
     [Fact]

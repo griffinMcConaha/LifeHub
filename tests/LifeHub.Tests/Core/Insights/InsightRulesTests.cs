@@ -170,7 +170,7 @@ public sealed class InsightRulesTests
         };
         var unplayed = InsightRules.Unplayed(lib, Now)!;
         Assert.Equal("3 records haven't been played in a year", unplayed.Title);
-        Assert.Equal("Maybe tonight: Alpha by Artist A.", unplayed.Body);
+        Assert.Equal("Longest unplayed: Alpha by Artist A.", unplayed.Body);
 
         var month = InsightRules.ListeningThisMonth(lib, Now, TimeZoneInfo.Utc)!;
         Assert.Equal("5 records played this month", month.Title);

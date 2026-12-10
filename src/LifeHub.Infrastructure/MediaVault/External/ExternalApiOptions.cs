@@ -15,6 +15,13 @@ public sealed class DiscogsOptions
     public string? Token { get; set; }
 }
 
+/// <summary>"Tmdb" section. The API read access token is a server-side secret, like the Discogs token.</summary>
+public sealed class TmdbOptions
+{
+    public const string SectionName = "Tmdb";
+    public string? Token { get; set; }
+}
+
 internal static class UserAgent
 {
     public const string Product = "LifeHub/1.0";
