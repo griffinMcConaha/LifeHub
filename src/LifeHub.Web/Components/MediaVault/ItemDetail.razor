@@ -65,8 +65,11 @@
 
                 <dl class="fact-strip">
                     <div><dt>Year</dt><dd class="num">@(_primary.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—")</dd></div>
-                    <div><dt>Label</dt><dd>@(_primary.LabelName ?? "—")</dd></div>
-                    <div><dt>Cat #</dt><dd>@(_primary.CatalogNumber ?? "—")</dd></div>
+                    <div><dt>@CompanyLabel(_primary.MediaType)</dt><dd>@(_primary.LabelName ?? "—")</dd></div>
+                    @if (IsMusic)
+                    {
+                        <div><dt>Cat #</dt><dd>@(_primary.CatalogNumber ?? "—")</dd></div>
+                    }
                     <div><dt>Country</dt><dd>@(_primary.Country ?? "—")</dd></div>
                     @if (_primary.Genres.Count > 0)
                     {
@@ -75,26 +78,29 @@
                 </dl>
 
                 <dl class="stat-strip">
-                    <div><dt>Plays</dt><dd class="num">@plays.Count</dd></div>
-                    <div><dt>Last played</dt><dd class="num">@(plays.LastPlayedAt?.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "Never")</dd></div>
+                    <div><dt>@PlayWords(_primary.MediaType).Count</dt><dd class="num">@plays.Count</dd></div>
+                    <div><dt>@PlayWords(_primary.MediaType).Last</dt><dd class="num">@(plays.LastPlayedAt?.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "Never")</dd></div>
                     @if (_primary.MediaType == MediaType.Game)
                     {
                         var minutes = PlayTime.Total(_releases.SelectMany(r => r.Plays));
                         <div><dt>Time played</dt><dd class="num">@(minutes > 0 ? PlayTime.Format(minutes) : "—")</dd></div>
                     }
-                    else
+                    else if (IsMusic)
                     {
                         <div><dt>Length</dt><dd class="num">@length.Total.Display</dd></div>
                     }
-                    <div>
-                        <dt>Value</dt>
-                        <dd class="num">@(value.HasAny ? Money.Range(value.Low, value.High, value.Currency) : "—")</dd>
-                    </div>
+                    @if (IsMusic)
+                    {
+                        <div>
+                            <dt>Value</dt>
+                            <dd class="num">@(value.HasAny ? Money.Range(value.Low, value.High, value.Currency) : "—")</dd>
+                        </div>
+                    }
                 </dl>
 
                 @if (_releases.Count > 1)
                 {
-                    <div class="pressings" role="group" aria-label="Pressings you own">
+                    <div class="pressings" role="group" aria-label="@(IsMusic ? "Pressings you own" : "Editions you own")">
                         @foreach (var r in _releases)
                         {
                             <button type="button" class="chip" aria-pressed="@(r.Id == _primary.Id ? "true" : "false")" @onclick="() => _primary = r">
@@ -112,7 +118,7 @@
                     }
                     else
                     {
-                        <button type="button" class="btn btn-primary" @onclick="LogPlayAsync"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
+                        <button type="button" class="btn btn-primary" @onclick="LogPlayAsync"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />@PlayWords(_primary.MediaType).Button</button>
                     }
                     <button type="button" class="btn" @onclick="EditFirstCopy"><Icon Path="@Icons.Material.Rounded.Edit" />Edit copy</button>
                     <button type="button" class="btn btn-ghost" @onclick="() => SelectTab(DetailTab.Copies)"><Icon Path="@Icons.Material.Rounded.Handshake" />@(_releases.Any(r => r.Copies.Any(c => c.CurrentLoan is not null)) ? "Got it back…" : "Lend…")</button>
@@ -125,12 +131,12 @@
         </div>
 
         <div class="detail-tabs" role="tablist" aria-label="Details" data-mv-tablist>
-            @foreach (var tab in Enum.GetValues<DetailTab>())
+            @foreach (var tab in TabsFor(_primary.MediaType))
             {
                 var selected = tab == _tab;
                 <button type="button" role="tab" id="tab-@tab" aria-controls="panel-@tab" aria-selected="@(selected ? "true" : "false")"
                         tabindex="@(selected ? 0 : -1)" class="library-tab" @onclick="() => SelectTab(tab)">
-                    @TabLabel(tab)
+                    @TabLabel(tab, _primary.MediaType)
                 </button>
             }
         </div>
@@ -141,7 +147,7 @@
                     <TracklistPanel Release="_primary" Favorites="_favorites" />
                     break;
                 case DetailTab.Artist:
-                    <ArtistPanel Artists="Artists" More="_more" />
+                    <ArtistPanel Artists="Artists" More="_more" Kind="_primary.MediaType" />
                     break;
                 default:
                     <CopiesPanel Releases="_releases" StartEditing="_editCopyId" Shelves="_shelves" OnChanged="ReloadAsync" OnPlayed="LogPlayAsync" />
@@ -173,6 +179,7 @@
     {
         if (_attachedKey != Key) _tab = DetailTab.Tracklist;
         await ReloadAsync();
+        if (_primary is { } p && !TabsFor(p.MediaType).Contains(_tab)) _tab = TabsFor(p.MediaType)[0];
     }
 
     private bool _retryingCover;
@@ -258,7 +265,32 @@
         });
     }
 
-    private static string TabLabel(DetailTab tab) => tab == DetailTab.Copies ? "Copies & plays" : tab.ToString();
+    private bool IsMusic => _primary?.MediaType is null or MediaType.Music;
+
+    /// <summary>Books, films and games have no tracklist; their credits tab comes first.</summary>
+    private static DetailTab[] TabsFor(MediaType kind) =>
+        kind == MediaType.Music ? [DetailTab.Tracklist, DetailTab.Artist, DetailTab.Copies] : [DetailTab.Artist, DetailTab.Copies];
+
+    private static string TabLabel(DetailTab tab, MediaType kind) => tab switch
+    {
+        DetailTab.Copies => kind switch { MediaType.Movie => "Copies & viewings", MediaType.Book => "Copies & reads", MediaType.Game => "Copies & sessions", _ => "Copies & plays" },
+        DetailTab.Artist => kind switch { MediaType.Movie => "Director", MediaType.Book => "Author", MediaType.Game => "Credits", _ => "Artist" },
+        _ => tab.ToString(),
+    };
+
+    private static string CompanyLabel(MediaType kind) => kind switch
+    {
+        MediaType.Movie => "Studio",
+        MediaType.Book or MediaType.Game => "Publisher",
+        _ => "Label",
+    };
+
+    private static (string Button, string Count, string Last) PlayWords(MediaType kind) => kind switch
+    {
+        MediaType.Movie => ("Watched this", "Times watched", "Last watched"),
+        MediaType.Book => ("Read this", "Times read", "Last read"),
+        _ => ("Played this", "Plays", "Last played"),
+    };
 
     private static string KindText(Release r) => r.MediaType switch
     {

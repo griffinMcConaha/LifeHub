@@ -8,7 +8,7 @@
         }
         else
         {
-            <p class="muted">No biography saved. It's filled in from MusicBrainz or Discogs when a release is added.</p>
+            <p class="muted">@(Kind == MediaType.Music ? "No biography saved. It's filled in from MusicBrainz or Discogs when a release is added." : "No biography saved.")</p>
         }
     </section>
 }
@@ -33,4 +33,5 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<Artist> Artists { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<LibraryTile> More { get; set; } = [];
+    [Parameter] public MediaType Kind { get; set; } = MediaType.Music;
 }

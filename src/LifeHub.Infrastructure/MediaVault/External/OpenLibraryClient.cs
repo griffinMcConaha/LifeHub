@@ -134,7 +134,7 @@ public sealed partial class OpenLibraryClient(HttpClient http, IMemoryCache cach
 
         var genres = b.TryGetProperty("subjects", out var subj) && subj.ValueKind == JsonValueKind.Array
             ? subj.EnumerateArray().Select(s => Str(s, "name")).OfType<string>()
-                .Where(s => s.Length is > 0 and <= 40).Take(3)
+                .Where(s => s.Length is > 0 and <= 40 && !IsCatalogTag(s)).Take(3)
                 .Select(s => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(s)).ToList()
             : [];
 
@@ -162,6 +162,17 @@ public sealed partial class OpenLibraryClient(HttpClient http, IMemoryCache cach
 
     private static int? Year(string? date) =>
         date is null ? null : YearPattern().Match(date) is { Success: true } m ? int.Parse(m.Value, CultureInfo.InvariantCulture) : null;
+
+    /// <summary>Open Library's own housekeeping subjects (staff lists, lending formats, review tags), not genres.</summary>
+    internal static bool IsCatalogTag(string subject) =>
+        subject.Contains("open library", StringComparison.OrdinalIgnoreCase)
+        || subject.Contains("accessible book", StringComparison.OrdinalIgnoreCase)
+        || subject.Contains("protected daisy", StringComparison.OrdinalIgnoreCase)
+        || subject.Contains("lending library", StringComparison.OrdinalIgnoreCase)
+        || subject.Contains("in library", StringComparison.OrdinalIgnoreCase)
+        || subject.StartsWith("nyt:", StringComparison.OrdinalIgnoreCase)
+        || subject.Contains("large type", StringComparison.OrdinalIgnoreCase)
+        || subject.Contains("reviewed", StringComparison.OrdinalIgnoreCase);
 
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

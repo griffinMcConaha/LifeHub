@@ -102,4 +102,14 @@ public sealed class OpenLibraryClientTests
     [Fact]
     public void Open_library_covers_may_be_downloaded() =>
         Assert.True(HttpImageFetcher.IsAllowed(new Uri("https://covers.openlibrary.org/b/id/1-L.jpg")));
+
+    [Theory]
+    [InlineData("Open Library Staff Picks", true)]
+    [InlineData("Accessible book", true)]
+    [InlineData("Protected DAISY", true)]
+    [InlineData("nyt:hardcover-fiction=2014-05-04", true)]
+    [InlineData("Animals", false)]
+    [InlineData("Science fiction", false)]
+    public void Catalog_housekeeping_subjects_are_not_genres(string subject, bool tag) =>
+        Assert.Equal(tag, OpenLibraryClient.IsCatalogTag(subject));
 }
