@@ -31,6 +31,37 @@ public sealed partial class LibraryWriter(
         return Ownership.Resolve(incoming, candidates);
     }
 
+    /// <summary>
+    /// The same check for many releases at once, with one query: a search can list 80 results
+    /// across its sources, and a query each made the add page wait many seconds after they arrived.
+    /// </summary>
+    public async Task<IReadOnlyList<OwnershipResult>> CheckOwnershipAsync(IReadOnlyList<IncomingRelease> incoming, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(incoming);
+        if (incoming.Count == 0) return [];
+        var discogs = incoming.Select(i => i.DiscogsReleaseId).OfType<int>().Distinct().ToList();
+        var musicBrainz = incoming.Select(i => i.MusicBrainzReleaseId).OfType<Guid>().Distinct().ToList();
+        var groups = incoming.Select(i => i.GroupId).OfType<string>().Distinct().ToList();
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        List<Release> known = discogs.Count + musicBrainz.Count + groups.Count == 0 ? [] : await db.Releases
+            .Include(r => r.Copies)
+            .Include(r => r.WishlistEntries)
+            .Include(r => r.Identifiers)
+            .Include(r => r.Artists).ThenInclude(a => a.Artist)
+            .Where(r => (r.DiscogsReleaseId != null && discogs.Contains(r.DiscogsReleaseId.Value))
+                        || (r.MusicBrainzReleaseId != null && musicBrainz.Contains(r.MusicBrainzReleaseId.Value))
+                        || (r.GroupId != null && groups.Contains(r.GroupId)))
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        // Each release gets the same candidates its own query would have found.
+        return [.. incoming.Select(i => Ownership.Resolve(i, [.. known.Where(r =>
+            (i.DiscogsReleaseId != null && r.DiscogsReleaseId == i.DiscogsReleaseId)
+            || (i.MusicBrainzReleaseId != null && r.MusicBrainzReleaseId == i.MusicBrainzReleaseId)
+            || (i.GroupId != null && r.GroupId == i.GroupId))]))];
+    }
+
     public async Task<AddResult> AddCopyAsync(ReleaseDetails details, CopyDraft draft, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(details);

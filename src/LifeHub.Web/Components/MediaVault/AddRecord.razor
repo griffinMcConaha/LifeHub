@@ -61,14 +61,14 @@
                             <video @ref="_video" playsinline muted aria-label="Camera preview"></video>
                             <div class="scanner-frame" aria-hidden="true"></div>
                         </div>
-                        <p class="muted" role="status">Point the camera at the barcode on the back of the sleeve.</p>
+                        <p class="muted" role="status">Point the camera at the barcode on the back.</p>
                         <button type="button" class="btn" @onclick="StopScanAsync">Stop camera</button>
                     }
                     else
                     {
                         <Icon Path="@Icons.Material.Rounded.QrCodeScanner" Class="empty-icon" />
                         <h2>Scan a barcode</h2>
-                        <p class="muted">Decoded on this device. Nothing is added until you pick the pressing.</p>
+                        <p class="muted">Records, books and films. Decoded on this device; nothing is added until you pick the edition.</p>
                         <button type="button" class="btn btn-primary btn-block" @onclick="StartScanAsync"><Icon Path="@Icons.Material.Rounded.PhotoCamera" />Start camera</button>
                     }
                     @if (_scanError is not null)
@@ -80,8 +80,8 @@
                 <form class="card stack" @onsubmit="SearchAsync" @onsubmit:preventDefault>
                     <h2>Or type it</h2>
                     <div class="field">
-                        <label for="add-query">Barcode, catalog number, or artist and title</label>
-                        <input id="add-query" class="input" @bind="_query" @bind:event="oninput" autocomplete="off" placeholder="5012345678900, TWLP 201, Lantern Choir – Harbour Lights" />
+                        <label for="add-query">Barcode, ISBN, catalog number, or a title</label>
+                        <input id="add-query" class="input" @bind="_query" @bind:event="oninput" autocomplete="off" placeholder="5012345678900, TWLP 201, Lantern Choir – Harbour Lights, a book or film title" />
                     </div>
                     <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_query)"><Icon Path="@Icons.Material.Rounded.Search" />Search</button>
                 </form>
@@ -119,7 +119,7 @@
             {
                 <div class="card empty-state">
                     <h2>No match found</h2>
-                    <p class="muted">@(_anyFailed ? "A source couldn't be reached, so this may be temporary." : "Neither source knows this one.") Save it and match it later, or search by artist and title.</p>
+                    <p class="muted">@(_anyFailed ? "A source couldn't be reached, so this may be temporary." : "No source knows this one.") Save it and match it later, or search by title.</p>
                     <div class="row">
                         <button type="button" class="btn btn-primary" @onclick="SaveToMatchLaterAsync"><Icon Path="@Icons.Material.Rounded.PendingActions" />Save to Match later</button>
                         <button type="button" class="btn" @onclick="StartOver">Search again</button>
@@ -136,10 +136,21 @@
                 {
                     <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />One source didn't answer. Pick from these, or <button type="button" class="link-button" @onclick="SaveToMatchLaterAsync">save to Match later</button> and try again another time.</p>
                 }
+                var kinds = AddFlow.Kinds(_results);
+                @if (kinds.Count > 1)
+                {
+                    <div class="chips add-kinds" role="group" aria-label="Show">
+                        <button type="button" class="chip" aria-pressed="@(_kind is null ? "true" : "false")" @onclick="() => _kind = null">All <span class="chip-count num">@_results.Count</span></button>
+                        @foreach (var (kind, count) in kinds)
+                        {
+                            <button type="button" class="chip" aria-pressed="@(_kind == kind ? "true" : "false")" @onclick="() => _kind = kind">@AddFlow.KindLabel(kind) <span class="chip-count num">@count</span></button>
+                        }
+                    </div>
+                }
                 <fieldset class="candidates-fieldset">
-                    <legend class="visually-hidden">Pick the pressing you have</legend>
+                    <legend class="visually-hidden">Pick the edition you have</legend>
                     <ul class="candidates">
-                        @foreach (var m in _results)
+                        @foreach (var m in AddFlow.OfKind(_results, _kind))
                         {
                             var c = m.Candidate;
                             <li>
@@ -151,7 +162,7 @@
                                         <span class="subtle candidate-meta">@AddFlow.Describe(c)</span>
                                         @if (m.Ownership.Kind != OwnershipKind.New)
                                         {
-                                            <span class="status status-success candidate-owned"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />@(m.Ownership.Kind == OwnershipKind.SameRelease ? "In your library" : "You own another pressing")</span>
+                                            <span class="status status-success candidate-owned"><Icon Path="@Icons.Material.Rounded.LibraryAddCheck" />@(m.Ownership.Kind == OwnershipKind.SameRelease ? "In your library" : c.MediaType == MediaType.Music ? "You own another pressing" : "You own another edition")</span>
                                         }
                                     </span>
                                     <span class="badge">@AddFlow.SourceLabel(c.Source)</span>
@@ -168,7 +179,7 @@
                         }
                     </ul>
                 </fieldset>
-                <p class="subtle field-hint">Pick the one whose label, catalog number and country match your sleeve. Nothing is added automatically.</p>
+                <p class="subtle field-hint">@(_kind is null or MediaType.Music && _results.Any(r => r.Candidate.MediaType == MediaType.Music) ? "For records, pick the one whose label, catalog number and country match your sleeve." : "Pick the edition you have.") Nothing is added automatically.</p>
             }
             break;
 
@@ -258,6 +269,8 @@
                     </aside>
                     <form class="card stack" @onsubmit="AddAsync" @onsubmit:preventDefault>
                         <div class="form-grid">
+                            @if (IsMusic)
+                            {
                             <div class="field">
                                 <label for="c-media">Record grade</label>
                                 <select id="c-media" class="input" @bind="_draftMedia">
@@ -272,6 +285,7 @@
                                     @foreach (var g in Grades.SleeveScale) { <option value="@g">@Grades.Info(g).Display</option> }
                                 </select>
                             </div>
+                            }
                             <div class="field">
                                 <label for="c-shelf">Shelf</label>
                                 <input id="c-shelf" class="input" @bind="_draftShelf" list="c-shelves" />
@@ -294,8 +308,11 @@
                                 <input id="c-notes" class="input" @bind="_draftNotes" />
                             </div>
                         </div>
-                        <p class="field-hint">Grades can wait: leave them empty and the copy shows "Needs grading" until you set them.</p>
-                        <GradingGuide />
+                        @if (IsMusic)
+                        {
+                            <p class="field-hint">Grades can wait: leave them empty and the copy shows "Needs grading" until you set them.</p>
+                            <GradingGuide />
+                        }
                         <div class="row">
                             <button type="submit" class="btn btn-primary" disabled="@_adding"><Icon Path="@Icons.Material.Rounded.Add" />@(_ownership is { Kind: not OwnershipKind.New } ? "Add another copy" : "Add to library")</button>
                             @if (_picked is not null && _ownership?.Kind != OwnershipKind.SameRelease)
@@ -319,7 +336,7 @@
                         case PushOutcome.Pushed:
                             <p class="subtle"><Icon Path="@Icons.Material.Rounded.CloudDone" /> Also added to your Discogs collection. Undo here doesn't remove it there.</p>
                             break;
-                        case PushOutcome.NotOnDiscogs:
+                        case PushOutcome.NotOnDiscogs when IsMusic:
                             <p class="subtle">Not sent to Discogs: this pressing was found on MusicBrainz only.</p>
                             break;
                         case PushOutcome.Failed:
@@ -358,6 +375,9 @@
     private LookupQuery? _lastQuery;
     private readonly Dictionary<LookupSource, SourceStatus> _statuses = [];
     private IReadOnlyList<LookupMatch> _results = [];
+    private MediaType? _kind;
+    /// <summary>Record and sleeve grades are a vinyl scale; books and films don't get them.</summary>
+    private bool IsMusic => (_picked?.Summary.MediaType ?? MediaType.Music) == MediaType.Music;
     private bool _searching, _loadingDetails, _checking, _adding, _scanning, _anyFailed, _skippedRunout;
     private string? _pendingKey, _scanError, _addedHref;
     private ReleaseDetails? _picked;
@@ -384,8 +404,8 @@
 
     private string StepTitle => _step switch
     {
-        AddStep.Find => "Add a record",
-        AddStep.Pick => "Pick the pressing",
+        AddStep.Find => "Add to your library",
+        AddStep.Pick => "Pick the edition",
         AddStep.Runout => "Check the runout",
         AddStep.Copy => "Your copy",
         _ => "Done",
@@ -393,10 +413,10 @@
 
     private string StepHint => _step switch
     {
-        AddStep.Find => "Scan the barcode or type what's on the sleeve.",
-        AddStep.Pick => "Results from every source, as they arrive.",
+        AddStep.Find => "Scan the barcode, or type a title, ISBN or catalog number.",
+        AddStep.Pick => "Results from every source.",
         AddStep.Runout => "Optional: compares the dead-wax text with each pressing on file.",
-        AddStep.Copy => "Condition, shelf and what you paid. All optional.",
+        AddStep.Copy => IsMusic ? "Condition, shelf and what you paid. All optional." : "Shelf and what you paid. All optional.",
         _ => "It's in your library.",
     };
 
@@ -495,6 +515,7 @@
         _statuses.Clear();
         foreach (var s in Lookup.Sources) _statuses[s] = new SourceStatus(s, SourceState.Searching);
         _results = [];
+        _kind = null;
         _anyFailed = false;
         _searching = true;
         _step = AddStep.Pick;

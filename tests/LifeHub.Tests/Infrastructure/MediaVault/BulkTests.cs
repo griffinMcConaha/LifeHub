@@ -46,6 +46,28 @@ public sealed class BulkTests : IDisposable
     }
 
     [Fact]
+    public async Task Checking_many_results_at_once_matches_checking_each()
+    {
+        await _writer.AddCopyAsync(Build.Details("Harbour Lights", sourceId: "1001", groupId: "discogs-master:500"), new CopyDraft());
+        await _writer.AddCopyAsync(Build.Details("Kettle Pond", sourceId: "2002", groupId: "discogs-master:600"), new CopyDraft());
+        IncomingRelease[] incoming =
+        [
+            new(1001, null, "discogs-master:500"),   // the same pressing
+            new(3003, null, "discogs-master:600"),   // another pressing of an owned album
+            new(null, null, "tmdb:movie:101"),       // a film not in the library
+            new(null, null, null),                   // nothing to match on
+        ];
+
+        var together = await _writer.CheckOwnershipAsync(incoming);
+        var oneByOne = new List<OwnershipKind>();
+        foreach (var i in incoming) oneByOne.Add((await _writer.CheckOwnershipAsync(i)).Kind);
+
+        Assert.Equal([OwnershipKind.SameRelease, OwnershipKind.SameGroup, OwnershipKind.New, OwnershipKind.New], together.Select(o => o.Kind));
+        Assert.Equal(oneByOne, together.Select(o => o.Kind));
+        Assert.Empty(await _writer.CheckOwnershipAsync([]));
+    }
+
+    [Fact]
     public async Task Discogs_grades_carry_over_and_ungraded_items_need_grading()
     {
         var importer = new DiscogsImporter(_discogs, _writer, _db);

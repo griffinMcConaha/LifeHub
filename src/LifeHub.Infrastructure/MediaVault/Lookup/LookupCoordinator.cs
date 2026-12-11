@@ -58,14 +58,9 @@ public sealed partial class LookupCoordinator(IEnumerable<IMetadataSource> sourc
             }
         }).ToList();
 
-        var all = (await Task.WhenAll(tasks)).SelectMany(x => x).ToList();
-        var matches = new List<LookupMatch>(all.Count);
-        foreach (var c in Order(all))
-        {
-            var owned = await writer.CheckOwnershipAsync(new IncomingRelease(c.DiscogsReleaseId, c.MusicBrainzReleaseId, c.GroupId), cancellationToken);
-            matches.Add(new LookupMatch(c, owned));
-        }
-        return matches;
+        var ordered = Order((await Task.WhenAll(tasks)).SelectMany(x => x)).ToList();
+        var owned = await writer.CheckOwnershipAsync([.. ordered.Select(c => new IncomingRelease(c.DiscogsReleaseId, c.MusicBrainzReleaseId, c.GroupId))], cancellationToken);
+        return [.. ordered.Select((c, i) => new LookupMatch(c, owned[i]))];
     }
 
     public async Task<ReleaseDetails?> GetDetailsAsync(ReleaseCandidate candidate, CancellationToken cancellationToken = default)

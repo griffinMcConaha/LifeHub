@@ -9,6 +9,23 @@ public enum AddStep { Find, Pick, Runout, Copy, Done }
 /// <summary>Helpers for the add screen that don't need the component.</summary>
 public static class AddFlow
 {
+    /// <summary>The kinds in a set of results, in a fixed order, with how many of each.</summary>
+    public static IReadOnlyList<(Core.MediaVault.MediaType Kind, int Count)> Kinds(IEnumerable<LookupMatch> results) =>
+        [.. results.GroupBy(m => m.Candidate.MediaType).OrderBy(g => g.Key).Select(g => (g.Key, g.Count()))];
+
+    /// <summary>The results of one kind; all of them when <paramref name="kind"/> is null.</summary>
+    public static IReadOnlyList<LookupMatch> OfKind(IReadOnlyList<LookupMatch> results, Core.MediaVault.MediaType? kind) =>
+        kind is { } k ? [.. results.Where(m => m.Candidate.MediaType == k)] : results;
+
+    public static string KindLabel(Core.MediaVault.MediaType kind) => kind switch
+    {
+        Core.MediaVault.MediaType.Music => "Music",
+        Core.MediaVault.MediaType.Book => "Books",
+        Core.MediaVault.MediaType.Movie => "Films & TV",
+        Core.MediaVault.MediaType.Game => "Games",
+        _ => kind.ToString(),
+    };
+
     /// <summary>
     /// Runout checking applies when the picked pressing is vinyl and it, or another pressing of the
     /// same album in the results, has matrix/runout identifiers on file.
