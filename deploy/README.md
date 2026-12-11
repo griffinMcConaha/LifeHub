@@ -171,6 +171,31 @@ which question you asked. LifeHub looks the numbers up itself, so the model can'
 wrong, and anything it drafts waits for you to press Save. If it's slow (over 30 s) or unsure,
 the built-in rules answer instead.
 
+### Reading record photos with a local model (optional, free)
+
+MediaVault › Add › **From a photo** reads a record's barcode on your phone, with no setup. For
+records without a barcode (most from before the late 1980s), a small vision model on this server
+reads the label, the catalog number and the runout text, and LifeHub searches with what it read.
+It uses the same Ollama container as Ask:
+
+```bash
+docker compose --profile ask up -d
+docker compose exec ollama ollama pull qwen3-vl:2b-instruct
+```
+
+Then set `PHOTOS_OLLAMA_URL=http://ollama:11434` in `.env` and run `docker compose up -d` again.
+Settings › Photo reader says whether it's ready, and **Try a photo** times one photo.
+
+- **Memory and speed.** `qwen3-vl:2b-instruct` needs about 2 GB; `qwen3-vl:4b-instruct` (about 3.5 GB) reads small
+  print better. On Oracle's free Arm VM, resize it to 2 OCPUs and 12 GB first (the whole free
+  allowance). Expect tens of seconds per photo on 2 cores; past `PHOTOS_TIMEOUT_SECONDS` (120) the
+  photo falls back to its barcode or to Match later, where it's read again in the background.
+- **What it may do.** The model only copies text off the photo, as JSON that LifeHub checks (a
+  barcode must pass its check digit). It never picks a pressing: you do, as with every other way
+  of adding. Photos and what was read are never logged or sent anywhere.
+- **On a PC at home instead.** Run Ollama there, reach it over a private link (Tailscale or
+  WireGuard), and set `PHOTOS_OLLAMA_URL` to its address. Don't expose Ollama to the internet.
+
 ### Your calendar on your phone (optional, free)
 
 Settings › Calendar feed makes a private link that any calendar app can subscribe to. It shows tasks due, plans, bills, goal deadlines, reminders and your schedule, updated about every hour. It is read-only, and it leaves out bill amounts and notes.

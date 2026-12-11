@@ -610,3 +610,22 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .loan-list .loan-what a { font-weight: 600; overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: 44px; align-self: flex-start; }
 .shelf-lent { font-style: italic; }
 .detail-loan { font-weight: 400; margin-top: var(--space-2); }
+/* The Discogs API terms ask for "Data provided by Discogs" next to Discogs data. */
+.discogs-credit { font-size: var(--font-size-sm); margin: 0; }
+
+/* ---------- Snap to add ---------- */
+.file-button { cursor: pointer; }
+.file-button:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.file-button[aria-disabled="true"] { opacity: .6; pointer-events: none; }
+.snap-thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.snap-thumb { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; }
+.snap-thumb img { width: 112px; height: 112px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-decorative); }
+.snap-thumbs-small .snap-thumb img { width: 64px; height: 64px; }
+.read-card { margin-bottom: var(--space-4); }
+.read-head { display: flex; gap: var(--space-3); align-items: flex-start; }
+.read-head .section-title { margin-bottom: 0; }
+.candidate-agrees { font-weight: 500; }
+.match-row:has(.match-suggestions) { flex-wrap: wrap; }
+.match-suggestions { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--space-2); }
+.match-suggestions ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-2); }
+.match-suggestion { width: 100%; height: auto; justify-content: space-between; text-align: left; padding: var(--space-2) var(--space-3); white-space: normal; }

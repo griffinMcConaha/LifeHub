@@ -40,3 +40,20 @@ Set up at least one channel first ([Reminders on your phone or by email](../depl
 ## When something is off
 
 Note the step, what you expected and what you saw, plus the phone, its OS version and the app (Safari, Chrome, ntfy, Gmail…). Don't include amounts or screenshots of the Finance pages: describe them instead.
+
+## 5. Snap to add on your own shelf
+
+Do this once the photo reader is set up (Settings › Photo reader says it's ready). It is the test that decides whether snap to add is good enough. Note the results in docs/decisions.md under 050.
+
+- [ ] **Speed.** Settings › Photo reader › **Try a photo** with a back sleeve. Note the seconds. The first photo after a while also loads the model, so try twice.
+- [ ] **Twenty records you know.** Mix eras and formats: some from before 1985 with no barcode, some reissues, a few CDs. For each, in the installed app: Add › From a photo, the back sleeve, then **Add the label too**, then **Find this record**. Count it a first-try match if the right pressing is the top result. Don't add the records; **Start over** is fine.
+
+  | | Count |
+  | --- | --- |
+  | Right pressing first | |
+  | Right album, wrong pressing first | |
+  | Nothing useful | |
+
+- [ ] **What failed.** For each miss, note what "What was read" showed: a misread catalog number, a missing label, a wrong side of the sleeve, a timeout.
+- [ ] **Runout.** On three vinyl records, at Check the runout, use **Read it from a photo** with the light at an angle. Note how many sides came out right without correcting.
+- [ ] **Match later.** Save one hard record to Match later from the photo flow. Within a few minutes, it shows "Is it one of these?" there.

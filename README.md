@@ -2,7 +2,9 @@
 
 A self-hosted personal platform: one signed-in shell with three modules, a shared calendar and insights.
 
-- **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first. **Stats**
+- **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first. Add a
+  record by barcode, by typing, or **from a photo** of the sleeve and label: the barcode is read
+  on your phone, and an optional local model reads the rest, including the runout. **Stats**
   counts the shelf and what gets played; **Discover** digs out records that have gone quiet and,
   when you ask, lists your artists' other studio albums from MusicBrainz.
 - **Finance**, a new view of your Google Sheets budget. The sheet stays the master copy; LifeHub
@@ -28,7 +30,8 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   repository or the seed data.
 - **No paid services, no hosted AI.** Metadata comes from MusicBrainz, the Cover Art Archive and
   (optionally, with a free personal token) Discogs. All three have offline fakes, so the app,
-  the tests and the public demo run without network access.
+  the tests and the public demo run without network access. The photo reader has one too.
+  LifeHub uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs.
 - **Propose, don't execute.** Lookups only ever *suggest* releases; you pick the pressing.
 
 ## Stack
@@ -131,6 +134,8 @@ empty values. **Never commit real values.**
 | `Reminders:Email:Password` | SMTP or app password (Docker secret). Server-side only | — |
 | `Ask:OllamaUrl` | A local Ollama server for Insights → Ask. Empty = built-in rules only; never used in the demo | — |
 | `Ask:Model` / `Ask:TimeoutSeconds` | The Ollama model, and how long to wait before the rules answer instead | `llama3.2:3b` / `30` |
+| `Photos:OllamaUrl` | A local Ollama server that reads record photos (MediaVault › Add › From a photo). Empty = barcodes only; never used in the demo | — |
+| `Photos:Model` / `Photos:TimeoutSeconds` | The vision model, and how long one photo may take before falling back | `qwen3-vl:2b-instruct` / `120` |
 | `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
 | `GoogleCalendar:CalendarId` | A Google calendar shared with the Finance service account (Make changes to events). LifeHub writes its calendar there every 15 minutes. Empty = off; never in the demo | — |
 

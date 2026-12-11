@@ -78,6 +78,8 @@ public enum CopySource
     List,
     Manual,
     ShelfSession,
+    /// <summary>Added from "From a photo" (snap to add).</summary>
+    Photo,
 }
 
 public enum PlaySource

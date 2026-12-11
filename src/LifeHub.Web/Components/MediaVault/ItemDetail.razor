@@ -97,6 +97,10 @@
                         </div>
                     }
                 </dl>
+                @if (_releases.Any(r => r.DiscogsReleaseId is not null))
+                {
+                    <DiscogsCredit />
+                }
 
                 @if (_releases.Count > 1)
                 {

@@ -203,3 +203,71 @@ export async function startScanner(video, dotnetRef) {
   }
   return { stop };
 }
+
+// ---------- Barcode from a still photo (also decoded on the device) ----------
+const imageBitmapOf = async (file) => {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch { /* fall back below */ }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+};
+
+/** Tries one scale and rotation of the image; returns the digits or null. */
+function decodeAt(ZXing, image, maxSide, quarterTurns, hints) {
+  const w = image.width, h = image.height;
+  const scale = Math.min(1, maxSide / Math.max(w, h));
+  const sw = Math.round(w * scale), sh = Math.round(h * scale);
+  const canvas = document.createElement("canvas");
+  const turned = quarterTurns % 2 === 1;
+  canvas.width = turned ? sh : sw;
+  canvas.height = turned ? sw : sh;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((quarterTurns * Math.PI) / 2);
+  ctx.drawImage(image, -sw / 2, -sh / 2, sw, sh);
+  try {
+    const source = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+    const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
+    const reader = new ZXing.MultiFormatReader();
+    return reader.decode(bitmap, hints).getText();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads an EAN/UPC barcode from the photo chosen in a file input, on this device. Tries a few
+ * sizes and both orientations, since barcodes on sleeves are often printed sideways. Returns the
+ * digits, or null when there's no readable barcode in the photo.
+ */
+export async function readBarcodeFromInput(input, index) {
+  const file = input?.files?.[index ?? 0];
+  if (!file) return null;
+  const ZXing = await loadZxing();
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+    ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_E,
+  ]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  let image;
+  try { image = await imageBitmapOf(file); } catch { return null; }
+  for (const maxSide of [1600, 1000, 2600, 4200]) {
+    for (const turns of [0, 1]) {
+      const text = decodeAt(ZXing, image, maxSide, turns, hints);
+      if (text) {
+        image.close?.();
+        return text;
+      }
+    }
+  }
+  image.close?.();
+  return null;
+}

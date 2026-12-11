@@ -222,6 +222,9 @@ internal sealed class MatchQueueEntryConfiguration : IEntityTypeConfiguration<Ma
         b.Property(x => x.Value).HasMaxLength(500);
         b.Property(x => x.PhotoPath).HasMaxLength(300);
         b.Property(x => x.Note).HasMaxLength(1000);
+        b.Property(x => x.SecondPhotoPath).HasMaxLength(300);
+        b.Property(x => x.ReadSummary).HasMaxLength(500);
+        b.Property(x => x.Suggestions).HasMaxLength(8000);
     }
 }
 
