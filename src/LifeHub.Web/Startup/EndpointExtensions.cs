@@ -36,6 +36,43 @@ public static class EndpointExtensions
             return Results.Stream(file.Value.Content, file.Value.ContentType);
         }).ExcludeFromDescription();
 
+        // Spotify connect (decision 041): behind sign-in like everything else. The state is signed
+        // and expires in 10 minutes, so a callback can't be forged or replayed later.
+        endpoints.MapGet("/settings/spotify/connect", (HttpContext http, [FromServices] LifeHub.Infrastructure.MediaVault.Streaming.SpotifyAccount account,
+            [FromServices] LifeHub.Core.MediaVault.Streaming.ISpotifyClient spotify, [FromServices] IOptions<LifeHub.Infrastructure.Options.LifeHubOptions> options,
+            [FromServices] IOptions<LifeHub.Infrastructure.MediaVault.External.SpotifyOptions> spotifyOptions,
+            [FromServices] IOptions<LifeHub.Infrastructure.Insights.Delivery.ReminderDeliveryOptions> delivery) =>
+        {
+            if (options.Value.Demo || !spotify.IsConfigured) return Results.LocalRedirect("/settings#streaming");
+            var redirect = SpotifyRedirect(http, spotifyOptions.Value, delivery.Value);
+            return Results.Redirect(spotify.AuthorizeUrl(account.CreateState(), redirect).ToString());
+        }).ExcludeFromDescription();
+
+        endpoints.MapGet("/settings/spotify/callback", async (HttpContext http, string? code, string? state, string? error,
+            [FromServices] LifeHub.Infrastructure.MediaVault.Streaming.SpotifyAccount account,
+            [FromServices] LifeHub.Infrastructure.MediaVault.Streaming.StreamingSync sync,
+            [FromServices] IOptions<LifeHub.Infrastructure.Options.LifeHubOptions> options,
+            [FromServices] IOptions<LifeHub.Infrastructure.MediaVault.External.SpotifyOptions> spotifyOptions,
+            [FromServices] IOptions<LifeHub.Infrastructure.Insights.Delivery.ReminderDeliveryOptions> delivery,
+            [FromServices] ILoggerFactory logs, CancellationToken ct) =>
+        {
+            if (options.Value.Demo) return Results.LocalRedirect("/settings#streaming");
+            if (!account.IsValidState(state)) return Results.LocalRedirect("/settings?spotify=expired#streaming");
+            if (!string.IsNullOrEmpty(error) || string.IsNullOrEmpty(code)) return Results.LocalRedirect("/settings?spotify=declined#streaming");
+            try
+            {
+                await account.ConnectAsync(code, SpotifyRedirect(http, spotifyOptions.Value, delivery.Value), ct);
+            }
+            catch (Exception ex) when (ex is LifeHub.Infrastructure.MediaVault.External.SpotifyApiException or HttpRequestException)
+            {
+                logs.CreateLogger("Spotify").LogWarning(ex, "Spotify connect failed");
+                return Results.LocalRedirect("/settings?spotify=failed#streaming");
+            }
+            // The first sync runs in the background so the owner isn't kept waiting.
+            _ = Task.Run(() => sync.SyncSpotifyAsync(CancellationToken.None), CancellationToken.None);
+            return Results.LocalRedirect("/settings?spotify=connected#streaming");
+        }).ExcludeFromDescription();
+
         // Exports: behind sign-in (the fallback policy), never cached, downloaded as files.
         endpoints.MapGet("/export/mediavault.csv", async (HttpContext http, [FromServices] LibraryQueries queries, [FromServices] TimeProvider clock, CancellationToken ct) =>
         {
@@ -90,4 +127,13 @@ public static class EndpointExtensions
     private static string Stamp(TimeProvider clock) =>
         clock.GetLocalNow().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
+    /// <summary>The callback address registered with the Spotify app: configured, else the public URL, else this request's host.</summary>
+    internal static Uri SpotifyRedirect(HttpContext http, LifeHub.Infrastructure.MediaVault.External.SpotifyOptions spotify, LifeHub.Infrastructure.Insights.Delivery.ReminderDeliveryOptions delivery)
+    {
+        if (Uri.TryCreate(spotify.RedirectUri, UriKind.Absolute, out var configured)) return configured;
+        var root = Uri.TryCreate(delivery.PublicUrl, UriKind.Absolute, out var publicUrl)
+            ? publicUrl.GetLeftPart(UriPartial.Authority)
+            : $"{http.Request.Scheme}://{http.Request.Host}";
+        return new Uri(root.TrimEnd('/') + "/settings/spotify/callback");
+    }
 }

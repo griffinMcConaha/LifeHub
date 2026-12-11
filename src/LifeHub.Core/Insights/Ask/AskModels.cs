@@ -4,7 +4,7 @@ namespace LifeHub.Core.Insights.Ask;
 /// The read-only questions Ask can answer, plus the two things it can draft. Every answer is worked
 /// out by LifeHub's own code from these; a model (when there is one) only picks which one fits.
 /// </summary>
-public enum AskTool { Help, Spending, NetWorth, Bills, TasksDue, Sleep, Reminders, Plays, DraftTask, DraftReminder, Habits, Goals, Wishlist }
+public enum AskTool { Help, Spending, NetWorth, Bills, TasksDue, Sleep, Reminders, Plays, DraftTask, DraftReminder, Habits, Goals, Wishlist, Waiting, People, Wins, Decisions, Study, Loans }
 
 /// <summary>Inclusive dates and the words used for them in answers ("this month", "last week").</summary>
 public sealed record AskRange(DateOnly From, DateOnly To, string Label)
@@ -62,6 +62,12 @@ public sealed record AskRequest(
         AskTool.Habits => (Name is null ? "Habits" : $"The habit {Name}") + When(),
         AskTool.Goals => Name is null ? "Goals" : $"The goal {Name}",
         AskTool.Wishlist => "Wishlist" + (Under is { } u ? $", listed under ${u.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}" : ""),
+        AskTool.Waiting => "What you're waiting on",
+        AskTool.People => "People to keep in touch with",
+        AskTool.Wins => "Work wins" + When(),
+        AskTool.Decisions => "Decisions",
+        AskTool.Study => "Study cards",
+        AskTool.Loans => "Records lent out",
         AskTool.DraftTask => "A new task to check",
         AskTool.DraftReminder => "A new reminder to check",
         _ => "Not one of the questions I know",

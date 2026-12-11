@@ -1,0 +1,19 @@
+@* One sticker link: shown in full, with Copy and (where Web NFC exists) Write to a sticker. *@
+<div class="tag-url">
+    <code class="token-value" aria-label="@Label">@Url</code>
+    <div class="row">
+        <button type="button" class="btn btn-sm" @onclick="() => OnCopy.InvokeAsync(Url)"><Icon Path="@Icons.Material.Rounded.ContentCopy" />Copy link</button>
+        @if (CanWrite)
+        {
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => OnWrite.InvokeAsync(Url)"><Icon Path="@Icons.Material.Rounded.Nfc" />Write to a sticker</button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    [Parameter] public string Label { get; set; } = "Sticker link";
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public EventCallback<string> OnCopy { get; set; }
+    [Parameter] public EventCallback<string> OnWrite { get; set; }
+}

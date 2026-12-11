@@ -32,7 +32,7 @@ public sealed class LibraryQueries(IDbContextFactory<LifeHubDbContext> dbFactory
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var releases = await db.Releases.AsNoTracking().AsSplitQuery()
-            .Include(r => r.Copies)
+            .Include(r => r.Copies).ThenInclude(c => c.Loans)
             .Include(r => r.Artists).ThenInclude(a => a.Artist)
             .Include(r => r.Genres).ThenInclude(g => g.Genre)
             .Include(r => r.Media)
@@ -55,6 +55,7 @@ public sealed class LibraryQueries(IDbContextFactory<LifeHubDbContext> dbFactory
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var query = db.Releases.AsNoTracking().AsSplitQuery()
             .Include(r => r.Copies).ThenInclude(c => c.RunoutReadings).ThenInclude(rr => rr.MatchedIdentifier)
+            .Include(r => r.Copies).ThenInclude(c => c.Loans)
             .Include(r => r.Artists).ThenInclude(a => a.Artist)
             .Include(r => r.Genres).ThenInclude(g => g.Genre)
             .Include(r => r.Media).ThenInclude(m => m.Tracks)
@@ -74,7 +75,7 @@ public sealed class LibraryQueries(IDbContextFactory<LifeHubDbContext> dbFactory
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var releases = await db.Releases.AsNoTracking().AsSplitQuery()
-            .Include(r => r.Copies)
+            .Include(r => r.Copies).ThenInclude(c => c.Loans)
             .Include(r => r.Artists).ThenInclude(a => a.Artist)
             .Include(r => r.Genres).ThenInclude(g => g.Genre)
             .Include(r => r.Media).ThenInclude(m => m.Tracks)

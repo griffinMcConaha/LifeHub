@@ -1,5 +1,6 @@
 @page "/media/item/{Key}"
 @implements IAsyncDisposable
+@inject LoanService LoanClock
 @inject LibraryQueries Queries
 @inject LibraryEditor Editor
 @inject ShellState Shell
@@ -52,6 +53,14 @@
                     <p class="detail-kicker">@KindText(_primary)@(copies > 1 ? $", {copies} copies" : "")</p>
                     <h1 tabindex="-1" data-mv-title>@_primary.Title</h1>
                     <p class="detail-artist">@_primary.ArtistDisplay</p>
+                    @foreach (var loan in _releases.SelectMany(r => r.Copies.Select(c => (Release: r, Loan: c.CurrentLoan))).Where(x => x.Loan is not null))
+                    {
+                        var v = Loans.View(loan.Loan!, loan.Release, LoanClock.Today);
+                        <p class="status @(v.Overdue ? "status-warning" : "") detail-loan">
+                            <Icon Path="@(v.Overdue ? Icons.Material.Rounded.Schedule : Icons.Material.Rounded.Handshake)" />
+                            <span>Lent to @v.Borrower. @Loans.Status(v, LoanClock.Today).</span>
+                        </p>
+                    }
                 </div>
 
                 <dl class="fact-strip">
@@ -68,7 +77,15 @@
                 <dl class="stat-strip">
                     <div><dt>Plays</dt><dd class="num">@plays.Count</dd></div>
                     <div><dt>Last played</dt><dd class="num">@(plays.LastPlayedAt?.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "Never")</dd></div>
-                    <div><dt>Length</dt><dd class="num">@length.Total.Display</dd></div>
+                    @if (_primary.MediaType == MediaType.Game)
+                    {
+                        var minutes = PlayTime.Total(_releases.SelectMany(r => r.Plays));
+                        <div><dt>Time played</dt><dd class="num">@(minutes > 0 ? PlayTime.Format(minutes) : "—")</dd></div>
+                    }
+                    else
+                    {
+                        <div><dt>Length</dt><dd class="num">@length.Total.Display</dd></div>
+                    }
                     <div>
                         <dt>Value</dt>
                         <dd class="num">@(value.HasAny ? Money.Range(value.Low, value.High, value.Currency) : "—")</dd>
@@ -89,8 +106,20 @@
                 }
 
                 <div class="row">
-                    <button type="button" class="btn btn-primary" @onclick="LogPlayAsync"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
+                    @if (_primary.MediaType == MediaType.Game)
+                    {
+                        <LogSession OnLog="LogSessionAsync" />
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="LogPlayAsync"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
+                    }
                     <button type="button" class="btn" @onclick="EditFirstCopy"><Icon Path="@Icons.Material.Rounded.Edit" />Edit copy</button>
+                    <button type="button" class="btn btn-ghost" @onclick="() => SelectTab(DetailTab.Copies)"><Icon Path="@Icons.Material.Rounded.Handshake" />@(_releases.Any(r => r.Copies.Any(c => c.CurrentLoan is not null)) ? "Got it back…" : "Lend…")</button>
+                    @if (_primary.MediaType == MediaType.Music)
+                    {
+                        <a class="btn btn-ghost" href="@($"/media/tags?release={_primary.Id}")"><Icon Path="@Icons.Material.Rounded.Nfc" />NFC tag</a>
+                    }
                 </div>
             </div>
         </div>
@@ -208,14 +237,17 @@
         _editCopyId = _primary?.Copies.OrderBy(c => c.AddedAt).FirstOrDefault()?.Id;
     }
 
-    private async Task LogPlayAsync()
+    private Task LogPlayAsync() => LogSessionAsync(null);
+
+    private async Task LogSessionAsync(int? minutes)
     {
         if (_primary is null) return;
         var copy = _primary.Copies.OrderBy(c => c.AddedAt).FirstOrDefault();
-        var playId = await Editor.LogPlayAsync(_primary.Id, copy?.Id, PlaySource.Manual);
+        var playId = await Editor.LogPlayAsync(_primary.Id, copy?.Id, PlaySource.Manual, minutes: minutes);
         await ReloadAsync();
         Shell.NotifyDataChanged();
-        Snackbar.Add($"Logged a play of {_primary.Title}", Severity.Success, o =>
+        var what = minutes is { } m ? $"Logged {PlayTime.Format(m)} of {_primary.Title}" : $"Logged a play of {_primary.Title}";
+        Snackbar.Add(what, Severity.Success, o =>
         {
             o.Action = "Undo";
             o.OnClick = async _ =>

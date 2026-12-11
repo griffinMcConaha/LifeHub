@@ -37,6 +37,10 @@ public sealed partial class DemoReset(
             await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
             // Children before parents, so this works whatever the cascade rules are.
             await db.FavoriteTracks.ExecuteDeleteAsync(cancellationToken);
+            await db.StreamedTracks.ExecuteDeleteAsync(cancellationToken);
+            await db.GamePlaytimes.ExecuteDeleteAsync(cancellationToken);
+            await db.SpotifyTopItems.ExecuteDeleteAsync(cancellationToken);
+            await db.SpotifySavedAlbums.ExecuteDeleteAsync(cancellationToken);
             await db.Plays.ExecuteDeleteAsync(cancellationToken);
             await db.CopyRunoutReadings.ExecuteDeleteAsync(cancellationToken);
             await db.PriceSnapshots.ExecuteDeleteAsync(cancellationToken);

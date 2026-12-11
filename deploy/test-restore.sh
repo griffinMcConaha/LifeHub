@@ -14,6 +14,8 @@ head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$TEST_SECRETS/postgres_passwor
 : > "$TEST_SECRETS/finance_key"
 : > "$TEST_SECRETS/ntfy_token"
 : > "$TEST_SECRETS/smtp_password"
+: > "$TEST_SECRETS/spotify_client_secret"
+: > "$TEST_SECRETS/steam_api_key"
 cat > "$tmp/override.yml" <<YAML
 services:
   app:
@@ -31,6 +33,10 @@ secrets:
     file: $TEST_SECRETS/ntfy_token
   smtp_password:
     file: $TEST_SECRETS/smtp_password
+  spotify_client_secret:
+    file: $TEST_SECRETS/spotify_client_secret
+  steam_api_key:
+    file: $TEST_SECRETS/steam_api_key
 YAML
 export COMPOSE_FILES="-f docker-compose.yml -f $tmp/override.yml"
 dc() { docker compose $COMPOSE_FILES "$@"; }

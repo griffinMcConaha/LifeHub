@@ -46,12 +46,15 @@
             </ul>
         }
     }
-    <p class="subtle played-tip">An NFC tag on the turntable that opens <span class="num">/media/played</span> brings up this list directly.</p>
+    <p class="subtle played-tip">Tip: a sticker by the turntable can open this list. See <a href="/media/tags">NFC tags</a>.</p>
 </div>
 
 @code {
     /// <summary>Called after a play is logged (the sheet closes itself).</summary>
     [Parameter] public EventCallback OnLogged { get; set; }
+
+    /// <summary>Where the play came from: the turntable sticker opens the list with <see cref="PlaySource.NfcTag"/>.</summary>
+    [Parameter] public PlaySource Source { get; set; } = PlaySource.Manual;
 
     private readonly string _inputId = "played-" + Guid.NewGuid().ToString("N")[..6];
     private IReadOnlyList<LibraryTile>? _tiles;
@@ -83,7 +86,7 @@
         {
             var release = tile.Primary;
             var copy = tile.Releases.SelectMany(r => r.Copies).Where(c => c.ReleaseId == release.Id).OrderBy(c => c.AddedAt).FirstOrDefault();
-            var playId = await Editor.LogPlayAsync(release.Id, copy?.Id, PlaySource.Manual);
+            var playId = await Editor.LogPlayAsync(release.Id, copy?.Id, Source);
             Shell.NotifyDataChanged();
             Snackbar.Add($"Logged a play of {release.Title}", Severity.Success, o =>
             {

@@ -1,6 +1,7 @@
 // Accessibility audit for LifeHub, run against a demo instance (sample data, shared sign-in).
 //   BASE_URL=http://localhost:5249 node audit.mjs
-// Checks, on every screen at desktop and phone size:
+// Checks, on every screen at desktop and phone size, in the dark and light themes
+// (THEMES=dark or THEMES=light runs one; the browser's colour scheme drives "Match this device"):
 //   1. axe-core, WCAG 2.0–2.2 A and AA rules (contrast included);
 //   2. touch targets: every visible control is at least 44×44 px (links inside running text excepted,
 //      as WCAG 2.5.8 allows);
@@ -15,6 +16,7 @@ const PASSWORD = 'vinyl-demo-2026';
 const MIN_TARGET = 44;
 const MAX_TABS = 120;
 
+const themes = (process.env.THEMES ?? 'dark,light').split(',').map(t => t.trim()).filter(Boolean);
 const viewports = [
   { name: 'desktop', viewport: { width: 1280, height: 900 } },
   { name: 'phone', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
@@ -32,10 +34,23 @@ const screens = [
   { name: 'Bulk paste', path: '/media/bulk/paste' },
   { name: 'Bulk shelf', path: '/media/bulk/shelf' },
   { name: 'Discogs import', path: '/media/bulk/discogs' },
+  { name: 'Shelf map', path: '/media/shelves' },
+  { name: 'Lent out', path: '/media/loans' },
+  { name: 'Record, lend form', path: '/media', then: async p => { await p.locator('a[href^="/media/item/"]').last().click(); await settle(p); const lend = p.getByRole('button', { name: 'Lend…' }).first(); if (await lend.count()) { await lend.click(); await settle(p, 400); } } },
+  { name: 'Shelf dividers', path: '/media/shelves?view=dividers' },
+  { name: 'Shelf labels', path: '/media/shelves?view=labels' },
   { name: 'Wishlist', path: '/media/wishlist' },
+  { name: 'Wishlist, shop planned', path: '/media/wishlist', then: async p => { await p.fill('#plan-budget', '70'); await p.getByRole('button', { name: 'Plan', exact: true }).click(); await settle(p, 300); } },
   { name: 'Match later', path: '/media/match-later' },
   { name: 'Played', path: '/media/played' },
   { name: 'Stats', path: '/media/stats' },
+  { name: 'Spotify & Steam', path: '/media/streaming' },
+  { name: 'Spotify & Steam, prices checked', path: '/media/streaming', then: async p => { await p.getByRole('button', { name: 'Check prices' }).click(); await p.getByText(/Lowest Discogs listings|Found listings/).waitFor({ timeout: 15000 }); await settle(p, 300); } },
+  { name: 'Spotify & Steam, all time', path: '/media/streaming', then: async p => { await p.getByRole('button', { name: 'All time' }).click(); await settle(p, 300); } },
+  { name: 'Game, log a session', path: '/media?tab=games', then: async p => { await p.locator('a[href^="/media/item/"]', { hasText: 'Starfall Tactics' }).first().click(); await settle(p); await p.getByRole('button', { name: 'Log a session' }).click(); await settle(p, 300); } },
+  { name: 'NFC tags', path: '/media/tags' },
+  { name: 'Sticker confirm', path: '/media/tags', then: async p => { const id = await p.locator('#tag-record').inputValue(); await p.goto(BASE + '/media/tap/' + id); await settle(p); } },
+  { name: 'Sticker logged', path: '/media/tags', then: async p => { const id = await p.locator('#tag-record').inputValue(); await p.goto(BASE + '/media/tap/' + id); await settle(p); await p.getByRole('button', { name: 'Log a play' }).click(); await p.locator('.tap-status').waitFor(); await settle(p, 300); } },
   { name: 'Discover', path: '/media/discover' },
   { name: 'Discover, artists looked up', path: '/media/discover', then: async p => { await p.getByRole('button', { name: /Look them up/ }).click(); await p.getByRole('button', { name: /Look them up again/ }).waitFor({ timeout: 15000 }); await settle(p, 300); } },
   { name: 'Insights', path: '/insights' },
@@ -67,12 +82,20 @@ const screens = [
   { name: 'LifeOS goals', path: '/lifeos/goals' },
   { name: 'Weekly review, slipped', path: '/lifeos/review', then: async p => { await p.getByRole('button', { name: 'Next', exact: true }).click(); await settle(p, 500); } },
   { name: 'Weekly review, top three', path: '/lifeos/review', then: async p => { for (let i = 0; i < 4; i++) { await p.getByRole('button', { name: 'Next', exact: true }).click(); await settle(p, 300); } } },
+  { name: 'LifeOS people', path: '/lifeos/people' },
+  { name: 'LifeOS decisions', path: '/lifeos/journal' },
+  { name: 'Decision review form', path: '/lifeos/journal', then: async p => { await p.getByRole('button', { name: /^Review / }).first().click(); await settle(p, 300); } },
+  { name: 'LifeOS work wins', path: '/lifeos/journal?tab=wins' },
+  { name: 'LifeOS study', path: '/lifeos/study' },
+  { name: 'Study card answer', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: /^Study all/ }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Settings', path: '/settings' },
   { name: 'Not found', path: '/not-found' },
   { name: 'Command palette', path: '/', then: async p => { await p.keyboard.press('Control+k'); await p.locator('[role=dialog]').waitFor(); await p.keyboard.type('a'); await settle(p, 600); }, scope: '[role=dialog]' },
   { name: 'Notifications', path: '/', then: async p => { await p.getByRole('button', { name: /notifications/i }).first().click(); await settle(p, 600); }, scope: '#notifications-panel' },
 ];
 
+// ONLY=regex checks just the screens whose name matches, for a quick local run.
+const only = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
 const failures = [];
 const fail = (where, kind, detail) => failures.push({ where, kind, detail });
 
@@ -176,16 +199,17 @@ async function keyboard(page, where) {
 
 const browser = await chromium.launch();
 try {
-  for (const vp of viewports) {
-    const context = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, reducedMotion: 'reduce' });
+  for (const theme of themes) for (const vp of viewports) {
+    const options = { viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, colorScheme: theme };
+    const context = await browser.newContext({ ...options, reducedMotion: 'reduce' });
     const page = await context.newPage();
-    page.on('pageerror', e => fail(`${vp.name}`, 'page error', e.message));
+    page.on('pageerror', e => fail(`${vp.name}, ${theme}`, 'page error', e.message));
     let signedIn = false;
-    for (const screen of screens) {
-      const where = `${screen.name} (${vp.name})`;
+    for (const screen of screens.filter(s => !only || only.test(s.name))) {
+      const where = `${screen.name} (${vp.name}, ${theme})`;
       try {
         if (screen.signedOut) {
-          const fresh = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch });
+          const fresh = await browser.newContext(options);
           const p = await fresh.newPage();
           await p.goto(BASE + screen.path); await settle(p);
           await axe(p, where); await targets(p, where); await keyboard(p, where);
@@ -194,6 +218,8 @@ try {
         }
         if (!signedIn) { await signIn(page); signedIn = true; }
         await page.goto(BASE + screen.path); await settle(page);
+        const applied = await page.evaluate(() => document.documentElement.dataset.theme);
+        if (applied !== theme) fail(where, 'theme', `expected data-theme="${theme}", got "${applied}"`);
         if (screen.then) await screen.then(page);
         await axe(page, where, screen.scope);
         await targets(page, where, screen.scope);

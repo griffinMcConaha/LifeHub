@@ -1,6 +1,8 @@
 @page "/lifeos"
 @inject LifeOsService Life
 @inject LifeHub.Infrastructure.Insights.ReminderService Reminders
+@inject LifeOsLogsService Logs
+@inject LifeHub.Infrastructure.MediaVault.Library.LoanService Loans
 
 <PageTitle>Today · LifeOS</PageTitle>
 
@@ -90,6 +92,36 @@
                     </section>
                 }
 
+                @if (_nudges is { } n && (n.Any || _lateLoans.Count > 0))
+                {
+                    <section class="card" aria-labelledby="also-title">
+                        <h2 class="card-title" id="also-title"><Icon Path="@Icons.Material.Rounded.Inbox" />Also today</h2>
+                        <ul class="lo-nudges">
+                            @if (n.CardsDue.Count > 0)
+                            {
+                                var decks = LifeOsLogs.DueByDeck(n.CardsDue);
+                                <li><a href="/lifeos/study"><Icon Path="@Icons.Material.Rounded.School" /><span><b>@Plural(n.CardsDue.Count, "study card") due</b><span class="subtle">@string.Join(", ", decks.Take(3).Select(d => d.Deck))</span></span></a></li>
+                            }
+                            @if (n.PeopleDue.Count > 0)
+                            {
+                                <li><a href="/lifeos/people"><Icon Path="@Icons.Material.Rounded.People" /><span><b>Reach out to @Names(n.PeopleDue.Select(v => v.Connection.Name).ToList())</b><span class="subtle">Due for a catch-up</span></span></a></li>
+                            }
+                            @if (n.DecisionsDue.Count > 0)
+                            {
+                                <li><a href="/lifeos/journal"><Icon Path="@Icons.Material.Rounded.AltRoute" /><span><b>@(n.DecisionsDue.Count == 1 ? "A decision to look back on" : $"{n.DecisionsDue.Count} decisions to look back on")</b><span class="subtle">@n.DecisionsDue[0].Title@(n.DecisionsDue.Count > 1 ? " and more" : "")</span></span></a></li>
+                            }
+                            @if (n.Waiting.Count > 0)
+                            {
+                                <li><a href="/lifeos/people"><Icon Path="@Icons.Material.Rounded.HourglassTop" /><span><b>Waiting on @Names(n.Waiting.Select(g => g.Person).ToList())</b><span class="subtle">@Plural(n.WaitingTasks, "thing") to follow up</span></span></a></li>
+                            }
+                            @if (_lateLoans.Count > 0)
+                            {
+                                <li><a href="/media/loans"><Icon Path="@Icons.Material.Rounded.Handshake" /><span><b>@(_lateLoans.Count == 1 ? $"Ask {_lateLoans[0].Borrower} for {_lateLoans[0].Title} back" : $"{_lateLoans.Count} records to get back")</b><span class="subtle">Past the back-by day</span></span></a></li>
+                            }
+                        </ul>
+                    </section>
+                }
+
                 <section class="card" aria-labelledby="habits-title">
                     <div class="row-between">
                         <h2 class="card-title" id="habits-title"><Icon Path="@Icons.Material.Rounded.Repeat" />Habits today</h2>
@@ -140,11 +172,23 @@
     private List<ScheduleBlock> _tomorrowBlocks = [];
     private CheckIn? _checkIn;
     private WeeklyReview? _review;
+    private LogNudges? _nudges;
+    private IReadOnlyList<LifeHub.Core.MediaVault.Services.LoanView> _lateLoans = [];
     private int _capacity = LifeOsService.DefaultCapacity;
     private string? _newTask;
     private string? _status;
 
     protected override Task OnInitializedAsync() => LoadAsync();
+
+    private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
+
+    /// <summary>Up to two names, then "and 3 more".</summary>
+    private static string Names(IReadOnlyList<string> names) => names.Count switch
+    {
+        1 => names[0],
+        2 => $"{names[0]} and {names[1]}",
+        _ => $"{names[0]}, {names[1]} and {names.Count - 2} more",
+    };
 
     private async Task LoadAsync()
     {
@@ -154,6 +198,8 @@
         _checkIn = await Life.CheckInAsync(today);
         _capacity = await Life.CapacityMinutesAsync();
         _review = await Life.ReviewAsync(LifeOsViews.ReviewWeek(today));
+        _nudges = await Logs.NudgesAsync();
+        _lateLoans = [.. (await Loans.OutAsync()).Where(v => v.Overdue)];
         _tomorrowBlocks = (await Life.BlocksAsync(today.AddDays(1), today.AddDays(1))).Where(b => b.Kind is BlockKind.Anchor or BlockKind.Event).ToList();
         // Due now, plus anything still to go off today.
         var now = Reminders.NowLocal;

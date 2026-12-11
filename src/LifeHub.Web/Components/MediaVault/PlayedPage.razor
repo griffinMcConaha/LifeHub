@@ -11,6 +11,11 @@
         </div>
     </header>
     <div class="card">
-        <PlayedThisPicker OnLogged="@(() => Nav.NavigateTo("/media"))" />
+        <PlayedThisPicker Source="@(Via == "nfc" ? PlaySource.NfcTag : PlaySource.Manual)" OnLogged="@(() => Nav.NavigateTo("/media"))" />
     </div>
 </section>
+
+@code {
+    /// <summary>"nfc" when opened from the turntable sticker, so the play is counted as a tag play.</summary>
+    [SupplyParameterFromQuery] public string? Via { get; set; }
+}

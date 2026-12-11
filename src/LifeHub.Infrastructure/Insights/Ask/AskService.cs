@@ -25,7 +25,8 @@ public sealed class AskService(
     ReminderService reminders,
     FinanceStore finance,
     LibraryQueries library,
-    IOptions<LifeHubOptions> options)
+    IOptions<LifeHubOptions> options,
+    LifeOsLogsService? logs = null)
 {
     public const int MaxQuestionLength = 500;
 
@@ -145,6 +146,8 @@ public sealed class AskService(
             AskTool.Habits => data with { Habits = habits },
             AskTool.Goals => data with { Goals = goals, Finance = money },
             AskTool.Wishlist => data with { Wishlist = lib.Wishlist },
+            AskTool.Waiting or AskTool.People or AskTool.Wins or AskTool.Decisions or AskTool.Study => data with { Logs = logs is null ? LifeOsLogData.Empty : await logs.DataAsync(ct) },
+            AskTool.Loans => data with { Loans = Core.MediaVault.Services.Loans.Out(lib.Releases, life.Today) },
             _ => data,
         };
     }

@@ -38,7 +38,17 @@ public sealed partial class PccImporter(
         if (!Available) return (null, "No backup sheet is set up for importing.");
         try
         {
-            var tabs = await sheets!.BatchGetAsync(options.Value.ImportSpreadsheetId!, PccImport.Ranges, ct);
+            var id = options.Value.ImportSpreadsheetId!;
+            var tabs = new Dictionary<string, IReadOnlyList<IReadOnlyList<string>>>(await sheets!.BatchGetAsync(id, PccImport.Ranges, ct), StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var (tab, grid) in await sheets.BatchGetAsync(id, PccImport.OptionalRanges, ct)) tabs[tab] = grid;
+            }
+            catch (SheetsException ex)
+            {
+                // An older backup without Waiting On or Decision Log: import the rest.
+                LogOptionalMissing(logger, ex.Status);
+            }
             return (PccImport.Plan(tabs, await KeysAsync(ct), clock.GetUtcNow().UtcDateTime), null);
         }
         catch (SheetsException ex)
@@ -84,6 +94,8 @@ public sealed partial class PccImporter(
         db.LifeTasks.AddRange(plan.Tasks.Where(t => New(t.ImportKey)));
         db.Goals.AddRange(plan.Goals.Where(g => New(g.ImportKey)));
         db.ScheduleBlocks.AddRange(plan.Blocks.Where(b => New(b.ImportKey)));
+        db.LifeTasks.AddRange(plan.Waiting.Where(t => New(t.ImportKey)));
+        db.Decisions.AddRange(plan.Decisions.Where(d => New(d.ImportKey)));
 
         // One check-in a day: a day that already has one keeps it.
         var days = (await db.CheckIns.Select(c => c.Date).ToListAsync(ct)).ToHashSet();
@@ -115,12 +127,16 @@ public sealed partial class PccImporter(
         keys.UnionWith(await db.Goals.Where(x => x.ImportKey != null).Select(x => x.ImportKey!).ToListAsync(ct));
         keys.UnionWith(await db.ScheduleBlocks.Where(x => x.ImportKey != null).Select(x => x.ImportKey!).ToListAsync(ct));
         keys.UnionWith(await db.CheckIns.Where(x => x.ImportKey != null).Select(x => x.ImportKey!).ToListAsync(ct));
+        keys.UnionWith(await db.Decisions.Where(x => x.ImportKey != null).Select(x => x.ImportKey!).ToListAsync(ct));
         return keys;
     }
 
     // Counts and error types only: never titles, notes or anything else from the rows.
     [LoggerMessage(Level = LogLevel.Warning, Message = "Command Center import read failed: {Error} ({Status})")]
     private static partial void LogFailed(ILogger logger, string error, int status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Command Center import: Waiting On and Decision Log tabs not read ({Status})")]
+    private static partial void LogOptionalMissing(ILogger logger, int status);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Command Center import: {Added} added, {Skipped} skipped")]
     private static partial void LogImported(ILogger logger, int added, int skipped);

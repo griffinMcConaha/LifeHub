@@ -258,7 +258,7 @@
 .detail-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border-decorative); overflow-x: auto; scrollbar-width: none; }
 .detail-tabs .library-tab { background: none; border-top: 0; border-left: 0; border-right: 0; font: inherit; font-weight: 600; cursor: pointer; }
 .detail-tabs .library-tab[aria-selected="true"] { color: var(--text-primary); font-weight: 750; border-bottom-color: var(--accent); }
-.detail-panel { border-radius: var(--control-radius); }
+.detail-panel { border-radius: var(--control-radius); min-height: 44px; }
 .detail-panel:focus-visible { box-shadow: var(--focus-ring); }
 
 /* Tracklist */
@@ -459,7 +459,7 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .value-top-text a:hover { text-decoration: underline; }
 .value-top-range { font-weight: 600; white-space: nowrap; }
 .library-tab svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
-.stars { color: var(--amber); font-size: var(--font-size-xs); letter-spacing: 1px; line-height: 1; }
+.stars { color: var(--rating-star); font-size: var(--font-size-xs); letter-spacing: 1px; line-height: 1; }
 .stars-off { color: var(--text-subtle); }
 .wishlist-summary { margin-top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); }
 
@@ -502,3 +502,111 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .mv-album-list { list-style: none; margin: 0; padding: 0; }
 .mv-album-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--border-decorative); }
 .mv-album-list .btn { margin: 0; }
+
+/* ---------- NFC tags (/media/tags) and the sticker confirm page (/media/tap/{id}) ---------- */
+.tags-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--space-4); align-items: start; }
+.tag-url { display: flex; flex-direction: column; gap: var(--space-2); }
+.tags-page select.input { width: 100%; }
+.steps { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--font-size-sm); }
+.request { margin: var(--space-2) 0 0; display: grid; gap: var(--space-1); }
+.request div { display: grid; grid-template-columns: 7.5rem 1fr; gap: var(--space-2); }
+@media (max-width: 479.98px) { .request div { grid-template-columns: 1fr; gap: 0; } }
+.request dt { color: var(--text-muted); }
+.request dd { margin: 0; overflow-wrap: anywhere; }
+
+.tap-page { max-width: 480px; margin-inline: auto; }
+.tap-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-4); padding: var(--space-6); }
+.tap-cover { width: min(240px, 70vw); }
+.tap-text h1 { font-size: var(--font-size-xl); }
+.tap-log { width: 100%; min-height: 64px; font-size: var(--font-size-lg); justify-content: center; }
+.tap-other { min-height: 44px; display: inline-flex; align-items: center; }
+.tap-status { align-items: flex-start; text-align: left; max-width: 34ch; }
+.tap-actions { justify-content: center; }
+
+/* ---------- Spotify & Steam (Settings card and /media/streaming) ---------- */
+.streaming-service { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-decorative); }
+.streaming-service h3 { font-size: var(--font-size-md); }
+.mv-streaming .top-lists { max-width: none; grid-column: 1 / -1; }
+.mv-streaming .segmented { margin-bottom: var(--space-3); }
+.mv-streaming .segmented .btn { width: auto; padding-inline: var(--space-3); }
+.top-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-4) var(--space-8); }
+.top-columns h3 { font-size: var(--font-size-md); margin-bottom: var(--space-2); }
+.buy-next li { padding: var(--space-2) 0; }
+.mv-stats .buy-next a.btn { display: inline-flex; min-height: 44px; flex: none; }
+.steam-table { max-width: 32rem; width: 100%; }
+.steam-table th, .steam-table td { padding-inline: 0 var(--space-6); }
+.steam-table :is(th, td):last-child { padding-inline-end: 0; }
+.steam-table th { text-align: left; }
+.steam-table .num { text-align: right; }
+.steam-table th[scope="row"] { font-weight: 500; }
+.mv-stats .steam-table a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+
+/* Log a session (games) */
+.log-session { display: contents; }
+.session-choices { flex-basis: 100%; display: grid; gap: var(--space-3); padding: var(--space-4); }
+.session-q { margin: 0; font-weight: 600; }
+.session-other { align-items: center; gap: var(--space-2); }
+.session-other .input { width: 6.5rem; }
+.session-choices .link-button { justify-self: start; min-height: 44px; }
+.mv-streaming .year-section > h3 { font-size: var(--font-size-md); margin: var(--space-4) 0 var(--space-2); }
+.wish-spotify { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-muted); }
+.wish-spotify svg { width: 16px; height: 16px; flex: none; }
+.buy-prices { align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.buy-price { font-size: var(--font-size-sm); }
+.plan-shop { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+.plan-shop h2 { font-size: var(--font-size-lg, 1.125rem); margin: 0; }
+.plan-shop p { margin: 0; }
+.plan-form { align-items: center; gap: var(--space-2); }
+.plan-form .input { width: 8rem; }
+.plan-picks { margin: 0; padding-left: 1.5rem; display: grid; gap: var(--space-1); }
+.plan-picks .num { margin-left: var(--space-2); color: var(--text-muted); }
+
+/* Shelf map, dividers and labels (decision 045) */
+.shelf-controls { align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); flex-wrap: wrap; }
+.shelf-controls .segmented .btn { width: auto; padding-inline: var(--space-3); display: inline-flex; align-items: center; }
+.shelf-controls .segmented .btn[aria-current="page"] { background: var(--accent); color: var(--text-on-accent); }
+.shelf-controls select { width: auto; min-width: 12rem; }
+.shelf-map { display: grid; gap: var(--space-6); grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); align-items: start; }
+.shelf-group h2 { font-size: var(--font-size-md); margin: 0 0 var(--space-2); display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; }
+.shelf-group h2 .subtle { font-weight: 400; font-size: var(--font-size-sm); }
+.shelf-entries { margin: 0; padding-left: 2rem; display: grid; gap: var(--space-1); }
+.shelf-entries li .subtle { display: block; font-size: var(--font-size-sm); }
+.shelf-entries a { display: inline-block; padding-block: 10px; margin-block: -10px; }
+.shelf-dividers, .shelf-labels { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.shelf-dividers { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.shelf-divider { border: 2px solid var(--border-strong, var(--control-border)); border-radius: var(--radius-md, 12px); padding: var(--space-5); display: grid; gap: var(--space-1); min-height: 9rem; align-content: center; text-align: center; break-inside: avoid; }
+.divider-name { font-size: 1.75rem; font-weight: 700; }
+.divider-range { font-size: 2.5rem; font-weight: 800; letter-spacing: .04em; }
+.divider-count { color: var(--text-muted); }
+.shelf-labels { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.shelf-label { border: 1px dashed var(--control-border); border-radius: 6px; padding: var(--space-2) var(--space-3); display: grid; gap: 2px; break-inside: avoid; }
+.label-artist { font-size: var(--font-size-sm); color: var(--text-muted); }
+.label-title { font-weight: 700; }
+.label-meta { font-size: var(--font-size-sm); }
+
+@media print {
+  .demo-banner, .sidenav, .topbar, .tabbar, .no-print, .skip-link, .reconnect, #blazor-error-ui { display: none !important; }
+  .shell, .shell-main, .shell-content { display: block !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  body, .shell-content { background: #fff !important; color: #000 !important; }
+  .shelf-page :is(a, .muted, .subtle, .label-artist, .divider-count) { color: #000 !important; text-decoration: none; }
+  .shelf-map { grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .shelf-group { break-inside: avoid-page; }
+  .shelf-divider { border-color: #000; min-height: 3in; }
+  .shelf-dividers { grid-template-columns: 1fr 1fr; }
+  /* About Avery 5160 / L7160: three across, one inch tall. */
+  .shelf-labels { grid-template-columns: repeat(3, 2.625in); gap: 0 .125in; }
+  .shelf-label { height: 1in; overflow: hidden; border: 0; padding: .08in .12in; font-size: 9pt; align-content: center; }
+}
+
+/* Loans (decision 049) */
+.loan-box { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-decorative); }
+.loan-status { font-weight: 400; align-items: flex-start; }
+.loan-status svg { margin-top: 2px; }
+.loan-history { font-size: var(--font-size-sm); margin: 0; }
+.loan-list { list-style: none; margin: 0; padding: 0; }
+.loan-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; }
+.loan-list > li + li { border-top: 1px solid var(--border-decorative); }
+.loan-list .loan-what { display: flex; flex-direction: column; min-width: 0; }
+.loan-list .loan-what a { font-weight: 600; overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: 44px; align-self: flex-start; }
+.shelf-lent { font-style: italic; }
+.detail-loan { font-weight: 400; margin-top: var(--space-2); }

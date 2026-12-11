@@ -21,6 +21,7 @@ public static class MediaVaultServices
         services.AddSingleton<LibraryWriter>();
         services.AddSingleton<LibraryQueries>();
         services.AddSingleton<LibraryEditor>();
+        services.AddSingleton<LoanService>();
         services.AddSingleton<SampleData>();
         services.AddSingleton<MatchQueue>();
         services.AddSingleton<LookupCoordinator>();
@@ -31,6 +32,13 @@ public static class MediaVaultServices
         services.AddSingleton<CoverRepair>();
         services.AddSingleton<CoverUpgrade>();
         services.AddSingleton<Discovery>();
+        services.AddSingleton<Streaming.SpotifyAccount>();
+        services.AddSingleton<Streaming.StreamingSync>();
+        services.AddSingleton<Streaming.StreamingQueries>();
+        services.AddMemoryCache();
+        services.AddSingleton<Streaming.BuyNextPrices>();
+        // Spotify every 30 minutes, Steam every 3 hours, against the fakes too (the demo shows them).
+        services.AddHostedService<Streaming.StreamingSyncService>();
         // Every metadata client is also an IMetadataSource for the coordinator.
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IMusicBrainzClient>());
         services.AddSingleton<IMetadataSource>(sp => sp.GetRequiredService<IDiscogsClient>());
@@ -40,6 +48,8 @@ public static class MediaVaultServices
             services.AddSingleton<IMusicBrainzClient>(new FakeMusicBrainzClient());
             services.AddSingleton<IDiscogsClient>(new FakeDiscogsClient());
             services.AddSingleton<IImageFetcher, FixtureImageFetcher>();
+            services.AddSingleton<Core.MediaVault.Streaming.ISpotifyClient, FakeSpotifyClient>();
+            services.AddSingleton<Core.MediaVault.Streaming.ISteamClient, FakeSteamClient>();
         }
         else
         {

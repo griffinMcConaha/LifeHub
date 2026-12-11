@@ -16,7 +16,13 @@ public sealed record LifeOsExportData(
     IReadOnlyList<ScheduleBlock> Blocks,
     IReadOnlyList<CheckIn> CheckIns,
     IReadOnlyList<WeeklyReview> Reviews,
-    IReadOnlyList<Reminder> Reminders);
+    IReadOnlyList<Reminder> Reminders)
+{
+    public IReadOnlyList<Connection> Connections { get; init; } = [];
+    public IReadOnlyList<DecisionEntry> Decisions { get; init; } = [];
+    public IReadOnlyList<WorkWin> Wins { get; init; } = [];
+    public IReadOnlyList<StudyCard> StudyCards { get; init; } = [];
+}
 
 /// <summary>
 /// LifeOS and reminders as files you can keep: a full JSON with every stored fact (no derived
@@ -54,7 +60,11 @@ public static class LifeOsExport
             [.. data.CheckIns.OrderBy(c => c.Date).Select(c => new CheckInDto(c.Date, c.SleepHours, c.SleepQuality, c.Energy, c.Mood, c.MovementMinutes, c.Notes))],
             [.. data.Reviews.OrderBy(r => r.WeekOf).Select(r => new ReviewDto(r.WeekOf, r.FinishedAt, r.Skipped ? true : null,
                 [.. new[] { r.Priority1, r.Priority2, r.Priority3 }.OfType<string>()], r.Notes))],
-            [.. data.Reminders.OrderBy(r => r.Date).Select(r => new ReminderDto(r.Title, r.Date, r.Time, r.Repeat, r.Link, r.Notes, r.SnoozedUntil, r.CreatedAt, r.DoneAt))]);
+            [.. data.Reminders.OrderBy(r => r.Date).Select(r => new ReminderDto(r.Title, r.Date, r.Time, r.Repeat, r.Link, r.Notes, r.SnoozedUntil, r.CreatedAt, r.DoneAt))],
+            [.. data.Connections.OrderBy(c => c.Name).Select(c => new ConnectionDto(c.Name, c.Context, c.EveryDays, c.LastContact, c.Notes, c.Archived ? true : null, c.CreatedAt))],
+            [.. data.Decisions.OrderBy(d => d.Date).ThenBy(d => d.Id).Select(d => new DecisionDto(d.Date, d.Title, d.Why, d.Expected, d.ReviewOn, d.Outcome, d.Verdict, d.ReviewedAt, d.CreatedAt))],
+            [.. data.Wins.OrderBy(w => w.Date).ThenBy(w => w.Id).Select(w => new WinDto(w.Date, w.Title, w.Impact, w.Tag, w.CreatedAt))],
+            [.. data.StudyCards.OrderBy(c => c.Deck).ThenBy(c => c.Id).Select(c => new StudyCardDto(c.Deck, c.Front, c.Back, c.Box, c.DueOn, c.Reviews, c.Lapses, c.CreatedAt))]);
         return JsonSerializer.Serialize(doc, Options);
     }
 
@@ -94,7 +104,12 @@ public static class LifeOsExport
 
     public sealed record Document(string Format, int Version, DateTime ExportedAt,
         IReadOnlyList<TaskDto> Tasks, IReadOnlyList<ProjectDto> Projects, IReadOnlyList<GoalDto> Goals, IReadOnlyList<HabitDto> Habits,
-        IReadOnlyList<BlockDto> Schedule, IReadOnlyList<CheckInDto> CheckIns, IReadOnlyList<ReviewDto> WeeklyReviews, IReadOnlyList<ReminderDto> Reminders);
+        IReadOnlyList<BlockDto> Schedule, IReadOnlyList<CheckInDto> CheckIns, IReadOnlyList<ReviewDto> WeeklyReviews, IReadOnlyList<ReminderDto> Reminders,
+        IReadOnlyList<ConnectionDto> Connections, IReadOnlyList<DecisionDto> Decisions, IReadOnlyList<WinDto> WorkWins, IReadOnlyList<StudyCardDto> StudyCards);
+    public sealed record ConnectionDto(string Name, string? Context, int? EveryDays, DateOnly? LastContact, string? Notes, bool? Archived, DateTime CreatedAt);
+    public sealed record DecisionDto(DateOnly Date, string Title, string? Why, string? Expected, DateOnly? ReviewOn, string? Outcome, DecisionVerdict? Verdict, DateTime? ReviewedAt, DateTime CreatedAt);
+    public sealed record WinDto(DateOnly Date, string Title, string? Impact, string? Tag, DateTime CreatedAt);
+    public sealed record StudyCardDto(string Deck, string Front, string Back, int Box, DateOnly DueOn, int Reviews, int Lapses, DateTime CreatedAt);
     public sealed record TaskDto(int Id, string Title, TaskState State, TaskPriority Priority, string? Area, int? ProjectId, DateOnly? Due, DateOnly? PlannedFor,
         int? EstimateMinutes, string? WaitingOn, string? Link, string? Notes, DateTime CreatedAt, DateTime? CompletedAt);
     public sealed record StepDto(string Title, string? Phase, StepState State, TaskPriority Priority, string? Deliverable, decimal? EstimatedHours, DateOnly? TargetDate, DateTime? CompletedAt);

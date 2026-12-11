@@ -1,0 +1,253 @@
+@page "/media/streaming"
+@* Spotify & Steam beside the shelf: listening, top lists, what to buy next, and playtime. Decision 041. *@
+@using LifeHub.Infrastructure.MediaVault.Streaming
+@inject StreamingQueries Streaming
+@inject BuyNextPrices Prices
+
+<PageTitle>Spotify &amp; Steam · MediaVault</PageTitle>
+
+<section class="page mv-stats mv-streaming">
+    <header class="page-header">
+        <div>
+            <h1>Spotify &amp; Steam</h1>
+            <p>What you stream and play, next to what's on the shelf.</p>
+        </div>
+        <a class="btn btn-ghost" href="/settings#streaming"><Icon Path="@Icons.Material.Rounded.Settings" />Connections</a>
+    </header>
+
+    @if (_status is null || _spotify is null || _steam is null)
+    {
+        <p class="muted">Gathering your listening…</p>
+    }
+    else if (!_status.SpotifyConnected && _spotify.IsEmpty && _steam.IsEmpty)
+    {
+        <div class="card empty-state">
+            <h2>Nothing connected yet</h2>
+            <p class="muted">Connect Spotify or add your Steam details in Settings, and this page fills in after the first sync.</p>
+            <a class="btn btn-primary" href="/settings#streaming">Go to Settings</a>
+        </div>
+    }
+    else
+    {
+        var sp = _spotify;
+        <div class="year-sections">
+            <section class="year-section" aria-labelledby="sp-lately">
+                <h2 id="sp-lately" class="mv-stats-h">Spotify, the last 30 days</h2>
+                @if (sp.TracksLast30Days == 0)
+                {
+                    <p class="muted">No listening synced yet.</p>
+                }
+                else
+                {
+                    <p>@Duration(sp.MinutesLast30Days) across <span class="num">@sp.TracksLast30Days.ToString("N0")</span> tracks@(sp.TopAlbums.Count > 0 ? ". Albums you played through:" : ".")</p>
+                    @if (sp.TopAlbums.Count > 0)
+                    {
+                        <ol class="mv-rank">
+                            @foreach (var a in sp.TopAlbums)
+                            {
+                                <li>
+                                    @if (a.OwnedGroupKey is { } key)
+                                    {
+                                        <a href="@($"/media/item/{Uri.EscapeDataString(key)}")">@a.Album</a>
+                                    }
+                                    else
+                                    {
+                                        <span>@a.Album</span>
+                                    }
+                                    <span class="muted"> by @a.Artist, @Times(a.Listens)@(a.OwnedGroupKey is null ? "" : ", on your shelf")</span>
+                                </li>
+                            }
+                        </ol>
+                    }
+                }
+                @if (sp.SavedAlbums > 0)
+                {
+                    <p><span class="num">@sp.SavedAlbums</span> albums saved on Spotify; <span class="num">@sp.SavedOnShelf</span> of them are on your shelf.</p>
+                }
+            </section>
+
+            <section class="year-section" aria-labelledby="sp-buy">
+                <h2 id="sp-buy" class="mv-stats-h">What to buy next</h2>
+                @if (sp.BuyNext.Count == 0)
+                {
+                    <p class="muted">Nothing stands out yet: an album needs a couple of signs (played through, saved, top tracks) and mustn't be on your shelf or wishlist.</p>
+                }
+                else
+                {
+                    <p>Albums you keep coming back to on Spotify that aren't on the shelf or the wishlist.</p>
+                    <ul class="mv-album-list buy-next">
+                        @foreach (var h in sp.BuyNext)
+                        {
+                            <li>
+                                <span>
+                                    <b>@h.Album</b><span class="muted"> by @h.Artist</span><br /><span class="subtle">@string.Join(", ", h.Reasons)</span>
+                                    @if (_prices?.FirstOrDefault(p => p.Album == h.Album && p.Artist == h.Artist) is { } price)
+                                    {
+                                        <br /><span class="buy-price">@PriceText(price)</span>
+                                    }
+                                </span>
+                                <a class="btn btn-sm" href="@($"/media/add?q={Uri.EscapeDataString(h.Query)}")" aria-label="@($"Find it: {h.Album}")">Find it</a>
+                            </li>
+                        }
+                    </ul>
+                    @if (Prices.Available)
+                    {
+                        <div class="row buy-prices">
+                            <button type="button" class="btn btn-sm" disabled="@_checking" @onclick="CheckPricesAsync">
+                                <Icon Path="@Icons.Material.Rounded.Sell" />@(_checking ? "Checking Discogs…" : _prices is null ? "Check prices" : "Check again")
+                            </button>
+                            <span class="subtle" role="status">@_priceNote</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="subtle">Prices need a Discogs token (Settings).</p>
+                    }
+                }
+            </section>
+
+            <section class="year-section top-lists" aria-labelledby="sp-top">
+                <h2 id="sp-top" class="mv-stats-h">Your Spotify top lists</h2>
+                <div class="segmented" role="group" aria-label="Time span">
+                    @foreach (var (range, label) in Ranges)
+                    {
+                        <button type="button" class="btn btn-ghost" aria-pressed="@(range == _range ? "true" : "false")" @onclick="() => _range = range">@label</button>
+                    }
+                </div>
+                @{ var artists = sp.TopArtists[_range]; var tracks = sp.TopTracks[_range]; }
+                @if (artists.Count == 0 && tracks.Count == 0)
+                {
+                    <p class="muted">Spotify hasn't shared top lists yet.</p>
+                }
+                else
+                {
+                    <div class="top-columns">
+                        <div>
+                            <h3>Artists</h3>
+                            <ol class="mv-rank">
+                                @foreach (var a in artists.Take(10))
+                                {
+                                    <li>@a.Name<span class="subtle">@(a.Genres is { } g ? $" · {g}" : "")</span></li>
+                                }
+                            </ol>
+                        </div>
+                        <div>
+                            <h3>Tracks</h3>
+                            <ol class="mv-rank">
+                                @foreach (var t in tracks.Take(10))
+                                {
+                                    <li>@t.Name<span class="muted"> by @t.ArtistName</span></li>
+                                }
+                            </ol>
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <section class="year-section" aria-labelledby="st-games">
+                <h2 id="st-games" class="mv-stats-h">Games</h2>
+                <h3>Steam</h3>
+                @if (_steam.IsEmpty)
+                {
+                    <p class="muted">@(_status.SteamConfigured ? "No playtime yet: Steam totals are compared day to day, so hours show up from the second sync." : "Steam isn't set up. See Settings.")</p>
+                }
+                else
+                {
+                    <p>@Duration(_steam.MinutesThisMonth) this month, @Duration(_steam.MinutesLast30Days) in the last 30 days.</p>
+                    <table class="table mv-count-table steam-table">
+                        <caption class="visually-hidden">Steam playtime per game, last 30 days</caption>
+                        <thead><tr><th scope="col">Game</th><th scope="col" class="num">Time</th><th scope="col">Last played</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in _steam.Games)
+                            {
+                                <tr>
+                                    <th scope="row">
+                                        @if (g.OwnedGroupKey is { } key)
+                                        {
+                                            <a href="@($"/media/item/{Uri.EscapeDataString(key)}")">@g.Name</a>
+                                        }
+                                        else
+                                        {
+                                            @g.Name
+                                        }
+                                    </th>
+                                    <td class="num">@Duration(g.Minutes)</td>
+                                    <td>@g.LastPlayed.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+
+                <h3>Logged by hand</h3>
+                @if (_steam.HandLogged.Count == 0)
+                {
+                    <p class="muted">Switch, PlayStation and Epic have no way to sync. On a game's page, <b>Log a session</b> records how long you played, and it adds up here.</p>
+                }
+                else
+                {
+                    <table class="table mv-count-table steam-table">
+                        <caption class="visually-hidden">Sessions logged by hand, last 30 days</caption>
+                        <thead><tr><th scope="col">Game</th><th scope="col" class="num">Time</th><th scope="col" class="num">Sessions</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in _steam.HandLogged)
+                            {
+                                <tr>
+                                    <th scope="row"><a href="@($"/media/item/{Uri.EscapeDataString(g.GroupKey)}")">@g.Name</a>@if (g.Platform is { } platform) {<span class="subtle"> · @platform</span>}</th>
+                                    <td class="num">@Duration(g.Minutes)</td>
+                                    <td class="num">@g.Sessions</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </section>
+        </div>
+        @if (_status.SpotifyNote is { } note)
+        {
+            <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />@note</p>
+        }
+    }
+</section>
+
+@code {
+    private static readonly (SpotifyTimeRange Range, string Label)[] Ranges =
+        [(SpotifyTimeRange.ShortTerm, "4 weeks"), (SpotifyTimeRange.MediumTerm, "6 months"), (SpotifyTimeRange.LongTerm, "All time")];
+
+    private StreamingStatus? _status;
+    private SpotifyStats? _spotify;
+    private SteamStats? _steam;
+    private SpotifyTimeRange _range = SpotifyTimeRange.ShortTerm;
+    private IReadOnlyList<BuyNextPrice>? _prices;
+    private bool _checking;
+    private string? _priceNote;
+
+    private async Task CheckPricesAsync()
+    {
+        if (_spotify is null) return;
+        _checking = true;
+        _priceNote = null;
+        try
+        {
+            _prices = await Prices.CheckAsync(_spotify.BuyNext);
+            var found = _prices.Count(p => p.Lowest is not null);
+            _priceNote = found == _spotify.BuyNext.Count ? "Lowest Discogs listings, checked today." : $"Found listings for {found} of {_spotify.BuyNext.Count}.";
+        }
+        finally { _checking = false; }
+    }
+
+    private static string PriceText(BuyNextPrice p) => p.Lowest is { } low
+        ? $"From {Money.Format(low, p.Currency)} on Discogs, {p.ForSale} for sale{(p.Format is { } f ? $" ({f})" : "")}"
+        : p.DiscogsReleaseId is null ? "Not found on Discogs" : "None for sale on Discogs right now";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _status = await Streaming.StatusAsync();
+        _spotify = await Streaming.SpotifyAsync();
+        _steam = await Streaming.SteamAsync();
+    }
+
+    private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
+
+    private static string Duration(int minutes) => PlayTime.Format(minutes);
+}

@@ -1,0 +1,100 @@
+@page "/media/loans"
+@inject LoanService Loans
+@inject ISnackbar Snackbar
+
+<PageTitle>Lent out · MediaVault</PageTitle>
+
+<section class="page loans-page">
+    <header class="page-header">
+        <div>
+            <h1>Lent out</h1>
+            <p>Who has your records, and since when. Lend a copy from its page, under the copy's details.</p>
+        </div>
+    </header>
+
+    @if (_out is null)
+    {
+        <p class="muted" role="status">Loading…</p>
+    }
+    else
+    {
+        <section class="card" aria-labelledby="out-title">
+            <h2 class="card-title" id="out-title">Out now <span class="subtle num">@_out.Count</span></h2>
+            @if (_out.Count == 0)
+            {
+                <p class="muted">Nothing is lent out. Every record is home.</p>
+            }
+            else
+            {
+                <ul class="loan-list">
+                    @foreach (var v in _out)
+                    {
+                        <li>
+                            <span class="loan-what">
+                                <a href="@($"/media/item/{Uri.EscapeDataString(v.GroupKey)}")">@v.Title</a>
+                                <span class="muted">@v.Artist</span>
+                                <span class="status @(v.Overdue ? "status-warning" : "")">
+                                    <Icon Path="@(v.Overdue ? Icons.Material.Rounded.Schedule : Icons.Material.Rounded.Handshake)" />
+                                    <span><b>@v.Borrower</b>. @LifeHub.Core.MediaVault.Services.Loans.Status(v, _today).</span>
+                                </span>
+                            </span>
+                            <span class="row">
+                                <button type="button" class="btn btn-sm btn-primary" aria-label="@($"Got it back: {v.Title}")" @onclick="() => ReturnAsync(v)">Got it back</button>
+                                @if (v.DueBack is not null)
+                                {
+                                    <button type="button" class="btn btn-sm" aria-label="@($"Another month: {v.Title}")" @onclick="() => ExtendAsync(v)">Another month</button>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @if (_returned!.Count > 0)
+        {
+            <section class="card" aria-labelledby="back-title">
+                <h2 class="card-title" id="back-title">Back home</h2>
+                <ul class="loan-list">
+                    @foreach (var v in _returned)
+                    {
+                        <li>
+                            <span class="loan-what">
+                                <a href="@($"/media/item/{Uri.EscapeDataString(v.GroupKey)}")">@v.Title</a>
+                                <span class="muted">@v.Borrower. @LifeHub.Core.MediaVault.Services.Loans.Status(v, _today).</span>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</section>
+
+@code {
+    private IReadOnlyList<LoanView>? _out;
+    private IReadOnlyList<LoanView>? _returned;
+    private DateOnly _today;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _today = Loans.Today;
+        (_out, _returned) = await Loans.ListAsync();
+    }
+
+    private async Task ReturnAsync(LoanView v)
+    {
+        await Loans.ReturnAsync(v.LoanId);
+        Snackbar.Add($"{v.Title} is back", Severity.Success);
+        await LoadAsync();
+    }
+
+    private async Task ExtendAsync(LoanView v)
+    {
+        await Loans.ExtendAsync(v.LoanId, 30);
+        Snackbar.Add($"{v.Borrower} can keep it another month", Severity.Info);
+        await LoadAsync();
+    }
+}

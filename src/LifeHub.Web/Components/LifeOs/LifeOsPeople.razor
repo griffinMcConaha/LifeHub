@@ -1,0 +1,189 @@
+@page "/lifeos/people"
+@inject LifeOsService Life
+@inject LifeOsLogsService Logs
+@inject LifeHub.Infrastructure.MediaVault.Library.LoanService Loans
+
+<PageTitle>People · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="People" Current="NavRegistry.LifeOsPeople" Subtitle="What you're waiting on from others, and who you meant to keep in touch with." />
+
+    @if (_people is { } people && _waiting is { } waitingTasks)
+    {
+        var today = Logs.Today;
+        var groups = LifeOsLogs.Waiting(waitingTasks, people);
+        var views = LifeOsLogs.Connections(people, groups, today);
+
+        <div class="lo-grid">
+            <section class="card" aria-labelledby="waiting-title">
+                <h2 class="card-title" id="waiting-title"><Icon Path="@Icons.Material.Rounded.HourglassTop" />Waiting on</h2>
+                @if (groups.Count == 0)
+                {
+                    <p class="muted">Nothing is waiting on anyone. When a task is stuck on someone, set its state to Waiting and name them, and it shows up here.</p>
+                }
+                @foreach (var g in groups)
+                {
+                    <h3 class="lo-person">@g.Person <span class="subtle num">@Count(g.Tasks.Count, "task")</span></h3>
+                    <ul class="lo-tasks">
+                        @foreach (var t in g.Tasks)
+                        {
+                            var age = today.DayNumber - DateOnly.FromDateTime(t.CreatedAt).DayNumber;
+                            <li class="lo-task">
+                                <div class="lo-task-text lo-grow">
+                                    <span class="lo-task-title">@t.Title</span>
+                                    <span class="subtle">@(age <= 0 ? "Added today" : $"Waiting {Count(age, "day")}")@(t.DueDate is { } due ? $" · due {due.ToString("MMM d", CultureInfo.InvariantCulture)}" : "")</span>
+                                </div>
+                                <div class="row">
+                                    <button type="button" class="btn btn-sm" @onclick="() => FollowUpAsync(t)" aria-label="@($"Follow up today on {t.Title}")">Follow up today</button>
+                                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => DoneAsync(t)" aria-label="@($"Done: {t.Title}")">Done</button>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <div class="lo-side">
+                <section class="card" aria-labelledby="touch-title">
+                    <h2 class="card-title" id="touch-title"><Icon Path="@Icons.Material.Rounded.People" />Keep in touch</h2>
+                    @if (views.Count == 0) { <p class="muted">Nobody here yet. Add someone below.</p> }
+                    <ul class="lo-tasks">
+                        @foreach (var v in views)
+                        {
+                            var c = v.Connection;
+                            <li class="lo-task lo-connection">
+                                <div class="lo-task-text lo-grow">
+                                    <span class="lo-task-title">@c.Name</span>
+                                    @if (!string.IsNullOrWhiteSpace(c.Context)) { <span class="subtle">@c.Context</span> }
+                                    <span class="@(v.IsDue ? "lo-late" : "subtle")">@Since(v)</span>
+                                    @if (v.WaitingCount > 0) { <span class="subtle">You're waiting on them for @Count(v.WaitingCount, "thing")</span> }
+                                    @if (LifeHub.Core.MediaVault.Services.Loans.HeldBy(_loans, c.Name) is > 0 and var held) { <span class="subtle">Has @held of your records, see Lent out</span> }
+                                </div>
+                                <div class="row">
+                                    <button type="button" class="btn btn-sm @(v.IsDue ? "btn-primary" : null)" @onclick="() => TalkedAsync(c)" disabled="@(v.DaysSince == 0)"
+                                            aria-label="@($"Talked today: {c.Name}")">Talked today</button>
+                                    <label class="visually-hidden" for="@($"cad-{c.Id}")">How often to reach out to @c.Name</label>
+                                    <select id="@($"cad-{c.Id}")" class="input lo-cadence" value="@(c.EveryDays?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => CadenceAsync(c, e.Value as string)">
+                                        @foreach (var (days, label) in LifeOsLogs.Cadences)
+                                        {
+                                            <option value="@(days?.ToString(CultureInfo.InvariantCulture) ?? "")">@label</option>
+                                        }
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _archive = c" aria-label="@($"Remove {c.Name} from the list")">Remove…</button>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+
+                <section class="card" aria-labelledby="add-person-title">
+                    <h2 class="card-title" id="add-person-title"><Icon Path="@Icons.Material.Rounded.PersonAdd" />Add someone</h2>
+                    <form class="lo-block-form" @onsubmit="AddAsync">
+                        <label class="field lo-grow"><span>Name</span><input class="input" @bind="_name" maxlength="120" required /></label>
+                        <label class="field lo-grow"><span>How you know them (optional)</span><input class="input" @bind="_context" maxlength="200" placeholder="e.g. Old team, college" /></label>
+                        <label class="field"><span>Reach out</span>
+                            <select class="input" @bind="_cadence">
+                                @foreach (var (days, label) in LifeOsLogs.Cadences)
+                                {
+                                    <option value="@(days?.ToString(CultureInfo.InvariantCulture) ?? "")">@label</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="field"><span>Last talked (optional)</span><input class="input" type="date" @bind="_last" max="@today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></label>
+                        <button type="submit" class="btn btn-primary">Add</button>
+                    </form>
+                </section>
+            </div>
+        </div>
+        <p class="visually-hidden" role="status">@_status</p>
+    }
+</section>
+
+<Sheet Open="_archive is not null" Title="Remove from Keep in touch?" OnClose="() => _archive = null">
+    @if (_archive is { } a)
+    {
+        <p><strong>@a.Name</strong> leaves the list and won't be suggested again. Their notes are kept in your export.</p>
+        <div class="row">
+            <button type="button" class="btn btn-danger" @onclick="ArchiveAsync">Remove</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _archive = null">Keep</button>
+        </div>
+    }
+</Sheet>
+
+@code {
+    private List<Connection>? _people;
+    private List<LifeTask>? _waiting;
+    private Connection? _archive;
+    private string? _name, _context, _status;
+    private string _cadence = "30";
+    private DateOnly? _last;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _people = await Logs.ConnectionsAsync();
+        _waiting = await Logs.WaitingTasksAsync();
+        _loans = await Loans.OutAsync();
+    }
+
+    private IReadOnlyList<LifeHub.Core.MediaVault.Services.LoanView> _loans = [];
+
+    private static string Count(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
+
+    private static string Since(ConnectionView v)
+    {
+        var next = v.DueInDays is { } d && !v.IsDue ? $" Next in {Count(d, "day")}." : "";
+        if (v.DaysSince is not { } since) return v.Connection.EveryDays is null ? "No date yet" : "Not talked yet. Reach out when you can.";
+        if (since == 0) return "Talked today." + next;
+        return $"Last talked {Count(since, "day")} ago." + (v.IsDue ? " Time to reach out." : next);
+    }
+
+    private async Task FollowUpAsync(LifeTask t)
+    {
+        var task = await Logs.FollowUpAsync(t);
+        _status = $"Added \"{task.Title}\" to today.";
+    }
+
+    private async Task DoneAsync(LifeTask t)
+    {
+        await Life.SetTaskStateAsync(t.Id, TaskState.Done);
+        _status = $"Marked {t.Title} done.";
+        await LoadAsync();
+    }
+
+    private async Task TalkedAsync(Connection c)
+    {
+        await Logs.TalkedAsync(c.Id, Logs.Today);
+        _status = $"Noted that you talked to {c.Name} today.";
+        await LoadAsync();
+    }
+
+    private async Task CadenceAsync(Connection c, string? value)
+    {
+        int? days = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) ? d : null;
+        await Logs.SetCadenceAsync(c.Id, days);
+        _status = $"{c.Name}: {LifeOsLogs.CadenceLabel(days)}.";
+        await LoadAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name)) return;
+        int? days = int.TryParse(_cadence, NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) ? d : null;
+        var c = await Logs.AddConnectionAsync(_name, _context, days, _last);
+        _status = $"Added {c.Name}.";
+        _name = _context = null;
+        _last = null;
+        await LoadAsync();
+    }
+
+    private async Task ArchiveAsync()
+    {
+        if (_archive is not { } a) return;
+        await Logs.ArchiveConnectionAsync(a.Id);
+        _status = $"Removed {a.Name} from the list.";
+        _archive = null;
+        await LoadAsync();
+    }
+}

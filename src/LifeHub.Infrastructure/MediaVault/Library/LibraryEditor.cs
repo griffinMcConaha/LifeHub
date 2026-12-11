@@ -1,5 +1,6 @@
 using LifeHub.Core.MediaVault;
 using LifeHub.Core.MediaVault.Entities;
+using LifeHub.Core.MediaVault.Services;
 using LifeHub.Core.MediaVault.Storage;
 using LifeHub.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -21,8 +22,12 @@ public sealed record CopyEdit(
 /// <summary>Changes made after something is in the library: plays, favourites, copy details, photos.</summary>
 public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory, IMediaStorage storage, TimeProvider clock)
 {
-    public async Task<int> LogPlayAsync(int releaseId, int? copyId, PlaySource source, DateTime? playedAt = null, CancellationToken cancellationToken = default)
+    public async Task<int> LogPlayAsync(int releaseId, int? copyId, PlaySource source, DateTime? playedAt = null, CancellationToken cancellationToken = default, int? minutes = null)
     {
+        if (minutes is { } m && !PlayTime.IsValid(m))
+        {
+            throw new ArgumentOutOfRangeException(nameof(minutes), m, $"A session is 1 to {PlayTime.MaxMinutes} minutes.");
+        }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (!await db.Releases.AnyAsync(r => r.Id == releaseId, cancellationToken))
         {
@@ -32,10 +37,40 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
         {
             copyId = null; // a copy from another pressing: count the play against the release only
         }
-        var play = new Play { ReleaseId = releaseId, CopyId = copyId, Source = source, PlayedAt = playedAt ?? clock.GetUtcNow().UtcDateTime };
+        var play = new Play { ReleaseId = releaseId, CopyId = copyId, Source = source, PlayedAt = playedAt ?? clock.GetUtcNow().UtcDateTime, Minutes = minutes };
         db.Plays.Add(play);
         await db.SaveChangesAsync(cancellationToken);
         return play.Id;
+    }
+
+    /// <summary>How close a second tag tap must be to count as the same play (decision 040).</summary>
+    public static readonly TimeSpan RepeatWindow = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Logs a play from a tag unless this release was already played in the last few minutes:
+    /// phones often read a sticker twice, and a record isn't played twice in five minutes.
+    /// Returns the play that counts and whether it was already there.
+    /// </summary>
+    public async Task<(int PlayId, bool AlreadyLogged)> LogPlayOnceAsync(int releaseId, int? copyId, PlaySource source, CancellationToken cancellationToken = default)
+    {
+        var since = clock.GetUtcNow().UtcDateTime - RepeatWindow;
+        await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
+        {
+            var recent = await db.Plays
+                .Where(p => p.ReleaseId == releaseId && p.PlayedAt >= since)
+                .OrderByDescending(p => p.PlayedAt)
+                .Select(p => (int?)p.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (recent is { } id) return (id, true);
+        }
+        return (await LogPlayAsync(releaseId, copyId, source, cancellationToken: cancellationToken), false);
+    }
+
+    /// <summary>When this release was last played, if ever.</summary>
+    public async Task<DateTime?> LastPlayedAsync(int releaseId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Plays.Where(p => p.ReleaseId == releaseId).MaxAsync(p => (DateTime?)p.PlayedAt, cancellationToken);
     }
 
     public async Task DeletePlayAsync(int playId, CancellationToken cancellationToken = default)

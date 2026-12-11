@@ -57,6 +57,7 @@
                             </dd>
                         </div>
                     </dl>
+                    <LoanBox Copy="copy" OnChanged="OnChanged" />
                     @if (copy.GradingNotes is { } gn) { <p class="muted copy-note">@gn</p> }
                     @if (copy.Notes is { } n) { <p class="copy-note">@n</p> }
                     @if (copy.RunoutReadings.Count > 0)
@@ -107,7 +108,7 @@
             <ol class="plays">
                 @foreach (var p in Plays.Take(_showAllPlays ? int.MaxValue : 8))
                 {
-                    <li><span class="num">@p.PlayedAt.ToLocalTime().ToString("ddd MMM d, yyyy 'at' HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span> <span class="subtle">@SourceText(p.Source)</span></li>
+                    <li><span class="num">@p.PlayedAt.ToLocalTime().ToString("ddd MMM d, yyyy 'at' HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span> <span class="subtle">@PlayNote(p)</span></li>
                 }
             </ol>
             @if (Plays.Count > 8 && !_showAllPlays)
@@ -179,6 +180,9 @@
         PlaySource.Manual => "",
         _ => s.ToString(),
     };
+
+    private static string PlayNote(Play p) =>
+        string.Join(", ", new[] { p.Minutes is { } m ? PlayTime.Format(m) : null, SourceText(p.Source) is { Length: > 0 } t ? t : null }.OfType<string>());
 
     private static IEnumerable<(string, string)> Photos(Copy c)
     {

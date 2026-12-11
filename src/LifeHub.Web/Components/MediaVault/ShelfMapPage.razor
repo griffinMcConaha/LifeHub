@@ -1,0 +1,146 @@
+@page "/media/shelves"
+@* The printable shelf map, shelf dividers and record labels. Decision 045. *@
+@inject LibraryQueries Queries
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>Shelf map · MediaVault</PageTitle>
+
+<section class="page shelf-page" data-view="@View">
+    <header class="page-header no-print">
+        <div>
+            <h1>Shelf map</h1>
+            <p>Where everything lives, filed by artist then year. Print it as a map, as dividers for each shelf, or as labels.</p>
+        </div>
+        <button type="button" class="btn btn-primary" @onclick="PrintAsync" disabled="@(_groups is null || Shown.Count == 0)"><Icon Path="@Icons.Material.Rounded.Print" />Print</button>
+    </header>
+
+    @if (_groups is null)
+    {
+        <p class="muted">Loading the shelves…</p>
+    }
+    else if (_groups.Count == 0)
+    {
+        <div class="card empty-state">
+            <h2>Nothing to map yet</h2>
+            <p class="muted">Add records, and give each copy a shelf in Edit copy.</p>
+            <a class="btn btn-primary" href="/media/add">Add a record</a>
+        </div>
+    }
+    else
+    {
+        <div class="shelf-controls row no-print">
+            <div class="segmented" role="group" aria-label="What to print">
+                @foreach (var (view, label) in Views)
+                {
+                    <a class="btn btn-ghost" href="@Href(view, Shelf)" aria-current="@(view == View ? "page" : null)">@label</a>
+                }
+            </div>
+            <label for="shelf-pick">Shelf</label>
+            <select id="shelf-pick" class="input" value="@(Shelf ?? "")" @onchange="PickShelf">
+                <option value="">All shelves</option>
+                @foreach (var g in _groups.Where(g => !g.IsUnshelved))
+                {
+                    <option value="@g.Name">@g.Label</option>
+                }
+            </select>
+        </div>
+
+        @switch (View)
+        {
+            case "dividers":
+                <ul class="shelf-dividers" aria-label="Shelf dividers">
+                    @foreach (var g in Shown.Where(g => !g.IsUnshelved))
+                    {
+                        <li class="shelf-divider">
+                            <span class="divider-name">@g.Label</span>
+                            <span class="divider-range">@g.Range</span>
+                            <span class="divider-count">@Items(g.Entries.Count)</span>
+                        </li>
+                    }
+                </ul>
+                break;
+            case "labels":
+                <ul class="shelf-labels" aria-label="Record labels">
+                    @foreach (var g in Shown)
+                    {
+                        @foreach (var e in g.Entries)
+                        {
+                            <li class="shelf-label">
+                                <span class="label-artist">@e.Artist</span>
+                                <span class="label-title">@e.Title</span>
+                                <span class="label-meta">@Meta(e)@(g.IsUnshelved ? "" : $" · {g.Label}")</span>
+                            </li>
+                        }
+                    }
+                </ul>
+                break;
+            default:
+                <div class="shelf-map">
+                    @foreach (var g in Shown)
+                    {
+                        var id = "shelf-" + Array.IndexOf(_groups.ToArray(), g);
+                        <section class="shelf-group" aria-labelledby="@id">
+                            <h2 id="@id">@g.Label <span class="subtle">@(g.IsUnshelved ? "" : g.Range + " · ")@Items(g.Entries.Count)</span></h2>
+                            @if (g.IsUnshelved)
+                            {
+                                <p class="muted no-print">Give these a shelf in Edit copy on each record's page, and they'll be filed here.</p>
+                            }
+                            <ol class="shelf-entries">
+                                @foreach (var e in g.Entries)
+                                {
+                                    <li>
+                                        <a href="@($"/media/item/{Uri.EscapeDataString(e.GroupKey)}")">@e.Title</a><span class="muted"> · @e.Artist</span>
+                                        <span class="subtle">@Meta(e)</span>
+                                        @if (e.LentTo is { } who) { <span class="subtle shelf-lent">, lent to @who</span> }
+                                    </li>
+                                }
+                            </ol>
+                        </section>
+                    }
+                </div>
+                break;
+        }
+    }
+</section>
+
+@code {
+    private static readonly (string View, string Label)[] Views = [("map", "Map"), ("dividers", "Dividers"), ("labels", "Labels")];
+
+    [SupplyParameterFromQuery(Name = "view")] public string? ViewParam { get; set; }
+    [SupplyParameterFromQuery(Name = "shelf")] public string? Shelf { get; set; }
+
+    private IReadOnlyList<ShelfGroup>? _groups;
+
+    private string View => Views.Any(v => v.View == ViewParam) ? ViewParam! : "map";
+
+    private IReadOnlyList<ShelfGroup> Shown => _groups is null ? []
+        : Shelf is null ? _groups
+        : _groups.Where(g => string.Equals(g.Name, Shelf, StringComparison.CurrentCultureIgnoreCase)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var snapshot = await Queries.LoadAsync();
+        _groups = ShelfMap.Build(snapshot.Releases.Where(r => r.Copies.Count > 0));
+    }
+
+    private static string Href(string view, string? shelf) =>
+        "/media/shelves" + (view == "map" ? "" : $"?view={view}") + (shelf is null ? "" : $"{(view == "map" ? "?" : "&")}shelf={Uri.EscapeDataString(shelf)}");
+
+    private void PickShelf(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        Nav.NavigateTo(Href(View, string.IsNullOrEmpty(value) ? null : value));
+    }
+
+    private async Task PrintAsync()
+    {
+        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/print.js");
+        await module.InvokeVoidAsync("print");
+    }
+
+    private static string Items(int n) => n == 1 ? "1 item" : $"{n} items";
+
+    private static string Meta(ShelfEntry e) =>
+        string.Join(" · ", new[] { e.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), LibraryView.FormatLabel(e.Format), e.CatalogNumber }.Where(x => !string.IsNullOrEmpty(x)));
+}

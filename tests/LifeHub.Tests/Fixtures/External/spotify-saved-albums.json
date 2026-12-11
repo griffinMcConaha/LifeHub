@@ -1,0 +1,8 @@
+{
+  "_note": "Hand-written to the documented shape of GET /v1/me/albums, fictional data.",
+  "items": [
+    { "added_at": "2026-11-28T09:15:00Z", "album": { "id": "alb9", "name": "Kettle Pond", "release_date": "1971-05-01", "total_tracks": 9, "artists": [{ "name": "Juniper Vale" }] } },
+    { "added_at": "2026-02-01T10:00:00Z", "album": { "id": "alb8", "name": "Second Kettle", "release_date": "1973", "total_tracks": 10, "artists": [{ "name": "Juniper Vale" }] } }
+  ],
+  "next": null
+}

@@ -160,12 +160,15 @@
                 </p>
             </article>
 
+            <LifeHub.Web.Components.Shared.AppearanceCard />
+            <LifeHub.Web.Components.MediaVault.StreamingSettingsCard />
             <LifeHub.Web.Components.Finance.FinanceSettingsCard />
             <LifeHub.Web.Components.LifeOs.LifeOsSettingsCard />
             <LifeHub.Web.Components.Insights.RemindersSettingsCard />
             <LifeHub.Web.Components.Insights.DigestSettingsCard />
             <LifeHub.Web.Components.Insights.AskSettingsCard />
             <LifeHub.Web.Components.Calendar.CalendarFeedCard />
+            <LifeHub.Web.Components.Calendar.GoogleCalendarCard />
 
             @* ---------- Collection ---------- *@
             <article class="card settings-card" aria-labelledby="collection-title">
@@ -200,7 +203,7 @@
             @* ---------- Shortcuts tokens ---------- *@
             <article class="card settings-card" id="tokens" aria-labelledby="tokens-title">
                 <h2 class="card-title" id="tokens-title"><Icon Path="@Icons.Material.Rounded.Key" />iPhone Shortcuts</h2>
-                <p class="card-note">A token lets Shortcuts log plays and quick-add without your password. Each one can be revoked on its own.</p>
+                <p class="card-note">A token lets Shortcuts log plays and quick-add without your password. Each one can be revoked on its own. For stickers that log plays, see <a href="/media/tags">NFC tags</a>.</p>
                 @if (_newToken is { } made)
                 {
                     <div class="token-once" role="status">

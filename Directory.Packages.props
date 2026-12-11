@@ -1,9 +1,9 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <!-- Lets a PackageVersion below lift a package that only arrives transitively. -->
-    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <EfVersion>10.0.16</EfVersion>
+    <!-- Lets the pins below lift vulnerable versions that other packages bring in. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(EfVersion)" />
@@ -13,9 +13,9 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="$(EfVersion)" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
-    <PackageVersion Include="MudBlazor" Version="9.14.0" />
-    <!-- MudBlazor brings 10.0.1 (GHSA-rqwp-67g9-2w53); pinned to the patched release. -->
+    <!-- Pin: MudBlazor brings Components.Forms 10.0.1, whose Validation 10.0.1 has GHSA-rqwp-67g9-2w53. -->
     <PackageVersion Include="Microsoft.Extensions.Validation" Version="$(EfVersion)" />
+    <PackageVersion Include="MudBlazor" Version="9.14.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />

@@ -127,6 +127,11 @@ public sealed class SampleData(
         game.Artists.Add(new ReleaseArtist { Release = game, Artist = studio, Role = ArtistRole.Developer });
         game.Genres.Add(new ReleaseGenre { Release = game, Genre = await GenreAsync(db, "Strategy", ct) });
         game.Copies.Add(new Copy { Release = game, AddedAt = now.AddDays(-20), Shelf = "Games", Rating = 4, MediaCondition = MediaCondition.NearMint, SleeveCondition = SleeveCondition.NearMint, Source = CopySource.Manual });
+        // Sessions logged by hand: a Switch has no sync (decision 042). Steam's Starfall Tactics isn't credited here.
+        foreach (var (daysAgo, minutes) in new[] { (2, 90), (6, 45), (9, 120), (16, 60) })
+        {
+            game.Plays.Add(new Play { Release = game, PlayedAt = now.AddDays(-daysAgo).AddHours(-3), Source = PlaySource.Manual, Minutes = minutes });
+        }
         db.Releases.Add(game);
 
         var author = new Artist { Name = "Elena Marsh", SortName = "Marsh, Elena" };
@@ -148,6 +153,16 @@ public sealed class SampleData(
             var svg = FixtureImageFetcher.Svg(title.Title, title.ArtistDisplay, svgKey == "starfall" ? "#12304A" : "#3A2412", svgKey == "starfall" ? "#75A9FF" : "#F2B45C", title.Id * 37,
                 width: 600, height: svgKey == "starfall" ? 840 : 900);
             title.CoverPath = await storage.SaveCoverAsync(title.Id, new StoredImage(System.Text.Encoding.UTF8.GetBytes(svg), "image/svg+xml"), null, ct);
+        }
+
+        // Loans (decision 049): one past its back-by day, one not due yet, one already back.
+        var today = DateOnly.FromDateTime(now);
+        var vinyl = await db.Copies.Where(c => c.Release!.IsSample && c.Release.Format == ReleaseFormat.Vinyl).OrderBy(c => c.Id).Take(3).ToListAsync(ct);
+        if (vinyl.Count == 3)
+        {
+            db.CopyLoans.Add(new CopyLoan { CopyId = vinyl[0].Id, Borrower = "Sam Ortega", LentOn = today.AddDays(-45), DueBack = today.AddDays(-15), CreatedAt = now.AddDays(-45) });
+            db.CopyLoans.Add(new CopyLoan { CopyId = vinyl[1].Id, Borrower = "Priya", LentOn = today.AddDays(-6), DueBack = today.AddDays(24), Notes = "Took the inner sleeve too", CreatedAt = now.AddDays(-6) });
+            db.CopyLoans.Add(new CopyLoan { CopyId = vinyl[2].Id, Borrower = "Grandma Rose", LentOn = today.AddDays(-80), DueBack = today.AddDays(-50), ReturnedOn = today.AddDays(-52), CreatedAt = now.AddDays(-80) });
         }
         await db.SaveChangesAsync(ct);
     }

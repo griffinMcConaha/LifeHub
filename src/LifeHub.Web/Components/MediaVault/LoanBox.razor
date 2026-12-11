@@ -1,0 +1,150 @@
+@* Who has this copy (decision 049): lend it, get it back, or give them longer. *@
+@inject LoanService Loans
+@inject ISnackbar Snackbar
+
+<div class="loan-box">
+    @if (Copy.CurrentLoan is { } loan)
+    {
+        var view = LifeHub.Core.MediaVault.Services.Loans.View(loan, Copy.Release!, _today);
+        <p class="status @(view.Overdue ? "status-warning" : "") loan-status">
+            <Icon Path="@(view.Overdue ? Icons.Material.Rounded.Schedule : Icons.Material.Rounded.Handshake)" />
+            <span><b>Lent to @loan.Borrower</b>. @LifeHub.Core.MediaVault.Services.Loans.Status(view, _today).</span>
+        </p>
+        @if (loan.Notes is { } n) { <p class="subtle copy-note">@n</p> }
+        <div class="row">
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => ReturnAsync(loan)">Got it back</button>
+            @if (loan.DueBack is not null)
+            {
+                <button type="button" class="btn btn-sm" @onclick="() => ExtendAsync(loan)">Another month</button>
+            }
+            @if (_confirmUndo)
+            {
+                <button type="button" class="btn btn-sm btn-danger" @onclick="() => UndoAsync(loan)">Remove loan</button>
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmUndo = false">Keep</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmUndo = true">Lent by mistake…</button>
+            }
+        </div>
+    }
+    else if (_open)
+    {
+        <form class="stack loan-form" @onsubmit="LendAsync" @onsubmit:preventDefault>
+            <div class="form-grid">
+                <div class="field">
+                    <label for="who-@Copy.Id">Who has it</label>
+                    <input id="who-@Copy.Id" class="input" @bind="_who" list="borrowers-@Copy.Id" autocomplete="off" required maxlength="200" />
+                    <datalist id="borrowers-@Copy.Id">
+                        @foreach (var name in _names) { <option value="@name"></option> }
+                    </datalist>
+                </div>
+                <div class="field">
+                    <label for="lent-@Copy.Id">Lent on</label>
+                    <input id="lent-@Copy.Id" class="input" type="date" @bind="_lentOn" required />
+                </div>
+                <div class="field">
+                    <label for="back-@Copy.Id">Back by</label>
+                    <select id="back-@Copy.Id" class="input" @bind="_backDays">
+                        @foreach (var (days, label) in LifeHub.Core.MediaVault.Services.Loans.BackBy)
+                        {
+                            <option value="@(days?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">@label</option>
+                        }
+                    </select>
+                </div>
+                <div class="field field-wide">
+                    <label for="lnote-@Copy.Id">Note <span class="subtle">(optional)</span></label>
+                    <input id="lnote-@Copy.Id" class="input" @bind="_note" maxlength="1000" placeholder="Took the inner sleeve too" />
+                </div>
+            </div>
+            @if (_error is { } e) { <p class="status status-danger" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@e</p> }
+            <div class="row">
+                <button type="submit" class="btn btn-sm btn-primary">Lend it</button>
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _open = false">Cancel</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <button type="button" class="btn btn-sm" @onclick="OpenAsync"><Icon Path="@Icons.Material.Rounded.Handshake" />Lend…</button>
+    }
+
+    @if (Copy.Loans.Where(l => !l.IsOut).OrderByDescending(l => l.ReturnedOn).Take(3).ToList() is { Count: > 0 } past)
+    {
+        <p class="subtle loan-history">
+            Lent before:
+            @string.Join("; ", past.Select(l => $"{l.Borrower}, {Day(l.LentOn)} to {Day(l.ReturnedOn!.Value)}"))
+        </p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Copy Copy { get; set; } = default!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private DateOnly _today;
+    private bool _open;
+    private bool _confirmUndo;
+    private string? _who;
+    private DateOnly _lentOn;
+    private string _backDays = "30";
+    private string? _note;
+    private string? _error;
+    private IReadOnlyList<string> _names = [];
+
+    protected override void OnParametersSet() => _today = Loans.Today;
+
+    private string Day(DateOnly d) => d.ToString(d.Year == _today.Year ? "MMM d" : "MMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+
+    private async Task OpenAsync()
+    {
+        _open = true;
+        _error = null;
+        _who = null;
+        _note = null;
+        _lentOn = _today;
+        _backDays = "30";
+        _names = await Loans.BorrowerSuggestionsAsync();
+    }
+
+    private async Task LendAsync()
+    {
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_who)) { _error = "Say who has it."; return; }
+        DateOnly? due = int.TryParse(_backDays, System.Globalization.CultureInfo.InvariantCulture, out var d) ? _lentOn.AddDays(d) : null;
+        try
+        {
+            await Loans.LendAsync(Copy.Id, _who, _lentOn, due, _note);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            _error = ex.Message;
+            return;
+        }
+        _open = false;
+        Snackbar.Add($"Lent to {_who.Trim()}", Severity.Success);
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ReturnAsync(CopyLoan loan)
+    {
+        await Loans.ReturnAsync(loan.Id);
+        Snackbar.Add("Marked as back", Severity.Success);
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ExtendAsync(CopyLoan loan)
+    {
+        await Loans.ExtendAsync(loan.Id, 30);
+        Snackbar.Add($"{loan.Borrower} can keep it another month", Severity.Info);
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task UndoAsync(CopyLoan loan)
+    {
+        _confirmUndo = false;
+        await Loans.DeleteAsync(loan.Id);
+        Snackbar.Add("Loan removed", Severity.Info);
+        await OnChanged.InvokeAsync();
+    }
+}

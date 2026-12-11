@@ -7,6 +7,7 @@
 @using LifeHub.Infrastructure.Finance
 @using LifeHub.Infrastructure.LifeOs
 @using LifeHub.Web.Finance
+@inject LifeHub.Infrastructure.Calendar.GoogleCalendarWriter GoogleCalendar
 @inject LifeOsService Life
 @inject LifeHub.Infrastructure.Insights.ReminderService Reminders
 @inject FinanceStore Finance
@@ -238,6 +239,7 @@
         if (_end <= _start) { _status = "The end time needs to be after the start."; return; }
         var title = _title.Trim();
         await Life.AddBlockAsync(title, _day, _start, _end, _kind);
+        GoogleCalendar.RequestSync();
         _status = $"Added {title}, {_start.ToString("HH:mm", CultureInfo.InvariantCulture)} to {_end.ToString("HH:mm", CultureInfo.InvariantCulture)}.";
         _title = null;
         await LoadAsync();

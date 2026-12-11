@@ -1,0 +1,149 @@
+@* Settings → Spotify & Steam: connect, sync now, and what each needs. Decision 041. *@
+@using System.Globalization
+@using LifeHub.Infrastructure.MediaVault.Streaming
+@inject StreamingQueries Streaming
+@inject StreamingSync Sync
+@inject SpotifyAccount Spotify
+@inject IOptions<LifeHubOptions> AppOptions
+@inject ISnackbar Snackbar
+@inject TimeProvider Clock
+
+<article class="card settings-card" id="streaming" aria-labelledby="streaming-title">
+    <h2 class="card-title" id="streaming-title"><Icon Path="@Icons.Material.Rounded.Headphones" />Spotify &amp; Steam</h2>
+    <p class="card-note">Brings in what you stream and play, for <a href="/media/streaming">Spotify &amp; Steam</a> in MediaVault. An album you play through on Spotify, or a PC game on your shelf you play for 15 minutes on Steam, also counts as a play of it.</p>
+
+    @if (Notice is { } notice)
+    {
+        <p class="status @(notice.Ok ? "status-success" : "status-warning")" role="status">
+            <Icon Path="@(notice.Ok ? Icons.Material.Rounded.CheckCircle : Icons.Material.Rounded.Schedule)" />@notice.Text
+        </p>
+    }
+
+    @if (_status is null)
+    {
+        <div class="skeleton skeleton-line" style="width:70%"></div>
+    }
+    else
+    {
+        var s = _status;
+        <section class="streaming-service" aria-labelledby="spotify-h">
+            <h3 id="spotify-h">Spotify</h3>
+            @if (!s.SpotifyConfigured)
+            {
+                <p class="card-note subtle">Needs your own Spotify app: set <code>Spotify:ClientId</code> and <code>Spotify:ClientSecret</code>, and register <code>/settings/spotify/callback</code> on your LifeHub address as its redirect URI. See the README.</p>
+            }
+            else if (s.SpotifyConnected)
+            {
+                <p class="card-note">Connected@(s.SpotifyAccount is { } name ? $" as {name}" : ""). @Synced(s.SpotifyLastSync, $"{s.TracksStored:N0} tracks so far")</p>
+                @if (s.SpotifyNote is { } note)
+                {
+                    <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />@note</p>
+                }
+                <div class="row">
+                    <button type="button" class="btn btn-sm" disabled="@_busy" @onclick="SyncSpotifyAsync"><Icon Path="@Icons.Material.Rounded.Sync" />Sync now</button>
+                    @if (!AppOptions.Value.Demo)
+                    {
+                        <button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="DisconnectAsync">Disconnect</button>
+                    }
+                </div>
+                @if (!AppOptions.Value.Demo)
+                {
+                    <p class="subtle card-note">Disconnecting stops syncing. What's already synced stays.</p>
+                }
+            }
+            else
+            {
+                @if (s.SpotifyNote is { } note)
+                {
+                    <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />@note</p>
+                }
+                <a class="btn btn-sm btn-primary" href="/settings/spotify/connect" data-enhance-nav="false">Connect Spotify</a>
+                <p class="subtle card-note">LifeHub asks only to read: recently played, top artists and tracks, and saved albums. It never changes anything on Spotify.</p>
+            }
+        </section>
+
+        <section class="streaming-service" aria-labelledby="steam-h">
+            <h3 id="steam-h">Steam</h3>
+            @if (!s.SteamConfigured)
+            {
+                <p class="card-note subtle">Set <code>Steam:ApiKey</code> (a free Steam Web API key) and <code>Steam:SteamId</code> (your 17-digit SteamID64). In Steam's privacy settings, <b>Game details</b> must be Public.</p>
+            }
+            else
+            {
+                <p class="card-note">@Synced(s.SteamLastSync, $"{s.GamesTracked:N0} games with playtime")</p>
+                @if (s.SteamNote is { } note)
+                {
+                    <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />@note</p>
+                }
+                <button type="button" class="btn btn-sm" disabled="@_busy" @onclick="SyncSteamAsync"><Icon Path="@Icons.Material.Rounded.Sync" />Sync now</button>
+            }
+        </section>
+
+        @if (AppOptions.Value.Demo || AppOptions.Value.UseFakeClients)
+        {
+            <p class="subtle card-note">This instance uses sample Spotify and Steam data, so nothing is sent to either.</p>
+        }
+    }
+</article>
+
+@code {
+    /// <summary>Set by the Spotify callback: connected, declined, expired or failed.</summary>
+    [SupplyParameterFromQuery(Name = "spotify")] public string? SpotifyResult { get; set; }
+
+    private StreamingStatus? _status;
+    private bool _busy;
+
+    private (bool Ok, string Text)? Notice => SpotifyResult switch
+    {
+        "connected" => (true, "Spotify connected. The first sync is running."),
+        "declined" => (false, "Spotify wasn't connected: the request was declined."),
+        "expired" => (false, "That Spotify sign-in took too long or didn't come from here. Try Connect again."),
+        "failed" => (false, "Spotify didn't accept the sign-in. Check the app's redirect URI and secret, then try again."),
+        _ => null,
+    };
+
+    protected override async Task OnInitializedAsync() => _status = await Streaming.StatusAsync();
+
+    private async Task SyncSpotifyAsync()
+    {
+        _busy = true;
+        try
+        {
+            var result = await Sync.SyncSpotifyAsync();
+            if (result is null) Snackbar.Add("Spotify isn't connected.", Severity.Warning);
+            else if (result.Problems.Count > 0) Snackbar.Add("Synced, with a gap. See the note in Settings.", Severity.Warning);
+            else Snackbar.Add($"Synced: {Count(result.NewTracks, "new track")}, {Count(result.AlbumPlays, "album play")} logged", Severity.Success);
+            _status = await Streaming.StatusAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SyncSteamAsync()
+    {
+        _busy = true;
+        try
+        {
+            var result = await Sync.SyncSteamAsync();
+            if (result?.Problem is { } problem) Snackbar.Add(problem, Severity.Warning);
+            else if (result is not null) Snackbar.Add($"Synced: {Count(result.Changed, "game")} changed, {Count(result.GamePlays, "play")} logged", Severity.Success);
+            _status = await Streaming.StatusAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DisconnectAsync()
+    {
+        await Spotify.DisconnectAsync();
+        Snackbar.Add("Spotify disconnected", Severity.Info);
+        _status = await Streaming.StatusAsync();
+    }
+
+    private string Synced(DateTime? at, string detail)
+    {
+        if (at is null) return "Not synced yet.";
+        var local = TimeZoneInfo.ConvertTimeFromUtc(at.Value, Clock.LocalTimeZone);
+        return $"Last synced {local.ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)}, {detail}.";
+    }
+
+    private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
+}

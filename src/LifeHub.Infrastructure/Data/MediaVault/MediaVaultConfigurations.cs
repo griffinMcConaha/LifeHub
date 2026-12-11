@@ -131,9 +131,23 @@ internal sealed class CopyConfiguration : IEntityTypeConfiguration<Copy>
         b.Property(x => x.LabelPhotoPath).HasMaxLength(300);
         b.Property(x => x.RunoutPhotoPath).HasMaxLength(300);
         b.Ignore(x => x.NeedsGrading);
+        b.Ignore(x => x.CurrentLoan);
         b.HasOne(x => x.Release).WithMany(r => r.Copies).HasForeignKey(x => x.ReleaseId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.ShelfSession).WithMany(s => s.Copies).HasForeignKey(x => x.ShelfSessionId).OnDelete(DeleteBehavior.SetNull);
         b.HasIndex(x => x.DiscogsInstanceId);
+    }
+}
+
+internal sealed class CopyLoanConfiguration : IEntityTypeConfiguration<CopyLoan>
+{
+    public void Configure(EntityTypeBuilder<CopyLoan> b)
+    {
+        b.ToTable("mv_copy_loans");
+        b.Property(x => x.Borrower).HasMaxLength(200);
+        b.Property(x => x.Notes).HasMaxLength(1000);
+        b.Ignore(x => x.IsOut);
+        b.HasOne(x => x.Copy).WithMany(c => c.Loans).HasForeignKey(x => x.CopyId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.CopyId, x.ReturnedOn });
     }
 }
 
@@ -220,5 +234,62 @@ internal sealed class ShelfSessionConfiguration : IEntityTypeConfiguration<Shelf
         b.Property(x => x.DefaultMediaCondition).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.DefaultSleeveCondition).HasConversion<string>().HasMaxLength(20);
         b.Ignore(x => x.IsActive);
+    }
+}
+
+internal sealed class StreamedTrackConfiguration : IEntityTypeConfiguration<StreamedTrack>
+{
+    public void Configure(EntityTypeBuilder<StreamedTrack> b)
+    {
+        b.ToTable("mv_streamed_tracks");
+        b.Property(x => x.SpotifyTrackId).HasMaxLength(64);
+        b.Property(x => x.SpotifyAlbumId).HasMaxLength(64);
+        b.Property(x => x.TrackName).HasMaxLength(500);
+        b.Property(x => x.AlbumName).HasMaxLength(500);
+        b.Property(x => x.ArtistName).HasMaxLength(500);
+        // Spotify's recently-played list overlaps between syncs: the pair is the identity.
+        b.HasIndex(x => new { x.SpotifyTrackId, x.PlayedAt }).IsUnique();
+        b.HasIndex(x => x.PlayedAt);
+        b.HasOne<Play>().WithMany().HasForeignKey(x => x.PlayId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class GamePlaytimeConfiguration : IEntityTypeConfiguration<GamePlaytime>
+{
+    public void Configure(EntityTypeBuilder<GamePlaytime> b)
+    {
+        b.ToTable("mv_game_playtime");
+        b.Property(x => x.Name).HasMaxLength(500);
+        b.HasIndex(x => new { x.SteamAppId, x.Date }).IsUnique();
+        b.HasIndex(x => x.Date);
+        b.HasOne<Play>().WithMany().HasForeignKey(x => x.PlayId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class SpotifyTopItemConfiguration : IEntityTypeConfiguration<SpotifyTopItem>
+{
+    public void Configure(EntityTypeBuilder<SpotifyTopItem> b)
+    {
+        b.ToTable("mv_spotify_top");
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.Range).HasConversion<string>().HasMaxLength(12);
+        b.Property(x => x.SpotifyId).HasMaxLength(64);
+        b.Property(x => x.Name).HasMaxLength(500);
+        b.Property(x => x.ArtistName).HasMaxLength(500);
+        b.Property(x => x.AlbumName).HasMaxLength(500);
+        b.Property(x => x.Genres).HasMaxLength(1000);
+        b.HasIndex(x => new { x.Kind, x.Range, x.Rank }).IsUnique();
+    }
+}
+
+internal sealed class SpotifySavedAlbumConfiguration : IEntityTypeConfiguration<SpotifySavedAlbum>
+{
+    public void Configure(EntityTypeBuilder<SpotifySavedAlbum> b)
+    {
+        b.ToTable("mv_spotify_saved_albums");
+        b.Property(x => x.SpotifyAlbumId).HasMaxLength(64);
+        b.Property(x => x.Name).HasMaxLength(500);
+        b.Property(x => x.ArtistName).HasMaxLength(500);
+        b.HasIndex(x => x.SpotifyAlbumId).IsUnique();
     }
 }

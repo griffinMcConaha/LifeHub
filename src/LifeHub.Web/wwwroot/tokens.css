@@ -13,8 +13,10 @@
   Contrast (checked by tests/LifeHub.Tests/Web/TokenContrastTests.cs):
     text ≥ 4.5:1 on every surface; interactive borders, focus rings and chart marks ≥ 3:1.
 
-  Light mode will be a token swap: a [data-theme="light"] block that re-points the
-  semantic tier. Nothing below tier 2 should need to change.
+  Light mode is a token swap: the [data-theme="light"] block at the end re-points the
+  semantic tier (and the few shell tokens that pick primitives directly). js/theme.js
+  sets data-theme on <html> from Settings → Appearance, or from the device when that
+  is "Match this device". Components never test the theme themselves.
 */
 
 /* ---------- Tier 1: primitives ---------- */
@@ -39,6 +41,25 @@
   --blue-300: #75A9FF;
   --teal-500: #3FBF8F;
   --purple-400: #A68BFF;
+
+  /* Light theme primitives. Darker hues carry text on pale surfaces. */
+  --paper-0: #FFFFFF;
+  --paper-25: #FAF9FD;
+  --paper-50: #F3F5F8;
+  --paper-75: #F2F1F7;
+  --paper-100: #EAEEF3;
+  --paper-150: #DCE2EA;
+  --paper-200: #D6DCE4;
+  --graphite-550: #717A87;
+  --graphite-600: #566174;
+  --graphite-700: #465163;
+  --graphite-950: #12151B;
+  --green-700: #0E7040;
+  --red-700: #B02E2E;
+  --amber-800: #7D5000;
+  --blue-700: #1D5BC4;
+  --teal-700: #0B6A4A;
+  --purple-700: #6545CF;
 
   --font-family-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-family-display: "Fraunces", Georgia, "Times New Roman", serif;
@@ -82,6 +103,7 @@
   --status-success: var(--green);   /* success / money in — always with a + or check icon */
   --status-danger: var(--red);      /* problems only — always with an icon and text */
   --status-warning: var(--amber);   /* needs attention — always with a clock icon */
+  --status-warning-fill: var(--amber); /* banners and badges filled amber; carry --text-on-accent */
 
   /* Default accent for pages outside a module (Overview, Settings). */
   --accent: var(--blue-500);
@@ -113,7 +135,11 @@
   --shell-text-muted: var(--text-muted);
   /* Neutral chrome: the shell never takes a module's colour; modules show theirs as a dot. */
   --shell-accent: var(--slate-200);
+  --shell-accent-on: var(--surface-base); /* text and icons on a --shell-accent fill */
   --shell-active-bg: var(--slate-800);
+  --shell-avatar-bg: var(--slate-700);
+  --shell-theme-color: #0B0E13; /* browser toolbar; js/theme.js copies it to <meta name="theme-color"> */
+  --rating-star: var(--amber);
   --module-finance: var(--blue-500);
   --module-lifeos: var(--teal-500);
   --module-media: var(--purple-400);
@@ -151,3 +177,42 @@
   --button-primary-text: var(--text-on-accent);
   --selection-bg: color-mix(in srgb, var(--accent) 18%, transparent);
 }
+
+/* ---------- Light theme: re-points tier 2 and the shell tokens that use primitives ---------- */
+[data-theme="light"] {
+  --surface-base: var(--paper-50);
+  --surface-raised: var(--paper-0);
+  --surface-card: var(--paper-0);
+  --surface-sidebar: var(--paper-100);
+  --surface-overlay: rgb(15 18 23 / .40);
+
+  --border-decorative: var(--paper-200);
+  --border-interactive: var(--graphite-550);
+
+  --text-primary: var(--graphite-950);
+  --text-muted: var(--graphite-700);
+  --text-subtle: var(--graphite-600);
+  --text-link: var(--blue-700);
+  /* --text-on-accent stays dark: the accent fills are mid-tone in both themes. */
+
+  --status-success: var(--green-700);
+  --status-danger: var(--red-700);
+  --status-warning: var(--amber-800);
+
+  --accent-text: var(--blue-700);
+  --focus-ring-color: var(--blue-700);
+
+  --shell-accent: var(--slate-800);
+  --shell-accent-on: var(--paper-0);
+  --shell-active-bg: var(--paper-150);
+  --shell-avatar-bg: var(--paper-150);
+  --shell-theme-color: #EAEEF3;
+  --rating-star: var(--amber-800);
+
+  --skeleton-base: var(--paper-150);
+  --skeleton-shine: var(--paper-100);
+}
+[data-theme="light"] [data-module="finance"] { --accent-text: var(--blue-700); }
+[data-theme="light"] [data-module="lifeos"]  { --accent-text: var(--teal-700); }
+[data-theme="light"] [data-module="media"]   { --accent-text: var(--purple-700); --focus-ring-color: var(--purple-700);
+                                               --surface-base: var(--paper-75); --surface-raised: var(--paper-25); }

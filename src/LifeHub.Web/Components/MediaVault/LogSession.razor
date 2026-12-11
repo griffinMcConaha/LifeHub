@@ -1,0 +1,63 @@
+@* "Log a session" on a game's page: a preset or any number of minutes, or a play with no time (decision 042). *@
+
+<div class="log-session">
+    <button type="button" class="btn btn-primary" aria-expanded="@(_open ? "true" : "false")" aria-controls="session-choices" @onclick="() => _open = !_open">
+        <Icon Path="@Icons.Material.Rounded.SportsEsports" />Log a session
+    </button>
+    @if (_open)
+    {
+        <div id="session-choices" class="session-choices card" role="group" aria-labelledby="session-q">
+            <p id="session-q" class="session-q">How long did you play?</p>
+            <div class="row">
+                @foreach (var m in PlayTime.Presets)
+                {
+                    <button type="button" class="btn" disabled="@_busy" @onclick="() => LogAsync(m)">@PlayTime.Format(m)</button>
+                }
+            </div>
+            <form class="session-other row" @onsubmit="LogOtherAsync">
+                <label for="session-minutes">Other</label>
+                <input id="session-minutes" class="input" type="number" inputmode="numeric" min="1" max="@PlayTime.MaxMinutes" @bind="_other" aria-describedby="session-unit @(_error is null ? "" : "session-error")" />
+                <span id="session-unit" class="subtle">minutes</span>
+                <button type="submit" class="btn" disabled="@_busy">Log</button>
+            </form>
+            @if (_error is not null)
+            {
+                <p id="session-error" class="field-error" role="alert">@_error</p>
+            }
+            <button type="button" class="link-button" disabled="@_busy" @onclick="() => LogAsync(null)">Played, but I didn't time it</button>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Called with the minutes chosen, or null for a play with no time.</summary>
+    [Parameter, EditorRequired] public EventCallback<int?> OnLog { get; set; }
+
+    private bool _open;
+    private bool _busy;
+    private int? _other;
+    private string? _error;
+
+    private async Task LogOtherAsync()
+    {
+        if (_other is not { } m || !PlayTime.IsValid(m))
+        {
+            _error = $"Enter 1 to {PlayTime.MaxMinutes} minutes.";
+            return;
+        }
+        await LogAsync(m);
+    }
+
+    private async Task LogAsync(int? minutes)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await OnLog.InvokeAsync(minutes);
+            _open = false;
+            _other = null;
+        }
+        finally { _busy = false; }
+    }
+}

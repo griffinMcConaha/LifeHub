@@ -67,6 +67,7 @@ printf '%s' 'YOUR_DISCOGS_TOKEN' > secrets/discogs_token   # or leave the file e
 touch secrets/finance_key                                     # filled in below, or left empty
 touch secrets/ntfy_token secrets/smtp_password                # reminders by push or email, or left empty
 touch secrets/tmdb_token                                      # film and TV lookups, or left empty
+touch secrets/spotify_client_secret secrets/steam_api_key     # Spotify / Steam sync, or left empty
 chmod 600 secrets/*
 ```
 
@@ -116,6 +117,22 @@ Sheets backup (one "PCC - …" tab per table):
    left out. Nothing is written until you press **Import**. Running it again adds only rows
    that are new since last time, and never changes the sheet.
 
+### Spotify and Steam (optional, free)
+
+LifeHub can read what you stream and play and show it beside the shelf (**MediaVault → Spotify &
+Steam**). Albums you play through on Spotify, and Steam days of 15 minutes or more, count as plays
+of records and games you own.
+
+- **Spotify.** At developer.spotify.com, create an app (Web API). Add the redirect URI
+  `https://<LIFEHUB_DOMAIN>/settings/spotify/callback`, put its client id in `SPOTIFY_CLIENT_ID`
+  and its client secret in `secrets/spotify_client_secret`. Then **Settings → Spotify & Steam →
+  Connect Spotify**. Since February 2026 the app owner needs Spotify Premium, and a development-mode
+  app allows at most five users (add yourself under User Management).
+- **Steam.** Get a Web API key at steamcommunity.com/dev/apikey and put it in
+  `secrets/steam_api_key`. Set `STEAM_ID` to your 17-digit SteamID64, and make *Game details*
+  public in your Steam privacy settings. Steam only reports lifetime totals, so daily time starts
+  counting from the first sync.
+
 ### Reminders on your phone or by email (optional, free)
 
 Reminders always show in LifeHub. To also get each one when it goes off (all-day ones at 8:00):
@@ -162,6 +179,25 @@ Settings › Calendar feed makes a private link that any calendar app can subscr
 - **Google Calendar:** on a computer, Other calendars › From URL, and paste the link. Google fetches the feed from its own servers, so it sees what's in it, and it may take several hours to refresh.
 
 Anyone with the link can read the feed, so treat it like a password. If it leaks, turn it off in Settings and make a new one.
+
+### Write to Google Calendar (optional, free)
+
+Instead of (or as well as) the feed, LifeHub can write its calendar into Google Calendar as real
+events, within a minute of adding a block and every 15 minutes otherwise. It uses the service
+account from *Connect your budget sheet*.
+
+1. In Google Calendar on a computer, create a new calendar named **LifeHub** (Other calendars ›
+   + › Create new calendar). A calendar of its own keeps LifeHub's events together, so you can
+   hide or color them in one go.
+2. In that calendar's **Settings and sharing › Share with specific people**, add the service
+   account's email (Settings › Google Calendar shows it) with **Make changes to events**.
+3. Copy the **Calendar ID** from *Integrate calendar* into `GOOGLE_CALENDAR_ID` in `.env`, and
+   restart the app.
+4. Settings › Google Calendar shows the last sync, and **Sync now** writes at once.
+
+LifeHub only changes or deletes events it wrote itself (they carry a private marker), so
+anything else in that calendar is left alone. Edit items in LifeHub: changes made to its events
+in Google are written over at the next sync. Bill amounts and notes are left out, as in the feed.
 
 ### Put LifeHub on your home screen (optional)
 
