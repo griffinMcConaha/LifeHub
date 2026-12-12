@@ -90,11 +90,20 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
                 ["model"] = options.Value.Model,
                 ["stream"] = false,
                 ["keep_alive"] = "15m",
-                ["format"] = Schema(),
-                ["options"] = new JsonObject { ["temperature"] = 0, ["num_ctx"] = 4096 },
+                ["format"] = hint == PhotoSubject.Runout ? RunoutSchema() : Schema(),
+                ["options"] = new JsonObject
+                {
+                    ["temperature"] = 0,
+                    ["num_ctx"] = 4096,
+                    // A small model can loop ("MASTERED BY CAPITOL TITLES" 2,800 tokens long, five
+                    // minutes). Real answers are ~35 tokens for a runout and ~110 for a sleeve, so a
+                    // cap ends a loop in seconds; the cut-off JSON then fails to parse and the
+                    // caller falls back as for any failed reading.
+                    ["num_predict"] = hint == PhotoSubject.Runout ? 96 : 256,
+                },
                 ["messages"] = new JsonArray
                 {
-                    new JsonObject { ["role"] = "system", ["content"] = SystemPrompt },
+                    new JsonObject { ["role"] = "system", ["content"] = hint == PhotoSubject.Runout ? RunoutPrompt : SystemPrompt },
                     new JsonObject
                     {
                         ["role"] = "user",
@@ -155,23 +164,30 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
         }
     }
 
+    // The answer is the slow part on a CPU (about 14 tokens a second), so the request asks for as
+    // little JSON as it can. Measured on a back sleeve and a runout: a confidence object per field
+    // took 53 s and 52 s (150–210 tokens out); plain fields and one "unsure" list, 43 s and 40 s;
+    // the runout-only request 33 s. The old prompt's example format words ("180 gram", "CD") were
+    // also copied into answers for photos that showed none of them, so there are none now.
+
+    /// <summary>For sleeves and labels: plain fields, plus the names of any that were hard to read.</summary>
     public const string SystemPrompt = """
-        You read printed and etched text off one photo of a music record (vinyl, CD or cassette): its sleeve, its label or the run-out area of the disc.
-        Copy text exactly as printed. Never guess, complete or correct anything from what you know about music: if you can't read a field, leave its text "".
-        Fields:
-        - subject: what the photo shows: front_cover, back_sleeve, label, runout or other.
-        - artist and title: the performer and the album title.
-        - label: the record company's name.
-        - catalog_number: the label's code for this release, often near the label name or on the spine (for example "TWLP 201" or "SHVL 804").
-        - barcode: the digits printed under a barcode, digits only.
-        - format: words such as "LP", "Stereo", "33 1/3 RPM", "180 gram", "2 × LP", "CD".
-        - runout: only for a photo of the run-out area: the text scratched or stamped between the last groove and the label, one entry per side, side as a letter (A, B, C…). Copy every mark, including mastering names.
-        Each confidence is "high" when the text is sharp and fully legible, "medium" when it is mostly legible, "low" when you are unsure of some characters.
+        You read printed and etched text off one photo of a music record: its sleeve, its label or the run-out area of the disc.
+        Copy text exactly as printed. Never guess or correct anything from what you know about music: leave a field "" if you can't read it.
+        subject: front_cover (the picture side of the sleeve), back_sleeve (the side with the track list), label (the round paper label on the disc), runout (the shiny ring around that label) or other. artist, title. label: the record company. catalog_number: the label's code for this release. barcode: the digits under a barcode. format: format words printed on it. runout: only for a run-out photo, everything etched or stamped between the last groove and the label, marks and mastering names included.
+        unsure: the names of fields where some characters were hard to make out.
+        """;
+
+    /// <summary>For the runout step: only the etching, which is all that step uses.</summary>
+    public const string RunoutPrompt = """
+        You read the run-out area of a record from one photo: the text etched or stamped between the last groove and the label.
+        Copy every mark exactly, including mastering names and symbols. Never guess or correct anything. Leave "" if nothing is legible.
+        unsure: true if some characters were hard to make out.
         """;
 
     private static string UserPrompt(PhotoSubject hint) => hint switch
     {
-        PhotoSubject.Runout => "This is the run-out area of a record. Read the run-out text for each side you can see.",
+        PhotoSubject.Runout => "Read the run-out text.",
         PhotoSubject.Label => "This is the label of a record. Read what is printed on it.",
         PhotoSubject.BackSleeve => "This is the back of a record sleeve. Read what is printed on it.",
         PhotoSubject.FrontCover => "This is the front cover of a record. Read what is printed on it.",
@@ -179,46 +195,41 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     };
 
     private static readonly string[] Subjects = ["front_cover", "back_sleeve", "label", "runout", "other"];
-    private static readonly string[] Confidences = ["high", "medium", "low"];
+    private static readonly string[] Fields = ["artist", "title", "label", "catalog_number", "barcode", "runout"];
 
-    private static JsonObject Schema()
+    private static JsonObject Str() => new() { ["type"] = "string" };
+    private static JsonObject Enum(string[] values) => new() { ["type"] = "string", ["enum"] = new JsonArray([.. values.Select(v => (JsonNode)v)]) };
+
+    private static JsonObject Schema() => new()
     {
-        static JsonObject Str() => new() { ["type"] = "string" };
-        static JsonObject Enum(string[] values) => new() { ["type"] = "string", ["enum"] = new JsonArray([.. values.Select(v => (JsonNode)v)]) };
-        static JsonObject Field() => new()
+        ["type"] = "object",
+        ["properties"] = new JsonObject
         {
-            ["type"] = "object",
-            ["properties"] = new JsonObject { ["text"] = Str(), ["confidence"] = Enum(Confidences) },
-            ["required"] = new JsonArray("text", "confidence"),
-        };
-        return new JsonObject
-        {
-            ["type"] = "object",
-            ["properties"] = new JsonObject
-            {
-                ["subject"] = Enum(Subjects),
-                ["artist"] = Field(),
-                ["title"] = Field(),
-                ["label"] = Field(),
-                ["catalog_number"] = Field(),
-                ["barcode"] = Field(),
-                ["format"] = new JsonObject { ["type"] = "array", ["items"] = Str() },
-                ["runout"] = new JsonObject
-                {
-                    ["type"] = "array",
-                    ["items"] = new JsonObject
-                    {
-                        ["type"] = "object",
-                        ["properties"] = new JsonObject { ["side"] = Str(), ["text"] = Str(), ["confidence"] = Enum(Confidences) },
-                        ["required"] = new JsonArray("side", "text", "confidence"),
-                    },
-                },
-            },
-            ["required"] = new JsonArray("subject", "artist", "title", "label", "catalog_number", "barcode", "format", "runout"),
-        };
-    }
+            ["subject"] = Enum(Subjects),
+            ["artist"] = Str(),
+            ["title"] = Str(),
+            ["label"] = Str(),
+            ["catalog_number"] = Str(),
+            ["barcode"] = Str(),
+            ["format"] = new JsonObject { ["type"] = "array", ["items"] = Str() },
+            ["runout"] = Str(),
+            ["unsure"] = new JsonObject { ["type"] = "array", ["items"] = Enum(Fields) },
+        },
+        ["required"] = new JsonArray("subject", "artist", "title", "label", "catalog_number", "barcode", "format", "runout", "unsure"),
+    };
 
-    /// <summary>Checks the model's JSON and turns it into a reading; null when it isn't the shape asked for.</summary>
+    private static JsonObject RunoutSchema() => new()
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject { ["runout"] = Str(), ["unsure"] = new JsonObject { ["type"] = "boolean" } },
+        ["required"] = new JsonArray("runout", "unsure"),
+    };
+
+    /// <summary>
+    /// Checks the model's JSON and turns it into a reading; null when it isn't the shape asked for.
+    /// Reads today's plain fields with an "unsure" list (or, for a runout photo, "unsure": true), and
+    /// the earlier shape with a {text, confidence} per field and runouts by side.
+    /// </summary>
     public static PhotoReading? Read(string json, string readBy)
     {
         JsonObject? o;
@@ -238,13 +249,30 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
             "medium" => ReadValue.Medium,
             _ => ReadValue.Low,
         };
-        static ReadValue? Value(JsonNode? node, int max) =>
-            node is JsonObject f && Text(f["text"], max) is { Length: > 0 } t && !Placeholder(t) ? new ReadValue(t, Confidence(f["confidence"])) : null;
 
-        var barcode = Value(o["barcode"], 40);
+        // A field the model called hard to read is still searched with, but counts for less and is flagged.
+        var unsureAll = o["unsure"] is JsonValue u && u.TryGetValue<bool>(out var b) && b;
+        var unsure = (o["unsure"] as JsonArray ?? []).Select(n => Text(n, 20)).ToHashSet(StringComparer.Ordinal);
+        // A small model sometimes names every field, empty ones included: then the list says nothing.
+        if (unsure.Any(f => o[f] is JsonValue && Text(o[f], 200).Length == 0)) unsure.Clear();
+        double Sureness(string field) => unsureAll || unsure.Contains(field) ? ReadValue.Medium : ReadValue.High;
+
+        ReadValue? Value(string field, int max) => o[field] switch
+        {
+            JsonObject f when Text(f["text"], max) is { Length: > 0 } t && !Placeholder(t) => new ReadValue(t, Confidence(f["confidence"])),
+            JsonValue when Text(o[field], max) is { Length: > 0 } t && !Placeholder(t) => new ReadValue(t, Sureness(field)),
+            _ => null,
+        };
+
+        var barcode = Value("barcode", 40);
         var cleanBarcode = Barcodes.Clean(barcode?.Text);
 
         var runouts = new List<RunoutSideReading>();
+        // One photo of the dead wax is one side; which side is the owner's to say.
+        if (o["runout"] is JsonValue && Text(o["runout"], 120) is { Length: > 0 } etched && !Placeholder(etched))
+        {
+            runouts.Add(new RunoutSideReading("A", etched, Sureness("runout")));
+        }
         foreach (var item in (o["runout"] as JsonArray ?? []).OfType<JsonObject>().Take(8))
         {
             var side = Side(Text(item["side"], 10));
@@ -264,12 +292,14 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
                 "back_sleeve" => PhotoSubject.BackSleeve,
                 "label" => PhotoSubject.Label,
                 "runout" => PhotoSubject.Runout,
+                // The runout-only answer has no subject: it can only be a runout.
+                "" when o["subject"] is null && o["artist"] is null && runouts.Count > 0 => PhotoSubject.Runout,
                 _ => PhotoSubject.Unknown,
             },
-            Artist = Value(o["artist"], 200),
-            Title = Value(o["title"], 200),
-            Label = Value(o["label"], 120),
-            CatalogNumber = Value(o["catalog_number"], 40),
+            Artist = Value("artist", 200),
+            Title = Value("title", 200),
+            Label = Value("label", 120),
+            CatalogNumber = Value("catalog_number", 40),
             Barcode = cleanBarcode is null ? null : barcode! with { Text = cleanBarcode },
             FormatHints = (o["format"] as JsonArray ?? []).Select(f => Text(f, 40)).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList(),
             Runouts = runouts.OrderBy(r => r.Side, StringComparer.Ordinal).ToList(),

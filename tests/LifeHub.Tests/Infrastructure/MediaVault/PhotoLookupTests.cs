@@ -208,6 +208,51 @@ public sealed class OllamaPhotoReaderTests
     }
 
     [Fact]
+    public void Plain_fields_are_read_and_unsure_ones_count_for_less()
+    {
+        // The model's answer to the leaner request, for the Endless Summer back sleeve.
+        var r = OllamaPhotoReader.Read("""
+            {"subject":"back_sleeve","artist":"THE BEACH BOYS","title":"ENDLESS SUMMER","label":"Capitol Records",
+             "catalog_number":"SVBB-11307","barcode":"","format":["Stereo"],"runout":"","unsure":["catalog_number"]}
+            """, "m");
+        Assert.NotNull(r);
+        Assert.Equal(PhotoSubject.BackSleeve, r.Subject);
+        Assert.Equal(new ReadValue("THE BEACH BOYS", ReadValue.High), r.Artist);
+        Assert.Equal(new ReadValue("SVBB-11307", ReadValue.Medium), r.CatalogNumber);
+        Assert.True(r.CatalogNumber!.Confidence >= PhotoSearch.SearchConfidence); // unsure is still searched with
+        Assert.Null(r.Barcode);
+        Assert.Equal(["Stereo"], r.FormatHints);
+        Assert.Empty(r.Runouts);
+    }
+
+    [Fact]
+    public void An_unsure_list_that_names_empty_fields_is_ignored()
+    {
+        // Seen live: every field named unsure, the empty ones included.
+        var r = OllamaPhotoReader.Read("""
+            {"subject":"front_cover","artist":"The Beach Boys","title":"Endless Summer","label":"Capitol Records","catalog_number":"SVBB-11307",
+             "barcode":"","format":["Stereo"],"runout":"","unsure":["artist","title","label","catalog_number","barcode","runout"]}
+            """, "m");
+        Assert.Equal(ReadValue.High, r!.CatalogNumber!.Confidence);
+        Assert.Equal(ReadValue.High, r.Artist!.Confidence);
+    }
+
+    [Fact]
+    public void A_runout_only_answer_is_one_side_of_a_runout_photo()
+    {
+        var sure = OllamaPhotoReader.Read("""{"runout":"SVBB-1-11307 G24 -K- MASTERED BY CAPITOL","unsure":false}""", "m");
+        Assert.NotNull(sure);
+        Assert.Equal(PhotoSubject.Runout, sure.Subject);
+        var side = Assert.Single(sure.Runouts);
+        Assert.Equal(new RunoutSideReading("A", "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL", ReadValue.High), side);
+
+        var unsure = OllamaPhotoReader.Read("""{"runout":"SVB-1-11307 G24","unsure":true}""", "m");
+        Assert.Equal(ReadValue.Medium, Assert.Single(unsure!.Runouts).Confidence);
+
+        Assert.Empty(OllamaPhotoReader.Read("""{"runout":"","unsure":true}""", "m")!.Runouts);
+    }
+
+    [Fact]
     public void A_runout_photo_split_into_pieces_is_put_back_as_one_side()
     {
         // Seen live: one etching came back as three "sides".
