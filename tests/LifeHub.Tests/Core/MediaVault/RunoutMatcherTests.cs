@@ -36,6 +36,44 @@ public class RunoutMatcherTests
     }
 
     [Fact]
+    public void A_few_misread_characters_are_close_not_a_match()
+    {
+        // Read live by qwen3-vl:2b from a 1600 px photo of "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL".
+        const string onFile = "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL";
+        Assert.Equal(RunoutMatchLevel.Close, RunoutMatcher.Compare("SVB-1-11307 G24 -K- MSTERED BY CAPITOL", onFile));
+        Assert.Equal(RunoutMatchLevel.Close, RunoutMatcher.Compare("SVBB-1-11307 G24 -K- MASTERED BY CAPTIONS", onFile));
+        // Too many slips for the length is something else.
+        Assert.Equal(RunoutMatchLevel.NoMatch, RunoutMatcher.Compare("SVB-1-11307 G24 -K- MSTERED BY CAPTIONS", "SVBB-1-11307 f6 MASTERED BY CAPITOL"));
+    }
+
+    [Fact]
+    public void Characters_that_look_alike_in_the_dead_wax_cost_nothing()
+    {
+        Assert.Equal(0, RunoutMatcher.Slips(RunoutMatcher.Normalize("ST-A-79I234-AI"), RunoutMatcher.Normalize("ST-A-791234-A1 STERLING")));
+        Assert.Equal(0, RunoutMatcher.Slips("SV88111307", "SVBB111307G24"));
+        Assert.Equal(1, RunoutMatcher.Slips("SVB111307", "SVBB111307"));
+    }
+
+    [Fact]
+    public void Short_readings_need_to_be_exact()
+    {
+        // Five characters is too short to forgive a slip: "A1" and "A2" lacquers differ by just that.
+        Assert.Equal(RunoutMatchLevel.NoMatch, RunoutMatcher.Compare("7913A", "ST-A-791234-A1"));
+    }
+
+    [Fact]
+    public void An_exact_reading_still_ranks_above_one_with_slips()
+    {
+        RunoutCandidate Press(string id, string runout) => new(id, [new RunoutIdentifier(null, runout, "Side A")]);
+        var ranking = RunoutMatcher.Rank(
+            [new RunoutReading("A", "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL")],
+            [Press("slipped", "SVBB-1-11307 G24 -K- MASTERED BY CAPITAL"), Press("exact", "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL")]);
+        Assert.Equal(["exact", "slipped"], ranking.Results.Select(r => r.CandidateId));
+        Assert.Equal(RunoutMatchLevel.Matches, ranking.Results[0].Level);
+        Assert.Equal(RunoutMatchLevel.Close, ranking.Results[1].Level);
+    }
+
+    [Fact]
     public void Different_strings_do_not_match()
     {
         Assert.Equal(RunoutMatchLevel.NoMatch, RunoutMatcher.Compare("XYZ-1001-A", "ST-A-791234-A1"));
@@ -149,8 +187,35 @@ public class RunoutMatcherTests
 
         Assert.Equal("ca-1974-keel", ranking.Results[0].CandidateId);
         Assert.Equal(RunoutMatchLevel.Close, ranking.Results[0].Level);
-        Assert.Equal(0.77, RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", keel.Runouts[0].Value), 2);
-        Assert.Equal(0.42, RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", bare.Runouts[0].Value), 2);
-        Assert.Equal(0, RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", other.Runouts[0].Value));
+        Assert.Equal(0.98, RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", keel.Runouts[0].Value), 0.01);
+        Assert.Equal(0.48, RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", bare.Runouts[0].Value), 0.01);
+        // A different plant code is a few slips away: close enough to show, but clearly behind.
+        Assert.True(RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", other.Runouts[0].Value) < RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", keel.Runouts[0].Value) - 0.2);
+    }
+
+    [Fact]
+    public void A_reading_cut_short_still_ranks_the_pressing_that_explains_all_of_it_first()
+    {
+        // Read live: the model stopped after "G24 K". The bare catalog number covers most of that
+        // short reading, but only the Keel pressing's etching accounts for "G24 K".
+        RunoutCandidate Press(string id, string runout) => new(id, [new RunoutIdentifier(null, runout, "Side A")]);
+        var ranking = RunoutMatcher.Rank(
+            [new RunoutReading("A", "SVBB-1-11307 G24 K")],
+            [Press("au-1974", "SVBB1-11307"), Press("ca-1974", "SVBB-1-11307 f6 MASTERED BY CAPITOL"), Press("ca-1974-keel", "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL")]);
+        Assert.Equal("ca-1974-keel", ranking.Results[0].CandidateId);
+        Assert.Equal(0.95, RunoutMatcher.Overlap("SVBB-1-11307 G24 K", "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL"), 0.01);
+        Assert.Equal(0.74, RunoutMatcher.Overlap("SVBB-1-11307 G24 K", "SVBB1-11307"), 0.01);
+    }
+
+    [Fact]
+    public void A_misread_reading_still_ranks_the_right_pressing_first()
+    {
+        // The 1600 px reading, three slips in all, against the pressings sharing its catalog number.
+        RunoutCandidate Press(string id, string runout) => new(id, [new RunoutIdentifier(null, runout, "Side A")]);
+        var ranking = RunoutMatcher.Rank(
+            [new RunoutReading("A", "SVB-1-11307 G24 -K- MSTERED BY CAPTIONS")],
+            [Press("au-1974", "SVBB1-11307"), Press("ca-1974", "SVBB-1-11307 f6 MASTERED BY CAPITOL"), Press("ca-1974-keel", "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL")]);
+        Assert.Equal("ca-1974-keel", ranking.Results[0].CandidateId);
+        Assert.Equal(RunoutMatchLevel.Close, ranking.Results[0].Level);
     }
 }

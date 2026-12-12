@@ -20,7 +20,7 @@ public sealed record RunoutReading(string Side, string Text);
 
 public sealed record RunoutPairing(RunoutReading Reading, RunoutIdentifier Identifier, RunoutMatchLevel Level)
 {
-    /// <summary>How much of the longer text the shorter one covers (0 to 1): breaks ties between close pairings.</summary>
+    /// <summary>How well the etching accounts for what was read (0 to 1): breaks ties between close pairings.</summary>
     public double Overlap { get; init; }
 }
 
@@ -66,6 +66,12 @@ public static class RunoutMatcher
         return sb.ToString();
     }
 
+    /// <summary>Shortest text that may be close despite misread characters.</summary>
+    public const int MinimumFuzzyLength = 6;
+
+    /// <summary>At most one misread character in this many still counts as close.</summary>
+    public const int CharactersPerSlip = 5;
+
     public static RunoutMatchLevel Compare(string reading, string identifier)
     {
         var a = Normalize(reading);
@@ -74,14 +80,51 @@ public static class RunoutMatcher
         if (a == b) return RunoutMatchLevel.Matches;
         var shorter = a.Length <= b.Length ? a : b;
         var longer = ReferenceEquals(shorter, a) ? b : a;
-        return shorter.Length >= MinimumContainedLength && longer.Contains(shorter, StringComparison.Ordinal)
+        if (shorter.Length >= MinimumContainedLength && longer.Contains(shorter, StringComparison.Ordinal)) return RunoutMatchLevel.Close;
+        // A photo reader (or tired eyes) slips a character here and there: "MSTERED", "SVB-1", "CAPTIONS".
+        return shorter.Length >= MinimumFuzzyLength && Slips(shorter, longer) <= shorter.Length / CharactersPerSlip
             ? RunoutMatchLevel.Close
             : RunoutMatchLevel.NoMatch;
     }
 
     /// <summary>
-    /// For a close pairing, how much of the longer text the shorter covers. "SVBB-1-11307 G24 K MASTERED BY"
-    /// against "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL" is 0.77; against a bare "SVBB1-11307" only 0.42,
+    /// The fewest single-character edits that make <paramref name="part"/> appear somewhere in
+    /// <paramref name="whole"/> (approximate substring match). Characters that look alike in the
+    /// dead wax (O and 0, I and 1, B and 8, Z and 2, S and 5) cost nothing.
+    /// </summary>
+    public static int Slips(string part, string whole)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        ArgumentNullException.ThrowIfNull(whole);
+        var p = Fold(part);
+        var w = Fold(whole);
+        // Row j: cost of matching p[..i] ending at w[j-1]; free start anywhere in whole.
+        var prev = new int[w.Length + 1];
+        var cur = new int[w.Length + 1];
+        for (var i = 1; i <= p.Length; i++)
+        {
+            cur[0] = i;
+            for (var j = 1; j <= w.Length; j++)
+            {
+                var swap = prev[j - 1] + (p[i - 1] == w[j - 1] ? 0 : 1);
+                cur[j] = Math.Min(swap, Math.Min(prev[j] + 1, cur[j - 1] + 1));
+            }
+            (prev, cur) = (cur, prev);
+        }
+        return p.Length == 0 ? 0 : prev.Min();
+    }
+
+    private static string Fold(string normalized) => string.Create(normalized.Length, normalized, static (span, s) =>
+    {
+        for (var i = 0; i < s.Length; i++)
+        {
+            span[i] = s[i] switch { 'O' => '0', 'I' => '1', 'B' => '8', 'Z' => '2', 'S' => '5', var c => c };
+        }
+    });
+
+    /// <summary>
+    /// For a close pairing, how well the etching accounts for the reading (0 to 1). "SVBB-1-11307 G24 K"
+    /// against "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL" is 0.95; against a bare "SVBB1-11307" 0.74,
     /// though both are close.
     /// </summary>
     public static double Overlap(string reading, string identifier)
@@ -89,7 +132,15 @@ public static class RunoutMatcher
         var a = Normalize(reading);
         var b = Normalize(identifier);
         if (Compare(reading, identifier) == RunoutMatchLevel.NoMatch) return 0;
-        return (double)Math.Min(a.Length, b.Length) / Math.Max(a.Length, b.Length);
+        var shorter = a.Length <= b.Length ? a : b;
+        var longer = ReferenceEquals(shorter, a) ? b : a;
+        // A slip counts double: the marks that tell pressings apart are short ("G24 -K-" against "f6"),
+        // so a reading that differs there must trail one that agrees.
+        var agreeing = Math.Max(0, shorter.Length - 2 * Slips(shorter, longer));
+        // Mostly: how much of what was read this etching explains. A bare "SVBB1-11307" leaves
+        // "G24 K" unexplained; "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL" explains all of it, even
+        // when the reader stopped early. A little: how much of the etching was read.
+        return 0.9 * agreeing / a.Length + 0.1 * agreeing / b.Length;
     }
 
     /// <summary>

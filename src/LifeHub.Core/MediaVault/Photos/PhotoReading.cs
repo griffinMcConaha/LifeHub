@@ -109,4 +109,10 @@ public interface IRecordPhotoReader
     /// answer), so the caller falls back to the barcode or to Match later.
     /// </summary>
     Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets the reader ready ahead of a photo (a local model takes seconds to load). Best effort:
+    /// never throws, and a reader with nothing to load does nothing.
+    /// </summary>
+    Task WarmUpAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

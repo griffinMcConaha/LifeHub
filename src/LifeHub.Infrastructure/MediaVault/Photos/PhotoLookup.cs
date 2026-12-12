@@ -41,6 +41,12 @@ public sealed class PhotoLookup(LookupCoordinator lookup, IRecordPhotoReader rea
     public PhotoReaderState ReaderState => reader.State;
     public string ReaderName => reader.Name;
 
+    /// <summary>Starts loading the reader in the background, so a photo the owner is about to send doesn't wait for it.</summary>
+    public void WarmUp()
+    {
+        if (reader.State == PhotoReaderState.Ready) _ = reader.WarmUpAsync(CancellationToken.None);
+    }
+
     /// <summary>The demo's sample reader, which reads every photo as one of the sample records.</summary>
     public bool ReaderIsSample => reader is FakeRecordPhotoReader;
 

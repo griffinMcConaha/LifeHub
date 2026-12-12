@@ -501,6 +501,8 @@
     private sealed class Snap
     {
         public required StoredImage Image { get; init; }
+        /// <summary>The same photo at the size the reader reads fastest and best.</summary>
+        public required StoredImage ForReader { get; init; }
         public required string Preview { get; init; }
         public string? Barcode { get; init; }
         public PhotoSubject Hint { get; init; }
@@ -689,6 +691,7 @@
         if (string.IsNullOrWhiteSpace(_query)) return;
         await _cts.CancelAsync();
         _cts = new CancellationTokenSource();
+        _runoutPrefetch = null;
         // Typing a search replaces any photos taken so far.
         _snaps.Clear();
         _photo = null;
@@ -778,10 +781,13 @@
                 catch (JSException) { /* no barcode then; the reader can still try */ }
             }
             var image = await LoadImageAsync(e.File, 1600);
+            var forReader = await LoadImageAsync(e.File, OllamaPhotoReader.BestPhotoSide);
             var preview = await LoadImageAsync(e.File, 320);
+            if (barcode is null) PhotoFinder.WarmUp(); // load the model while the owner adds a label photo or presses Find
             _snaps.Add(new Snap
             {
                 Image = image,
+                ForReader = forReader,
                 Preview = "data:image/jpeg;base64," + Convert.ToBase64String(preview.Bytes),
                 Barcode = barcode,
                 Hint = _snaps.Count == 0 ? PhotoSubject.Unknown : PhotoSubject.Label,
@@ -816,6 +822,7 @@
         if (_snaps.Count == 0) return;
         await _cts.CancelAsync();
         _cts = new CancellationTokenSource();
+        _runoutPrefetch = null;
         _photo = null;
         _photoMessage = null;
         _statuses.Clear();
@@ -826,7 +833,7 @@
         StateHasChanged();
         try
         {
-            var photos = _snaps.Select(s => new SnapPhoto(s.Image, s.Barcode, s.Hint)).ToList();
+            var photos = _snaps.Select(s => new SnapPhoto(s.ForReader, s.Barcode, s.Hint)).ToList();
             ApplyPhoto(await PhotoFinder.FindAsync(photos, OnPhotoProgress, _cts.Token));
         }
         catch (OperationCanceledException)
@@ -909,6 +916,8 @@
                 _readings = Enumerable.Range(0, Math.Min(sides, 8)).Select(i => new Reading { Side = ((char)('A' + i)).ToString() }).ToList();
                 _ranking = null;
                 if (_photo?.Reading.Runouts is { Count: > 0 } snapped) FillRunouts(snapped);
+                PhotoFinder.WarmUp(); // ready for "Read it from a photo"
+                _runoutPrefetch = PrefetchRunoutsAsync(match.Candidate);
                 _skippedRunout = false;
                 _step = AddStep.Runout;
             }
@@ -936,6 +945,22 @@
     // ----- Runout -----
     private void AddSide() => _readings.Add(new Reading { Side = NextSide.ToString() });
 
+    private Task? _runoutPrefetch;
+
+    /// <summary>
+    /// Loads every sibling pressing's runouts while the owner reads the dead wax or a photo is read,
+    /// so Check doesn't then wait on one Discogs request per pressing. Failures are left for Check.
+    /// </summary>
+    private async Task PrefetchRunoutsAsync(ReleaseCandidate picked)
+    {
+        foreach (var s in AddFlow.RunoutSiblings(picked, _results))
+        {
+            if (_cts.IsCancellationRequested) return;
+            try { await DetailsAsync(s); }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException) { return; }
+        }
+    }
+
     private async Task ReadRunoutPhotoAsync(InputFileChangeEventArgs e)
     {
         _readingRunout = true;
@@ -944,7 +969,7 @@
         {
             var photo = await LoadImageAsync(e.File, 1600);
             _runoutPhoto = photo;
-            var sides = await PhotoFinder.ReadRunoutAsync(photo, _cts.Token);
+            var sides = await PhotoFinder.ReadRunoutAsync(await LoadImageAsync(e.File, OllamaPhotoReader.BestPhotoSide), _cts.Token);
             if (sides is null || sides.Count == 0)
             {
                 _runoutNoteWarn = true;
@@ -1007,6 +1032,7 @@
         _checking = true;
         try
         {
+            if (_runoutPrefetch is { } prefetch) await prefetch; // never throws; avoids fetching twice
             var siblings = AddFlow.RunoutSiblings(_picked.Summary, _results);
             if (siblings.All(s => s.Key != _picked.Summary.Key)) siblings = [_picked.Summary, .. siblings];
             var candidates = new List<RunoutCandidate>();

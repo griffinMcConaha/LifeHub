@@ -42,8 +42,37 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
 {
     public const string ClientName = "ollama-photos";
 
+    /// <summary>
+    /// The longest side to send the model. Measured with qwen3-vl:2b on a CPU: a back sleeve took
+    /// 51 s at 1600 px and 31 s at 1024 px with the same reading; a runout took 84 s at 1600 px with
+    /// three misread characters and 27 s at 1024 px read exactly. Below 1024 px the model scales the
+    /// image back up, so smaller saves nothing. The photo kept with a copy stays larger.
+    /// </summary>
+    public const int BestPhotoSide = 1024;
+
     public PhotoReaderState State => options.Value.OllamaUri is null ? PhotoReaderState.Off : PhotoReaderState.Ready;
     public string Name => options.Value.Model;
+
+    /// <summary>
+    /// A generate request with no prompt makes Ollama load the model and keep it for the same 15
+    /// minutes a reading would; a model already loaded just has its time renewed.
+    /// </summary>
+    public async Task WarmUpAsync(CancellationToken cancellationToken)
+    {
+        if (options.Value.OllamaUri is not { } root) return;
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 5, 900)));
+            var body = new JsonObject { ["model"] = options.Value.Model, ["keep_alive"] = "15m" };
+            using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+            using var response = await http.CreateClient(ClientName).PostAsync(new Uri(root, "/api/generate"), payload, cts.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException)
+        {
+            // Best effort: the reading itself will load the model, or report the problem.
+        }
+    }
 
     public Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken) =>
         ReadAsync(photo, hint, TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 5, 900)), cancellationToken);
