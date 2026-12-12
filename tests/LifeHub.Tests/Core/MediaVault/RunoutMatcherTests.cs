@@ -134,4 +134,23 @@ public class RunoutMatcherTests
         Assert.Null(ranking.Advice);
         Assert.Equal(["us-1979", "uk-1979"], ranking.Results.Select(r => r.CandidateId));
     }
+
+    [Fact]
+    public void Among_close_pressings_the_one_overlapping_more_of_the_reading_ranks_first()
+    {
+        // Endless Summer, SVBB-11307: a photo read "SVBB-1-11307 G24 K MASTERED BY". Many pressings
+        // list only the catalog number, which is also close; the Keel pressing's full etching is closer.
+        RunoutCandidate Press(string id, string runout) => new(id, [new RunoutIdentifier(null, runout, "Side A")]);
+        var bare = Press("au-1974", "SVBB1-11307");
+        var keel = Press("ca-1974-keel", "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL");
+        var other = Press("ca-1974", "SVBB-1-11307 f6 MASTERED BY CAPITOL");
+
+        var ranking = RunoutMatcher.Rank([new RunoutReading("A", "SVBB-1-11307 G24 K MASTERED BY")], [bare, other, keel]);
+
+        Assert.Equal("ca-1974-keel", ranking.Results[0].CandidateId);
+        Assert.Equal(RunoutMatchLevel.Close, ranking.Results[0].Level);
+        Assert.Equal(0.77, RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", keel.Runouts[0].Value), 2);
+        Assert.Equal(0.42, RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", bare.Runouts[0].Value), 2);
+        Assert.Equal(0, RunoutMatcher.Overlap("SVBB-1-11307 G24 K MASTERED BY", other.Runouts[0].Value));
+    }
 }

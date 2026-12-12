@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using LifeHub.Core.MediaVault.Photos;
+using LifeHub.Core.MediaVault.Services;
 using LifeHub.Core.MediaVault.Storage;
 using LifeHub.Infrastructure.Insights.Ask;
 using Microsoft.Extensions.Logging;
@@ -220,6 +221,9 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
             var side = Side(Text(item["side"], 10));
             var text = Text(item["text"], 80);
             if (side is null || text.Length == 0 || Placeholder(text) || runouts.Any(r => r.Side == side)) continue;
+            // Each side's etching differs (at least in its side number), so the same text twice
+            // is the model copying one side it saw into another: keep the first.
+            if (runouts.Any(r => RunoutMatcher.Normalize(r.Text) == RunoutMatcher.Normalize(text))) continue;
             runouts.Add(new RunoutSideReading(side, text, Confidence(item["confidence"])));
         }
 

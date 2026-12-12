@@ -359,11 +359,8 @@
                                 <span class="candidate-text">
                                     <span class="candidate-title">@AddFlow.Describe(details.Summary)</span>
                                     <span class="runout-level runout-@r.Level.ToString().ToLowerInvariant()">
-                                        <Icon Path="@LevelIcon(r.Level)" />@r.Label
-                                        @if (r.MatchingReadings + r.CloseReadings > 0)
-                                        {
-                                            <span class="subtle">, @string.Join(", ", r.Pairings.Select(p => $"side {p.Reading.Side} ≈ {p.Identifier.Value}"))</span>
-                                        }
+                                        <Icon Path="@LevelIcon(r.Level)" /><span>@r.Label</span>@if (r.MatchingReadings + r.CloseReadings > 0)
+                                        {<span class="subtle">, @string.Join(", ", r.Pairings.Select(p => $"side {p.Reading.Side} ≈ {p.Identifier.Value}"))</span>}
                                     </span>
                                     @if (isPick) { <span class="subtle">Your pick</span> }
                                 </span>
@@ -956,7 +953,8 @@
                     : "No runout text could be read from that photo. Try closer, with the light at an angle, or type it.";
                 return;
             }
-            FillRunouts(sides);
+            if (sides.Count == 1) FillOneSide(sides[0]);
+            else FillRunouts(sides); // the demo's sample reader returns every side at once
             _runoutNoteWarn = sides.Any(r => r.Confidence < ReadValue.High);
             _runoutNote = $"Read by {PhotoFinder.ReaderName}. Check each side against the record and correct it{(_runoutNoteWarn ? ": some characters were hard to make out" : "")}. The photo is saved with your copy.";
             await CheckRunoutAsync();
@@ -970,6 +968,22 @@
         {
             _readingRunout = false;
         }
+    }
+
+    /// <summary>
+    /// A runout photo is one side: its text goes in the side the reader named, or, when that box is
+    /// already filled (a second photo the model also called "A"), the next empty one. Never overwrites.
+    /// </summary>
+    private void FillOneSide(RunoutSideReading side)
+    {
+        var box = _readings.FirstOrDefault(r => string.Equals(r.Side, side.Side, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(r.Text))
+            ?? _readings.FirstOrDefault(r => string.IsNullOrWhiteSpace(r.Text));
+        if (box is null && _readings.Count < 8)
+        {
+            AddSide();
+            box = _readings[^1];
+        }
+        if (box is not null && !_readings.Any(r => RunoutMatcher.Normalize(r.Text) == RunoutMatcher.Normalize(side.Text))) box.Text = side.Text;
     }
 
     /// <summary>Puts read runout text into the side boxes, adding sides as needed; never overwrites what was typed.</summary>

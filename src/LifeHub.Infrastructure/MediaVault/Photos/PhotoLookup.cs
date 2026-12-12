@@ -121,7 +121,20 @@ public sealed class PhotoLookup(LookupCoordinator lookup, IRecordPhotoReader rea
     {
         if (reader.State != PhotoReaderState.Ready) return null;
         var read = await reader.ReadAsync(photo, PhotoSubject.Runout, cancellationToken);
-        return read?.Runouts;
+        // The demo's sample reader hands back every side of its sample record at once, on purpose.
+        return read is null ? null : ReaderIsSample ? read.Runouts : OneSide(read.Runouts);
+    }
+
+    /// <summary>
+    /// One photo of the dead wax shows one face of the disc, so one side. A small model sometimes
+    /// splits one etching into several "sides" ("SVBB-1-11307 G24", "K", "MASTERED BY"); put the
+    /// pieces back together, in order, under the first side it named.
+    /// </summary>
+    public static IReadOnlyList<RunoutSideReading> OneSide(IReadOnlyList<RunoutSideReading> sides)
+    {
+        ArgumentNullException.ThrowIfNull(sides);
+        if (sides.Count <= 1) return sides;
+        return [new RunoutSideReading(sides[0].Side, string.Join(' ', sides.Select(s => s.Text)), sides.Min(s => s.Confidence))];
     }
 
     private static PhotoLookupResult Empty(PhotoReading reading) => new(reading, [], [], [], false, false, false);

@@ -18,7 +18,11 @@ public sealed record RunoutIdentifier(int? IdentifierId, string Value, string? D
 /// <summary>What was typed from the dead wax for one side.</summary>
 public sealed record RunoutReading(string Side, string Text);
 
-public sealed record RunoutPairing(RunoutReading Reading, RunoutIdentifier Identifier, RunoutMatchLevel Level);
+public sealed record RunoutPairing(RunoutReading Reading, RunoutIdentifier Identifier, RunoutMatchLevel Level)
+{
+    /// <summary>How much of the longer text the shorter one covers (0 to 1): breaks ties between close pairings.</summary>
+    public double Overlap { get; init; }
+}
 
 public sealed record RunoutCandidateResult(string CandidateId, RunoutMatchLevel Level, int MatchingReadings, int CloseReadings, IReadOnlyList<RunoutPairing> Pairings)
 {
@@ -75,7 +79,23 @@ public static class RunoutMatcher
             : RunoutMatchLevel.NoMatch;
     }
 
-    /// <summary>Best first: exact matches, then close, then the rest; more matching sides rank higher.</summary>
+    /// <summary>
+    /// For a close pairing, how much of the longer text the shorter covers. "SVBB-1-11307 G24 K MASTERED BY"
+    /// against "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL" is 0.77; against a bare "SVBB1-11307" only 0.42,
+    /// though both are close.
+    /// </summary>
+    public static double Overlap(string reading, string identifier)
+    {
+        var a = Normalize(reading);
+        var b = Normalize(identifier);
+        if (Compare(reading, identifier) == RunoutMatchLevel.NoMatch) return 0;
+        return (double)Math.Min(a.Length, b.Length) / Math.Max(a.Length, b.Length);
+    }
+
+    /// <summary>
+    /// Best first: exact matches, then close, then the rest; more matching sides rank higher, then
+    /// pressings whose etching overlaps more of what was read.
+    /// </summary>
     public static RunoutRanking Rank(IReadOnlyList<RunoutReading> readings, IReadOnlyList<RunoutCandidate> candidates)
     {
         ArgumentNullException.ThrowIfNull(readings);
@@ -89,8 +109,9 @@ public static class RunoutMatcher
             {
                 // For each reading keep its best identifier on this candidate.
                 var best = c.Runouts
-                    .Select(id => new RunoutPairing(reading, id, Compare(reading.Text, id.Value)))
+                    .Select(id => new RunoutPairing(reading, id, Compare(reading.Text, id.Value)) { Overlap = Overlap(reading.Text, id.Value) })
                     .OrderByDescending(p => p.Level)
+                    .ThenByDescending(p => p.Overlap)
                     .ThenByDescending(p => SideHint(p.Reading.Side, p.Identifier))
                     .FirstOrDefault();
                 if (best is not null && best.Level != RunoutMatchLevel.NoMatch) pairings.Add(best);
@@ -103,6 +124,7 @@ public static class RunoutMatcher
         .OrderByDescending(x => x.Result.Level)
         .ThenByDescending(x => x.Result.MatchingReadings)
         .ThenByDescending(x => x.Result.CloseReadings)
+        .ThenByDescending(x => Math.Round(x.Result.Pairings.Sum(p => p.Overlap), 3))
         .ThenBy(x => x.Index) // stable: keep the source's order among equals
         .Select(x => x.Result)
         .ToList();

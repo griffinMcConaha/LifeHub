@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using LifeHub.Core.MediaVault.Lookup;
 using LifeHub.Core.MediaVault.Photos;
+using LifeHub.Core.MediaVault.Services;
 using LifeHub.Core.MediaVault.Storage;
 using LifeHub.Infrastructure.MediaVault.External.Fakes;
 using LifeHub.Infrastructure.MediaVault.Library;
@@ -204,6 +205,38 @@ public sealed class OllamaPhotoReaderTests
         Assert.Equal(PhotoSubject.Runout, r.Subject);
         Assert.Equal(["A", "B"], r.Runouts.Select(x => x.Side));
         Assert.Equal("ST-A-791234-A1 STERLING", r.Runouts[0].Text);
+    }
+
+    [Fact]
+    public void A_runout_photo_split_into_pieces_is_put_back_as_one_side()
+    {
+        // Seen live: one etching came back as three "sides".
+        var joined = Assert.Single(PhotoLookup.OneSide(
+        [
+            new RunoutSideReading("A", "SVBB-1-11307 G24", ReadValue.High),
+            new RunoutSideReading("B", "K", ReadValue.Medium),
+            new RunoutSideReading("C", "MASTERED BY", ReadValue.High),
+        ]));
+        Assert.Equal("A", joined.Side);
+        Assert.Equal("SVBB-1-11307 G24 K MASTERED BY", joined.Text);
+        Assert.Equal(ReadValue.Medium, joined.Confidence);
+        Assert.Equal(RunoutMatchLevel.Close, RunoutMatcher.Compare(joined.Text, "SVBB-1-11307 G24 -K- MASTERED BY CAPITOL"));
+        Assert.Empty(PhotoLookup.OneSide([]));
+    }
+
+    [Fact]
+    public void One_side_copied_into_another_is_kept_once()
+    {
+        // Seen live: a photo of side 1 came back as the same etching for sides A and B.
+        var r = OllamaPhotoReader.Read("""
+            {"subject":"runout","artist":{"text":"","confidence":"low"},"title":{"text":"","confidence":"low"},"label":{"text":"","confidence":"low"},
+             "catalog_number":{"text":"","confidence":"low"},"barcode":{"text":"","confidence":"low"},"format":[],
+             "runout":[{"side":"A","text":"SVBB-1-11307 G24 K MASTERED BY CAPITOL","confidence":"high"},
+                       {"side":"B","text":"SVBB-1-11307  G24 K  Mastered by Capitol","confidence":"high"}]}
+            """, "m");
+        Assert.NotNull(r);
+        var only = Assert.Single(r.Runouts);
+        Assert.Equal("A", only.Side);
     }
 
     [Theory]
