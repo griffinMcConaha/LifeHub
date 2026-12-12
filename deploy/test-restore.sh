@@ -11,6 +11,7 @@ export BACKUP_HOST_DIR="$tmp/backups" RCLONE_CONFIG_DIR="$tmp/rclone" TEST_SECRE
 mkdir -p "$BACKUP_HOST_DIR" "$RCLONE_CONFIG_DIR" "$TEST_SECRETS"
 head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$TEST_SECRETS/postgres_password"
 : > "$TEST_SECRETS/discogs_token"
+: > "$TEST_SECRETS/tmdb_token"
 : > "$TEST_SECRETS/finance_key"
 : > "$TEST_SECRETS/ntfy_token"
 : > "$TEST_SECRETS/smtp_password"
@@ -18,6 +19,10 @@ head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$TEST_SECRETS/postgres_passwor
 : > "$TEST_SECRETS/steam_api_key"
 cat > "$tmp/override.yml" <<YAML
 services:
+  caddy:
+    # The test never talks to Caddy. Binding the host's ports 80 and 443 only makes it
+    # fail when something else on the machine already holds them.
+    ports: !reset []
   app:
     environment:
       # The test needs no internet: sample data and fake metadata clients.
@@ -27,6 +32,8 @@ secrets:
     file: $TEST_SECRETS/postgres_password
   discogs_token:
     file: $TEST_SECRETS/discogs_token
+  tmdb_token:
+    file: $TEST_SECRETS/tmdb_token
   finance_key:
     file: $TEST_SECRETS/finance_key
   ntfy_token:
