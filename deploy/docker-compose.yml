@@ -26,7 +26,9 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
-    image: lifehub:latest
+    # Empty = built on this machine. Set LIFEHUB_IMAGE in .env to run the image CI publishes
+    # (ghcr.io/griffinmcconaha/lifehub:main); deploy/update.sh pulls it.
+    image: ${LIFEHUB_IMAGE:-lifehub:latest}
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Production
@@ -108,7 +110,7 @@ services:
 
   backup:
     build: ./backup
-    image: lifehub-backup:latest
+    image: ${BACKUP_IMAGE:-lifehub-backup:latest}
     restart: unless-stopped
     environment:
       TZ: ${TZ:-UTC}
@@ -129,12 +131,20 @@ services:
     # Needs the database and, for the off-server copy, the internet.
     networks: [internal, edge]
 
-  # Optional local models for Insights → Ask and MediaVault's photo reader (see deploy/README.md). Off unless started with
-  # `docker compose --profile ask up -d`. No port is published: only LifeHub talks to it.
+  # Optional local models for Insights → Ask and MediaVault's photo reader (see deploy/README.md). Off unless
+  # COMPOSE_PROFILES=ask is in .env (or `--profile ask`). No port is published: only LifeHub talks to it.
   ollama:
     image: ollama/ollama:latest
     profiles: [ask]
     restart: unless-stopped
+    environment:
+      # One model in memory at a time, one request at a time: Ask and the photo reader take turns,
+      # so a 12 GB server keeps room for Postgres and the app.
+      OLLAMA_MAX_LOADED_MODELS: 1
+      OLLAMA_NUM_PARALLEL: 1
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
+    # A runaway model is stopped here instead of pushing the database out of memory.
+    mem_limit: ${OLLAMA_MEMORY_LIMIT:-6g}
     volumes:
       - ollama_models:/root/.ollama
     # The internet is only needed to download a model; questions stay on this server.
