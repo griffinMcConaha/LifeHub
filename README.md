@@ -163,7 +163,9 @@ records back to Discogs) are hidden with a note explaining why.
 
 `deploy/README.md` is a step-by-step guide for an Oracle Cloud Always Free ARM VM with a DuckDNS
 domain (or a Cloudflare Tunnel), Caddy for automatic HTTPS, nightly backups to Oracle Object
-Storage, and a tested restore script.
+Storage, and a tested restore script. `deploy/server-setup.sh` prepares a fresh Ubuntu server, and
+`deploy/update.sh` updates it from the images CI publishes, rolling back if the new version
+isn't healthy.
 
 ## Design system
 

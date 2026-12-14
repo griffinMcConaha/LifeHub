@@ -21,7 +21,10 @@ secrets in `deploy/secrets/` and `deploy/.env` (both git-ignored).
    resources are never charged).
 2. **Compute → Instances → Create instance.**
    - Image: **Ubuntu 24.04** (or Oracle Linux; commands below assume Ubuntu).
-   - Shape: **VM.Standard.A1.Flex** (Ampere ARM), 1 OCPU and 6 GB memory is plenty.
+   - Shape: **VM.Standard.A1.Flex** (Ampere ARM). 1 OCPU and 6 GB is plenty for LifeHub
+     alone. For the local models (Ask, the photo reader), take the whole free allowance:
+     2 OCPUs and 12 GB. Oracle's free tier allows 2 OCPUs and 12 GB in total.
+   - Boot volume: up to 200 GB is free in total; 50–100 GB leaves room for backups and models.
    - Add your SSH public key.
 3. In the instance's **subnet → security list**, add ingress rules for TCP 80 and 443 from
    `0.0.0.0/0`. Leave 22 as it is. Nothing else.
@@ -40,6 +43,22 @@ secrets in `deploy/secrets/` and `deploy/.env` (both git-ignored).
    curl -fsSL https://get.docker.com | sudo sh
    sudo usermod -aG docker $USER   # then log out and back in
    ```
+
+**Or let a script do 4 and 5 and more.** On a fresh Ubuntu 24.04 server,
+`deploy/server-setup.sh` installs security updates and turns on automatic ones, installs
+Docker from Docker's own repository with log rotation, opens 80/443 in the host firewall,
+adds swap, and creates `deploy/.env` and `deploy/secrets/` with a new Postgres password and
+an empty file for every optional secret. It's safe to run again and never starts LifeHub.
+
+```bash
+git clone https://github.com/griffinMcConaha/LifeHub.git lifehub
+lifehub/deploy/server-setup.sh              # add --auto-update for nightly updates (section 4)
+```
+
+> **Idle free servers.** Oracle says it may reclaim an Always Free instance that stays idle
+> for 7 days (CPU, network and, on Arm, memory all under 20%). A personal app is quiet most of
+> the day, so keep the off-server backup copy (section 5) set up: it's what lets you rebuild
+> on a new VM with `restore.sh`.
 
 ## 2. A domain name
 
@@ -161,7 +180,8 @@ rules. A small local model understands more ways of asking. It runs in a contain
 server, so nothing goes to a hosted AI:
 
 ```bash
-docker compose --profile ask up -d
+echo COMPOSE_PROFILES=ask >> .env      # starts the model service with everything else
+docker compose up -d
 docker compose exec ollama ollama pull llama3.2:3b
 ```
 
@@ -179,7 +199,8 @@ reads the label, the catalog number and the runout text, and LifeHub searches wi
 It uses the same Ollama container as Ask:
 
 ```bash
-docker compose --profile ask up -d
+echo COMPOSE_PROFILES=ask >> .env      # if Ask hasn't already added it
+docker compose up -d
 docker compose exec ollama ollama pull qwen3-vl:2b-instruct
 ```
 
@@ -188,7 +209,8 @@ Settings › Photo reader says whether it's ready, and **Try a photo** times one
 
 - **Memory and speed.** `qwen3-vl:2b-instruct` needs about 2 GB; `qwen3-vl:4b-instruct` (about 3.5 GB) reads small
   print better. On Oracle's free Arm VM, resize it to 2 OCPUs and 12 GB first (the whole free
-  allowance). Expect tens of seconds per photo on 2 cores; past `PHOTOS_TIMEOUT_SECONDS` (120) the
+  allowance). Ollama keeps one model in memory at a time and is capped at `OLLAMA_MEMORY_LIMIT`
+  (6 GB), so Ask and the photo reader take turns and Postgres always has room. Expect tens of seconds per photo on 2 cores; past `PHOTOS_TIMEOUT_SECONDS` (120) the
   photo falls back to its barcode or to Match later, where it's read again in the background.
 - **What it may do.** The model only copies text off the photo, as JSON that LifeHub checks (a
   barcode must pass its check digit). It never picks a pressing: you do, as with every other way
@@ -230,25 +252,52 @@ On iPhone, open your LifeHub address in Safari, tap Share, then **Add to Home Sc
 
 ## 4. Start
 
+LifeHub can run the images CI publishes, or build them on the server. Building .NET on two
+Arm cores takes a while and most of the memory, so the published images are the better
+choice. CI publishes them after every push to `main` that passes all four checks, for amd64
+and arm64, tagged `main` and `sha-<commit>`.
+
+**Published images (recommended).** Once, on GitHub: open the repository's **Packages**
+(`lifehub` and `lifehub-backup`), then **Package settings → Change visibility → Public**, so
+the server can pull without a password. (Or keep them private and run `docker login ghcr.io`
+on the server with a token that can only read packages.) Then in `deploy/.env`:
+
 ```bash
-docker compose up -d --build
+LIFEHUB_IMAGE=ghcr.io/griffinmcconaha/lifehub:main
+BACKUP_IMAGE=ghcr.io/griffinmcconaha/lifehub-backup:main
+```
+
+**Or build on the server:** leave both empty.
+
+Either way, start it with:
+
+```bash
+deploy/update.sh
 docker compose logs app | grep -A1 "first-run setup"
 ```
 
 Open `https://<your domain>/setup`, enter the setup code from the log, and create your
 account. The setup page disappears once the account exists.
 
-To update later:
-
-```bash
-git pull && docker compose up -d --build
-```
-
 If `up` says a secret file doesn't exist (for example `secrets/finance_key` after Finance
 arrived), create it empty with `touch secrets/<name> && chmod 600 secrets/<name>` and run it
 again. An empty secret leaves that feature off.
 
-Migrations run on start. A backup before updating is a good habit: Settings → **Back up now**.
+### Updates
+
+`deploy/update.sh` updates safely. It pulls the newest images (or, with nothing set, builds
+this checkout: `git pull` first), and stops if nothing changed. Otherwise it takes a backup,
+restarts on the new images (migrations run on start) and waits for the app's health check. If
+the app doesn't come up healthy, it puts the previous images back and prints the
+`restore.sh` command for the backup it just took, needed only if a migration had already run.
+
+To run it nightly at 04:30 in your `TZ`, after the 02:00 backup, run
+`deploy/server-setup.sh --auto-update` (or run it again with the flag later). Check it with
+`systemctl list-timers lifehub-update` and `journalctl -u lifehub-update`. To pin a version,
+put a `sha-<commit>` tag in place of `main`; to go back, put the older tag and run `update.sh`.
+
+The same run brings Caddy 2 and Postgres 17 up to their newest minor releases, and Ollama to its
+newest release.
 
 Once it's running, [docs/phone-check.md](../docs/phone-check.md) walks through checking the home-screen app, the calendar feed, reminders and the digest on a real phone.
 
