@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using LifeHub.Infrastructure.Data;
+using LifeHub.Infrastructure.LifeOs;
 using LifeHub.Infrastructure.Platform;
 using LifeHub.Web.Startup;
 using Microsoft.AspNetCore.Hosting;
@@ -154,6 +155,110 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/plays", new { title = "Starfall Tactics", mediaType = "game", minutes = 0 })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/plays", new { title = "Starfall Tactics", mediaType = "game", minutes = 1441 })).StatusCode);
     }
+
+    [Fact]
+    public async Task A_win_is_logged_for_today_or_a_day_given()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var today = _factory.Services.GetRequiredService<LifeOsLogsService>().Today;
+
+        var created = await client.PostAsJsonAsync("/api/v1/wins", new { title = "Shipped the restore test fix", impact = "Main went green", tag = "LifeHub" });
+        Assert.True(created.StatusCode == HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+        var win = (await created.Content.ReadFromJsonAsync<ApiEndpoints.WinItem>())!;
+        Assert.Equal(today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), win.Date);
+        Assert.Equal("LifeHub", win.Tag);
+
+        var earlier = today.AddDays(-3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var dated = (await (await client.PostAsJsonAsync("/api/v1/wins", new { title = "Led the design review", date = earlier })).Content.ReadFromJsonAsync<ApiEndpoints.WinItem>())!;
+        Assert.Equal(earlier, dated.Date);
+
+        var wins = await _factory.Services.GetRequiredService<LifeOsLogsService>().WinsAsync();
+        Assert.Contains(wins, w => w.Id == win.Id && w.Impact == "Main went green");
+    }
+
+    [Theory]
+    [InlineData("{\"title\":\"\"}")]
+    [InlineData("{\"title\":\"x\",\"date\":\"12/31/2026\"}")]
+    [InlineData("{\"title\":\"x\",\"date\":\"2999-01-01\"}")]
+    public async Task Bad_win_requests_are_refused(string json)
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var response = await client.PostAsync("/api/v1/wins", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_decision_is_logged_with_a_day_to_look_back()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var today = _factory.Services.GetRequiredService<LifeOsLogsService>().Today;
+        static string Day(DateOnly d) => d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        var standard = (await (await client.PostAsJsonAsync("/api/v1/decisions", new { title = "Move the server to the bigger free VM", why = "Room for the photo model" })).Content.ReadFromJsonAsync<ApiEndpoints.DecisionItem>())!;
+        Assert.Equal(Day(today), standard.Date);
+        Assert.Equal(Day(today.AddDays(90)), standard.ReviewOn);
+
+        var soon = (await (await client.PostAsJsonAsync("/api/v1/decisions", new { title = "Try the 4B model", reviewInDays = 14 })).Content.ReadFromJsonAsync<ApiEndpoints.DecisionItem>())!;
+        Assert.Equal(Day(today.AddDays(14)), soon.ReviewOn);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/decisions", new { title = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/decisions", new { title = "x", reviewInDays = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/decisions", new { title = "x", reviewInDays = ApiEndpoints.MaxReviewInDays + 1 })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Talking_to_someone_marks_today_and_an_ambiguous_name_changes_nothing()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var logs = _factory.Services.GetRequiredService<LifeOsLogsService>();
+        var marcus = await logs.AddConnectionAsync("Marcus Tellwright", null, 30, null);
+        var nair = await logs.AddConnectionAsync("Odalys Nair", null, 30, null);
+        var shah = await logs.AddConnectionAsync("Odalys Shah", null, 30, null);
+
+        var byFirst = await client.PostAsJsonAsync("/api/v1/people/talked", new { name = "marcus" });
+        Assert.True(byFirst.StatusCode == HttpStatusCode.OK, await byFirst.Content.ReadAsStringAsync());
+        var person = (await byFirst.Content.ReadFromJsonAsync<ApiEndpoints.PersonItem>())!;
+        Assert.Equal(marcus.Id, person.Id);
+        Assert.Equal(logs.Today, (await logs.ConnectionsAsync()).Single(c => c.Id == marcus.Id).LastContact);
+
+        // Two people called Odalys: nothing is changed, both come back.
+        var vague = await client.PostAsJsonAsync("/api/v1/people/talked", new { name = "Odalys" });
+        Assert.Equal(HttpStatusCode.Conflict, vague.StatusCode);
+        var people = await logs.ConnectionsAsync();
+        Assert.Null(people.Single(c => c.Id == nair.Id).LastContact);
+        Assert.Null(people.Single(c => c.Id == shah.Id).LastContact);
+
+        var full = await client.PostAsJsonAsync("/api/v1/people/talked", new { name = "Odalys Shah" });
+        Assert.Equal(HttpStatusCode.OK, full.StatusCode);
+        Assert.Equal(shah.Id, (await full.Content.ReadFromJsonAsync<ApiEndpoints.PersonItem>())!.Id);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/v1/people/talked", new { name = "Nobody Atall" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/people/talked", new { name = " " })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Today_reads_out_what_needs_a_moment()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        await _factory.Services.GetRequiredService<LifeOsLogsService>().AddConnectionAsync("Wendeline Okoro", null, 14, null);
+
+        var today = (await client.GetFromJsonAsync<ApiEndpoints.TodayResponse>("/api/v1/today"))!;
+
+        Assert.Contains(today.Lines, l => l.Title.Contains("reach out", StringComparison.Ordinal));
+        Assert.EndsWith(".", today.Summary, StringComparison.Ordinal);
+        Assert.Contains("reach out", today.Summary, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/wins")]
+    [InlineData("/api/v1/decisions")]
+    [InlineData("/api/v1/people/talked")]
+    public async Task The_log_calls_need_a_token(string path) =>
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync(path, new { title = "x", name = "x" })).StatusCode);
+
+    [Fact]
+    public async Task Today_needs_a_token() =>
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/v1/today")).StatusCode);
 
     [Fact]
     public async Task A_revoked_token_stops_working()
