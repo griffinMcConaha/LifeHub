@@ -443,6 +443,16 @@ Asked and answered with the owner:
 - **Discogs data age.** The terms ask apps not to show Discogs content more than 6 hours older than the site, and not to keep it longer than needed. LifeHub keeps release details and weekly price snapshots for a personal, single-owner collection. That is left as it is for now and is the owner's call. If it needs to change, release details can be refreshed on view and old price snapshots trimmed.
 - **The demo never calls a model.** A sample reader stands in. It reads every photo as one of the fictional sample pressings, chosen from the photo's bytes, and says so on the Add page and in Settings.
 
+## 051 · Shortcuts for People, Journal and Today
+
+- **Four calls on the existing token API** (decision 017), so a Shortcut or Siri can log the moment it happens: `POST /wins`, `POST /decisions`, `POST /people/talked` and `GET /today`. They use the same Shortcuts token and scope as plays and reminders, and are off in the demo like the rest of `/api/v1`.
+- **Wins** take a title, and optionally why it mattered, a tag and a day. The day defaults to today and can't be in the future. **Decisions** take a title, why, what you expect, and `reviewInDays` (90 when left out, the Journal page's default; 1 to 730). Verdicts are given on the Journal page, where the decision is in front of you.
+- **"Talked to someone" never guesses.** A name matches People the same way Waiting On does (decision 046): a full name, or a first name for "Dana Lee". An exact full name wins. If more than one person still matches, the call returns 409 with the matches and changes nothing, like an ambiguous title in `POST /plays`. An unknown name returns 404 rather than adding someone, so People isn't filled with typos said to Siri.
+- **Today reads out the Also today card.** It uses the bell's wording for people, decisions and study cards, then adds who you're waiting on and records past their back-by day, as the card does. `summary` joins the lines' titles into one sentence for Siri; `lines` keeps each title and detail. Nothing new is stored.
+- **What a Shortcut can't do here:** add a person, review a decision, answer study cards or delete anything. Those stay on their pages.
+- **A missing or wrong token gets a plain 401 on every call.** The not-found page no longer re-runs for `/api` paths: re-running it for a POST failed its antiforgery check and turned the 401 into a 400, which would tell a Shortcut its request was wrong rather than its token.
+- **The photo upload call** (`POST /photos`, decision 050) still waits on the shelf test.
+
 ## 052 · The server runs images CI publishes, and pulls its own updates
 
 - **Built once, by CI.** After every push to `main` that passes all four checks, CI publishes the app and backup images to GitHub's container registry (`ghcr.io/<owner>/lifehub`, `lifehub-backup`) for amd64 and arm64, tagged `main` and `sha-<commit>`. Pull requests never publish. Building .NET on the free VM's two Arm cores was slow and took most of its memory. Building on the server still works when `LIFEHUB_IMAGE` is empty.
