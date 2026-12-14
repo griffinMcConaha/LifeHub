@@ -1,0 +1,11 @@
+# Nightly at 04:30 in the TZ from deploy/.env, after the 02:00 backup. Logs: journalctl -u lifehub-update
+[Unit]
+Description=Update LifeHub nightly
+
+[Timer]
+OnCalendar=*-*-* 04:30 @TZ@
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

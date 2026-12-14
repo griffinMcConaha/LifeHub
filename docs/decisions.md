@@ -452,3 +452,11 @@ Asked and answered with the owner:
 - **What a Shortcut can't do here:** add a person, review a decision, answer study cards or delete anything. Those stay on their pages.
 - **A missing or wrong token gets a plain 401 on every call.** The not-found page no longer re-runs for `/api` paths: re-running it for a POST failed its antiforgery check and turned the 401 into a 400, which would tell a Shortcut its request was wrong rather than its token.
 - **The photo upload call** (`POST /photos`, decision 050) still waits on the shelf test.
+
+## 052 · The server runs images CI publishes, and pulls its own updates
+
+- **Built once, by CI.** After every push to `main` that passes all four checks, CI publishes the app and backup images to GitHub's container registry (`ghcr.io/<owner>/lifehub`, `lifehub-backup`) for amd64 and arm64, tagged `main` and `sha-<commit>`. Pull requests never publish. Building .NET on the free VM's two Arm cores was slow and took most of its memory. Building on the server still works when `LIFEHUB_IMAGE` is empty.
+- **The server pulls; nothing pushes to it.** `deploy/update.sh` pulls, and does nothing more if no image changed. Otherwise it backs up, restarts, waits for `/healthz`, and on failure re-tags the previous images and prints the restore command for the backup it just took. A nightly systemd timer (opt-in, `server-setup.sh --auto-update`) runs it. GitHub holds no SSH key to the server, and the server needs no open port beyond 80/443.
+- **Rolling back is the image, not the data.** Migrations only go forward, so a failed update that already migrated needs `restore.sh` with the pre-update backup. The script says so rather than restoring on its own.
+- **One model at a time.** Ollama keeps one model loaded and serves one request at a time, capped at `OLLAMA_MEMORY_LIMIT` (6 GB), so Ask and the photo reader share the 12 GB server with Postgres and the app. `COMPOSE_PROFILES=ask` in `.env` keeps it in every `up`, including updates.
+- **`server-setup.sh` for a fresh Ubuntu 24.04 server:** security updates on, Docker from Docker's repository with rotating logs, 80/443 open in the host firewall, swap, and `.env` plus `secrets/` created with a new Postgres password. It never overwrites a secret and never starts LifeHub.
