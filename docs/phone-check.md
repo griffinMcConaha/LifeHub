@@ -60,7 +60,7 @@ Do this once the photo reader is set up (Settings › Photo reader says it's rea
 
 ## 6. Shortcuts for People, Journal and Today
 
-Make a Shortcuts token in Settings › iPhone Shortcuts first. In the Shortcuts app, each one is **Get Contents of URL** with method POST (or GET for Today), a header `Authorization: Bearer lh_…`, and a JSON body.
+Build the four Shortcuts first, as [Shortcuts for People, Journal and Today](shortcuts.md) describes.
 
 - [ ] **Log a win.** A Shortcut that asks for text and posts `{"title": …}` to `/api/v1/wins`. Run it by Siri. The win shows on Journal › Work wins with today's date.
 - [ ] **Log a decision.** The same with `/api/v1/decisions`. It shows on Journal › Decisions with a look-back day 90 days out.
