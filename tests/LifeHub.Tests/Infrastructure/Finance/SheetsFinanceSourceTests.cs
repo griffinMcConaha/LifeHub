@@ -145,6 +145,22 @@ public sealed class SheetsFinanceSourceTests
     }
 
     [Fact]
+    public async Task A_typed_uncategorized_section_takes_the_section_the_category_already_uses()
+    {
+        var (source, google, _) = Create();
+        var sunoco = (await source.ReadAsync(default)).Transactions.Single(t => t.Description == "Sunoco 2231");
+        var result = await source.CategorizeAsync(sunoco, "Gas", "Need", default);
+        Assert.True(result.Ok, result.Message);
+
+        var puts = google.Calls.Where(c => c.Method == "PUT").Select(c => c.Url).ToList();
+        Assert.Equal(3, puts.Count);
+        Assert.Contains(puts, u => u.Contains($"'Transactions'!M{sunoco.SheetRow}?", StringComparison.Ordinal));
+        var after = (await source.ReadAsync(default)).Transactions.Single(t => t.SheetRow == sunoco.SheetRow);
+        Assert.Equal("Essentials", after.BudgetSection);
+        Assert.False(after.NeedsCategory);
+    }
+
+    [Fact]
     public async Task A_row_that_moved_since_it_was_shown_is_not_written()
     {
         var (source, google, _) = Create();

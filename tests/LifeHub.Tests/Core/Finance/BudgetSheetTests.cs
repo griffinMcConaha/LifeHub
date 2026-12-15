@@ -90,4 +90,24 @@ public sealed class BudgetSheetTests
         Assert.Contains(s.Problems, p => p.Contains("Recurring Bills", StringComparison.Ordinal));
         Assert.NotEmpty(s.Transactions);
     }
+
+    [Fact]
+    public void Card_minimum_payments_show_the_full_statement_because_cards_are_paid_in_full()
+    {
+        UpcomingBill Min(string name) => new(30, name, 25m, new DateOnly(2026, 12, 19), "Minimum payment", "Open", false, "G");
+        var bills = new List<UpcomingBill> { Min("Savor"), Min("Quicksilver"), Min("Unknown card"),
+            new(31, "iCloud+", 2.99m, new DateOnly(2026, 12, 22), "Subscription", "Active", false, "G") };
+        var accounts = new[]
+        {
+            new FinanceAccount("Savor", "Capital One", "Credit card", BalanceClass.Liability, 190.02m, null, null),
+            new FinanceAccount("Quicksilver", "Capital One", "Credit card", BalanceClass.Liability, 250.70m, null, null),
+        };
+        var next30 = new List<(string, decimal)> { ("Quicksilver statement", 209.32m) };
+
+        var result = BudgetSheet.CardBillsAtFullAmount(bills, accounts, next30);
+
+        Assert.Equal([190.02m, 209.32m, 25m, 2.99m], result.Select(b => b.Amount!.Value)); // balance, statement, no data, untouched
+        Assert.Equal("Card statement", result[1].Type);
+        Assert.Equal(30, result[1].SheetRow); // Paid still writes to the same cell
+    }
 }

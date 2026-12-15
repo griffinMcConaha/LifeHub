@@ -1,0 +1,154 @@
+@* The Ask chat: oldest at the top, the box at the bottom. The same thread shows in the panel and on the
+   Ask page (decision 054). Answers come from LifeHub's queries; drafts wait for Save. *@
+@implements IAsyncDisposable
+@inject LifeHub.Web.Insights.AskChat Chat
+@inject IJSRuntime JS
+
+<div class="ask-thread @(Compact ? "ask-thread-compact" : null)">
+    <div class="ask-scroll" @ref="_scroll">
+        @if (_turns.Count == 0 && !Chat.Busy)
+        {
+            <div class="ask-empty">
+                <p class="muted">@Intro</p>
+                <ul class="chips ask-suggest" aria-label="Try asking">
+                    @foreach (var e in AskAnswers.Examples.Take(Compact ? 5 : 8))
+                    {
+                        <li><button type="button" class="chip" @onclick="() => SendAsync(e)">@e</button></li>
+                    }
+                </ul>
+            </div>
+        }
+        <ol class="ask-log" aria-label="Conversation">
+            @foreach (var turn in _turns)
+            {
+                var r = turn.Result;
+                var a = r.Answer;
+                <li @key="turn.Id" class="ask-turn">
+                    <p class="ask-q"><span class="visually-hidden">You asked: </span>@r.Question</p>
+                    <div class="ask-a">
+                        <p class="ask-answer">@a.Text</p>
+                        @if (a.Details.Count > 0)
+                        {
+                            <ul class="ask-details">
+                                @foreach (var d in a.Details) { <li>@d</li> }
+                            </ul>
+                        }
+                        @if (a.Draft is not null)
+                        {
+                            <AskDraftForm Draft="a.Draft" SavedMessage="@turn.DraftSaved" Discarded="@turn.DraftDiscarded"
+                                          OnSaved="msg => Chat.MarkDraftAsync(turn.Id, msg, false)"
+                                          OnDiscarded="() => Chat.MarkDraftAsync(turn.Id, null, true)" />
+                        }
+                        <div class="ask-foot">
+                            <span class="subtle">@Foot(r)</span>
+                            @if (a.Href is not null)
+                            {
+                                <a class="btn btn-sm btn-ghost" href="@a.Href" @onclick="OnNavigate">Open @(a.LinkText ?? "page")</a>
+                            }
+                        </div>
+                    </div>
+                </li>
+            }
+            @if (Chat.Pending is { } pending)
+            {
+                <li class="ask-turn">
+                    <p class="ask-q">@pending</p>
+                    <div class="ask-a"><p class="muted ask-typing">Looking that up…</p></div>
+                </li>
+            }
+        </ol>
+    </div>
+
+    <form class="ask-compose" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+        <label class="visually-hidden" for="@InputId">Ask about your data</label>
+        <input id="@InputId" class="input" @bind="_question" @bind:event="oninput" maxlength="@AskService.MaxQuestionLength"
+               autocomplete="off" enterkeyhint="send" placeholder="Ask about your money, tasks, sleep, records…" />
+        <button type="submit" class="btn btn-primary" disabled="@(Chat.Busy || string.IsNullOrWhiteSpace(_question))">Ask</button>
+    </form>
+    <div class="ask-tools">
+        <span class="subtle">@Source</span>
+        @if (_turns.Count > 0)
+        {
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="Chat.ClearAsync">Clear chat</button>
+        }
+    </div>
+    <p class="visually-hidden" role="status">@_status</p>
+</div>
+
+@code {
+    /// <summary>The panel's tighter layout; the Ask page gives the thread the whole width.</summary>
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public string InputId { get; set; } = "ask-input";
+    /// <summary>Called when an answer's link is followed, so the panel can close.</summary>
+    [Parameter] public EventCallback OnNavigate { get; set; }
+
+    private IReadOnlyList<LifeHub.Web.Insights.AskTurn> _turns = [];
+    private string _question = "";
+    private string? _status;
+    private ElementReference _scroll;
+    private IJSObjectReference? _js;
+    private int _shownCount = -1;
+    private bool _shownPending;
+
+    private string Intro => "Ask a question about your own data. Answers are counted from your rows, and a task or reminder is only drafted until you save it.";
+
+    private string Source => Chat.UsesModel
+        ? $"Read by {Chat.ModelName} on your server; numbers come from LifeHub."
+        : "Read by LifeHub's built-in rules. Nothing leaves your server.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Chat.Changed += OnChanged;
+        _turns = await Chat.TurnsAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_turns.Count == _shownCount && Chat.Busy == _shownPending) return;
+        _shownCount = _turns.Count;
+        _shownPending = Chat.Busy;
+        try
+        {
+            _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/lifehub.js");
+            await _js.InvokeVoidAsync("scrollToEnd", _scroll);
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { } // prerendering: no JS yet
+    }
+
+    private Task SubmitAsync()
+    {
+        var q = _question;
+        _question = "";
+        return SendAsync(q);
+    }
+
+    public async Task SendAsync(string question)
+    {
+        await Chat.AskAsync(question);
+        var last = (await Chat.TurnsAsync()).LastOrDefault();
+        _status = last?.Result.Answer.Text;
+    }
+
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        _turns = await Chat.TurnsAsync();
+        StateHasChanged();
+    });
+
+    /// <summary>How the question was read, in a sentence, so a misreading is easy to spot.</summary>
+    private string Foot(AskResult r)
+    {
+        var who = r.ByModel ? Chat.ModelName : "built-in rules";
+        if (r.Request.Tool is AskTool.DraftTask or AskTool.DraftReminder) return $"Drafted from your words ({who}).";
+        var what = r.Request.Describe();
+        return $"Looked up {char.ToLowerInvariant(what[0])}{what[1..]} ({(r.FollowUp ? "follow-up to your last question" : who)}).";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Chat.Changed -= OnChanged;
+        try { if (_js is not null) await _js.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

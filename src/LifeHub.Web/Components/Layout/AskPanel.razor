@@ -1,0 +1,14 @@
+@* The Ask chat, one tap away on every page (top bar, Quick add, Alt+A). Closing it keeps the thread. *@
+@implements IDisposable
+@inject ShellState Shell
+
+<Sheet Open="@(Shell.Overlay == ShellOverlay.Ask)" Title="Ask" Class="ask-sheet" OnClose="Shell.Close">
+    <LifeHub.Web.Components.Insights.AskThread Compact="true" InputId="ask-panel-input" OnNavigate="Shell.Close" />
+    <a class="btn btn-sm btn-ghost ask-full" href="/insights/ask" @onclick="Shell.Close">Open full page</a>
+</Sheet>
+
+@code {
+    protected override void OnInitialized() => Shell.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Shell.Changed -= OnChanged;
+}

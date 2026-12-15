@@ -7,7 +7,7 @@
     <div class="row-between">
         <h2 class="card-title" id="review-title"><Icon Path="@Icons.Material.Rounded.Inbox" />To review</h2>
         <span class="row">
-            <span class="badge num">@Items.Count left</span>
+            <span class="badge num">@(Total ?? Items.Count) left</span>
             @if (Suggested.Count > 1 && Store.Source.CanWrite)
             {
                 <button type="button" class="btn btn-sm" @onclick="() => _batchOpen = true">Confirm @Suggested.Count suggestions…</button>
@@ -39,14 +39,14 @@
                         </span>
                         <span class="num fin-strong @(t.IsIncome ? "fin-in" : null)">@Cash.Signed(t.Amount, t.IsIncome)</span>
                     </div>
-                    <div class="chips" role="group" aria-label="Category for @t.Description">
+                    <div class="chips fin-review-chips" role="group" aria-label="Category for @t.Description">
                         @if (item.Suggestion is { } s)
                         {
-                            <span class="subtle">Suggested@(s.Confidence is null ? "" : $", {s.Confidence.ToLowerInvariant()} confidence"):</span>
+                            <span class="subtle fin-chips-label">Suggested@(s.Confidence is null ? "" : $", {s.Confidence.ToLowerInvariant()} confidence"):</span>
                         }
                         else
                         {
-                            <span class="subtle">No rule matches. Pick one:</span>
+                            <span class="subtle fin-chips-label">No rule matches. Pick one:</span>
                         }
                         @foreach (var c in Choices(item))
                         {
@@ -62,12 +62,19 @@
                         </select>
                     </div>
                     <div class="row fin-review-actions">
-                        <div class="fin-seg" role="group" aria-label="Need or want for @t.Description">
-                            @foreach (var nw in NeedWant)
-                            {
-                                <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(pick.NeedWant == nw ? "true" : "false")" @onclick="() => ChooseNeedWant(t, nw)">@nw</button>
-                            }
-                        </div>
+                        @if (t.IsIncome)
+                        {
+                            <span></span>
+                        }
+                        else
+                        {
+                            <div class="fin-seg" role="group" aria-label="Need or want for @t.Description">
+                                @foreach (var nw in NeedWant)
+                                {
+                                    <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(pick.NeedWant == nw ? "true" : "false")" @onclick="() => ChooseNeedWant(t, nw)">@nw</button>
+                                }
+                            </div>
+                        }
                         <button type="button" class="btn btn-sm btn-primary" disabled="@(pick.Category is null || _busy || !Store.Source.CanWrite)"
                                 @onclick="() => ConfirmAsync(item)" aria-label="@($"Confirm {pick.Category ?? "category"} for {t.Description}")">Confirm</button>
                     </div>
@@ -78,7 +85,7 @@
     <p class="muted card-note">
         @if (Store.Source.CanWrite)
         {
-            <text>Confirm writes the Category and Need / Want cells of that row in the sheet, after checking the row hasn't moved. Suggestions come from the sheet's Categorization Rules.</text>
+            <text>Confirm writes the Category and Need / Want cells of that row in the sheet (and a typed "Uncategorized" Budget section), after checking the row hasn't moved. Suggestions come from the sheet's Categorization Rules.</text>
         }
         else
         {
@@ -109,6 +116,8 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<ReviewCandidate> Items { get; set; } = [];
     [Parameter, EditorRequired] public FinanceSnapshot Snapshot { get; set; } = default!;
+    /// <summary>Every row waiting, when <see cref="Items"/> is only the newest few.</summary>
+    [Parameter] public int? Total { get; set; }
 
     private IReadOnlyList<string> CategoriesFor(FinanceTransaction t) => FinanceViews.Categories(Snapshot, t.IsIncome);
     [Parameter] public EventCallback OnWritten { get; set; }

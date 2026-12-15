@@ -160,3 +160,20 @@
 .lo-nudges a > span { display: flex; flex-direction: column; min-width: 0; }
 .lo-nudges b { overflow-wrap: anywhere; }
 .lo-nudges svg { width: 20px; height: 20px; fill: var(--accent-text, currentColor); flex: none; }
+
+/* Add a block on phones: What on its own row, then Starts / Ends side by side, then Kind and the button.
+   iOS time inputs keep a wide intrinsic size, so they must be allowed to shrink or they run off the card. */
+.lo-block-form input[type="time"] { min-width: 0; width: 100%; -webkit-appearance: none; appearance: none; text-align: left; }
+@media (max-width: 640px) {
+  .lo-block-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .lo-block-form .field { min-width: 0; }
+  .lo-block-form .lo-grow { grid-column: 1 / -1; }
+  .lo-block-form .btn { width: 100%; }
+}
+
+/* Board on phones: an empty lane is a one-line header, not a full card saying "Nothing here." */
+@media (max-width: 960px) {
+  .lo-col-empty { padding-block: var(--space-3); }
+  .lo-col-empty .card-title { margin: 0; }
+  .lo-col-empty .lo-col-none, .lo-col-empty .lo-cards { display: none; }
+}

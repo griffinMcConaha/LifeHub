@@ -12,6 +12,9 @@ export function registerHotkeys(dotnetRef) {
     } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyN") {
       e.preventDefault();
       dotnetRef.invokeMethodAsync("OpenOverlay", "QuickAdd");
+    } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyA") {
+      e.preventDefault();
+      dotnetRef.invokeMethodAsync("OpenOverlay", "Ask");
     } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyP") {
       e.preventDefault();
       dotnetRef.invokeMethodAsync("OpenOverlay", "PlayedThis");
@@ -19,6 +22,11 @@ export function registerHotkeys(dotnetRef) {
   };
   document.addEventListener("keydown", handler);
   return { dispose: () => document.removeEventListener("keydown", handler) };
+}
+
+/** Keeps a chat scrolled to its newest message. */
+export function scrollToEnd(el) {
+  if (el) el.scrollTop = el.scrollHeight;
 }
 
 export function isMac() {

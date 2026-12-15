@@ -33,4 +33,5 @@ public enum ShellOverlay
     QuickAdd,
     PlayedThis,
     Notifications,
+    Ask,
 }
