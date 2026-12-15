@@ -137,3 +137,6 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .ask-compose { display: flex; gap: var(--space-2); align-items: center; padding-top: var(--space-2); border-top: 1px solid var(--border-decorative); }
 .ask-compose .input { flex: 1; min-width: 0; font-size: max(16px, 1rem); } /* 16px stops iOS zooming on focus */
 .ask-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--font-size-sm); }
+/* Home lists on narrow phones: the name gets the line, the amount and date sit right, never wrapping mid-pair. */
+.home-list li > span:first-child { flex: 1 1 8rem; min-width: 0; }
+.home-list li > span:last-child { margin-left: auto; text-align: right; }

@@ -195,7 +195,7 @@ public static class InsightRules
             .Take(2)
             .Select(x => new InsightCard($"finance.pace.{x.Category.ToLowerInvariant()}.{today:yyyy-MM}", Finance, InsightTone.Watch,
                 $"{x.Category} is ahead of its usual pace",
-                $"{Money(x.Now)} out so far this month{(x.PaidBack > 0 ? $" after {Money(x.PaidBack)} paid back" : "")}, against about {Money(x.Usual)} by the {Insights.ReminderRules.Ordinal(day)} in recent months.",
+                $"{Money(x.Now)} out so far this month{(x.PaidBack > 0 ? $" after {Money(x.PaidBack)} paid back" : "")}{(x.Usual < 1 ? $", with nothing by the {Insights.ReminderRules.Ordinal(day)} in recent months." : $", against about {Money(x.Usual)} by the {Insights.ReminderRules.Ordinal(day)} in recent months.")}",
                 $"Net spending in {x.Category} through day {day} (reimbursements subtracted), compared with the average of the last {past.Count} months.",
                 $"/finance/transactions?category={Uri.EscapeDataString(x.Category)}&month={today:yyyy-MM}", "Transactions"));
     }

@@ -141,6 +141,16 @@ public sealed class InsightRulesTests
     }
 
     [Fact]
+    public void Category_pace_with_no_past_spending_says_nothing_rather_than_zero_dollars()
+    {
+        var tx = new List<FinanceTransaction>();
+        foreach (var m in new[] { 9, 10, 11 }) tx.Add(Spend(new DateOnly(2026, m, 3), "Dining", 10));
+        tx.Add(Spend(new DateOnly(2026, 12, 2), "Car", 286));
+        var card = Assert.Single(InsightRules.CategoryPace(Money(tx), Today));
+        Assert.Equal("$286 out so far this month, with nothing by the 9th in recent months.", card.Body);
+    }
+
+    [Fact]
     public void Category_pace_needs_two_earlier_months()
     {
         var tx = new[] { Spend(new DateOnly(2026, 11, 3), "Dining", 10), Spend(new DateOnly(2026, 12, 3), "Dining", 500) };
