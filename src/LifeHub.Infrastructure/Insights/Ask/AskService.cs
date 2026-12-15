@@ -11,7 +11,7 @@ using LifeHub.Core.LifeOs;
 namespace LifeHub.Infrastructure.Insights.Ask;
 
 /// <summary>One answered question: what it was taken to mean, the answer, and who read it.</summary>
-public sealed record AskResult(string Question, AskRequest Request, AskAnswer Answer, bool ByModel);
+public sealed record AskResult(string Question, AskRequest Request, AskAnswer Answer, bool ByModel, bool FollowUp = false);
 
 /// <summary>
 /// Answers questions about the owner's own data. The built-in rules decide which read-only query
@@ -34,7 +34,8 @@ public sealed class AskService(
     public bool UsesModel => model.IsConfigured && !options.Value.Demo;
     public string ModelName => model.Model;
 
-    public async Task<AskResult> AskAsync(string question, CancellationToken ct = default)
+    /// <param name="previous">The last question in the chat, so a follow-up ("and last month?") is read against it.</param>
+    public async Task<AskResult> AskAsync(string question, CancellationToken ct = default, AskRequest? previous = null)
     {
         var q = (question ?? "").Trim();
         if (q.Length > MaxQuestionLength) q = q[..MaxQuestionLength];
@@ -43,6 +44,11 @@ public sealed class AskService(
         var (context, lib, habits, goals) = await ContextAsync(money, ct);
 
         var rules = AskRules.Parse(q, context);
+        if (rules.Tool == AskTool.Help && previous is not null && AskRules.FollowUp(q, previous, context) is { } followUp)
+        {
+            var followData = await DataAsync(followUp, money, lib, habits, goals, ct);
+            return new AskResult(q, followUp, AskAnswers.Answer(followUp, followData), false, FollowUp: true);
+        }
         var fromModel = UsesModel && q.Length > 0 && NeedsModel(rules, context) ? await model.InterpretAsync(q, context, ct) : null;
         var (request, byModel) = Combine(rules, fromModel);
 

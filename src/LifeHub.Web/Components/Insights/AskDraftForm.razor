@@ -27,7 +27,7 @@ else
         @if (_error is not null) { <p class="fin-problem-inline" role="alert">@_error</p> }
         <div class="row">
             <button type="submit" class="btn btn-primary">@(IsTask ? "Save task" : "Save reminder")</button>
-            <button type="button" class="btn btn-ghost" @onclick="() => _discarded = true">Discard</button>
+            <button type="button" class="btn btn-ghost" @onclick="DiscardAsync">Discard</button>
         </div>
     </form>
 }
@@ -35,6 +35,10 @@ else
 @code {
     [Parameter, EditorRequired] public AskDraft Draft { get; set; } = default!;
     [Parameter] public EventCallback<string> OnSaved { get; set; }
+    [Parameter] public EventCallback OnDiscarded { get; set; }
+    /// <summary>Already saved (the chat remembers), so the form isn't offered twice.</summary>
+    [Parameter] public string? SavedMessage { get; set; }
+    [Parameter] public bool Discarded { get; set; }
 
     private bool IsTask => Draft.Kind == AskDraftKind.Task;
     private string _title = "";
@@ -45,8 +49,16 @@ else
     private bool _discarded;
     private bool _saving;
 
+    private async Task DiscardAsync()
+    {
+        _discarded = true;
+        await OnDiscarded.InvokeAsync();
+    }
+
     protected override void OnInitialized()
     {
+        _saved = SavedMessage;
+        _discarded = Discarded;
         _title = Draft.Title;
         _date = Draft.Date;
         _time = Draft.Time;

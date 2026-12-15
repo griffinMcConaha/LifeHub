@@ -161,6 +161,54 @@ public static partial class AskRules
         return new(AskTool.Help);
     }
 
+    [GeneratedRegex(@"^\s*(?:and|or|but|also|then|so)\b|^\s*(?:what|how)\s+about\b|^\s*(?:same|ok(?:ay)?)\b|^\s*(?:compared|vs\.?|versus)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex FollowUpStart();
+
+    /// <summary>
+    /// A follow-up in the chat ("and last month?", "what about groceries?", "compared to last month?"):
+    /// the previous question, with only what the new one names changed. Null when the new question
+    /// isn't a follow-up or changes nothing, so it falls through to help as before.
+    /// </summary>
+    public static AskRequest? FollowUp(string question, AskRequest previous, AskContext context)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(context);
+        var q = (question ?? "").Trim();
+        if (q.Length == 0 || previous.Tool is AskTool.Help or AskTool.DraftTask or AskTool.DraftReminder) return null;
+        var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        if (!FollowUpStart().IsMatch(q) && words > 6) return null;
+
+        var today = context.Today;
+        var compare = CompareWords().IsMatch(q);
+        var baseline = compare ? ThanWord().Match(q) : Match.Empty;
+        var range = AskDates.Range(baseline.Success ? q[..baseline.Index] : q, today);
+        var next = previous;
+        if (range is not null && previous.Range is not null) next = next with { Range = range };
+        if (compare && previous.Tool is AskTool.Spending or AskTool.Sleep or AskTool.Plays) next = next with { Compare = true };
+        switch (previous.Tool)
+        {
+            case AskTool.Spending when MatchCategory(q, context.Categories) is { } category:
+                next = next with { Category = category };
+                break;
+            case AskTool.Spending when Regex.IsMatch(q, @"\b(?:everything|all|in total|overall|total)\b", RegexOptions.IgnoreCase):
+                next = next with { Category = null };
+                break;
+            case AskTool.Plays when MatchArtist(q, context.Artists) is { } artist:
+                next = next with { Artist = artist };
+                break;
+            case AskTool.Habits when MatchName(q, context.HabitNames) is { } habit:
+                next = next with { Name = habit };
+                break;
+            case AskTool.Goals when MatchName(q, context.GoalNames) is { } goal:
+                next = next with { Name = goal };
+                break;
+        }
+        // A range on a question that had none ("bills" → "and next month?") is allowed where ranges mean something.
+        if (range is not null && previous.Range is null && previous.Tool is AskTool.Bills or AskTool.TasksDue or AskTool.Reminders or AskTool.Wins or AskTool.Plays)
+            next = next with { Range = range };
+        return next == previous ? null : next;
+    }
+
     /// <summary>The longest category named in the question, or one whose distinctive word appears ("dining" → "Dining out").</summary>
     public static string? MatchCategory(string question, IReadOnlyList<string> categories)
     {

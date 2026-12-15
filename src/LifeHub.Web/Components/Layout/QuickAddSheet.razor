@@ -33,6 +33,10 @@
                 <Icon Path="@Icons.Material.Rounded.TaskAlt" />
                 <span>New task<br /><small>Adds to Today</small></span>
             </button>
+            <button type="button" class="sheet-big-button" @onclick="() => Shell.Open(ShellOverlay.Ask)" aria-keyshortcuts="Alt+A">
+                <Icon Path="@Icons.Material.Rounded.QuestionAnswer" />
+                <span>Ask<br /><small>Your data, in a chat (Alt A)</small></span>
+            </button>
             <button type="button" class="sheet-big-button" @onclick='() => Go("/finance#to-review")'>
                 <Icon Path="@Icons.Material.Rounded.ReceiptLong" />
                 <span>Categorize<br /><small>Transactions to review</small></span>

@@ -255,3 +255,16 @@
 /* ---------- Placeholder pages ---------- */
 .coming-soon { display: flex; gap: var(--space-5); align-items: flex-start; max-width: 640px; }
 .coming-soon-icon { width: 48px; height: 48px; fill: var(--accent-text); flex: none; }
+
+/* ---------- Ask chat panel (decision 054) ----------
+   Phones: a tall bottom sheet. Desktop: a panel down the right edge. The thread scrolls; the box stays put. */
+.sheet.ask-sheet { display: flex; flex-direction: column; height: 88dvh; overflow: hidden; }
+.sheet.ask-sheet .ask-thread { flex: 1; min-height: 0; }
+.sheet.ask-sheet .ask-full { align-self: center; margin-top: var(--space-1); }
+.topbar .btn-ask { color: var(--shell-text); }
+@media (min-width: 860px) {
+  .sheet.ask-sheet {
+    left: auto; right: var(--space-4); top: calc(var(--shell-topbar-height) + var(--space-2)); bottom: var(--space-4);
+    transform: none; width: min(460px, calc(100vw - 48px)); height: auto; max-height: none;
+  }
+}

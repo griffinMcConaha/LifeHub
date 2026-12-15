@@ -111,3 +111,29 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .year-section a { display: inline-flex; align-items: center; min-height: 44px; }
 .year-months h3 { margin: 0 0 var(--space-3); font-size: var(--font-size-lg); }
 .year-months tbody th { font-weight: 500; text-align: left; padding: var(--space-2); border-bottom: 1px solid var(--border-decorative); }
+
+/* Ask as a chat (decision 054): oldest at the top, the box at the bottom. */
+.ask-thread { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; }
+.ask-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-3); padding-right: 2px; }
+.ask-page .ask-scroll { max-height: min(65dvh, 720px); }
+.ask-empty { display: flex; flex-direction: column; gap: var(--space-3); }
+.ask-empty p { margin: 0; }
+.ask-suggest { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ask-suggest .chip { min-height: 44px; text-align: left; height: auto; padding-block: var(--space-1); }
+.ask-turn { display: flex; flex-direction: column; gap: var(--space-2); }
+.ask-q {
+  align-self: flex-end; max-width: 85%; margin: 0; padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md) var(--radius-md) 4px var(--radius-md);
+  background: var(--accent); color: var(--text-on-accent); font-weight: 600; overflow-wrap: anywhere;
+}
+.ask-a {
+  align-self: flex-start; max-width: 100%; display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-3); border: 1px solid var(--border-decorative);
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-md) 4px; background: var(--surface-raised);
+}
+.ask-thread-compact .ask-answer { font-size: var(--font-size-md, 1rem); }
+.ask-a .ask-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--font-size-sm); }
+.ask-typing { margin: 0; }
+.ask-compose { display: flex; gap: var(--space-2); align-items: center; padding-top: var(--space-2); border-top: 1px solid var(--border-decorative); }
+.ask-compose .input { flex: 1; min-width: 0; font-size: max(16px, 1rem); } /* 16px stops iOS zooming on focus */
+.ask-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--font-size-sm); }

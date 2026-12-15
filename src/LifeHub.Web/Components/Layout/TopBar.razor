@@ -40,6 +40,11 @@
             <span class="kbd" aria-hidden="true">Ctrl/⌘ K</span>
         </button>
 
+        <button type="button" class="btn btn-ghost btn-icon btn-ask" aria-label="Ask" @onclick="() => Shell.Open(ShellOverlay.Ask)"
+                aria-haspopup="dialog" aria-expanded="@(Shell.Overlay == ShellOverlay.Ask ? "true" : "false")" aria-keyshortcuts="Alt+A">
+            <Icon Path="@Icons.Material.Rounded.QuestionAnswer" />
+        </button>
+
         <button type="button" class="btn btn-icon btn-quickadd" aria-label="Quick add" @onclick="() => Shell.Open(ShellOverlay.QuickAdd)"
                 aria-haspopup="dialog" aria-expanded="@(Shell.Overlay == ShellOverlay.QuickAdd ? "true" : "false")" aria-keyshortcuts="Alt+N">
             <Icon Path="@Icons.Material.Rounded.Add" />

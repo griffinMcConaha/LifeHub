@@ -13,6 +13,9 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
     private readonly string _id = options.SpreadsheetId!;
     // Column letters as of the last read, so a write targets the header the owner sees, wherever it sits.
     private Dictionary<string, string> _txColumns = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The Budget section each category already uses in the sheet, for rows whose section is typed, not a formula.</summary>
+    private Dictionary<string, string> _sectionByCategory = new(StringComparer.OrdinalIgnoreCase);
+    private const string BudgetSectionColumn = "Budget section";
     private string? _billNameColumn;
 
     public string Name => $"{options.DisplayName} (Google Sheets)";
@@ -33,12 +36,17 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
                 var first = SheetTable.Read(grid, ["Date", "Description", "Amount", "Category"], "Date").FirstOrDefault();
                 if (first is not null)
                 {
-                    _txColumns = new[] { "Date", "Description", "Amount", BudgetSheet.CategoryColumn, BudgetSheet.NeedWantColumn }
+                    _txColumns = new[] { "Date", "Description", "Amount", BudgetSheet.CategoryColumn, BudgetSheet.NeedWantColumn, BudgetSectionColumn }
                         .Select(c => (c, letter: first.ColumnLetter(c)))
                         .Where(x => x.letter is not null)
                         .ToDictionary(x => x.c, x => x.letter!, StringComparer.OrdinalIgnoreCase);
                 }
             }
+            _sectionByCategory = snapshot.Transactions
+                .Where(t => t.Category is not null && !t.NeedsCategory && t.BudgetSection is { Length: > 0 } section
+                    && !string.Equals(section, "Uncategorized", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(t => t.Category!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.GroupBy(t => t.BudgetSection!).OrderByDescending(x => x.Count()).First().Key, StringComparer.OrdinalIgnoreCase);
             if (tabs.TryGetValue(BudgetSheet.BillsTab, out var bills))
             {
                 _billNameColumn = SheetTable.Read(bills, ["Name", "Due date", "Paid"], "Name").FirstOrDefault()?.ColumnLetter("Name");
@@ -81,7 +89,16 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
                     return new(WriteOutcome.FormulaCell, "That cell is a formula in the sheet, so LifeHub left it alone.");
             }
 
-            // 3. Write.
+            // 3. A typed "Uncategorized" (or blank) Budget section would keep the row in the queue, so it
+            //    takes the section that category already has elsewhere in the sheet. A formula is left alone.
+            if (_txColumns.TryGetValue(BudgetSectionColumn, out var secCol) && _sectionByCategory.TryGetValue(category, out var section))
+            {
+                var current = await CellAsync($"{tab}!{secCol}{row}", formulas: true, cancellationToken);
+                if (string.IsNullOrWhiteSpace(current) || string.Equals(current.Trim(), "Uncategorized", StringComparison.OrdinalIgnoreCase))
+                    targets.Add((secCol, section));
+            }
+
+            // 4. Write.
             foreach (var (col, value) in targets)
             {
                 await client.UpdateAsync(_id, $"{tab}!{col}{row}", [[value]], cancellationToken);

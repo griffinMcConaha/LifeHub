@@ -24,6 +24,8 @@ public static class UiExtensions
         services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
 
         services.AddScoped<ShellState>();
+        services.AddSingleton<Insights.AskConversationStore>();
+        services.AddScoped<Insights.AskChat>();
         services.AddSingleton<IPaletteProvider, MediaVault.MediaVaultPaletteProvider>();
         services.AddSingleton<IPaletteProvider, LifeOs.LifeOsPaletteProvider>();
         services.AddSingleton<IPaletteProvider, Insights.InsightsPaletteProvider>();
