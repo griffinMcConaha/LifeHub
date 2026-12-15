@@ -26,13 +26,19 @@ secrets in `deploy/secrets/` and `deploy/.env` (both git-ignored).
 3. In the instance's **subnet → security list**, add ingress rules for TCP 80 and 443 from
    `0.0.0.0/0`. Leave 22 as it is. Nothing else.
 4. On the VM, open the same ports in the host firewall (Oracle's Ubuntu images ship with
-   iptables rules that block them):
+   iptables rules that block them). The new rules must go **above** the image's `REJECT`
+   rule, whose position differs between images, so find it first:
 
    ```bash
-   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+   REJECT=$(sudo iptables -L INPUT -n --line-numbers | awk '$2 == "REJECT" {print $1; exit}')
+   sudo iptables -I INPUT "$REJECT" -m state --state NEW -p tcp --dport 443 -j ACCEPT
+   sudo iptables -I INPUT "$REJECT" -m state --state NEW -p tcp --dport 80 -j ACCEPT
    sudo netfilter-persistent save
+   sudo iptables -L INPUT -n --line-numbers   # dpt:80 and dpt:443 must be listed before REJECT
    ```
+
+   If 80 and 443 show up after `REJECT`, they never match: delete them with
+   `sudo iptables -D INPUT <num>` and run the lines above again.
 
 5. Install Docker:
 
