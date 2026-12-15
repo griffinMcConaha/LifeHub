@@ -28,6 +28,17 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+// The API answers with plain status codes. Re-executing an API POST as the not-found page fails
+// that page's antiforgery check, so a Shortcut with a bad token would get 400 instead of 401.
+app.Use((context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
+        && context.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>() is { } pages)
+    {
+        pages.Enabled = false;
+    }
+    return next(context);
+});
 app.UseHttpsRedirection();
 
 app.UseAuthentication();

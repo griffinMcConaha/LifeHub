@@ -163,7 +163,9 @@ records back to Discogs) are hidden with a note explaining why.
 
 `deploy/README.md` is a step-by-step guide for an Oracle Cloud Always Free ARM VM with a DuckDNS
 domain (or a Cloudflare Tunnel), Caddy for automatic HTTPS, nightly backups to Oracle Object
-Storage, and a tested restore script.
+Storage, and a tested restore script. `deploy/server-setup.sh` prepares a fresh Ubuntu server, and
+`deploy/update.sh` updates it from the images CI publishes, rolling back if the new version
+isn't healthy.
 
 ## Design system
 
@@ -192,5 +194,11 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 | `GET /api/v1/pick` | Tonight's pick: `releaseId`, `title`, `artist`, `reason` |
 | `GET /api/v1/music?q=salt` | Search music by title or artist (25 max) |
 | `POST /api/v1/plays` `{"releaseId": 12}` or `{"title": "Salt"}` | Log a play. An ambiguous title returns 409 with the matches and logs nothing. Add `"source": "nfcTag"` from an NFC automation: a repeat tap on the same record within five minutes returns the first play with `"alreadyLogged": true` instead of adding another. For a game, add `"minutes": 45` (1 to 1440); a title search looks through games when you send `"mediaType": "game"`. |
+| `POST /api/v1/wins` `{"title": "Shipped the restore fix"}` | Log a work win for today. Optional `impact`, `tag` and `date` (`2026-12-31`, not in the future). |
+| `POST /api/v1/decisions` `{"title": "Move to the bigger VM"}` | Log a decision. Optional `why`, `expected` and `reviewInDays` (90 by default, 1 to 730). |
+| `POST /api/v1/people/talked` `{"name": "Dana"}` | Mark that you talked to someone in People today. A first name works when it fits one person; if it fits more, you get 409 with the matches and nothing changes. |
+| `GET /api/v1/today` | What Today's Also today card shows: `summary` (one sentence for Siri) and `lines` (`title`, `detail`). |
+
+Step-by-step Shortcuts for the last four calls are in [`docs/shortcuts.md`](docs/shortcuts.md).
 
 NFC stickers can also work without a token: **MediaVault → a record → NFC tag** (or `/media/tags`) gives a link for a sticker by the turntable and one per record. See [`docs/nfc-tags.md`](docs/nfc-tags.md).

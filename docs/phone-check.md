@@ -57,3 +57,12 @@ Do this once the photo reader is set up (Settings › Photo reader says it's rea
 - [ ] **What failed.** For each miss, note what "What was read" showed: a misread catalog number, a missing label, a wrong side of the sleeve, a timeout.
 - [ ] **Runout.** On three vinyl records, at Check the runout, use **Read it from a photo** with the light at an angle. Note how many sides came out right without correcting.
 - [ ] **Match later.** Save one hard record to Match later from the photo flow. Within a few minutes, it shows "Is it one of these?" there.
+
+## 6. Shortcuts for People, Journal and Today
+
+Build the four Shortcuts first, as [Shortcuts for People, Journal and Today](shortcuts.md) describes.
+
+- [ ] **Log a win.** A Shortcut that asks for text and posts `{"title": …}` to `/api/v1/wins`. Run it by Siri. The win shows on Journal › Work wins with today's date.
+- [ ] **Log a decision.** The same with `/api/v1/decisions`. It shows on Journal › Decisions with a look-back day 90 days out.
+- [ ] **Talked to someone.** Post `{"name": …}` to `/api/v1/people/talked` with a first name from People. That person's "last talked" becomes today. With a first name two people share, the Shortcut gets an error and nothing changes.
+- [ ] **What's on today.** GET `/api/v1/today`, then **Get Dictionary Value** `summary` and **Speak Text**. Siri reads the same things as Today's Also today card, or "Nothing else today."
