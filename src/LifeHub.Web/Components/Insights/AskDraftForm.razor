@@ -5,7 +5,7 @@
 {
     <p class="status status-success ask-saved">
         <Icon Path="@Icons.Material.Rounded.CheckCircle" />@_saved
-        <a href="@(Draft.Kind == AskDraftKind.Task ? "/lifeos" : "/insights/reminders")">@(Draft.Kind == AskDraftKind.Task ? "Open Today" : "Open Reminders")</a>
+        <a class="btn btn-sm btn-ghost" href="@(Draft.Kind == AskDraftKind.Task ? "/lifeos" : "/insights/reminders")">@(Draft.Kind == AskDraftKind.Task ? "Open Today" : "Open Reminders")</a>
     </p>
 }
 else if (_discarded)

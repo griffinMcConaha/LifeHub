@@ -35,7 +35,7 @@
                         }
                         @if (a.Draft is not null)
                         {
-                            <AskDraftForm Draft="a.Draft" SavedMessage="turn.DraftSaved" Discarded="turn.DraftDiscarded"
+                            <AskDraftForm Draft="a.Draft" SavedMessage="@turn.DraftSaved" Discarded="@turn.DraftDiscarded"
                                           OnSaved="msg => Chat.MarkDraftAsync(turn.Id, msg, false)"
                                           OnDiscarded="() => Chat.MarkDraftAsync(turn.Id, null, true)" />
                         }
