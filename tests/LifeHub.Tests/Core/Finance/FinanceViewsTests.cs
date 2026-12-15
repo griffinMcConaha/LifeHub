@@ -46,10 +46,10 @@ public sealed class FinanceViewsTests
     public void Transactions_to_categorize_get_the_most_specific_matching_rule()
     {
         var queue = FinanceViews.ToCategorize(S);
-        Assert.Equal(["Sunoco 2231", "CARD CO AUTOPAY PYMT", "STEAM PURCHASE"], queue.Select(c => c.Transaction.Description));
+        // The card payment is a Transfer: no category by design, so it isn't waiting for one.
+        Assert.Equal(["Sunoco 2231", "STEAM PURCHASE"], queue.Select(c => c.Transaction.Description));
         Assert.Equal("Gas", queue[0].Suggestion!.Category); // case-insensitive
-        Assert.Null(queue[1].Suggestion); // transfer rules carry no category
-        Assert.Equal("Video games", queue[2].Suggestion!.Category); // longest pattern wins
+        Assert.Equal("Video games", queue[1].Suggestion!.Category); // longest pattern wins
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class FinanceViewsTests
     {
         Assert.Equal(2, FinanceViews.Filter(S, new TransactionFilter(Query: "sunoco")).Count);
         Assert.Single(FinanceViews.Filter(S, new TransactionFilter(Query: "sunoco 2231")));
-        Assert.Equal(3, FinanceViews.Filter(S, new TransactionFilter(OnlyNeedsCategory: true)).Count);
+        Assert.Equal(2, FinanceViews.Filter(S, new TransactionFilter(OnlyNeedsCategory: true)).Count);
         Assert.Equal(2, FinanceViews.Filter(S, new TransactionFilter(Account: "checking")).Count);
         Assert.Equal(5, FinanceViews.Filter(S, new TransactionFilter(Month: new DateOnly(2026, 12, 1))).Count);
     }

@@ -122,8 +122,22 @@ public sealed class InsightRulesTests
         tx.Add(Spend(new DateOnly(2026, 12, 5), "Groceries", 210));    // in line: no card
         var card = Assert.Single(InsightRules.CategoryPace(Money(tx), Today));
         Assert.Equal("Dining is ahead of its usual pace", card.Title);
-        Assert.Equal("$180 so far this month, against about $100 by the 9th in recent months.", card.Body);
+        Assert.Equal("$180 out so far this month, against about $100 by the 9th in recent months.", card.Body);
         Assert.Equal("/finance/transactions?category=Dining&month=2026-12", card.Href);
+    }
+
+    [Fact]
+    public void Category_pace_counts_what_went_out_after_reimbursements_and_by_spending_month()
+    {
+        var tx = new List<FinanceTransaction>();
+        foreach (var m in new[] { 9, 10, 11 }) tx.Add(Spend(new DateOnly(2026, m, 3), "Utilities", 50));
+        tx.Add(Spend(new DateOnly(2026, 12, 2), "Utilities", 200));
+        // Dated Nov 30 but the sheet puts it in December: counts toward December.
+        tx.Add(Spend(new DateOnly(2026, 11, 30), "Utilities", 60) with { SpendingMonth = new DateOnly(2026, 12, 1) });
+        // The housemate's half comes back as a Refund row with negative Net spending.
+        tx.Add(new(0, new DateOnly(2026, 12, 3), "Venmo", 100, "Refund", "Utilities", null, null, false, true, new DateOnly(2026, 12, 1), -100, "Essentials", null));
+        var card = Assert.Single(InsightRules.CategoryPace(Money(tx), Today));
+        Assert.Equal("$160 out so far this month after $100 paid back, against about $50 by the 9th in recent months.", card.Body);
     }
 
     [Fact]

@@ -82,7 +82,7 @@
             <section class="card" aria-labelledby="acc-title">
                 <h2 class="card-title" id="acc-title"><Icon Path="@Icons.Material.Rounded.AccountBalance" />Accounts</h2>
                 <ul class="fin-list">
-                    @foreach (var a in s.Accounts.OrderBy(a => a.Class).ThenByDescending(a => a.Balance))
+                    @foreach (var a in s.Accounts.Where(a => a.Balance != 0 || a.Class == BalanceClass.Asset).OrderBy(a => a.Class).ThenByDescending(a => a.Balance))
                     {
                         <li>
                             <span><span class="fin-strong">@a.Name</span><span class="subtle">@string.Join(", ", new[] { a.AccountType, a.Institution }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
@@ -95,7 +95,7 @@
         </div>
 
         <div class="fin-grid">
-            <ToReview Items="FinanceViews.ToCategorize(s)" Snapshot="s" OnWritten="() => LoadAsync(false)" />
+            <ToReview Items="FinanceViews.ToCategorize(s)" Total="s.Transactions.Count(t => t.NeedsCategory)" Snapshot="s" OnWritten="() => LoadAsync(false)" />
             <section class="card" aria-labelledby="month-title">
                 <h2 class="card-title" id="month-title"><Icon Path="@Icons.Material.Rounded.DonutSmall" />Spending by section</h2>
                 <p class="subtle">@Cash.Month(month.Month), from the sheet's Net spending column</p>
@@ -175,13 +175,12 @@
         {
             <section class="card" aria-labelledby="inbox-title">
                 <h2 class="card-title" id="inbox-title"><Icon Path="@Icons.Material.Rounded.PendingActions" />From the sheet's Review Inbox</h2>
-                <ul class="fin-list">
+                <ul class="fin-list fin-inbox">
                     @foreach (var r in review)
                     {
                         <li>
                             <span class="fin-grow"><span class="fin-strong">@r.Item</span><span class="subtle">@r.NextAction</span></span>
-                            <span class="num">@r.Amount</span>
-                            <span class="badge">@r.Status</span>
+                            <span class="fin-inbox-meta"><span class="num">@r.Amount</span><span class="badge">@r.Status</span></span>
                         </li>
                     }
                 </ul>

@@ -19,9 +19,9 @@
         <div class="lo-board">
             @foreach (var col in columns)
             {
-                <section class="card lo-col" aria-labelledby="col-@col.Id">
+                <section class="card lo-col @(col.Items.Count == 0 ? "lo-col-empty" : null)" aria-labelledby="col-@col.Id">
                     <div class="row-between"><h2 class="card-title" id="col-@col.Id">@col.Title</h2><span class="badge num">@col.Items.Count</span></div>
-                    @if (col.Items.Count == 0) { <p class="muted">Nothing here.</p> }
+                    @if (col.Items.Count == 0) { <p class="muted lo-col-none">Nothing here.</p> }
                     <ul class="lo-cards">
                         @foreach (var t in col.Items)
                         {
@@ -32,7 +32,7 @@
                                     @switch (t.State)
                                     {
                                         case TaskState.Doing:
-                                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Back<span class="visually-hidden"> to to do: @t.Title</span></button>
+                                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Back<span class="visually-hidden"> to To do: @t.Title</span></button>
                                             <button type="button" class="btn btn-sm" @onclick="() => MoveAsync(t, TaskState.Done)">Done<span class="visually-hidden">: @t.Title</span></button>
                                             break;
                                         case TaskState.Done:
@@ -65,7 +65,7 @@
                         <li class="lo-card">
                             <span class="lo-task-title">@t.Title</span>
                             <span class="subtle">@(t.State == TaskState.Waiting ? "Waiting" + (t.WaitingOn is null ? "" : " on " + t.WaitingOn) : "Someday")@(t.Area is null ? "" : ", " + t.Area)</span>
-                            <span class="row lo-card-actions"><button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Move to to do<span class="visually-hidden">: @t.Title</span></button></span>
+                            <span class="row lo-card-actions"><button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Move to To do<span class="visually-hidden">: @t.Title</span></button></span>
                         </li>
                     }
                 </ul>

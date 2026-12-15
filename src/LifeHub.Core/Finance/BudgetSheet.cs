@@ -78,6 +78,12 @@ public static class BudgetSheet
             .Select(r => new UpcomingBill(r.SheetRow, r["Name"]!, SheetValues.Money(r["Amount"]), SheetValues.Date(r["Due date"]), r["Type"], r["Status"],
                 SheetValues.Bool(r["Paid"]), r.ColumnLetter("Paid")))
             .ToList();
+        bills = CardBillsAtFullAmount(bills, accounts,
+            Table(BillsTab, ["Day", "Bill"], "Bill")
+                .Select(r => (Bill: r["Bill"]!, Amount: SheetValues.Money(r["Amount"])))
+                .Where(x => x.Amount is not null)
+                .Select(x => (x.Bill, x.Amount!.Value))
+                .ToList());
 
         var netWorth = Table(NetWorthTab, ["Month", "Assets", "Liabilities", "Net worth"], "Month")
             .Select(r => SheetValues.Month(r["Month"]) is { } m && SheetValues.Money(r["Net worth"]) is { } nw
@@ -97,5 +103,31 @@ public static class BudgetSheet
             .ToList();
 
         return new FinanceSnapshot(transactions, accounts, recurring, goals, bills, netWorth, review, rules, readAt, sourceName, problems);
+    }
+
+    /// <summary>
+    /// Credit cards are paid in full, so a card's "Minimum payment" row shows the statement balance:
+    /// the "&lt;card&gt; statement" line of the Next 30 days table, or else the card's balance on
+    /// Accounts &amp; Goals. The minimum is only a fallback when neither is there.
+    /// </summary>
+    internal static List<UpcomingBill> CardBillsAtFullAmount(
+        List<UpcomingBill> bills, IReadOnlyList<FinanceAccount> accounts, IReadOnlyList<(string Bill, decimal Amount)> next30)
+    {
+        return bills.Select(b =>
+        {
+            var card = accounts.FirstOrDefault(a => a.Class == BalanceClass.Liability
+                && string.Equals(a.AccountType, "Credit card", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+            var isMinimum = b.Type?.Contains("minimum", StringComparison.OrdinalIgnoreCase) == true;
+            if (card is null && !isMinimum) return b;
+
+            var statement = next30
+                .Where(x => x.Bill.StartsWith(b.Name, StringComparison.OrdinalIgnoreCase)
+                    && x.Bill.Contains("statement", StringComparison.OrdinalIgnoreCase))
+                .Select(x => (decimal?)x.Amount)
+                .FirstOrDefault();
+            var full = statement ?? card?.Balance;
+            return full is { } amount ? b with { Amount = amount, Type = "Card statement" } : b;
+        }).ToList();
     }
 }

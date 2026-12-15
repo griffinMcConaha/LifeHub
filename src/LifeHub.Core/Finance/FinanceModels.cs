@@ -25,10 +25,19 @@ public sealed record FinanceTransaction(
     public bool IsIncome => string.Equals(Type, "Income", StringComparison.OrdinalIgnoreCase)
         || string.Equals(Type, "Refund", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Waiting for a category: blank, or the sheet's "Uncategorized" section.</summary>
-    public bool NeedsCategory => Category is null
-        || string.Equals(Category, "Uncategorized", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(BudgetSection, "Uncategorized", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Waiting for a category: blank, or the sheet's "Uncategorized" section. Income and transfers
+    /// (paychecks, card payments, Venmo cashouts) leave Category blank on purpose because they aren't
+    /// spending, and a $0.00 placeholder row has nothing to categorize, so none of those count.
+    /// </summary>
+    public bool NeedsCategory => !IsUncategorizedByDesign
+        && (Category is null
+            || string.Equals(Category, "Uncategorized", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(BudgetSection, "Uncategorized", StringComparison.OrdinalIgnoreCase));
+
+    private bool IsUncategorizedByDesign => Amount == 0
+        || (Category is null && (string.Equals(Type, "Income", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(Type, "Transfer", StringComparison.OrdinalIgnoreCase)));
 }
 
 public enum BalanceClass { Asset, Liability }

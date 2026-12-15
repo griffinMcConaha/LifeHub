@@ -163,17 +163,24 @@ public static class InsightRules
 
     // ---------- Finance ----------
 
-    /// <summary>Categories spending faster this month than by the same day in the last three months.</summary>
+    /// <summary>
+    /// Categories spending faster this month than by the same day in the last three months. Amounts are
+    /// what actually went out: the sheet's Net spending, so reimbursements (Refund rows) come off, and a
+    /// row counts in its Spending Month (a bill dated the 30th that the sheet puts in next month counts there).
+    /// </summary>
     public static IEnumerable<InsightCard> CategoryPace(FinanceSnapshot f, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(f);
         var day = today.Day;
         var thisMonth = new DateOnly(today.Year, today.Month, 1);
-        Dictionary<string, decimal> ToDate(DateOnly month) => f.Transactions
-            .Where(t => t.NetSpending > 0 && t.Category is not null && !t.NeedsCategory
-                && t.Date.Year == month.Year && t.Date.Month == month.Month && t.Date.Day <= Math.Min(day, DateTime.DaysInMonth(month.Year, month.Month)))
+        IEnumerable<FinanceTransaction> InMonth(DateOnly month) => f.Transactions
+            .Where(t => t.NetSpending is { } n && n != 0 && t.Category is not null && !t.NeedsCategory
+                && (t.SpendingMonth ?? new DateOnly(t.Date.Year, t.Date.Month, 1)) == month
+                && (t.Date < month ? 1 : t.Date.Day) <= Math.Min(day, DateTime.DaysInMonth(month.Year, month.Month)));
+        Dictionary<string, (decimal Net, decimal PaidBack)> ToDate(DateOnly month) => InMonth(month)
             .GroupBy(t => t.Category!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Sum(t => t.NetSpending!.Value), StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(g => g.Key, g => (g.Sum(t => t.NetSpending!.Value), -g.Where(t => t.NetSpending < 0).Sum(t => t.NetSpending!.Value)),
+                StringComparer.OrdinalIgnoreCase);
 
         var past = Enumerable.Range(1, 3).Select(i => thisMonth.AddMonths(-i))
             .Where(m => f.Transactions.Any(t => t.Date.Year == m.Year && t.Date.Month == m.Month))
@@ -182,14 +189,14 @@ public static class InsightRules
 
         var now = ToDate(thisMonth);
         return now
-            .Select(kv => (Category: kv.Key, Now: kv.Value, Usual: past.Average(p => p.GetValueOrDefault(kv.Key))))
+            .Select(kv => (Category: kv.Key, Now: kv.Value.Net, kv.Value.PaidBack, Usual: past.Average(p => p.GetValueOrDefault(kv.Key).Net)))
             .Where(x => x.Now >= x.Usual * 1.25m && x.Now - x.Usual >= 50)
             .OrderByDescending(x => x.Now - x.Usual)
             .Take(2)
             .Select(x => new InsightCard($"finance.pace.{x.Category.ToLowerInvariant()}.{today:yyyy-MM}", Finance, InsightTone.Watch,
                 $"{x.Category} is ahead of its usual pace",
-                $"{Money(x.Now)} so far this month, against about {Money(x.Usual)} by the {Insights.ReminderRules.Ordinal(day)} in recent months.",
-                $"Spending in {x.Category} through day {day}, compared with the average of the last {past.Count} months.",
+                $"{Money(x.Now)} out so far this month{(x.PaidBack > 0 ? $" after {Money(x.PaidBack)} paid back" : "")}, against about {Money(x.Usual)} by the {Insights.ReminderRules.Ordinal(day)} in recent months.",
+                $"Net spending in {x.Category} through day {day} (reimbursements subtracted), compared with the average of the last {past.Count} months.",
                 $"/finance/transactions?category={Uri.EscapeDataString(x.Category)}&month={today:yyyy-MM}", "Transactions"));
     }
 
