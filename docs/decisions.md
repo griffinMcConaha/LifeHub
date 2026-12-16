@@ -518,3 +518,15 @@ Asked and answered with the owner:
 - **A failed read shows no figures.** The Finance pages show the problem only, never $0 totals or "Inbox zero" that could be taken as real.
 - **The sign-in limit covers every way of writing its path,** "/account/login/" and other casings included.
 - **Two reads of one sticker at once log one play.**
+
+## 060 · Every section is one tap from the phone's tab bar
+
+- **Why:** the tab bar was written out by hand, so Calendar and Insights, and most MediaVault pages, could only be reached on a phone through search, and search stopped at 30 rows. That went against decision 005.
+- **A sixth slot, More.** The tab bar is Home, LifeOS, Quick add, Media, Finance and More, in that order, so nothing that was already there moved. At 320 px wide each slot is still over 44 px. More opens a sheet: Calendar, Insights and Settings as big buttons, then every page of Insights, Finance, LifeOS and MediaVault in two columns, with the current page marked. More shows as the current tab on any page without a tab of its own.
+- **Built from NavRegistry.** The tabs are `NavRegistry.PhoneTabs`, and the sheet lists every section that isn't a tab and every sub-page, so a page added to the sidebar is on the phone at once. Tests check that every page LifeHub routes to is in NavRegistry (sign-in, setup and error pages aside), that each one can be reached from the tab bar or More, and that one tab is current on every page.
+- **Pages that were missing:** Played this (`/media/played`) and NFC tags (`/media/tags`) are in the sidebar and More, and Bulk add's three pages are below it, so their breadcrumbs end at the page.
+- **Pages under another one.** A record (`/media/item/…`) belongs to Library and a sticker tap (`/media/tap/…`) to Played this (`NavItem.AlsoUnder`). The sidebar marks that page, and the breadcrumb ends with a link back to it. The sidebar used to look for `/media/release`, an address that no longer exists.
+- **Search keeps every section.** The palette still lists at most 30 search results, but commands, "Go to" rows and Ask are never cut.
+- **Focus goes back where it was** when a sheet closes, to the button that opened it, unless a link in the sheet already moved it to the new page's heading. The sheet used to lose track of it because its element was gone by then.
+- **Desktop is unchanged** apart from the two new MediaVault rows and the record page fix.
+

@@ -1,7 +1,7 @@
 // Shell behaviour that must not cost a server round-trip: hotkeys, focus trapping,
 // persisted sidebar state and palette keyboard handling.
 
-const traps = new WeakMap();
+const traps = new Map(); // sheet id → its trap; entries go when the sheet closes
 
 export function registerHotkeys(dotnetRef) {
   const handler = (e) => {
@@ -44,8 +44,11 @@ export function setSidebarCollapsed(value) {
 export function getPreference(key) { return localStorage.getItem("lifehub." + key); }
 export function setPreference(key, value) { localStorage.setItem("lifehub." + key, value); }
 
-/** Keeps Tab focus inside a dialog, closes on Escape, restores focus on release. */
-export function trapFocus(container, dotnetRef) {
+/**
+ * Keeps Tab inside an open sheet, closes it on Escape, and remembers what had focus before.
+ * `key` names the sheet, because by the time it closes Blazor has removed its element.
+ */
+export function trapFocus(container, dotnetRef, key) {
   if (!container) return;
   const previous = document.activeElement;
   const selector = 'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
@@ -65,15 +68,20 @@ export function trapFocus(container, dotnetRef) {
   container.addEventListener("keydown", onKey);
   const autofocus = container.querySelector("[autofocus]") || container.querySelector(selector);
   autofocus?.focus();
-  traps.set(container, { onKey, previous });
+  traps.set(key ?? container, { container, onKey, previous });
 }
 
-export function releaseFocus(container) {
-  const t = container && traps.get(container);
+/**
+ * Undoes trapFocus and gives focus back to what had it, such as the button that opened the sheet. When focus
+ * has already moved on (a link in the sheet went to a page that focused its heading), it is left there.
+ */
+export function releaseFocus(key) {
+  const t = key && traps.get(key);
   if (!t) return;
-  container.removeEventListener("keydown", t.onKey);
-  traps.delete(container);
-  if (t.previous && document.contains(t.previous)) t.previous.focus();
+  t.container.removeEventListener("keydown", t.onKey);
+  traps.delete(key);
+  const lost = !document.activeElement || document.activeElement === document.body || !document.contains(document.activeElement) || t.container.contains(document.activeElement);
+  if (lost && t.previous && document.contains(t.previous)) t.previous.focus();
 }
 
 /** Palette input: arrows/Enter/Escape go to .NET without moving the caret. */

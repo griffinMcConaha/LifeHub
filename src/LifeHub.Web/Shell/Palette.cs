@@ -32,6 +32,25 @@ public static class PaletteCommands
     /// </summary>
     public static IReadOnlyList<PaletteItem> All { get; } = Build();
 
+    /// <summary>The most search results (records, people, tasks…) the palette lists at once.</summary>
+    public const int MaxSearchResults = 30;
+
+    /// <summary>
+    /// Trims a ranked list for display. Commands, "Go to" rows and Ask are always kept, so no section can fall off
+    /// the end of the list (decision 005); only search results from providers are cut, to <see cref="MaxSearchResults"/>.
+    /// </summary>
+    public static List<T> Limit<T>(IEnumerable<T> ranked, Func<T, string> groupOf)
+    {
+        var kept = new List<T>();
+        var results = 0;
+        foreach (var row in ranked)
+        {
+            var isFixed = groupOf(row) is CommandsGroup or GoToGroup or AskGroup;
+            if (isFixed || results++ < MaxSearchResults) kept.Add(row);
+        }
+        return kept;
+    }
+
     private static List<PaletteItem> Build()
     {
         var items = new List<PaletteItem>
