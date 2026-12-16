@@ -367,6 +367,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Property<int?>("EstimateMinutes")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("GoalId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ImportKey")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
@@ -390,6 +393,25 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Property<int?>("ProjectId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("RepeatAnchor")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RepeatEvery")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RepeatFrom")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RepeatUnit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("RepeatedFromId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -406,11 +428,15 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GoalId");
+
                     b.HasIndex("ImportKey");
 
                     b.HasIndex("PlannedFor");
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("RepeatedFromId");
 
                     b.HasIndex("State");
 
@@ -531,6 +557,50 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.HasIndex("ProjectId");
 
                     b.ToTable("lo_project_steps", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.LifeOs.RoutineBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Area")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("lo_routine_blocks", (string)null);
                 });
 
             modelBuilder.Entity("LifeHub.Core.LifeOs.ScheduleBlock", b =>
@@ -1821,10 +1891,17 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
 
             modelBuilder.Entity("LifeHub.Core.LifeOs.LifeTask", b =>
                 {
+                    b.HasOne("LifeHub.Core.LifeOs.Goal", "Goal")
+                        .WithMany()
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("LifeHub.Core.LifeOs.Project", "Project")
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Goal");
 
                     b.Navigation("Project");
                 });

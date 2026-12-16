@@ -1,10 +1,15 @@
 @page "/lifeos/board"
 @inject LifeOsService Life
+@inject ShellState Shell
 
 <PageTitle>Board · LifeOS</PageTitle>
 
 <section class="page lifeos">
-    <LifeOsHeader Title="Board" Current="NavRegistry.LifeOsBoard" Subtitle="Every open task. Move them with the buttons; plan one for today." />
+    <LifeOsHeader Title="Board" Current="NavRegistry.LifeOsBoard" Subtitle="Every open task. Move them with the buttons; plan one for today.">
+        <Actions>
+            <button type="button" class="btn btn-primary" @onclick="() => OpenEditor(null)"><Icon Path="@Icons.Material.Rounded.Add" />New task</button>
+        </Actions>
+    </LifeOsHeader>
 
     @if (_tasks is { } all)
     {
@@ -29,6 +34,7 @@
                                 <span class="lo-task-title">@t.Title</span>
                                 <span class="subtle">@Meta(t, today)</span>
                                 <span class="row lo-card-actions">
+                                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => OpenEditor(t.Id)">Edit<span class="visually-hidden">: @t.Title</span></button>
                                     @switch (t.State)
                                     {
                                         case TaskState.Doing:
@@ -65,7 +71,7 @@
                         <li class="lo-card">
                             <span class="lo-task-title">@t.Title</span>
                             <span class="subtle">@(t.State == TaskState.Waiting ? "Waiting" + (t.WaitingOn is null ? "" : " on " + t.WaitingOn) : "Someday")@(t.Area is null ? "" : ", " + t.Area)</span>
-                            <span class="row lo-card-actions"><button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Move to To do<span class="visually-hidden">: @t.Title</span></button></span>
+                            <span class="row lo-card-actions"><button type="button" class="btn btn-sm btn-ghost" @onclick="() => OpenEditor(t.Id)">Edit<span class="visually-hidden">: @t.Title</span></button><button type="button" class="btn btn-sm btn-ghost" @onclick="() => MoveAsync(t, TaskState.Next)">Move to To do<span class="visually-hidden">: @t.Title</span></button></span>
                         </li>
                     }
                 </ul>
@@ -75,9 +81,28 @@
     }
 </section>
 
+<TaskEditor Open="_editorOpen" TaskId="_editId" Draft="_draft" OnClose="() => _editorOpen = false" OnSaved="EditorSavedAsync" />
+
 @code {
     private List<LifeTask>? _tasks;
     private string? _status;
+    private bool _editorOpen;
+    private int? _editId;
+    private TaskEdit? _draft;
+
+    private void OpenEditor(int? id)
+    {
+        _editId = id;
+        _draft = id is null ? new TaskEdit() : null;
+        _editorOpen = true;
+    }
+
+    private async Task EditorSavedAsync(string message)
+    {
+        _status = message;
+        _tasks = await Life.TasksAsync();
+        Shell.NotifyDataChanged();
+    }
 
     protected override async Task OnInitializedAsync() => _tasks = await Life.TasksAsync();
 
@@ -89,6 +114,7 @@
         if (t.State == TaskState.Inbox) parts.Add("Inbox");
         if (t.DueDate is { } d) parts.Add((d < today ? "Overdue " : "Due ") + d.ToString("MMM d", CultureInfo.InvariantCulture));
         else if (t.PlannedFor is { } pf) parts.Add(pf == today ? "Today" : "Planned " + pf.ToString("ddd MMM d", CultureInfo.InvariantCulture));
+        if (t.Repeats) parts.Add(TaskRepeats.Describe(t));
         if (t.EstimateMinutes is { } m) parts.Add(LifeOsViews.Duration(m));
         return string.Join(", ", parts);
     }

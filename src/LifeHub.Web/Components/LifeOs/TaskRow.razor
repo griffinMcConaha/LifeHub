@@ -1,4 +1,4 @@
-@* One task with a real checkbox: the whole row is the label, so it's an easy target. *@
+@* One task with a real checkbox: the whole row is the label, so it's an easy target. Edit sits beside it. *@
 <li class="lo-task @(Task.IsOpen ? null : "lo-done")">
     <label class="lo-check">
         <input type="checkbox" class="checkbox" checked="@(!Task.IsOpen)" @onchange="e => OnToggle.InvokeAsync((Task, e.Value is true))" />
@@ -11,12 +11,20 @@
     {
         <span class="lo-late"><Icon Path="@Icons.Material.Rounded.Schedule" />@late</span>
     }
+    @if (OnEdit.HasDelegate)
+    {
+        <button type="button" class="btn btn-ghost btn-icon lo-task-edit" @onclick="() => OnEdit.InvokeAsync(Task)">
+            <Icon Path="@Icons.Material.Rounded.Edit" /><span class="visually-hidden">Edit @Task.Title</span>
+        </button>
+    }
 </li>
 
 @code {
     [Parameter, EditorRequired] public LifeTask Task { get; set; } = default!;
     [Parameter, EditorRequired] public DateOnly Today { get; set; }
     [Parameter] public EventCallback<(LifeTask, bool)> OnToggle { get; set; }
+    /// <summary>Shows an Edit button that opens the task editor (decision 060).</summary>
+    [Parameter] public EventCallback<LifeTask> OnEdit { get; set; }
 
     private string Meta()
     {
@@ -24,6 +32,7 @@
         if (Task.Priority == TaskPriority.Top3) parts.Add("Top 3");
         if (Task.Project is { } p) parts.Add(p.Name);
         else if (Task.Area is { } a) parts.Add(a);
+        if (Task.Repeats) parts.Add(TaskRepeats.Describe(Task));
         parts.Add(LifeOsViews.Duration(Task.EstimateMinutes ?? LifeOsViews.DefaultEstimate) + (Task.EstimateMinutes is null ? " (guess)" : ""));
         return string.Join(", ", parts);
     }

@@ -1,0 +1,263 @@
+@* Add or change one task (decision 060): name, days, estimate, priority, project, goal, repeat and notes.
+   Delete asks once inside the same sheet. Used by Today, Board, Week and quick add's "More options". *@
+@inject LifeOsService Life
+
+<Sheet Open="Open" Title="@(_confirmDelete ? "Delete this task?" : TaskId is null ? "New task" : "Edit task")" Class="lo-editor" OnClose="CloseAsync">
+    @if (_loading)
+    {
+        <div class="skeleton skeleton-line" style="width:60%"></div>
+        <div class="skeleton" style="height:180px;margin-top:12px"></div>
+    }
+    else if (_confirmDelete)
+    {
+        <p><strong>@_title</strong> is deleted for good, with its notes.@(_repeats ? " Copies already made stay; this one won't make another." : "")</p>
+        <div class="row">
+            <button type="button" class="btn btn-danger" @onclick="DeleteAsync">Delete task</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _confirmDelete = false">Keep it</button>
+        </div>
+    }
+    else
+    {
+        <form class="lo-editor-form" @onsubmit="SaveAsync">
+            <div class="field">
+                <label for="te-title">Name</label>
+                <input id="te-title" class="input" @bind="_title" @bind:event="oninput" maxlength="500" autocomplete="off" required autofocus />
+            </div>
+            <div class="lo-editor-pair">
+                <div class="field">
+                    <label for="te-planned">Planned for</label>
+                    <input id="te-planned" type="date" class="input" @bind="_planned" />
+                </div>
+                <div class="field">
+                    <label for="te-due">Due</label>
+                    <input id="te-due" type="date" class="input" @bind="_due" />
+                </div>
+            </div>
+            <div class="lo-editor-pair">
+                <div class="field">
+                    <label for="te-estimate">Estimate in minutes</label>
+                    <input id="te-estimate" type="number" inputmode="numeric" min="1" max="1440" class="input" @bind="_estimate" placeholder="30" />
+                </div>
+                <div class="field">
+                    <label for="te-priority">Priority</label>
+                    <select id="te-priority" class="input" @bind="_priority">
+                        @foreach (var p in Enum.GetValues<TaskPriority>()) { <option value="@p">@LifeOsViews.PriorityLabel(p)</option> }
+                    </select>
+                </div>
+            </div>
+
+            <fieldset class="lo-editor-repeat">
+                <legend>Repeat</legend>
+                <div class="lo-editor-pair">
+                    <div class="field">
+                        <label for="te-repeat">Comes back</label>
+                        <select id="te-repeat" class="input" @bind="_unit">
+                            <option value="@RepeatUnit.None">Doesn't repeat</option>
+                            <option value="@RepeatUnit.Day">Every few days</option>
+                            <option value="@RepeatUnit.Week">Weekly</option>
+                            <option value="@RepeatUnit.Month">Monthly</option>
+                            <option value="@RepeatUnit.Year">Yearly</option>
+                        </select>
+                    </div>
+                    @if (_unit != RepeatUnit.None)
+                    {
+                        <div class="field">
+                            <label for="te-every">Every how many @(_unit.ToString().ToLowerInvariant())s</label>
+                            <input id="te-every" type="number" inputmode="numeric" min="1" max="@TaskRepeats.MaxEvery" class="input" @bind="_every" />
+                        </div>
+                    }
+                </div>
+                @if (_unit != RepeatUnit.None)
+                {
+                    <div class="field">
+                        <label for="te-from">Counted from</label>
+                        <select id="te-from" class="input" @bind="_from">
+                            <option value="@RepeatFrom.Schedule">The calendar (like rent on the 1st)</option>
+                            <option value="@RepeatFrom.Completion">The day it's done (like a filter change)</option>
+                        </select>
+                    </div>
+                    <p class="field-hint">@TaskRepeats.Describe(_unit, _every, _from, _due ?? _planned ?? Life.Today). @(_due is null ? "It starts " + ((_planned ?? Life.Today) == Life.Today ? "today" : (_planned ?? Life.Today).ToString("MMM d", CultureInfo.InvariantCulture)) + "." : "")</p>
+                }
+            </fieldset>
+
+            <div class="lo-editor-pair">
+                <div class="field">
+                    <label for="te-project">Project</label>
+                    <select id="te-project" class="input" @bind="_projectId">
+                        <option value="">None</option>
+                        @foreach (var p in _projects) { <option value="@p.Id">@p.Name</option> }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="te-goal">Goal</label>
+                    <select id="te-goal" class="input" @bind="_goalId">
+                        <option value="">None</option>
+                        @foreach (var g in _goals) { <option value="@g.Id">@g.Name</option> }
+                    </select>
+                </div>
+            </div>
+            <div class="field">
+                <label for="te-area">Area</label>
+                <input id="te-area" class="input" @bind="_area" maxlength="80" placeholder="e.g. Home, Work, Health" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="te-notes">Notes</label>
+                <textarea id="te-notes" class="input lo-notes" @bind="_notes" maxlength="4000" rows="3"></textarea>
+            </div>
+
+            @if (_errors.Count > 0)
+            {
+                <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_errors[0]</p>
+            }
+            <div class="row lo-editor-actions">
+                <button type="submit" class="btn btn-primary" disabled="@(string.IsNullOrWhiteSpace(_title) || _saving)">@(TaskId is null ? "Add task" : "Save")</button>
+                <button type="button" class="btn btn-ghost" @onclick="CloseAsync">Cancel</button>
+                @if (TaskId is not null)
+                {
+                    <span class="lo-editor-spacer"></span>
+                    @if (_repeats && _open)
+                    {
+                        <button type="button" class="btn btn-ghost" @onclick="SkipAsync">Skip this time</button>
+                    }
+                    <button type="button" class="btn btn-ghost lo-danger-text" @onclick="() => _confirmDelete = true">Delete…</button>
+                }
+            </div>
+        </form>
+    }
+</Sheet>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    /// <summary>The task to change; null adds a new one.</summary>
+    [Parameter] public int? TaskId { get; set; }
+    /// <summary>Starting values for a new task (a planned day, a title typed in quick add).</summary>
+    [Parameter] public TaskEdit? Draft { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>Called after a save, skip or delete, with a line for the status region.</summary>
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+
+    private bool _wasOpen;
+    private bool _loading;
+    private bool _saving;
+    private bool _confirmDelete;
+    private bool _repeats;
+    private bool _open = true;
+    private List<Project> _projects = [];
+    private List<Goal> _goals = [];
+    private List<string> _errors = [];
+
+    private string? _title;
+    private DateOnly? _planned;
+    private DateOnly? _due;
+    private int? _estimate;
+    private TaskPriority _priority = TaskPriority.Normal;
+    private RepeatUnit _unit;
+    private int _every = 1;
+    private RepeatFrom _from;
+    private int? _projectId;
+    private int? _goalId;
+    private string? _area;
+    private string? _notes;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open && !_wasOpen) await LoadAsync();
+        _wasOpen = Open;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _confirmDelete = false;
+        _errors = [];
+        _projects = [.. (await Life.ProjectsAsync()).Where(p => p.State is ProjectState.Active or ProjectState.Paused)];
+        _goals = await Life.GoalsAsync();
+        var edit = Draft ?? new TaskEdit();
+        _open = true;
+        if (TaskId is { } id && await Life.TaskAsync(id) is { } task)
+        {
+            edit = TaskEdit.From(task);
+            _open = task.IsOpen;
+            // Keep a finished or paused project or goal the task already has in the list.
+            if (task.Project is { } p && _projects.All(x => x.Id != p.Id)) _projects.Add(p);
+            if (task.Goal is { } g && _goals.All(x => x.Id != g.Id)) _goals.Add(g);
+        }
+        _title = edit.Title;
+        _planned = edit.PlannedFor;
+        _due = edit.DueDate;
+        _estimate = edit.EstimateMinutes;
+        _priority = edit.Priority;
+        _unit = edit.RepeatUnit;
+        _every = edit.RepeatEvery;
+        _from = edit.RepeatFrom;
+        _projectId = edit.ProjectId;
+        _goalId = edit.GoalId;
+        _area = edit.Area;
+        _notes = edit.Notes;
+        _repeats = edit.RepeatUnit != RepeatUnit.None;
+        _loading = false;
+    }
+
+    private TaskEdit Current() => new()
+    {
+        Id = TaskId,
+        Title = _title ?? "",
+        PlannedFor = _planned,
+        DueDate = _due,
+        EstimateMinutes = _estimate,
+        Priority = _priority,
+        RepeatUnit = _unit,
+        RepeatEvery = _every,
+        RepeatFrom = _from,
+        ProjectId = _projectId,
+        GoalId = _goalId,
+        Area = _area,
+        Notes = _notes,
+    };
+
+    private async Task SaveAsync()
+    {
+        var edit = Current();
+        _errors = [.. edit.Validate()];
+        if (_errors.Count > 0) return;
+        _saving = true;
+        try
+        {
+            var saved = await Life.SaveTaskAsync(edit);
+            var where = saved.PlannedFor is { } p ? (p == Life.Today ? " for today" : " for " + p.ToString("ddd MMM d", CultureInfo.InvariantCulture))
+                : saved.DueDate is { } d ? ", due " + d.ToString("ddd MMM d", CultureInfo.InvariantCulture) : "";
+            await OnSaved.InvokeAsync((TaskId is null ? "Added " : "Saved ") + saved.Title + where + (saved.Repeats ? ". " + TaskRepeats.Describe(saved) : "") + ".");
+            await CloseAsync();
+        }
+        catch (ArgumentException e)
+        {
+            _errors = [e.Message.Split(" (Parameter")[0]];
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task SkipAsync()
+    {
+        if (TaskId is not { } id) return;
+        await Life.SkipTaskAsync(id);
+        await OnSaved.InvokeAsync($"Skipped {_title} this time. The next one is on its way.");
+        await CloseAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (TaskId is not { } id) return;
+        await Life.DeleteTaskAsync(id);
+        await OnSaved.InvokeAsync($"Deleted {_title}.");
+        await CloseAsync();
+    }
+
+    private Task CloseAsync()
+    {
+        _confirmDelete = false;
+        return OnClose.InvokeAsync();
+    }
+}

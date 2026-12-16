@@ -1,0 +1,390 @@
+@page "/lifeos/week"
+@* The week on one page (decision 060): each day's routine, blocks and tasks, the copies repeating tasks will
+   make, and a tray of tasks with no day yet. The weekly routine is edited here, once for every week. *@
+@implements IDisposable
+@inject LifeOsService Life
+@inject ShellState Shell
+@inject NavigationManager Nav
+
+<PageTitle>Week · LifeOS</PageTitle>
+
+<section class="page lifeos">
+    <LifeOsHeader Title="Week" Current="NavRegistry.LifeOsWeek" Subtitle="@Subtitle()">
+        <Actions>
+            <button type="button" class="btn btn-primary" @onclick="() => OpenEditor(null, null)"><Icon Path="@Icons.Material.Rounded.Add" />New task</button>
+        </Actions>
+    </LifeOsHeader>
+
+    <div class="row-between lo-week-nav">
+        <button type="button" class="btn btn-ghost btn-icon" aria-label="Previous week" @onclick="() => MoveAsync(-7)"><Icon Path="@Icons.Material.Rounded.ChevronLeft" /></button>
+        <h2 class="card-title" id="week-title">@WeekLabel()</h2>
+        <span class="row">
+            @if (_weekStart != LifeOsViews.WeekStart(Life.Today)) { <button type="button" class="btn btn-ghost" @onclick="() => MoveAsync(0)">This week</button> }
+            <button type="button" class="btn btn-ghost btn-icon" aria-label="Next week" @onclick="() => MoveAsync(7)"><Icon Path="@Icons.Material.Rounded.ChevronRight" /></button>
+        </span>
+    </div>
+
+    @if (_plan is not { } plan)
+    {
+        <div class="card"><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:160px;margin-top:12px"></div></div>
+    }
+    else
+    {
+        var today = Life.Today;
+        <ol class="lo-days" aria-labelledby="week-title">
+            @foreach (var day in plan.Days)
+            {
+                var isToday = day.Date == today;
+                var past = day.Date < today;
+                var over = day.PlannedMinutes > _capacity;
+                var dayId = "day-" + day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                <li class="card lo-day @(isToday ? "lo-day-today" : null) @(past ? "lo-day-past" : null)" aria-labelledby="@dayId" aria-current="@(isToday ? "date" : null)">
+                    <div class="row-between lo-day-head">
+                        <h3 id="@dayId">@day.Date.ToString("ddd, MMM d", CultureInfo.InvariantCulture)@(isToday ? " (today)" : "")</h3>
+                        @if (day.PlannedMinutes > 0)
+                        {
+                            <span class="num @(over ? "lo-over" : "subtle")">@LifeOsViews.Duration(day.PlannedMinutes) of @LifeOsViews.Duration(_capacity)@(over ? ", over" : "")</span>
+                        }
+                    </div>
+
+                    @if (day.Schedule.Count > 0)
+                    {
+                        <ul class="lo-day-schedule" aria-label="Schedule">
+                            @foreach (var item in day.Schedule)
+                            {
+                                <li class="@(item.Past ? "lo-past" : null) @(item.RoutineId is null ? null : "lo-routine-item")">
+                                    <span class="num lo-time">@item.StartLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
+                                    <span>@item.Title<span class="subtle">, @(item.RoutineId is null ? item.Kind : "every week")</span></span>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (day.Tasks.Count > 0)
+                    {
+                        <ul class="lo-tasks">
+                            @foreach (var t in day.Tasks) { <TaskRow @key="t.Id" Task="t" Today="today" OnToggle="ToggleAsync" OnEdit="x => OpenEditor(x.Id, null)" /> }
+                        </ul>
+                    }
+                    @if (day.Repeats.Count > 0)
+                    {
+                        <ul class="lo-repeats" aria-label="Repeating tasks coming up">
+                            @foreach (var r in day.Repeats)
+                            {
+                                <li class="subtle"><Icon Path="@Icons.Material.Rounded.Repeat" />@r.Source.Title<span class="visually-hidden">, comes back this day</span></li>
+                            }
+                        </ul>
+                    }
+                    @if (day.Schedule.Count == 0 && day.Tasks.Count == 0 && day.Repeats.Count == 0)
+                    {
+                        <p class="muted lo-day-empty">Nothing yet.</p>
+                    }
+                    @if (!past)
+                    {
+                        <button type="button" class="btn btn-sm btn-ghost lo-day-add" @onclick="() => OpenEditor(null, day.Date)">
+                            <Icon Path="@Icons.Material.Rounded.Add" />Add task<span class="visually-hidden"> for @day.Date.ToString("dddd", CultureInfo.InvariantCulture)</span>
+                        </button>
+                    }
+                </li>
+            }
+        </ol>
+
+        <div class="lo-grid lo-week-lower">
+            <section class="card" aria-labelledby="tray-title">
+                <h2 class="card-title" id="tray-title"><Icon Path="@Icons.Material.Rounded.Inbox" />No day yet <span class="badge num">@plan.Unplanned.Count</span></h2>
+                @if (plan.Unplanned.Count == 0)
+                {
+                    <p class="muted">Every open task has a day or a due date.</p>
+                }
+                else
+                {
+                    <p class="subtle">Pick a day to plan one into this week.</p>
+                    <ul class="lo-tray">
+                        @foreach (var t in plan.Unplanned)
+                        {
+                            var selectId = $"plan-{t.Id}";
+                            <li class="lo-tray-item">
+                                <span class="lo-task-text"><span class="lo-task-title">@t.Title</span>@if (t.Project is { } p) { <span class="subtle">@p.Name</span> }</span>
+                                <span class="row">
+                                    <label class="visually-hidden" for="@selectId">Plan @t.Title for</label>
+                                    <select id="@selectId" class="input lo-plan-select" @onchange="e => PlanAsync(t, e.Value as string)">
+                                        <option value="">Plan for…</option>
+                                        @foreach (var d in plan.Days.Where(d => d.Date >= today))
+                                        {
+                                            <option value="@d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@d.Date.ToString("ddd, MMM d", CultureInfo.InvariantCulture)</option>
+                                        }
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => OpenEditor(t.Id, null)">Edit<span class="visually-hidden">: @t.Title</span></button>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            <section class="card" id="routine" aria-labelledby="routine-title">
+                <div class="row-between">
+                    <h2 class="card-title" id="routine-title"><Icon Path="@Icons.Material.Rounded.EventRepeat" />Weekly routine</h2>
+                    <button type="button" class="btn btn-sm" @onclick="() => OpenRoutine(null)"><Icon Path="@Icons.Material.Rounded.Add" />Add</button>
+                </div>
+                <p class="subtle">Blocks that repeat every week at the same time, like the gym or winding down. They show on every matching day above and on the Timeline.</p>
+                @if (_routine.Count == 0)
+                {
+                    <p class="muted">No routine yet.</p>
+                }
+                <ul class="lo-routine">
+                    @foreach (var r in _routine)
+                    {
+                        <li class="lo-routine-row">
+                            <span class="lo-task-text">
+                                <span class="lo-task-title">@r.Title</span>
+                                <span class="subtle num">@r.Days.Label(), @Clock(r.Start) to @Clock(r.End)</span>
+                            </span>
+                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => OpenRoutine(r)">Edit<span class="visually-hidden">: @r.Title</span></button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        </div>
+    }
+    <p class="visually-hidden" role="status">@_status</p>
+</section>
+
+<TaskEditor Open="_editorOpen" TaskId="_editId" Draft="_draft" OnClose="() => _editorOpen = false" OnSaved="SavedAsync" />
+
+<Sheet Open="_routineOpen" Title="@(_confirmRemove ? "Remove from your routine?" : _routineId == 0 ? "Add to your routine" : "Edit routine block")" Class="lo-editor" OnClose="CloseRoutine">
+    @if (_confirmRemove)
+    {
+        <p><strong>@_rTitle</strong> comes off every week. Past days and your tasks don't change.</p>
+        <div class="row">
+            <button type="button" class="btn btn-danger" @onclick="RemoveRoutineAsync">Remove</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _confirmRemove = false">Keep it</button>
+        </div>
+    }
+    else
+    {
+        <form class="lo-editor-form" @onsubmit="SaveRoutineAsync">
+            <div class="field">
+                <label for="rb-title">Name</label>
+                <input id="rb-title" class="input" @bind="_rTitle" @bind:event="oninput" maxlength="300" placeholder="e.g. Gym" autocomplete="off" required autofocus />
+            </div>
+            <fieldset class="lo-days-pick">
+                <legend>Days</legend>
+                <div class="lo-day-checks">
+                    @foreach (var d in RoutineDaysExtensions.WeekOrder)
+                    {
+                        var flag = RoutineDaysExtensions.For(d);
+                        var id = "rb-day-" + d;
+                        <label class="lo-day-check" for="@id">
+                            <input id="@id" type="checkbox" class="checkbox" checked="@_rDays.HasFlag(flag)" @onchange="e => ToggleDay(flag, e.Value is true)" />
+                            <span>@d.ToString()[..3]<span class="visually-hidden">@d.ToString()[3..]</span></span>
+                        </label>
+                    }
+                </div>
+                <div class="row lo-day-presets">
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _rDays = RoutineDays.Weekdays">Weekdays</button>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _rDays = RoutineDays.Every">Every day</button>
+                </div>
+            </fieldset>
+            <div class="lo-editor-pair">
+                <div class="field">
+                    <label for="rb-start">Starts</label>
+                    <input id="rb-start" type="time" class="input" @bind="_rStart" required />
+                </div>
+                <div class="field">
+                    <label for="rb-end">Ends</label>
+                    <input id="rb-end" type="time" class="input" @bind="_rEnd" required />
+                </div>
+            </div>
+            @if (_rEnd < _rStart)
+            {
+                <p class="field-hint">Ends the next morning.</p>
+            }
+            <div class="field">
+                <label for="rb-kind">Kind</label>
+                <select id="rb-kind" class="input" @bind="_rKind">
+                    @foreach (var k in Enum.GetValues<BlockKind>().Where(k => k != BlockKind.Event)) { <option value="@k">@LifeOsViews.KindLabel(k)</option> }
+                </select>
+            </div>
+            <div class="field">
+                <label for="rb-notes">Notes</label>
+                <input id="rb-notes" class="input" @bind="_rNotes" maxlength="2000" autocomplete="off" />
+            </div>
+            @if (_routineProblem is not null)
+            {
+                <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_routineProblem</p>
+            }
+            <div class="row lo-editor-actions">
+                <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_rTitle)">@(_routineId == 0 ? "Add to routine" : "Save")</button>
+                <button type="button" class="btn btn-ghost" @onclick="CloseRoutine">Cancel</button>
+                @if (_routineId != 0)
+                {
+                    <span class="lo-editor-spacer"></span>
+                    <button type="button" class="btn btn-ghost lo-danger-text" @onclick="() => _confirmRemove = true">Remove…</button>
+                }
+            </div>
+        </form>
+    }
+</Sheet>
+
+@code {
+    /// <summary>Any day in the week to show, as yyyy-MM-dd; this week when missing.</summary>
+    [SupplyParameterFromQuery(Name = "week")] public string? WeekQuery { get; set; }
+
+    private DateOnly _weekStart;
+    private WeekPlan? _plan;
+    private List<RoutineBlock> _routine = [];
+    private int _capacity = LifeOsService.DefaultCapacity;
+    private string? _status;
+
+    private bool _editorOpen;
+    private int? _editId;
+    private TaskEdit? _draft;
+
+    private bool _routineOpen;
+    private bool _confirmRemove;
+    private int _routineId;
+    private string? _rTitle;
+    private RoutineDays _rDays;
+    private TimeOnly _rStart;
+    private TimeOnly _rEnd;
+    private BlockKind _rKind;
+    private string? _rNotes;
+    private string? _routineProblem;
+
+    private static readonly CultureInfo Us = CultureInfo.InvariantCulture;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Shell.DataChanged += OnDataChanged;
+        var start = DateOnly.TryParseExact(WeekQuery, "yyyy-MM-dd", Us, DateTimeStyles.None, out var d) ? d : Life.Today;
+        _weekStart = LifeOsViews.WeekStart(start);
+        await LoadAsync();
+    }
+
+    private void OnDataChanged() => _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    public void Dispose() => Shell.DataChanged -= OnDataChanged;
+
+    private async Task LoadAsync()
+    {
+        var today = Life.Today;
+        // Enough finished tasks to show what got done on each day of the week shown.
+        var doneDays = Math.Clamp(today.DayNumber - _weekStart.DayNumber + 1, 1, 400);
+        var tasks = await Life.TasksAsync(doneDays);
+        var blocks = await Life.BlocksAsync(_weekStart.AddDays(-1), _weekStart.AddDays(7));
+        _routine = await Life.RoutineAsync();
+        _capacity = await Life.CapacityMinutesAsync();
+        _plan = LifeOsViews.Week(tasks, blocks, _routine, _weekStart, today, Life.Zone, Life.NowUtc);
+    }
+
+    private async Task MoveAsync(int days)
+    {
+        _weekStart = days == 0 ? LifeOsViews.WeekStart(Life.Today) : _weekStart.AddDays(days);
+        // Keep the address in step so the week can be bookmarked or reloaded.
+        Nav.NavigateTo(_weekStart == LifeOsViews.WeekStart(Life.Today) ? "/lifeos/week" : "/lifeos/week?week=" + _weekStart.ToString("yyyy-MM-dd", Us), replace: true);
+        await LoadAsync();
+    }
+
+    private string WeekLabel()
+    {
+        var end = _weekStart.AddDays(6);
+        var range = _weekStart.Month == end.Month
+            ? $"{_weekStart.ToString("MMM d", Us)} to {end.Day}"
+            : $"{_weekStart.ToString("MMM d", Us)} to {end.ToString("MMM d", Us)}";
+        var thisWeek = LifeOsViews.WeekStart(Life.Today);
+        var name = _weekStart == thisWeek ? "This week" : _weekStart == thisWeek.AddDays(7) ? "Next week" : _weekStart == thisWeek.AddDays(-7) ? "Last week" : null;
+        return name is null ? range : $"{name}, {range}";
+    }
+
+    private string Subtitle()
+    {
+        if (_plan is null) return "Your week, day by day.";
+        var open = _plan.Days.Sum(d => d.Tasks.Count(t => t.IsOpen));
+        var repeats = _plan.Days.Sum(d => d.Repeats.Count);
+        var s = open == 1 ? "1 open task" : $"{open} open tasks";
+        if (repeats > 0) s += repeats == 1 ? ", 1 repeat coming" : $", {repeats} repeats coming";
+        return s + (_plan.Unplanned.Count > 0 ? $", {_plan.Unplanned.Count} with no day yet." : ".");
+    }
+
+    private static string Clock(TimeOnly t) => t.ToString("h:mm tt", Us);
+
+    private void OpenEditor(int? id, DateOnly? day)
+    {
+        _editId = id;
+        _draft = id is null ? new TaskEdit { PlannedFor = day } : null;
+        _editorOpen = true;
+    }
+
+    private void SavedAsync(string message)
+    {
+        _status = message;
+        Shell.NotifyDataChanged();
+    }
+
+    private async Task ToggleAsync((LifeTask Task, bool Done) e)
+    {
+        await Life.SetTaskStateAsync(e.Task.Id, e.Done ? TaskState.Done : TaskState.Next);
+        _status = e.Done ? $"Done: {e.Task.Title}" : $"Reopened: {e.Task.Title}";
+        Shell.NotifyDataChanged();
+    }
+
+    private async Task PlanAsync(LifeTask t, string? value)
+    {
+        if (!DateOnly.TryParseExact(value, "yyyy-MM-dd", Us, DateTimeStyles.None, out var day)) return;
+        await Life.PlanTaskAsync(t.Id, day);
+        _status = $"{t.Title} is planned for {day.ToString("dddd", Us)}.";
+        Shell.NotifyDataChanged();
+    }
+
+    // ---------- Routine ----------
+
+    private void OpenRoutine(RoutineBlock? block)
+    {
+        _routineProblem = null;
+        _confirmRemove = false;
+        _routineId = block?.Id ?? 0;
+        _rTitle = block?.Title;
+        _rDays = block?.Days ?? RoutineDays.None;
+        _rStart = block?.Start ?? new TimeOnly(9, 0);
+        _rEnd = block?.End ?? new TimeOnly(10, 0);
+        _rKind = block?.Kind ?? BlockKind.Routine;
+        _rNotes = block?.Notes;
+        _routineOpen = true;
+    }
+
+    private void CloseRoutine()
+    {
+        _routineOpen = false;
+        _confirmRemove = false;
+    }
+
+    private void ToggleDay(RoutineDays flag, bool on) => _rDays = on ? _rDays | flag : _rDays & ~flag;
+
+    private async Task SaveRoutineAsync()
+    {
+        _routineProblem = null;
+        try
+        {
+            var saved = await Life.SaveRoutineAsync(new RoutineBlock
+            {
+                Id = _routineId, Title = _rTitle ?? "", Days = _rDays, Start = _rStart, End = _rEnd, Kind = _rKind, Notes = _rNotes,
+            });
+            _status = $"{(_routineId == 0 ? "Added" : "Saved")} {saved.Title}: {saved.Days.Label()}, {Clock(saved.Start)} to {Clock(saved.End)}.";
+            CloseRoutine();
+            Shell.NotifyDataChanged();
+        }
+        catch (ArgumentException e)
+        {
+            _routineProblem = e.Message.Split(" (Parameter")[0];
+        }
+    }
+
+    private async Task RemoveRoutineAsync()
+    {
+        await Life.RemoveRoutineAsync(_routineId);
+        _status = $"Removed {_rTitle} from your routine.";
+        CloseRoutine();
+        Shell.NotifyDataChanged();
+    }
+}
