@@ -12,6 +12,7 @@ public sealed record CopyDraft
     public string? Shelf { get; init; }
     public decimal? PricePaid { get; init; }
     public string? Store { get; init; }
+    public Acquisition? Acquired { get; init; }
     public DateOnly? PurchaseDate { get; init; }
     public int? Rating { get; init; }
     public string? Notes { get; init; }

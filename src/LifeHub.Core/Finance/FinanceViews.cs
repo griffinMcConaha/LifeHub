@@ -9,6 +9,9 @@ public sealed record NetWorthView(decimal Assets, decimal Liabilities, decimal N
 /// <summary>A suggested category for a transaction, from the sheet's own Categorization Rules.</summary>
 public sealed record CategorySuggestion(string Category, string? NeedWant, string? Confidence, string RulePattern);
 
+/// <summary>Accounts of one kind (cash, investing, cards, loans) with their total; debts are positive amounts owed.</summary>
+public sealed record AccountGroup(string Name, bool Owed, decimal Total, IReadOnlyList<FinanceAccount> Accounts);
+
 public sealed record ReviewCandidate(FinanceTransaction Transaction, CategorySuggestion? Suggestion);
 
 public sealed record TransactionFilter(string? Query = null, string? Category = null, string? Account = null, DateOnly? Month = null, bool OnlyNeedsCategory = false);
@@ -68,8 +71,33 @@ public static class FinanceViews
         snapshot.Transactions.Where(t => t.NeedsCategory)
             .OrderByDescending(t => t.Date).ThenByDescending(t => t.SheetRow)
             .Take(max)
-            .Select(t => new ReviewCandidate(t, Suggest(snapshot.Rules, t.Description)))
+            .Select(t => new ReviewCandidate(t, Suggest(snapshot.Rules, t.Description) ?? FromHistory(snapshot, t)))
             .ToList();
+
+    /// <summary>
+    /// When no rule matches: the category this same description (and direction of money) has had
+    /// before, if at least two past rows say so and at least three quarters of them agree.
+    /// </summary>
+    public static CategorySuggestion? FromHistory(FinanceSnapshot snapshot, FinanceTransaction t)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(t);
+        var key = HistoryKey(t.Description);
+        if (key.Length < 3) return null;
+        var past = snapshot.Transactions
+            .Where(p => p.SheetRow != t.SheetRow && !p.NeedsCategory && p.Category is not null && p.IsIncome == t.IsIncome && HistoryKey(p.Description) == key)
+            .ToList();
+        if (past.Count < 2) return null;
+        var top = past.GroupBy(p => p.Category!, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).First();
+        if (top.Count() * 4 < past.Count * 3) return null;
+        var needWant = top.Select(p => p.NeedWant).OfType<string>().GroupBy(x => x, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
+        return new CategorySuggestion(top.Key, needWant, "from past rows", t.Description);
+    }
+
+    /// <summary>The description without digits, order numbers and punctuation, so "Venmo cashout 12/09" matches "Venmo cashout".</summary>
+    private static string HistoryKey(string description) =>
+        string.Join(' ', new string([.. description.ToLowerInvariant().Select(c => char.IsLetter(c) ? c : ' ')])
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(4));
 
     /// <summary>
     /// The longest rule pattern found in the description wins ("CAPITAL ONE AUTOPAY" beats "CAPITAL ONE").
@@ -117,4 +145,31 @@ public static class FinanceViews
     public static decimal RecurringPerMonth(FinanceSnapshot snapshot) =>
         snapshot.RecurringCharges.Where(r => !string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase))
             .Sum(r => r.MonthlyEquivalent ?? r.Amount);
+
+    /// <summary>
+    /// Accounts grouped as Cash, Investing, Other, Credit cards and Loans, biggest first, each with
+    /// its total. Accounts at exactly $0 (paid-off cards, settled checks) are left out and counted
+    /// in <paramref name="hiddenAtZero"/>.
+    /// </summary>
+    public static IReadOnlyList<AccountGroup> AccountGroups(FinanceSnapshot snapshot, out int hiddenAtZero)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        hiddenAtZero = snapshot.Accounts.Count(a => a.Balance == 0);
+        string[] order = ["Cash", "Investing", "Other", "Credit cards", "Loans"];
+        return [.. snapshot.Accounts.Where(a => a.Balance != 0)
+            .GroupBy(GroupOf)
+            .OrderBy(g => Array.IndexOf(order, g.Key))
+            .Select(g => new AccountGroup(g.Key, g.First().Class == BalanceClass.Liability, g.Sum(a => a.Balance),
+                [.. g.OrderByDescending(a => Math.Abs(a.Balance))]))];
+    }
+
+    private static string GroupOf(FinanceAccount a)
+    {
+        var type = (a.AccountType ?? "") + " " + a.Name;
+        bool Has(params string[] words) => words.Any(w => type.Contains(w, StringComparison.OrdinalIgnoreCase));
+        if (a.Class == BalanceClass.Liability) return Has("card") ? "Credit cards" : "Loans";
+        if (Has("retire", "invest", "brokerage", "401", "ira", "hsa", "stock", "crypto")) return "Investing";
+        if (Has("checking", "saving", "cash", "wallet", "venmo", "paypal", "money market")) return "Cash";
+        return "Other";
+    }
 }

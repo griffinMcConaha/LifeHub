@@ -19,6 +19,7 @@ public static class RealClients
     private const string SpotifyApi = "spotify-api";
     private const string SpotifyAccounts = "spotify-accounts";
     private const string Steam = "steam";
+    private const string UpcItemDb = "upcitemdb";
 
     private static SocketsHttpHandler Pooled() => new() { PooledConnectionLifetime = TimeSpan.FromMinutes(5) };
 
@@ -77,6 +78,16 @@ public static class RealClients
             .ConfigurePrimaryHttpMessageHandler(Pooled)
             .AddResilience();
 
+        services.AddHttpClient(UpcItemDb, http =>
+            {
+                http.BaseAddress = new Uri(UpcItemDbClient.BaseUrl);
+                http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent.For(null));
+                http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            })
+            .ConfigurePrimaryHttpMessageHandler(Pooled)
+            // The free tier is about 100 lookups a day: one retry at most, never a burst.
+            .AddResilience(retries: 1, total: TimeSpan.FromSeconds(30));
+
         services.AddHttpClient(Images, http =>
             {
                 http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent.For(null));
@@ -93,6 +104,7 @@ public static class RealClients
         services.AddSingleton<IDiscogsClient>(sp => new DiscogsClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Discogs), sp.GetRequiredService<IMemoryCache>(), sp.GetRequiredService<IOptions<DiscogsOptions>>()));
         services.AddSingleton<IMetadataSource>(sp => new OpenLibraryClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(OpenLibrary), sp.GetRequiredService<IMemoryCache>()));
         services.AddSingleton<IMetadataSource>(sp => new TmdbClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Tmdb), sp.GetRequiredService<IMemoryCache>(), sp.GetRequiredService<IOptions<TmdbOptions>>()));
+        services.AddSingleton<IMetadataSource>(sp => new UpcItemDbClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(UpcItemDb), sp.GetRequiredService<IMemoryCache>()));
         services.AddSingleton<IImageFetcher>(sp => new HttpImageFetcher(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Images)));
 
         // Spotify and Steam (decision 041). Unconfigured, they report IsConfigured = false and are never called.

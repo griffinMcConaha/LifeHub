@@ -268,3 +268,11 @@
     transform: none; width: min(460px, calc(100vw - 48px)); height: auto; max-height: none;
   }
 }
+
+/* Notifications: each row swipes aside to clear, with a clear button for anyone who can't swipe. */
+.notif-head { display: flex; align-items: center; justify-content: space-between; padding-right: var(--space-2); }
+.notif-row { display: flex; align-items: center; touch-action: pan-y; will-change: transform; }
+.notif-row .menu-item { flex: 1; min-width: 0; }
+.notif-clear { flex: none; width: 44px; height: 44px; }
+.notif-clear svg { width: 18px; height: 18px; fill: var(--shell-text-muted); }
+.notif-hint { font-size: var(--font-size-xs); padding: var(--space-1) var(--space-3) var(--space-2); margin: 0; }

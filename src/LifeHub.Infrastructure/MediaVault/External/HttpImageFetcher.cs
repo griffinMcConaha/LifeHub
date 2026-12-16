@@ -12,7 +12,9 @@ public sealed class HttpImageFetcher(HttpClient http) : IImageFetcher
     public const long MaxBytes = 15 * 1024 * 1024;
     private const int MaxRedirects = 5;
 
-    private static readonly string[] AllowedHosts = ["coverartarchive.org", "archive.org", "i.discogs.com", "img.discogs.com", "st.discogs.com", "covers.openlibrary.org", "image.tmdb.org"];
+    private static readonly string[] AllowedHosts = ["coverartarchive.org", "archive.org", "i.discogs.com", "img.discogs.com", "st.discogs.com", "covers.openlibrary.org", "image.tmdb.org",
+        // Game box art from UPCitemdb points at the big retailers' image servers.
+        "walmartimages.com", "m.media-amazon.com", "images-na.ssl-images-amazon.com", "pisces.bbystatic.com", "target.scene7.com", "media.gamestop.com"];
 
     public static bool IsAllowed(Uri url) =>
         url.IsAbsoluteUri

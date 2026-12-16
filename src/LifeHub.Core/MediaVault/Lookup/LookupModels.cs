@@ -8,6 +8,8 @@ public enum LookupSource
     OpenLibrary,
     /// <summary>Films and TV, by title. Needs a free TMDB API read token.</summary>
     Tmdb,
+    /// <summary>Video games by barcode or title, from the free UPCitemdb lookup (no key, about 100 a day).</summary>
+    UpcItemDb,
 }
 
 /// <summary>A release as an external source describes it, in search results.</summary>
@@ -24,6 +26,8 @@ public sealed record ReleaseCandidate
     public string? FormatDisplay { get; init; }
     public ReleaseFormat Format { get; init; } = ReleaseFormat.Vinyl;
     public MediaType MediaType { get; init; } = MediaType.Music;
+    /// <summary>Games: "PS5", "Switch" and so on.</summary>
+    public string? Platform { get; init; }
     public string? Country { get; init; }
     public int? Year { get; init; }
     public string? Barcode { get; init; }

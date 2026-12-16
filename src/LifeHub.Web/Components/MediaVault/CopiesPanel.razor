@@ -31,16 +31,20 @@
 
                 @if (_editing == copy.Id)
                 {
-                    <CopyEditor Copy="copy" Shelves="Shelves" OnSaved="SavedAsync" OnClose="() => _editing = null" />
+                    <CopyEditor Copy="copy" Release="release" Shelves="Shelves" OnSaved="SavedAsync" OnClose="() => _editing = null" />
                 }
                 else
                 {
                     <dl class="copy-facts">
-                        <div><dt>Record</dt><dd>@GradeText(copy.MediaCondition is { } m ? Grades.Info(m) : null)</dd></div>
-                        <div><dt>Sleeve</dt><dd>@GradeText(copy.SleeveCondition is { } s ? Grades.Info(s) : null)</dd></div>
+                        @if (GradeLabels.Graded(release.MediaType))
+                        {
+                            var labels = GradeLabels.For(release.Format);
+                            <div><dt>@labels.Media</dt><dd>@GradeText(copy.MediaCondition is { } m ? Grades.Info(m) : null)</dd></div>
+                            <div><dt>@labels.Sleeve</dt><dd>@GradeText(copy.SleeveCondition is { } s ? Grades.Info(s) : null)</dd></div>
+                        }
                         <div><dt>Shelf</dt><dd>@(copy.Shelf ?? "—")</dd></div>
                         <div><dt>Rating</dt><dd>@Stars(copy.Rating)</dd></div>
-                        <div><dt>Paid</dt><dd class="num">@Money.Format(copy.PricePaid, "USD")@(copy.Store is { } st ? $" at {st}" : "")</dd></div>
+                        <div><dt>@(AcquisitionText.HasPrice(copy.Acquired) ? "Paid" : "Got it")</dt><dd class="num">@AcquisitionText.Summary(copy.Acquired, Money.Format(copy.PricePaid, "USD"), copy.Store)</dd></div>
                         <div><dt>Added</dt><dd class="num">@copy.AddedAt.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
                         <div>
                             <dt>Value</dt>

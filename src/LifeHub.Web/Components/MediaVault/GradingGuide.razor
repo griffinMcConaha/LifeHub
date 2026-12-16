@@ -2,8 +2,8 @@
 <details class="grading-guide" open="@Open">
     <summary>Grading guide</summary>
     <table class="grade-table">
-        <caption class="visually-hidden">Goldmine grades for the record and the sleeve</caption>
-        <thead><tr><th scope="col">Grade</th><th scope="col">Record</th><th scope="col">Sleeve</th></tr></thead>
+        <caption class="visually-hidden">Goldmine grades for the @MediaHeader.ToLowerInvariant() and the @SleeveHeader.ToLowerInvariant()</caption>
+        <thead><tr><th scope="col">Grade</th><th scope="col">@MediaHeader</th><th scope="col">@SleeveHeader</th></tr></thead>
         <tbody>
             @foreach (var g in Grades.MediaScale)
             {
@@ -17,7 +17,7 @@
             @foreach (var s in new[] { SleeveCondition.Generic, SleeveCondition.NotGraded, SleeveCondition.NoCover })
             {
                 var info = Grades.Info(s);
-                <tr><th scope="row">@info.Name</th><td class="subtle">Sleeve only</td><td>@info.SleeveGuide</td></tr>
+                <tr><th scope="row">@info.Name</th><td class="subtle">@SleeveHeader only</td><td>@info.SleeveGuide</td></tr>
             }
         </tbody>
     </table>
@@ -26,4 +26,6 @@
 
 @code {
     [Parameter] public bool Open { get; set; }
+    [Parameter] public string MediaHeader { get; set; } = "Record";
+    [Parameter] public string SleeveHeader { get; set; } = "Sleeve";
 }

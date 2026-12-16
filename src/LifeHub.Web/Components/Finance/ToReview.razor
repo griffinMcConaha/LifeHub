@@ -4,13 +4,13 @@
 @inject TimeProvider Clock
 
 <section class="card fin-review" aria-labelledby="review-title" id="to-review">
-    <div class="row-between">
+    <div class="row-between fin-review-head">
         <h2 class="card-title" id="review-title"><Icon Path="@Icons.Material.Rounded.Inbox" />To review</h2>
         <span class="row">
             <span class="badge num">@(Total ?? Items.Count) left</span>
             @if (Suggested.Count > 1 && Store.Source.CanWrite)
             {
-                <button type="button" class="btn btn-sm" @onclick="() => _batchOpen = true">Confirm @Suggested.Count suggestions…</button>
+                <button type="button" class="btn btn-sm btn-primary" @onclick="() => _batchOpen = true"><Icon Path="@Icons.Material.Rounded.AutoAwesome" />Auto-sort @Suggested.Count</button>
             }
         </span>
     </div>
@@ -26,7 +26,7 @@
     else
     {
         <ul class="fin-review-list">
-            @foreach (var item in Items)
+            @foreach (var item in _showAll ? Items : Items.Take(PageSize))
             {
                 var t = item.Transaction;
                 var pick = Pick(item);
@@ -35,18 +35,18 @@
                     <div class="fin-review-top">
                         <span>
                             <span class="fin-strong">@t.Description</span>
-                            <span class="subtle">@Cash.Date(t.Date, Cash.Today(Clock))@(t.Account is null ? "" : ", " + t.Account), row @t.SheetRow</span>
+                            <span class="subtle">@Cash.Date(t.Date, Cash.Today(Clock))@(t.Account is null ? "" : " · " + t.Account)</span>
                         </span>
                         <span class="num fin-strong @(t.IsIncome ? "fin-in" : null)">@Cash.Signed(t.Amount, t.IsIncome)</span>
                     </div>
                     <div class="chips fin-review-chips" role="group" aria-label="Category for @t.Description">
                         @if (item.Suggestion is { } s)
                         {
-                            <span class="subtle fin-chips-label">Suggested@(s.Confidence is null ? "" : $", {s.Confidence.ToLowerInvariant()} confidence"):</span>
+                            <span class="subtle fin-chips-label">Suggested@(s.Confidence is null ? "" : $" ({s.Confidence.ToLowerInvariant()})")</span>
                         }
                         else
                         {
-                            <span class="subtle fin-chips-label">No rule matches. Pick one:</span>
+                            <span class="subtle fin-chips-label">Pick a category</span>
                         }
                         @foreach (var c in Choices(item))
                         {
@@ -81,11 +81,15 @@
                 </li>
             }
         </ul>
+        @if (!_showAll && Items.Count > PageSize)
+        {
+            <button type="button" class="btn btn-ghost btn-block" @onclick="() => _showAll = true">Show @(Items.Count - PageSize) more</button>
+        }
     }
     <p class="muted card-note">
         @if (Store.Source.CanWrite)
         {
-            <text>Confirm writes the Category and Need / Want cells of that row in the sheet (and a typed "Uncategorized" Budget section), after checking the row hasn't moved. Suggestions come from the sheet's Categorization Rules.</text>
+            <text>Confirm writes that row's category in the sheet. Suggestions come from its Categorization Rules.</text>
         }
         else
         {
@@ -99,8 +103,8 @@
     }
 </section>
 
-<Sheet Open="_batchOpen" Title="Confirm suggestions" OnClose="() => _batchOpen = false">
-    <p>These rows get the category shown. Nothing else in the sheet changes.</p>
+<Sheet Open="_batchOpen" Title="Auto-sort" OnClose="() => _batchOpen = false">
+    <p>Each row gets the category its rule suggests (or the one you picked). Nothing else in the sheet changes. Rows with no matching rule stay in the list.</p>
     <ul class="fin-batch">
         @foreach (var (t, pick) in Suggested)
         {
@@ -126,15 +130,17 @@
     private readonly Dictionary<int, (string? Category, string? NeedWant)> _picks = [];
     private bool _busy;
     private bool _batchOpen;
+    private bool _showAll;
+    private const int PageSize = 5;
     private string? _status;
     private string? _problem;
 
     private (string? Category, string? NeedWant) Pick(ReviewCandidate item) =>
         _picks.TryGetValue(item.Transaction.SheetRow, out var p) ? p : (item.Suggestion?.Category, item.Suggestion?.NeedWant ?? item.Transaction.NeedWant);
 
-    /// <summary>The suggestion first, then the most used categories, four chips in all.</summary>
+    /// <summary>The suggestion first, then the most used categories, three chips in all (the rest are under Other).</summary>
     private IEnumerable<string> Choices(ReviewCandidate item) =>
-        new[] { item.Suggestion?.Category }.OfType<string>().Concat(CategoriesFor(item.Transaction)).Distinct(StringComparer.OrdinalIgnoreCase).Take(4);
+        new[] { item.Suggestion?.Category }.OfType<string>().Concat(CategoriesFor(item.Transaction)).Distinct(StringComparer.OrdinalIgnoreCase).Take(3);
 
     private List<(FinanceTransaction, (string? Category, string? NeedWant))> Suggested =>
         Items.Where(i => i.Suggestion is not null || _picks.ContainsKey(i.Transaction.SheetRow))

@@ -629,3 +629,22 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 .match-suggestions { flex-basis: 100%; display: flex; flex-direction: column; gap: var(--space-2); }
 .match-suggestions ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-2); }
 .match-suggestion { width: 100%; height: auto; justify-content: space-between; text-align: left; padding: var(--space-2) var(--space-3); white-space: normal; }
+
+/* Scanner feedback: a sweeping line while looking, a green frame once a code is in view, and a
+   frozen frame with a spinner once it's read. */
+.scanner-frame { transition: border-color .15s ease, box-shadow .15s ease; }
+.scanner-line { position: absolute; left: 6%; right: 6%; height: 2px; top: 50%; background: var(--accent); opacity: .8; box-shadow: 0 0 8px var(--accent); animation: scanner-sweep 1.6s ease-in-out infinite alternate; }
+@keyframes scanner-sweep { from { top: 12%; } to { top: 88%; } }
+.scanner.is-seeing .scanner-frame { border-color: var(--status-success); }
+.scanner.is-seeing .scanner-line { background: var(--status-success); box-shadow: 0 0 8px var(--status-success); }
+.scanner.is-found .scanner-frame { border-color: var(--status-success); }
+.scanner.is-found .scanner-line { display: none; }
+.scanner-found { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); background: rgb(0 0 0 / .55); color: #fff; font-weight: 600; }
+.scanner-found .num { font-size: 1.25rem; letter-spacing: .06em; }
+.spinner { display: inline-block; width: 28px; height: 28px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; flex: none; }
+.lookup-progress .spinner { width: 18px; height: 18px; border-width: 2px; color: var(--accent); }
+.lookup-progress { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); margin: var(--space-2) 0; }
+@media (prefers-reduced-motion: reduce) {
+  .scanner-line { animation: none; top: 50%; }
+  .spinner { animation-duration: 2.4s; }
+}

@@ -54,7 +54,7 @@ public static class AddFlow
     public static string OwnershipNote(OwnershipResult o) => o.Kind switch
     {
         OwnershipKind.SameRelease => "You own this pressing. Adding it again adds another copy.",
-        OwnershipKind.SameGroup => "You own another pressing of this album. It will join the same tile as another copy.",
+        OwnershipKind.SameGroup => "You own another edition of this. It will join the same tile as another copy.",
         _ => "",
     };
 
@@ -63,6 +63,7 @@ public static class AddFlow
         LookupSource.MusicBrainz => "MusicBrainz",
         LookupSource.OpenLibrary => "Open Library",
         LookupSource.Tmdb => "TMDB",
+        LookupSource.UpcItemDb => "UPCitemdb (games)",
         _ => "Discogs",
     };
 

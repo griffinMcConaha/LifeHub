@@ -81,16 +81,26 @@
             <NetWorthChart Snapshot="s" Current="net.NetWorth" />
             <section class="card" aria-labelledby="acc-title">
                 <h2 class="card-title" id="acc-title"><Icon Path="@Icons.Material.Rounded.AccountBalance" />Accounts</h2>
-                <ul class="fin-list">
-                    @foreach (var a in s.Accounts.Where(a => a.Balance != 0 || a.Class == BalanceClass.Asset).OrderBy(a => a.Class).ThenByDescending(a => a.Balance))
-                    {
-                        <li>
-                            <span><span class="fin-strong">@a.Name</span><span class="subtle">@string.Join(", ", new[] { a.AccountType, a.Institution }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
-                            <span class="num fin-strong">@(a.Class == BalanceClass.Liability ? Cash.Amount(-a.Balance) : Cash.Amount(a.Balance))</span>
-                        </li>
-                    }
-                </ul>
-                <p class="muted card-note">Card and loan balances are shown as negative because they reduce net worth.</p>
+                @{ var groups = FinanceViews.AccountGroups(s, out var atZero); }
+                @foreach (var g in groups)
+                {
+                    <div class="fin-acc-group">
+                        <h3 class="fin-acc-head"><span>@g.Name@(g.Owed ? " (owed)" : "")</span><span class="num">@Cash.Amount(g.Total)</span></h3>
+                        <ul class="fin-acc-list">
+                            @foreach (var a in g.Accounts)
+                            {
+                                <li>
+                                    <span class="fin-acc-name">@a.Name@if (a.Institution is { Length: > 0 } inst && !a.Name.Contains(inst.Split(' ', '/')[0], StringComparison.OrdinalIgnoreCase)) { <span class="subtle"> · @inst</span> }</span>
+                                    <span class="num">@Cash.Amount(a.Balance)</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+                @if (atZero > 0)
+                {
+                    <p class="muted card-note">@atZero @(atZero == 1 ? "account" : "accounts") at $0 not shown.</p>
+                }
             </section>
         </div>
 
@@ -179,8 +189,19 @@
                     @foreach (var r in review)
                     {
                         <li>
-                            <span class="fin-grow"><span class="fin-strong">@r.Item</span><span class="subtle">@r.NextAction</span></span>
-                            <span class="fin-inbox-meta"><span class="num">@r.Amount</span><span class="badge">@r.Status</span></span>
+                            <span class="fin-inbox-top"><span class="fin-strong">@r.Item</span>@if (!string.IsNullOrWhiteSpace(r.Status)) { <span class="badge">@r.Status</span> }</span>
+                            @if (!string.IsNullOrWhiteSpace(r.Amount)) { <span class="subtle fin-inbox-amount">@r.Amount</span> }
+                            @if (r.NextAction is { Length: > 140 } longText)
+                            {
+                                <details class="fin-inbox-more">
+                                    <summary><span class="fin-clamp">@longText</span><span class="fin-more-label">More</span></summary>
+                                    <p>@longText</p>
+                                </details>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(r.NextAction))
+                            {
+                                <span class="subtle">@r.NextAction</span>
+                            }
                         </li>
                     }
                 </ul>

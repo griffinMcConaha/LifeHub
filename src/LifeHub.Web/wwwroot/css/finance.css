@@ -72,7 +72,26 @@
   .fin-tx td[data-label="Description"] { grid-column: 1; grid-row: 1; font-weight: 600; }
   .fin-tx td[data-label="Amount"] { grid-column: 2; grid-row: 1; }
   .fin-tx td[data-label="Date"] { grid-column: 1; color: var(--text-muted); }
+  /* Grouped by day: the day is the heading, so the row drops its own date; category and account share a line. */
+  .fin-tx tr.fin-day { display: block; border: 0; padding: var(--space-3) 0 0; }
+  .fin-tx tr.fin-day th { display: block; padding: 0; border: 0; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+  .fin-tx tr.fin-grouped td[data-label="Date"] { display: none; }
+  .fin-tx td[data-label="Category"] { grid-column: 1; grid-row: 2; }
+  .fin-tx td[data-label="Account"] { grid-column: 2; grid-row: 2; text-align: right; font-size: var(--font-size-xs); }
+  .fin-tx tr.fin-grouped td[data-label="Description"] + td, .fin-tx .fin-desc { overflow-wrap: anywhere; }
+  /* Filters fold behind one button. */
+  .fin-filter-body:not(.open) { display: none; }
 }
+@media (min-width: 641px) {
+  .fin-filter-toggle { display: none; }
+  .fin-tx tr.fin-day { display: none; }
+}
+.fin-filter-body { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; width: 100%; }
+.fin-filter-body .field { flex: 1 1 10rem; min-width: 0; }
+.fin-note-more summary { list-style: none; cursor: pointer; }
+.fin-note-more summary::-webkit-details-marker { display: none; }
+.fin-note-more[open] summary { display: none; }
+.fin-clamp1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 
 .fin-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3); }
 .fin-tools .field { margin: 0; }
@@ -143,3 +162,38 @@
 .fin-list.fin-inbox li > .fin-grow { flex: 1 1 100%; }
 .fin-inbox-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); width: 100%; }
 .fin-inbox-meta .num { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--text-muted); }
+
+/* Accounts: grouped by kind, one line each, the group's total on its heading. */
+.fin-acc-group + .fin-acc-group { margin-top: var(--space-3); }
+.fin-acc-head { display: flex; justify-content: space-between; gap: var(--space-3); margin: var(--space-2) 0 var(--space-1); font-size: var(--text-sm, .875rem); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.fin-acc-list { list-style: none; margin: 0; padding: 0; }
+.fin-acc-list li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); padding: 6px 0; }
+.fin-acc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fin-acc-list .num { white-space: nowrap; font-weight: 600; }
+
+/* Review Inbox: title and status on one line, the long note clamped to two lines with More. */
+.fin-list.fin-inbox li { flex-direction: column; align-items: stretch; gap: 4px; }
+.fin-list.fin-inbox li > span.fin-inbox-top:first-child, .fin-inbox-top { display: flex; flex-direction: row; flex: none; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.fin-inbox-top .fin-strong { min-width: 0; overflow-wrap: anywhere; }
+.fin-inbox-top .badge { flex: none; white-space: nowrap; }
+.fin-inbox-amount { overflow-wrap: anywhere; }
+.fin-inbox-more summary { list-style: none; cursor: pointer; color: var(--text-muted); min-height: 44px; }
+.fin-inbox-more summary::-webkit-details-marker { display: none; }
+.fin-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.fin-more-label { display: inline-block; margin-top: 2px; color: var(--text-link, var(--accent)); font-weight: 600; }
+.fin-inbox-more[open] summary { display: none; }
+.fin-inbox-more p { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* To review: a short label over the chips, so the chips get the whole width. */
+.fin-review-chips .fin-chips-label { font-size: var(--font-size-sm); }
+
+/* To review on a phone: the chips sit on one line that scrolls sideways, so each row stays short. */
+.fin-review-head { flex-wrap: wrap; gap: var(--space-2); }
+.fin-review-head .btn { white-space: nowrap; }
+@media (max-width: 640px) {
+  .fin-review-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-inline: calc(-1 * var(--space-1)); padding-inline: var(--space-1); }
+  .fin-review-chips::-webkit-scrollbar { display: none; }
+  .fin-review-chips .fin-chips-label { display: none; }
+  .fin-review-chips .chip { flex: none; white-space: nowrap; }
+  .fin-review-chips .fin-select { flex: none; min-width: 7.5rem; max-width: 10rem; }
+}

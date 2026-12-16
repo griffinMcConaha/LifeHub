@@ -82,6 +82,16 @@ public enum CopySource
     Photo,
 }
 
+/// <summary>How a copy came to be in the collection. Null = not said (treated as bought).</summary>
+public enum Acquisition
+{
+    Bought,
+    Gift,
+    Inherited,
+    /// <summary>Not known where it came from.</summary>
+    Unknown,
+}
+
 public enum PlaySource
 {
     Manual,
