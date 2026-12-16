@@ -78,7 +78,6 @@
   .fin-tx tr.fin-grouped td[data-label="Date"] { display: none; }
   .fin-tx td[data-label="Category"] { grid-column: 1; grid-row: 2; }
   .fin-tx td[data-label="Account"] { grid-column: 2; grid-row: 2; text-align: right; font-size: var(--font-size-xs); }
-  .fin-tx td[data-label="Category"] .fin-needs { min-height: 0; }
   .fin-tx tr.fin-grouped td[data-label="Description"] + td, .fin-tx .fin-desc { overflow-wrap: anywhere; }
   /* Filters fold behind one button. */
   .fin-filter-body:not(.open) { display: none; }
