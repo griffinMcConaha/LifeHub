@@ -39,7 +39,7 @@
     <div class="fin-problem" role="alert">
         <Icon Path="@Icons.Material.Rounded.ErrorOutline" />
         <div>
-            <strong>Some of the sheet couldn't be read.</strong>
+            <strong>@(bad.Failed ? "The sheet couldn't be read, so no figures are shown." : "Some of the sheet couldn't be read.")</strong>
             <ul>
                 @foreach (var p in bad.Problems)
                 {

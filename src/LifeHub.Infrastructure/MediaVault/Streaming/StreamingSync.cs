@@ -39,6 +39,19 @@ public sealed partial class StreamingSync(
 
     public bool SteamConfigured => steam.IsConfigured;
 
+    /// <summary>
+    /// The demo's sample listener is always connected, with its Steam history. Called by the sync loop
+    /// and straight after the nightly reset, which wipes both, so the streaming page never sits empty.
+    /// </summary>
+    public async Task RestoreDemoListenerAsync(CancellationToken cancellationToken = default)
+    {
+        if (!await account.IsConnectedAsync(cancellationToken))
+        {
+            await account.ConnectAsync(External.Fakes.FakeSpotifyClient.FakeCode, new Uri("https://demo.invalid/settings/spotify/callback"), cancellationToken);
+        }
+        await SeedSteamHistoryAsync(External.Fakes.FakeSteamClient.TotalsAt, 35, cancellationToken);
+    }
+
     public async Task<SpotifySyncResult?> SyncSpotifyAsync(CancellationToken cancellationToken = default)
     {
         await _spotifyGate.WaitAsync(cancellationToken);
@@ -295,7 +308,6 @@ public sealed partial class StreamingSync(
 /// <summary>Spotify every 30 minutes (it remembers only the last 50 tracks), Steam every 3 hours.</summary>
 public sealed partial class StreamingSyncService(
     StreamingSync sync,
-    SpotifyAccount account,
     Microsoft.Extensions.Options.IOptions<Options.LifeHubOptions> options,
     TimeProvider clock,
     ILogger<StreamingSyncService> logger) : Microsoft.Extensions.Hosting.BackgroundService
@@ -311,14 +323,9 @@ public sealed partial class StreamingSyncService(
         {
             try
             {
-                // The demo's sample listener is always connected, including after the nightly reset.
-                if (options.Value.Demo && !await account.IsConnectedAsync(stoppingToken))
-                {
-                    await account.ConnectAsync(External.Fakes.FakeSpotifyClient.FakeCode, new Uri("https://demo.invalid/settings/spotify/callback"), stoppingToken);
-                }
                 if (options.Value.Demo)
                 {
-                    await sync.SeedSteamHistoryAsync(External.Fakes.FakeSteamClient.TotalsAt, 35, stoppingToken);
+                    await sync.RestoreDemoListenerAsync(stoppingToken);
                 }
                 await sync.SyncSpotifyAsync(stoppingToken);
                 if (clock.GetUtcNow().UtcDateTime >= nextSteam)

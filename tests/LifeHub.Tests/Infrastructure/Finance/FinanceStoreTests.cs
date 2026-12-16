@@ -57,6 +57,44 @@ public sealed class FinanceStoreTests
         Assert.Equal(2, source.Reads);
     }
 
+    /// <summary>Waits until released, then fails, like Google timing out.</summary>
+    private sealed class SlowFailingSource(TimeProvider clock) : IFinanceSource
+    {
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Reads;
+        public string Name => "Budget";
+        public bool IsSample => false;
+        public bool CanWrite => false;
+        public async Task<FinanceSnapshot> ReadAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Reads);
+            await Release.Task.WaitAsync(cancellationToken);
+            return FinanceSnapshot.Empty(Name, clock.GetUtcNow(), "Couldn't reach Google Sheets.");
+        }
+        public Task<WriteResult> CategorizeAsync(FinanceTransaction transaction, string category, string? needWant, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<WriteResult> MarkBillPaidAsync(UpcomingBill bill, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task Callers_waiting_on_a_failed_read_share_it_instead_of_each_waiting_again()
+    {
+        var clock = new FixedClock(new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc));
+        var source = new SlowFailingSource(clock);
+        var store = new FinanceStore(source, new FinanceOptions(), clock);
+
+        var page = store.GetAsync(default);
+        var bell = store.GetAsync(default);
+        var calendar = store.GetAsync(default);
+        source.Release.SetResult();
+        var results = await Task.WhenAll(page, bell, calendar);
+
+        Assert.All(results, r => Assert.True(r.Failed));
+        Assert.Equal(1, source.Reads);
+        // A later visit still tries again.
+        await store.GetAsync(default);
+        Assert.Equal(2, source.Reads);
+    }
+
     [Fact]
     public async Task A_write_shows_up_on_the_next_read()
     {

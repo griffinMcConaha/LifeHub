@@ -24,9 +24,10 @@ public static class FinanceServices
         var options = new FinanceOptions();
         configuration.GetSection(FinanceOptions.SectionName).Bind(options);
         // The Google client is shared: Finance reads the budget with it, and LifeOS's one-time
-        // import reads the Command Center backup with it. Registered whenever a key is set.
-        var hasKey = !app.Demo && options.LoadKeyJson() is not null;
-        if (hasKey)
+        // import reads the Command Center backup with it. Registered whenever a usable key is set.
+        // A bad or missing key never stops LifeHub from starting: Finance says what's wrong instead.
+        var (key, keyProblem) = app.Demo ? (null, null) : ReadKey(options);
+        if (key is not null)
         {
             services.AddHttpClient(Google, http => http.Timeout = Timeout.InfiniteTimeSpan)
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
@@ -40,20 +41,15 @@ public static class FinanceServices
                     o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
                 });
             services.AddSingleton(sp =>
-            {
-                var o = sp.GetRequiredService<FinanceOptions>();
-                var json = o.LoadKeyJson() ?? throw new InvalidOperationException("Finance:ServiceAccountKeyFile doesn't exist.");
-                return new GoogleSheetsClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Google), ServiceAccountKey.Parse(json), sp.GetRequiredService<TimeProvider>());
-            });
+                new GoogleSheetsClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(Google), key, sp.GetRequiredService<TimeProvider>()));
 
             // Google Calendar writes use the same key, with their own token for the Calendar scope.
             if (!string.IsNullOrWhiteSpace(configuration[$"{Calendar.GoogleCalendarOptions.SectionName}:CalendarId"]))
             {
                 services.AddSingleton(sp =>
                 {
-                    var json = sp.GetRequiredService<FinanceOptions>().LoadKeyJson()!;
                     var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient(Google);
-                    var tokens = new GoogleTokenSource(http, ServiceAccountKey.Parse(json), Calendar.GoogleCalendarClient.Scope, sp.GetRequiredService<TimeProvider>());
+                    var tokens = new GoogleTokenSource(http, key, Calendar.GoogleCalendarClient.Scope, sp.GetRequiredService<TimeProvider>());
                     return new Calendar.GoogleCalendarClient(http, tokens);
                 });
             }
@@ -63,6 +59,11 @@ public static class FinanceServices
         {
             services.AddSingleton<IFinanceSource, SampleFinanceSource>();
         }
+        else if (key is null)
+        {
+            services.AddSingleton<IFinanceSource>(sp => new UnavailableFinanceSource(
+                sp.GetRequiredService<FinanceOptions>(), keyProblem!, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<UnavailableFinanceSource>>()));
+        }
         else
         {
             services.AddSingleton<IFinanceSource>(sp => new SheetsFinanceSource(
@@ -71,5 +72,29 @@ public static class FinanceServices
         }
         services.AddSingleton<FinanceStore>();
         return services;
+    }
+
+    /// <summary>The key, or why it can't be used. Never throws.</summary>
+    internal static (ServiceAccountKey? Key, string? Problem) ReadKey(FinanceOptions options)
+    {
+        if (string.IsNullOrWhiteSpace(options.ServiceAccountJson) && string.IsNullOrWhiteSpace(options.ServiceAccountKeyFile)) return (null, null);
+        string? json;
+        try
+        {
+            json = options.LoadKeyJson();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, "The Google service-account key file couldn't be opened. Check Finance:ServiceAccountKeyFile and its permissions.");
+        }
+        if (json is null) return (null, "The Google service-account key file wasn't found. Check Finance:ServiceAccountKeyFile.");
+        try
+        {
+            return (ServiceAccountKey.Parse(json), null);
+        }
+        catch (InvalidOperationException e)
+        {
+            return (null, e.Message);
+        }
     }
 }

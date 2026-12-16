@@ -11,6 +11,10 @@ public sealed class FinanceStore(IFinanceSource source, FinanceOptions options, 
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private FinanceSnapshot? _current;
+    // The newest read, kept even when it failed, with a count of reads so a caller can tell
+    // whether one finished while it waited.
+    private FinanceSnapshot? _latest;
+    private long _reads;
 
     public IFinanceSource Source => source;
 
@@ -18,15 +22,20 @@ public sealed class FinanceStore(IFinanceSource source, FinanceOptions options, 
     {
         var cached = _current;
         if (!refresh && cached is not null && clock.GetUtcNow() - cached.ReadAt < options.CacheFor) return cached;
+        var readsBefore = Interlocked.Read(ref _reads);
         await _gate.WaitAsync(cancellationToken);
         try
         {
             // Another caller may have refreshed while this one waited.
             if (!refresh && _current is not null && clock.GetUtcNow() - _current.ReadAt < options.CacheFor) return _current;
+            // A read finished while this caller waited, so it shares that answer, failed or not:
+            // when Google is down, a page and its bell don't each wait out their own read.
+            if (!refresh && _reads != readsBefore && _latest is not null) return _latest;
             var snapshot = await source.ReadAsync(cancellationToken);
             // A failed read (no numbers, only a problem) is not kept, so the next visit tries again.
-            var failed = snapshot.Transactions.Count == 0 && snapshot.Accounts.Count == 0 && snapshot.Problems.Count > 0;
-            _current = failed ? null : snapshot;
+            _current = snapshot.Failed ? null : snapshot;
+            _latest = snapshot;
+            Interlocked.Increment(ref _reads);
             return snapshot;
         }
         finally

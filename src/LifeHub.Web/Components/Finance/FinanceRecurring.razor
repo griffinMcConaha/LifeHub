@@ -8,7 +8,7 @@
 <section class="page finance">
     <FinanceHeader Title="Recurring" Current="NavRegistry.FinanceRecurring" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
 
-    @if (_snapshot is { } s)
+    @if (_snapshot is { Failed: false } s)
     {
         var today = Cash.Today(Clock);
         var bills = s.Bills.Where(b => b.DueDate is not null && !string.Equals(b.Status, "Inactive", StringComparison.OrdinalIgnoreCase)).OrderBy(b => b.DueDate).ToList();

@@ -108,6 +108,12 @@ public sealed partial class GoogleCalendarWriter(
             LogFailed(logger, (int?)ex.StatusCode ?? 0);
             return Record(new CalendarSyncResult(Now, 0, 0, 0, 0, "Couldn't reach Google Calendar. LifeHub will try again."));
         }
+        catch (Polly.ExecutionRejectedException)
+        {
+            // Google too slow (timed out) or failing repeatedly (circuit open).
+            LogFailed(logger, 0);
+            return Record(new CalendarSyncResult(Now, 0, 0, 0, 0, "Couldn't reach Google Calendar. LifeHub will try again."));
+        }
         finally
         {
             _running.Release();
