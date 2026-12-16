@@ -61,12 +61,23 @@
                 <div class="card scan-card">
                     @if (_scanning)
                     {
-                        <div class="scanner">
-                            <video @ref="_video" playsinline muted aria-label="Camera preview"></video>
-                            <div class="scanner-frame" aria-hidden="true"></div>
+                        <div class="scanner @(_found is not null ? "is-found" : null)">
+                            <video @ref="_video" @key="_scanAttempt" playsinline muted autoplay aria-label="Camera preview"></video>
+                            <div class="scanner-frame" aria-hidden="true"><span class="scanner-line"></span></div>
+                            @if (_found is not null)
+                            {
+                                <div class="scanner-found" aria-hidden="true">
+                                    <span class="spinner"></span>
+                                    <span class="num">@_found</span>
+                                    <span>Looking it up…</span>
+                                </div>
+                            }
                         </div>
-                        <p class="muted" role="status">Point the camera at the barcode on the back.</p>
-                        <button type="button" class="btn" @onclick="StopScanAsync">Stop camera</button>
+                        <p class="muted" role="status">@(_found is not null ? $"Read {_found}. Looking it up…" : "Point the camera at the barcode. Hold it steady in the box.")</p>
+                        @if (_found is null)
+                        {
+                            <button type="button" class="btn" @onclick="StopScanAsync">Stop camera</button>
+                        }
                     }
                     else
                     {
@@ -210,6 +221,7 @@
 
             @if (_searching)
             {
+                <p class="lookup-progress" role="status"><span class="spinner" aria-hidden="true"></span>Looking up @_lastQuery?.Value…</p>
                 <ul class="candidates" aria-hidden="true">
                     @for (var i = 0; i < 3; i++)
                     {
@@ -400,14 +412,14 @@
                             @if (IsMusic)
                             {
                             <div class="field">
-                                <label for="c-media">Record grade</label>
+                                <label for="c-media">@Labels.MediaGrade</label>
                                 <select id="c-media" class="input" @bind="_draftMedia">
                                     <option value="">Needs grading</option>
                                     @foreach (var g in Grades.MediaScale) { <option value="@g">@Grades.Info(g).Display</option> }
                                 </select>
                             </div>
                             <div class="field">
-                                <label for="c-sleeve">Sleeve grade</label>
+                                <label for="c-sleeve">@Labels.SleeveGrade</label>
                                 <select id="c-sleeve" class="input" @bind="_draftSleeve">
                                     <option value="">Needs grading</option>
                                     @foreach (var g in Grades.SleeveScale) { <option value="@g">@Grades.Info(g).Display</option> }
@@ -420,17 +432,29 @@
                                 <datalist id="c-shelves">@foreach (var s in _shelves) { <option value="@s"></option> }</datalist>
                             </div>
                             <div class="field">
+                                <label for="c-how">How you got it</label>
+                                <select id="c-how" class="input" @bind="_draftAcquired">
+                                    @foreach (var (value, label) in AcquisitionText.Choices) { <option value="@value">@label</option> }
+                                </select>
+                            </div>
+                            @if (AcquisitionText.HasPrice(_draftAcquired))
+                            {
+                            <div class="field">
                                 <label for="c-paid">Price paid</label>
                                 <input id="c-paid" class="input num" type="number" min="0" step="0.01" inputmode="decimal" @bind="_draftPaid" />
                             </div>
+                            }
+                            @if (AcquisitionText.HasPlaceAndDate(_draftAcquired))
+                            {
                             <div class="field">
-                                <label for="c-store">Bought at</label>
+                                <label for="c-store">@AcquisitionText.PlaceLabel(_draftAcquired)</label>
                                 <input id="c-store" class="input" @bind="_draftStore" />
                             </div>
                             <div class="field">
-                                <label for="c-date">Purchase date</label>
+                                <label for="c-date">@AcquisitionText.DateLabel(_draftAcquired)</label>
                                 <input id="c-date" class="input" type="date" @bind="_draftDate" />
                             </div>
+                            }
                             <div class="field field-wide">
                                 <label for="c-notes">Notes</label>
                                 <input id="c-notes" class="input" @bind="_draftNotes" />
@@ -439,7 +463,7 @@
                         @if (IsMusic)
                         {
                             <p class="field-hint">Grades can wait: leave them empty and the copy shows "Needs grading" until you set them.</p>
-                            <GradingGuide />
+                            <GradingGuide MediaHeader="@Labels.Media" SleeveHeader="@Labels.Sleeve" />
                         }
                         <div class="row">
                             <button type="submit" class="btn btn-primary" disabled="@_adding"><Icon Path="@Icons.Material.Rounded.Add" />@(_ownership is { Kind: not OwnershipKind.New } ? "Add another copy" : "Add to library")</button>
@@ -557,7 +581,14 @@
     private IReadOnlyList<LookupMatch> _results = [];
     private MediaType? _kind;
     /// <summary>Record and sleeve grades are a vinyl scale; books and films don't get them.</summary>
-    private bool IsMusic => (_picked?.Summary.MediaType ?? MediaType.Music) == MediaType.Music;
+    private bool IsMusic => (_picked?.Summary.MediaType ?? _existing?.MediaType ?? MediaType.Music) == MediaType.Music;
+    /// <summary>A CD's grades are for the disc and its case and insert, not a record and sleeve.</summary>
+    private GradeLabels Labels => GradeLabels.For(_picked?.Summary.Format ?? _existing?.Format ?? ReleaseFormat.Vinyl);
+    private Acquisition? _draftAcquired;
+    private bool _startScanPending;
+    private int _scanAttempt;
+    /// <summary>The digits just read, while they're being looked up.</summary>
+    private string? _found;
     private bool _searching, _loadingDetails, _checking, _adding, _scanning, _anyFailed, _skippedRunout;
     private string? _pendingKey, _scanError, _addedHref;
     private ReleaseDetails? _picked;
@@ -641,6 +672,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_startScanPending && _scanning)
+        {
+            _startScanPending = false;
+            await StartScanNowAsync();
+        }
         if (_step != _focusedStep)
         {
             _focusedStep = _step;
@@ -649,11 +685,23 @@
     }
 
     // ----- Find -----
+    /// <summary>
+    /// Shows a fresh video element first and starts the camera once it's on the page
+    /// (<see cref="OnAfterRenderAsync"/>). Starting straight away handed the camera to the element
+    /// from the last scan, which was already gone: a black preview that never read anything.
+    /// </summary>
     private async Task StartScanAsync()
     {
+        await StopScanAsync();
         _scanError = null;
+        _found = null;
+        _scanAttempt++;
         _scanning = true;
-        StateHasChanged();
+        _startScanPending = true;
+    }
+
+    private async Task StartScanNowAsync()
+    {
         try
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/mediavault.js");
@@ -664,12 +712,14 @@
         {
             _scanning = false;
             _scanError = ex.Message.Split('\n')[0];
+            StateHasChanged();
         }
     }
 
     private async Task StopScanAsync()
     {
         _scanning = false;
+        _startScanPending = false;
         if (_scanner is not null)
         {
             try { await _scanner.InvokeVoidAsync("stop"); await _scanner.DisposeAsync(); } catch (JSDisconnectedException) { }
@@ -680,8 +730,15 @@
     [JSInvokable]
     public async Task OnBarcode(string text)
     {
-        await StopScanAsync();
+        // The picture stays frozen on the read frame with a spinner while every source is asked.
+        _found = text;
         _query = text;
+        StateHasChanged();
+        // A moment on the frozen frame so it's clear the code was read, then the results page
+        // takes over with its own loading rows.
+        await Task.Delay(450);
+        _found = null;
+        await StopScanAsync();
         await SearchAsync();
         StateHasChanged();
     }
@@ -1063,12 +1120,13 @@
     // ----- Copy -----
     private CopyDraft Draft() => new()
     {
-        MediaCondition = _draftMedia,
-        SleeveCondition = _draftSleeve,
+        MediaCondition = IsMusic ? _draftMedia : null,
+        SleeveCondition = IsMusic ? _draftSleeve : null,
         Shelf = _draftShelf,
-        PricePaid = _draftPaid,
-        Store = _draftStore,
-        PurchaseDate = _draftDate,
+        PricePaid = AcquisitionText.HasPrice(_draftAcquired) ? _draftPaid : null,
+        Store = AcquisitionText.HasPlaceAndDate(_draftAcquired) ? _draftStore : null,
+        PurchaseDate = AcquisitionText.HasPlaceAndDate(_draftAcquired) ? _draftDate : null,
+        Acquired = _draftAcquired,
         Notes = _draftNotes,
         Source = _session is not null ? CopySource.ShelfSession : _snaps.Count > 0 ? CopySource.Photo : _lastQuery?.Kind == LookupKind.Barcode ? CopySource.Scan : CopySource.Manual,
         ShelfSessionId = _session?.Id,
@@ -1160,7 +1218,7 @@
         _runoutPhoto = null;
         _runoutNote = null;
         _added = null;
-        _draftMedia = null; _draftSleeve = null; _draftPaid = null; _draftDate = null; _draftNotes = null; _draftStore = null;
+        _draftMedia = null; _draftSleeve = null; _draftPaid = null; _draftDate = null; _draftNotes = null; _draftStore = null; _draftAcquired = null;
         ApplySessionDefaults();
         if (ReleaseId is not null || MatchId is not null || InitialQuery is not null)
         {

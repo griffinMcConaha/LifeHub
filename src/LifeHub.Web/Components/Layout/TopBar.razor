@@ -2,6 +2,8 @@
 @inject NavigationManager Nav
 @inject ShellState Shell
 @inject IEnumerable<INotificationSource> NotificationSources
+@inject LifeHub.Infrastructure.Insights.InsightService Insights
+@inject IJSRuntime JS
 
 <header class="topbar">
     <nav class="breadcrumbs" aria-label="Breadcrumb">
@@ -63,18 +65,33 @@
             </button>
             @if (Shell.Overlay == ShellOverlay.Notifications)
             {
-                <div id="notifications-panel" class="popover-panel" role="region" aria-label="Notifications">
-                    <h2>Notifications</h2>
+                <div id="notifications-panel" class="popover-panel notif-panel" role="region" aria-label="Notifications" @ref="_panel">
+                    <div class="notif-head">
+                        <h2>Notifications</h2>
+                        @if (_notifications.Count > 1)
+                        {
+                            <button type="button" class="btn btn-sm btn-ghost" @onclick="ClearAllAsync">Clear all</button>
+                        }
+                    </div>
                     @if (_notifications.Count == 0)
                     {
                         <p class="muted" style="padding: 0 12px 12px">No notifications.</p>
                     }
                     @foreach (var n in _notifications)
                     {
-                        <a class="menu-item" href="@n.Href">
-                            <Icon Path="@n.Icon" />
-                            <span class="menu-item-text"><span>@n.Title</span><span class="menu-item-sub">@n.Detail</span></span>
-                        </a>
+                        <div class="notif-row" @key="n.DismissKey" data-swipe-dismiss>
+                            <a class="menu-item" href="@n.Href" draggable="false">
+                                <Icon Path="@n.Icon" />
+                                <span class="menu-item-text"><span>@n.Title</span><span class="menu-item-sub">@n.Detail</span></span>
+                            </a>
+                            <button type="button" class="icon-btn notif-clear" data-swipe-action aria-label="@($"Clear: {n.Title}")" @onclick="() => ClearAsync(n)">
+                                <Icon Path="@Icons.Material.Rounded.Close" />
+                            </button>
+                        </div>
+                    }
+                    @if (_notifications.Count > 0)
+                    {
+                        <p class="notif-hint subtle">Swipe one aside to clear it. It comes back if it changes.</p>
                     }
                 </div>
             }
@@ -84,6 +101,9 @@
 
 @code {
     private string _path = "";
+    private ElementReference _panel;
+    private IJSObjectReference? _module, _swipe;
+    private bool _swipeAttached;
     private IReadOnlyList<ShellNotification> _notifications = [];
 
     protected override async Task OnInitializedAsync()
@@ -102,7 +122,47 @@
         {
             list.AddRange(await source.GetAsync(CancellationToken.None));
         }
-        _notifications = list;
+        var hidden = await Insights.HiddenAsync([.. list.Select(n => n.DismissKey)]);
+        _notifications = [.. list.Where(n => !hidden.Contains(n.DismissKey))];
+    }
+
+    private async Task ClearAsync(ShellNotification n)
+    {
+        await Insights.DismissAsync(n.DismissKey);
+        _notifications = [.. _notifications.Where(x => x.DismissKey != n.DismissKey)];
+    }
+
+    private async Task ClearAllAsync()
+    {
+        foreach (var n in _notifications) await Insights.DismissAsync(n.DismissKey);
+        _notifications = [];
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var open = Shell.Overlay == ShellOverlay.Notifications;
+        if (open && !_swipeAttached)
+        {
+            _swipeAttached = true;
+            try
+            {
+                _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/lifehub.js");
+                _swipe = await _module.InvokeAsync<IJSObjectReference>("attachSwipeDismiss", _panel);
+            }
+            catch (JSDisconnectedException) { }
+        }
+        else if (!open && _swipeAttached)
+        {
+            _swipeAttached = false;
+            await DisposeSwipeAsync();
+        }
+    }
+
+    private async Task DisposeSwipeAsync()
+    {
+        if (_swipe is null) return;
+        try { await _swipe.InvokeVoidAsync("dispose"); await _swipe.DisposeAsync(); } catch (JSDisconnectedException) { }
+        _swipe = null;
     }
 
     private void ToggleNotifications()
@@ -123,6 +183,7 @@
 
     public void Dispose()
     {
+        _ = DisposeSwipeAsync();
         Nav.LocationChanged -= OnLocationChanged;
         Shell.Changed -= OnShellChanged;
         Shell.DataChanged -= OnDataChanged;

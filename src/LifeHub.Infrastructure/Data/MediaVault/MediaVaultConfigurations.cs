@@ -122,6 +122,7 @@ internal sealed class CopyConfiguration : IEntityTypeConfiguration<Copy>
         b.Property(x => x.MediaCondition).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.SleeveCondition).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.Source).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Acquired).HasConversion<string>().HasMaxLength(20);
         b.Property(x => x.GradingNotes).HasMaxLength(2000);
         b.Property(x => x.Shelf).HasMaxLength(100);
         b.Property(x => x.Store).HasMaxLength(200);

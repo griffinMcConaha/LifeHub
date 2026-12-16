@@ -4,8 +4,10 @@
 
 <form class="copy-editor stack" @onsubmit="SaveAsync" @onsubmit:preventDefault>
     <div class="form-grid">
+        @if (GradeLabels.Graded(Release?.MediaType ?? MediaType.Music))
+        {
         <div class="field">
-            <label for="media-@Copy.Id">Record grade</label>
+            <label for="media-@Copy.Id">@Labels.MediaGrade</label>
             <select id="media-@Copy.Id" class="input" @bind="_media">
                 <option value="">Needs grading</option>
                 @foreach (var g in Grades.MediaScale)
@@ -15,7 +17,7 @@
             </select>
         </div>
         <div class="field">
-            <label for="sleeve-@Copy.Id">Sleeve grade</label>
+            <label for="sleeve-@Copy.Id">@Labels.SleeveGrade</label>
             <select id="sleeve-@Copy.Id" class="input" @bind="_sleeve">
                 <option value="">Needs grading</option>
                 @foreach (var g in Grades.SleeveScale)
@@ -26,8 +28,9 @@
         </div>
         <div class="field field-wide">
             <label for="gnotes-@Copy.Id">Grading notes</label>
-            <input id="gnotes-@Copy.Id" class="input" @bind="_gradingNotes" placeholder="Light scuff on A2, seam split top" />
+            <input id="gnotes-@Copy.Id" class="input" @bind="_gradingNotes" placeholder="@(Labels.Media == "Record" ? "Light scuff on A2, seam split top" : "Light scratches, cracked case hinge")" />
         </div>
+        }
         <div class="field">
             <label for="shelf-@Copy.Id">Shelf</label>
             <input id="shelf-@Copy.Id" class="input" @bind="_shelf" list="shelves-@Copy.Id" />
@@ -43,24 +46,39 @@
             </select>
         </div>
         <div class="field">
+            <label for="how-@Copy.Id">How you got it</label>
+            <select id="how-@Copy.Id" class="input" @bind="_acquired">
+                @foreach (var (value, label) in AcquisitionText.Choices) { <option value="@value">@label</option> }
+            </select>
+        </div>
+        @if (AcquisitionText.HasPrice(_acquired))
+        {
+        <div class="field">
             <label for="paid-@Copy.Id">Price paid</label>
             <input id="paid-@Copy.Id" class="input num" type="number" min="0" step="0.01" inputmode="decimal" @bind="_paid" />
         </div>
+        }
+        @if (AcquisitionText.HasPlaceAndDate(_acquired))
+        {
         <div class="field">
-            <label for="store-@Copy.Id">Bought at</label>
+            <label for="store-@Copy.Id">@AcquisitionText.PlaceLabel(_acquired)</label>
             <input id="store-@Copy.Id" class="input" @bind="_store" />
         </div>
         <div class="field">
-            <label for="date-@Copy.Id">Purchase date</label>
+            <label for="date-@Copy.Id">@AcquisitionText.DateLabel(_acquired)</label>
             <input id="date-@Copy.Id" class="input" type="date" @bind="_date" />
         </div>
+        }
         <div class="field field-wide">
             <label for="notes-@Copy.Id">Notes</label>
             <textarea id="notes-@Copy.Id" class="input" rows="3" @bind="_notes"></textarea>
         </div>
     </div>
 
-    <GradingGuide />
+    @if (GradeLabels.Graded(Release?.MediaType ?? MediaType.Music))
+    {
+        <GradingGuide MediaHeader="@Labels.Media" SleeveHeader="@Labels.Sleeve" />
+    }
 
     <fieldset class="photo-fieldset">
         <legend>Your photos</legend>
@@ -100,6 +118,11 @@
 @code {
     [Parameter, EditorRequired] public Copy Copy { get; set; } = null!;
     [Parameter] public IReadOnlyList<string> Shelves { get; set; } = [];
+    /// <summary>The release this copy is of: its type and format decide which grades are asked for and what they're called.</summary>
+    [Parameter] public Release? Release { get; set; }
+
+    private GradeLabels Labels => GradeLabels.For(Release?.Format ?? ReleaseFormat.Vinyl);
+    private Acquisition? _acquired;
     [Parameter] public EventCallback OnSaved { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
@@ -123,6 +146,7 @@
         _store = Copy.Store;
         _date = Copy.PurchaseDate;
         _notes = Copy.Notes;
+        _acquired = Copy.Acquired;
     }
 
     private string? PathFor(PhotoKind kind) => kind switch
@@ -137,7 +161,11 @@
         _saving = true;
         try
         {
-            await Editor.UpdateCopyAsync(Copy.Id, new CopyEdit(_media, _sleeve, _gradingNotes, _shelf, _paid, _store, _date, _rating, _notes));
+            await Editor.UpdateCopyAsync(Copy.Id, new CopyEdit(_media, _sleeve, _gradingNotes, _shelf,
+                AcquisitionText.HasPrice(_acquired) ? _paid : null,
+                AcquisitionText.HasPlaceAndDate(_acquired) ? _store : null,
+                AcquisitionText.HasPlaceAndDate(_acquired) ? _date : null,
+                _rating, _notes, _acquired));
             await OnSaved.InvokeAsync();
         }
         finally { _saving = false; }

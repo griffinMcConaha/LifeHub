@@ -15,6 +15,8 @@ public class Copy
     public DateOnly? PurchaseDate { get; set; }
     public decimal? PricePaid { get; set; }
     public string? Store { get; set; }
+    /// <summary>Bought, a gift, inherited or not known. Null = not said.</summary>
+    public Acquisition? Acquired { get; set; }
     /// <summary>1–5 stars.</summary>
     public int? Rating { get; set; }
     public string? Notes { get; set; }

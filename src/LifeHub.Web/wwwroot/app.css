@@ -164,6 +164,12 @@ a.status { min-height: 44px; }
   font: inherit;
 }
 textarea.input { min-height: 160px; resize: vertical; line-height: 1.6; }
+/* iOS Safari gives date and time inputs a fixed intrinsic width that pushes past the column; make them fill it like any input. */
+input.input[type="date"], input.input[type="time"], input.input[type="datetime-local"], input.input[type="month"] {
+  min-width: 0; max-width: 100%; display: block; -webkit-appearance: none; appearance: none; text-align: left;
+}
+input.input::-webkit-date-and-time-value { text-align: left; }
+.form-grid > .field { min-width: 0; }
 .input::placeholder { color: var(--text-subtle); }
 .input:focus-visible { border-color: var(--focus-ring-color); }
 .field-hint { font-size: var(--font-size-sm); color: var(--text-subtle); }

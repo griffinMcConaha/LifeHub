@@ -17,7 +17,8 @@ public sealed record CopyEdit(
     string? Store,
     DateOnly? PurchaseDate,
     int? Rating,
-    string? Notes);
+    string? Notes,
+    Acquisition? Acquired = null);
 
 /// <summary>Changes made after something is in the library: plays, favourites, copy details, photos.</summary>
 public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory, IMediaStorage storage, TimeProvider clock)
@@ -111,6 +112,7 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
         copy.PurchaseDate = edit.PurchaseDate;
         copy.Rating = edit.Rating is >= 1 and <= 5 ? edit.Rating : null;
         copy.Notes = Trim(edit.Notes);
+        copy.Acquired = edit.Acquired;
         await db.SaveChangesAsync(cancellationToken);
     }
 

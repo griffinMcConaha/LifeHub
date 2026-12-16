@@ -80,6 +80,7 @@ public sealed partial class LibraryWriter(
             Shelf = Trim(draft.Shelf),
             PricePaid = draft.PricePaid,
             Store = Trim(draft.Store),
+            Acquired = draft.Acquired,
             PurchaseDate = draft.PurchaseDate,
             Rating = draft.Rating is >= 1 and <= 5 ? draft.Rating : null,
             Notes = Trim(draft.Notes),

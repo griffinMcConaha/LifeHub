@@ -52,6 +52,15 @@ public sealed class InsightService(
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Which of these keys were put away (insight cards and cleared notifications share the list).</summary>
+    public async Task<IReadOnlySet<string>> HiddenAsync(IReadOnlyCollection<string> keys, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (keys.Count == 0) return new HashSet<string>();
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return (await db.DismissedInsights.AsNoTracking().Where(d => keys.Contains(d.Key)).Select(d => d.Key).ToListAsync(ct)).ToHashSet();
+    }
+
     /// <summary>Brings back every card put away; old periods' keys simply never match again.</summary>
     public async Task RestoreAllAsync(CancellationToken ct = default)
     {

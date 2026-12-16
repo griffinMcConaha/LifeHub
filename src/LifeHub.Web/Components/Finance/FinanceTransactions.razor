@@ -23,6 +23,8 @@
                     <span class="visually-hidden">Search transactions</span>
                     <input type="search" class="input" placeholder="Search description, category or account" @bind="_query" @bind:event="oninput" />
                 </label>
+                <button type="button" class="btn btn-sm fin-filter-toggle" aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="fin-filter-body" @onclick="() => _filtersOpen = !_filtersOpen"><Icon Path="@Icons.Material.Rounded.Tune" />Filters@(ActiveFilters > 0 ? $" ({ActiveFilters})" : "")</button>
+                <div class="fin-filter-body @(_filtersOpen ? "open" : null)" id="fin-filter-body">
                 <label class="field"><span class="visually-hidden">Category</span>
                     <select class="input" @bind="_category">
                         <option value="">All categories</option>
@@ -50,6 +52,7 @@
                     </select>
                 </label>
                 <label class="check-row"><input type="checkbox" class="checkbox" @bind="_onlyNeeds" />Needs a category</label>
+                </div>
             </div>
 
             <p class="subtle num" role="status">@list.Count transactions, in <span class="fin-in">+@Cash.Amount(moneyIn)</span>, out @Cash.Amount(-moneyOut)</p>
@@ -64,11 +67,27 @@
                     <table class="fin-table fin-tx">
                         <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col">Account</th><th scope="col" class="n">Amount</th></tr></thead>
                         <tbody>
+                            @{ DateOnly? day = null; var byDay = _sort is "new" or "old"; }
                             @foreach (var t in list.Take(_shown))
                             {
-                                <tr>
+                                if (byDay && t.Date != day)
+                                {
+                                    day = t.Date;
+                                    <tr class="fin-day"><th scope="rowgroup" colspan="5">@Cash.Date(t.Date, today)</th></tr>
+                                }
+                                <tr class="@(byDay ? "fin-grouped" : null)">
                                     <td class="num" data-label="Date">@Cash.Date(t.Date, today)</td>
-                                    <td data-label="Description">@t.Description @if (t.Notes is not null) { <span class="subtle fin-note">@t.Notes</span> }</td>
+                                    <td data-label="Description"><span class="fin-desc">@t.Description</span>@if (t.Notes is { Length: > 0 } note)
+                                        {
+                                            if (note.Length > 70)
+                                            {
+                                                <details class="fin-note-more"><summary class="subtle fin-note fin-clamp1">@note</summary><span class="subtle fin-note">@note</span></details>
+                                            }
+                                            else
+                                            {
+                                                <span class="subtle fin-note">@note</span>
+                                            }
+                                        }</td>
                                     <td data-label="Category">
                                         @if (t.NeedsCategory)
                                         {
@@ -91,7 +110,7 @@
                     <button type="button" class="btn" @onclick="() => _shown += 200">Show more (@(list.Count - _shown) left)</button>
                 }
             }
-            <p class="muted card-note">Money in is shown in green with a plus sign; money out with a minus sign. Transactions are read from the sheet; edit them there.</p>
+            <p class="muted card-note">Read from the sheet; edit them there.</p>
         </section>
     }
 </section>
@@ -108,11 +127,15 @@
     private string _sort = "new";
     private bool _onlyNeeds;
     private int _shown = 200;
+    private bool _filtersOpen;
+
+    private int ActiveFilters => new[] { !string.IsNullOrEmpty(_category), !string.IsNullOrEmpty(_account), !string.IsNullOrEmpty(Month), _onlyNeeds, _sort != "new" }.Count(x => x);
 
     protected override Task OnInitializedAsync()
     {
         // A link from an insight card can open the list already filtered to one category.
         if (!string.IsNullOrWhiteSpace(Category)) _category = Category;
+        _filtersOpen = ActiveFilters > 0;
         return LoadAsync(false);
     }
 

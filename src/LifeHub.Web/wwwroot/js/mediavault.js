@@ -173,36 +173,164 @@ function loadZxing() {
   return zxingLoading;
 }
 
+/** Retail barcodes only: EAN/UPC are what records, CDs, books, films and games carry. */
+const RETAIL_FORMATS = ["ean_13", "upc_a", "ean_8", "upc_e"];
+
+/** The phone's own detector where the browser has one (Chrome on Android); null elsewhere (Safari). */
+async function nativeDetector() {
+  if (!("BarcodeDetector" in window)) return null;
+  try {
+    const supported = await window.BarcodeDetector.getSupportedFormats();
+    const formats = RETAIL_FORMATS.filter((f) => supported.includes(f));
+    return formats.length ? new window.BarcodeDetector({ formats }) : null;
+  } catch { return null; }
+}
+
+/** EAN-13 / UPC-A / EAN-8 check digit, so a misread frame never starts a lookup. */
+function validRetailCode(text) {
+  if (!/^\d{8}$|^\d{12,13}$/.test(text)) return /^\d{6,8}$/.test(text); // UPC-E: trust the reader
+  const digits = text.split("").map(Number);
+  const check = digits.pop();
+  const sum = digits.reverse().reduce((acc, d, i) => acc + d * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+
+let activeScan = null;
+
 /**
- * Starts the camera in the given <video> and reports the first barcode read.
- * Returns a handle with stop(), or throws a message the UI can show.
+ * Opens the back camera in the given <video> and reads barcodes from the middle band of each
+ * frame until one is read twice in a row (a single misread never counts). Calls
+ * dotnetRef.OnBarcode(digits) once and then keeps the last frame on screen while the lookup runs.
+ * Returns a handle with stop(). Any scan already running is stopped first, so restarting never
+ * finds the camera still held (the black preview).
  */
 export async function startScanner(video, dotnetRef) {
+  activeScan?.stop();
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error("This browser can't use the camera here. Type the barcode instead.");
   }
-  const ZXing = await loadZxing();
-  const hints = new Map();
-  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
-    ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_E,
-  ]);
-  const reader = new ZXing.BrowserMultiFormatReader(hints, 300);
-  let done = false;
-  const stop = () => { done = true; try { reader.reset(); } catch { /* already stopped */ } };
+  if (!video || !video.isConnected) throw new Error("The camera view wasn't ready. Try Start camera again.");
+
+  let stream;
   try {
-    await reader.decodeFromConstraints({ video: { facingMode: "environment" } }, video, (result) => {
-      if (!result || done) return;
-      stop();
-      if (navigator.vibrate) navigator.vibrate(40);
-      dotnetRef.invokeMethodAsync("OnBarcode", result.getText());
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
     });
   } catch (e) {
-    stop();
     const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
-    throw new Error(denied ? "Camera permission was refused. Allow it in the browser, or type the barcode." : "The camera couldn't be started. Type the barcode instead.");
+    throw new Error(denied ? "Camera permission was refused. Allow it in the browser, or type the barcode." : "The camera couldn't be started. Close other apps using it, or type the barcode.");
   }
-  return { stop };
+
+  let stopped = false;
+  let timer = 0;
+  const handle = {
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(timer);
+      stream.getTracks().forEach((t) => t.stop());
+      try { video.pause(); } catch { /* gone */ }
+      video.srcObject = null;
+      if (activeScan === handle) activeScan = null;
+    },
+    /** Freezes the picture on the frame that was read (the camera itself is released). */
+    freeze() {
+      if (stopped) return;
+      clearTimeout(timer);
+      try {
+        const c = document.createElement("canvas");
+        c.width = video.videoWidth; c.height = video.videoHeight;
+        c.getContext("2d").drawImage(video, 0, 0);
+        video.poster = c.toDataURL("image/jpeg", 0.7);
+      } catch { /* the plain stop is fine */ }
+      handle.stop();
+    },
+  };
+  activeScan = handle;
+
+  video.setAttribute("playsinline", "");
+  video.muted = true;
+  video.srcObject = stream;
+  try { await video.play(); } catch { /* iOS may need the metadata first */ }
+  if (video.readyState < 2) await new Promise((r) => video.addEventListener("loadeddata", r, { once: true }));
+  if (stopped) return handle;
+
+  // Continuous autofocus where the camera offers it; barcodes are close-up.
+  const track = stream.getVideoTracks()[0];
+  try {
+    const caps = track.getCapabilities?.() ?? {};
+    if (caps.focusMode?.includes("continuous")) await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+  } catch { /* not supported */ }
+
+  const native = await nativeDetector();
+  let ZXing = null, reader = null, hints = null;
+  if (!native) {
+    ZXing = await loadZxing();
+    hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+      ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_E,
+    ]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    reader = new ZXing.MultiFormatReader();
+    reader.setHints(hints);
+  }
+
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let last = null, frames = 0;
+
+  const readFrame = async () => {
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) return null;
+    // The middle band under the on-screen frame, scaled down: faster and steadier than the whole picture.
+    const bandH = Math.round(h * 0.45), y = Math.round((h - bandH) / 2);
+    const scale = Math.min(1, 1280 / w);
+    canvas.width = Math.round(w * scale); canvas.height = Math.round(bandH * scale);
+    ctx.drawImage(video, 0, y, w, bandH, 0, 0, canvas.width, canvas.height);
+    if (native) {
+      const found = await native.detect(canvas);
+      return found[0]?.rawValue ?? null;
+    }
+    // Every other frame also tries it turned a quarter, for a barcode printed sideways.
+    const attempt = (source) => {
+      try {
+        const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
+        return reader.decodeWithState(bitmap).getText();
+      } catch { return null; } finally { reader.reset(); }
+    };
+    const source = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+    return attempt(source) ?? (frames % 2 === 1 && source.isRotateSupported?.() ? attempt(source.rotateCounterClockwise()) : null);
+  };
+
+  const tick = async () => {
+    if (stopped) return;
+    frames++;
+    let text = null;
+    try { text = await readFrame(); } catch { text = null; }
+    if (stopped) return;
+    if (text && validRetailCode(text)) {
+      if (text === last) {
+        handle.freeze();
+        if (navigator.vibrate) navigator.vibrate(40);
+        dotnetRef.invokeMethodAsync("OnBarcode", text);
+        return;
+      }
+      last = text;
+      // Tell the page something is in view: the frame lights up while it confirms.
+      video.closest(".scanner")?.classList.add("is-seeing");
+    } else if (frames % 6 === 0) {
+      last = null;
+      video.closest(".scanner")?.classList.remove("is-seeing");
+    }
+    timer = setTimeout(tick, native ? 120 : 160);
+  };
+  tick();
+  return handle;
 }
+
+/** Stops whatever scan is running (page left, Blazor disconnected). */
+export function stopAnyScanner() { activeScan?.stop(); }
 
 // ---------- Barcode from a still photo (also decoded on the device) ----------
 const imageBitmapOf = async (file) => {

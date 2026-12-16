@@ -19,6 +19,7 @@ public static partial class ReleaseFactory
             Title = s.Title,
             MediaType = s.MediaType,
             Format = s.Format,
+            Platform = s.Platform,
             Year = s.Year,
             Country = s.Country,
             LabelName = s.LabelName,

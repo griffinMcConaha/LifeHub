@@ -104,3 +104,62 @@ export function focusElement(selectorOrElement) {
 export function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+
+/**
+ * Swipe a row aside to clear it (notifications). Rows carry data-swipe-dismiss; the swipe ends by
+ * clicking the row's own [data-swipe-action] button, so a tap on that button does the same thing
+ * for anyone who can't swipe. Vertical scrolling is left alone.
+ */
+export function attachSwipeDismiss(container) {
+  if (!container) return null;
+  let row = null, startX = 0, startY = 0, dx = 0, horizontal = null;
+  const reset = (el) => { el.style.transition = "transform .2s ease, opacity .2s ease"; el.style.transform = ""; el.style.opacity = ""; };
+  const onDown = (e) => {
+    row = e.target.closest("[data-swipe-dismiss]");
+    if (!row || e.target.closest("[data-swipe-action]")) { row = null; return; }
+    startX = e.clientX; startY = e.clientY; dx = 0; horizontal = null;
+    row.style.transition = "none";
+    try { row.setPointerCapture(e.pointerId); } catch { /* not supported */ }
+  };
+  const onMove = (e) => {
+    if (!row) return;
+    const x = e.clientX - startX, y = e.clientY - startY;
+    if (horizontal === null && (Math.abs(x) > 8 || Math.abs(y) > 8)) horizontal = Math.abs(x) > Math.abs(y);
+    if (!horizontal) return;
+    dx = x;
+    row.style.transform = `translateX(${dx}px)`;
+    row.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 240));
+  };
+  const onUp = () => {
+    if (!row) return;
+    const el = row; row = null;
+    if (horizontal && Math.abs(dx) > 90) {
+      el.style.transition = "transform .18s ease, opacity .18s ease";
+      el.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`;
+      el.style.opacity = "0";
+      swallowNextClick(el);
+      setTimeout(() => el.querySelector("[data-swipe-action]")?.click(), 170);
+    } else {
+      if (horizontal) swallowNextClick(el);
+      reset(el);
+    }
+  };
+  // The click a drag ends with must not open the link; only that one, right after the drag.
+  const swallowNextClick = (el) => {
+    const block = (ev) => { if (ev.isTrusted) { ev.preventDefault(); ev.stopPropagation(); } };
+    el.addEventListener("click", block, { capture: true, once: true });
+    setTimeout(() => el.removeEventListener("click", block, { capture: true }), 350);
+  };
+  container.addEventListener("pointerdown", onDown);
+  container.addEventListener("pointermove", onMove);
+  container.addEventListener("pointerup", onUp);
+  container.addEventListener("pointercancel", onUp);
+  return {
+    dispose() {
+      container.removeEventListener("pointerdown", onDown);
+      container.removeEventListener("pointermove", onMove);
+      container.removeEventListener("pointerup", onUp);
+      container.removeEventListener("pointercancel", onUp);
+    },
+  };
+}
