@@ -206,6 +206,8 @@
   .breadcrumbs { min-width: 0; }
   .breadcrumbs li, .breadcrumbs li > * { min-width: 0; }
   .breadcrumbs [aria-current="page"] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* On a record the last crumb is a link back to Library (decision 060); it keeps its 44 px. */
+  .breadcrumbs li > a { min-width: 44px; flex: none; }
   .breadcrumbs li:not(:last-child) { display: none; }
   .breadcrumbs li + li::before { content: none; }
   .shell-content { padding-bottom: calc(var(--shell-tabbar-height) + env(safe-area-inset-bottom)); }
