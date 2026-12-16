@@ -168,6 +168,8 @@
         {
             var chips = _view.ChipsFor(snapshot.Tiles);
             var sections = _view.Sections(snapshot.Tiles);
+            var total = sections.Sum(g => g.Tiles.Count);
+            var page = LibraryView.FirstPage(sections, _shown);
 
             <div class="library-toolbar">
                 @if (chips.Count > 0)
@@ -176,7 +178,7 @@
                         @foreach (var chip in chips)
                         {
                             var on = _view.SelectedChips.Contains(chip.Key);
-                            <button type="button" class="chip @(chip.Kind == ChipKind.NeedsGrading ? "chip-warning" : null)" aria-pressed="@(on ? "true" : "false")" @onclick="() => _view.Toggle(chip)">
+                            <button type="button" class="chip @(chip.Kind == ChipKind.NeedsGrading ? "chip-warning" : null)" aria-pressed="@(on ? "true" : "false")" @onclick="() => ToggleChip(chip)">
                                 @if (on)
                                 {
                                     <Icon Path="@Icons.Material.Rounded.Check" />
@@ -190,7 +192,7 @@
                         }
                         @if (_view.SelectedChips.Count > 0)
                         {
-                            <button type="button" class="link-button" @onclick="() => _view.SelectedChips.Clear()">Clear filters</button>
+                            <button type="button" class="link-button" @onclick="ClearChips">Clear filters</button>
                         }
                     </div>
                 }
@@ -226,7 +228,7 @@
                 </div>
             </div>
 
-            <p class="visually-hidden" role="status">@ResultSummary(sections)</p>
+            <p class="visually-hidden" role="status">@ResultSummary(Math.Min(total, _shown), total)</p>
 
             @if (snapshot.Tiles.Count == 0)
             {
@@ -242,17 +244,17 @@
                 <div class="card empty-state">
                     <h2>No matches</h2>
                     <p class="muted">Nothing in this tab matches the selected filters.</p>
-                    <div class="row"><button type="button" class="btn" @onclick="() => _view.SelectedChips.Clear()">Clear filters</button></div>
+                    <div class="row"><button type="button" class="btn" @onclick="ClearChips">Clear filters</button></div>
                 </div>
             }
 
             <div class="library-results" @ref="_results">
-                @foreach (var group in sections)
+                @foreach (var group in page)
                 {
                     <section class="tile-section" aria-label="@(group.Title.Length > 0 ? group.Title : "All items")">
                         @if (group.Title.Length > 0)
                         {
-                            <h2 class="section-title">@group.Title <span class="subtle num">@group.Tiles.Count</span></h2>
+                            <h2 class="section-title">@group.Title <span class="subtle num">@group.Total</span></h2>
                         }
                         <div class="list-header tile-list-only" aria-hidden="true"><span></span><span>Title</span><span>Plays</span><span>Shelf</span></div>
                         <ul class="tile-grid">
@@ -262,6 +264,14 @@
                             }
                         </ul>
                     </section>
+                }
+            </div>
+
+            @* Only the first page of tiles is sent; mediavault.js presses this as it scrolls into view. *@
+            <div class="row library-more" data-mv-more>
+                @if (total > _shown)
+                {
+                    <button type="button" class="btn" @onclick="ShowMore">Show more (@(total - _shown) left)</button>
                 }
             </div>
 
@@ -281,6 +291,7 @@
     private PickSuggestion? _pick;
     private readonly HashSet<string> _skippedPicks = new(StringComparer.Ordinal);
     private readonly LibraryView _view = new();
+    private int _shown = LibraryView.PageSize;
     private ElementReference _results;
     private IJSObjectReference? _module;
     private IJSObjectReference? _libraryHandle;
@@ -292,6 +303,7 @@
     {
         _view.Tab = Enum.TryParse<LibraryTab>(TabQuery, ignoreCase: true, out var tab) ? tab : LibraryTab.All;
         _view.SelectedChips.Clear();
+        _shown = LibraryView.PageSize;
         if (_snapshot is null) await LoadAsync();
     }
 
@@ -335,8 +347,23 @@
         }
     }
 
+    private void ShowMore() => _shown += LibraryView.PageSize;
+
+    private void ToggleChip(Chip chip)
+    {
+        _view.Toggle(chip);
+        _shown = LibraryView.PageSize;
+    }
+
+    private void ClearChips()
+    {
+        _view.SelectedChips.Clear();
+        _shown = LibraryView.PageSize;
+    }
+
     private async Task SavePrefs()
     {
+        _shown = LibraryView.PageSize;
         if (_module is not null) await _module.InvokeVoidAsync("setLibraryPrefs", _view.Grouping.ToString(), _view.Sort.ToString());
     }
 
@@ -359,7 +386,7 @@
     private void ShowNeedsGrading()
     {
         if (_snapshot is null) return;
-        _view.SelectedChips.Clear();
+        ClearChips();
         var chip = _view.ChipsFor(_snapshot.Tiles).FirstOrDefault(c => c.Kind == ChipKind.NeedsGrading);
         if (chip is not null) _view.Toggle(chip);
     }
@@ -381,11 +408,8 @@
         return string.Join(", ", parts) + ".";
     }
 
-    private static string ResultSummary(IReadOnlyList<TileSection> sections)
-    {
-        var n = sections.Sum(s => s.Tiles.Count);
-        return n == 1 ? "1 item shown" : $"{n} items shown";
-    }
+    private static string ResultSummary(int shown, int total) =>
+        shown < total ? $"{shown} of {total} items shown" : total == 1 ? "1 item shown" : $"{total} items shown";
 
     public async ValueTask DisposeAsync()
     {
