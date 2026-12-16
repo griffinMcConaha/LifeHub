@@ -24,13 +24,21 @@ flock -n 9 || { log "another update is running"; exit 0; }
 
 mapfile -t images < <("${compose[@]}" config --images | sort -u)
 image_id() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
+# One service's image. (`config --images app` also lists the images of what app depends on.)
+service_image() {
+  "${compose[@]}" config | awk -v svc="  $1:" '
+    /^[^ ]/ { top = ($0 == "services:") }
+    top && /^  [^ ]/ { mine = ($0 == svc) }
+    top && mine && /^    image: / { print $2 }'
+}
 declare -A before
 for img in "${images[@]}"; do before[$img]=$(image_id "$img"); done
 
 # LifeHub's own images: pulled when they name a registry, otherwise built from this checkout.
 # (docker pull, not compose pull: compose only warns when a buildable image fails to pull.)
 for svc in app backup; do
-  img=$("${compose[@]}" config --images "$svc")
+  img=$(service_image "$svc")
+  [[ -n "$img" ]] || { log "couldn't read the image name of $svc from docker-compose.yml" >&2; exit 1; }
   if [[ "$img" == */* ]]; then
     log "pulling $img"
     docker pull --quiet "$img" >/dev/null || {
