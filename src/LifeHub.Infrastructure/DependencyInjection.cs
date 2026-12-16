@@ -4,6 +4,7 @@ using LifeHub.Infrastructure.Finance;
 using LifeHub.Infrastructure.LifeOs;
 using LifeHub.Infrastructure.Identity;
 using LifeHub.Infrastructure.MediaVault;
+using LifeHub.Infrastructure.MediaVault.Library;
 using LifeHub.Infrastructure.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -29,6 +30,10 @@ public static class DependencyInjection
         configuration.GetSection(LifeHubOptions.SectionName).Bind(options);
         var connectionString = configuration.GetConnectionString("LifeHub");
 
+        // One shared library snapshot; the interceptor drops it whenever MediaVault data changes.
+        services.AddSingleton<LibraryCache>();
+        services.AddSingleton<LibraryCacheInterceptor>();
+
         if (options.Database == DatabaseProvider.Postgres)
         {
             if (string.IsNullOrWhiteSpace(connectionString))
@@ -40,7 +45,7 @@ public static class DependencyInjection
             {
                 connectionString = new Npgsql.NpgsqlConnectionStringBuilder(connectionString) { Password = password.Trim() }.ConnectionString;
             }
-            services.AddDbContextFactory<PostgresLifeHubDbContext>(o => o.UseNpgsql(connectionString));
+            services.AddDbContextFactory<PostgresLifeHubDbContext>((sp, o) => o.UseNpgsql(connectionString).AddInterceptors(sp.GetRequiredService<LibraryCacheInterceptor>()));
             services.AddSingleton<IDbContextFactory<LifeHubDbContext>, LifeHubDbContextFactory<PostgresLifeHubDbContext>>();
             services.AddScoped<LifeHubDbContext>(sp => sp.GetRequiredService<PostgresLifeHubDbContext>());
         }
@@ -49,7 +54,7 @@ public static class DependencyInjection
             connectionString = string.IsNullOrWhiteSpace(connectionString)
                 ? $"Data Source={Path.Combine(environment.ContentRootPath, "lifehub.db")}"
                 : connectionString;
-            services.AddDbContextFactory<SqliteLifeHubDbContext>(o => o.UseSqlite(connectionString));
+            services.AddDbContextFactory<SqliteLifeHubDbContext>((sp, o) => o.UseSqlite(connectionString).AddInterceptors(sp.GetRequiredService<LibraryCacheInterceptor>()));
             services.AddSingleton<IDbContextFactory<LifeHubDbContext>, LifeHubDbContextFactory<SqliteLifeHubDbContext>>();
             services.AddScoped<LifeHubDbContext>(sp => sp.GetRequiredService<SqliteLifeHubDbContext>());
         }
