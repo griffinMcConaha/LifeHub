@@ -16,11 +16,17 @@ public sealed class AskOptions
     /// <summary>Your own Ollama server, e.g. http://ollama:11434 from the optional compose service.</summary>
     public string? OllamaUrl { get; set; }
 
-    /// <summary>A small model that follows instructions well; it only picks a query, it never writes numbers.</summary>
-    public string Model { get; set; } = "llama3.2:3b";
+    /// <summary>
+    /// A small model that follows instructions well; it only picks a query, it never writes numbers.
+    /// The same model as the photo reader's by default, so the one model stays loaded (decision 061).
+    /// </summary>
+    public string Model { get; set; } = OllamaRequest.DefaultModel;
 
     /// <summary>How long to wait for the model before answering with the built-in rules instead.</summary>
     public int TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>How long Ollama keeps the model after a question; "-1" keeps it loaded (see <see cref="OllamaRequest.KeepAlive"/>).</summary>
+    public string? KeepAlive { get; set; } = OllamaRequest.DefaultKeepAlive;
 
     public Uri? OllamaUri =>
         Uri.TryCreate(OllamaUrl?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? u : null;
@@ -40,6 +46,9 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
 {
     public const string ClientName = "ollama";
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    /// <summary>The most a reply may run to. Every field filled in, a long draft title included, is about 90.</summary>
+    public const int MaxReplyTokens = 128;
 
     public bool IsConfigured => options.Value.OllamaUri is not null;
     public string Model => options.Value.Model;
@@ -89,15 +98,24 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
             {
                 ["model"] = options.Value.Model,
                 ["stream"] = false,
-                ["keep_alive"] = "15m",
+                // Thinking models (Qwen3.5) think first unless told not to, which costs hundreds of
+                // tokens; models that can't think accept false.
+                ["think"] = false,
                 ["format"] = Schema(),
-                ["options"] = new JsonObject { ["temperature"] = 0 },
+                ["options"] = new JsonObject
+                {
+                    ["temperature"] = 0,
+                    // A reply is "tool" plus the few fields that apply, 15 to 40 tokens. The cap
+                    // ends a looping model in seconds; cut-off JSON fails to read and the rules answer.
+                    ["num_predict"] = MaxReplyTokens,
+                },
                 ["messages"] = new JsonArray
                 {
                     new JsonObject { ["role"] = "system", ["content"] = SystemPrompt(context) },
                     new JsonObject { ["role"] = "user", ["content"] = question },
                 },
             };
+            if (OllamaRequest.KeepAlive(options.Value.KeepAlive) is { } keepAlive) body["keep_alive"] = keepAlive;
             // A sized body rather than a chunked stream, which some proxies in front of Ollama refuse.
             using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
             using var response = await http.CreateClient(ClientName).PostAsync(new Uri(root, "/api/chat"), payload, timeout.Token);
@@ -172,7 +190,8 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
             Goals: {goals}
             "compare" is true when the question compares the period asked about with the one before it (more than, vs, compared to).
             "period" is the time span asked about; use "month" with "month" = "YYYY-MM" for a named month, "none" when no span is given.
-            "date" is YYYY-MM-DD and "time" is HH:MM (24-hour), or "". Leave any field that doesn't apply as "".
+            "date" is YYYY-MM-DD and "time" is HH:MM (24-hour).
+            Write "tool" and only the fields that apply to this question; leave every other field out.
             """;
     }
 
@@ -199,7 +218,9 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
                 ["fact"] = Enum(Facts),
                 ["kind"] = Enum(Kinds),
             },
-            ["required"] = new JsonArray("tool", "period", "month", "category", "artist", "title", "date", "time", "name", "compare"),
+            // Only the query is required, so the model writes the few fields a question needs rather
+            // than ten mostly empty ones: on two CPU cores every token out costs time (decision 061).
+            ["required"] = new JsonArray("tool"),
         };
     }
 

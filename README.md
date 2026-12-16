@@ -133,9 +133,10 @@ empty values. **Never commit real values.**
 | `Reminders:Email:Host` / `:Port` / `:Username` / `:From` / `:To` | SMTP for reminder emails (STARTTLS). Empty host = off | port `587` |
 | `Reminders:Email:Password` | SMTP or app password (Docker secret). Server-side only | — |
 | `Ask:OllamaUrl` | A local Ollama server for Insights → Ask. Empty = built-in rules only; never used in the demo | — |
-| `Ask:Model` / `Ask:TimeoutSeconds` | The Ollama model, and how long to wait before the rules answer instead | `llama3.2:3b` / `30` |
+| `Ask:Model` / `Ask:TimeoutSeconds` | The Ollama model (the photo reader's too, so it stays loaded), and how long to wait before the rules answer instead | `qwen3.5:4b` / `30` |
+| `Ask:KeepAlive` / `Photos:KeepAlive` | How long Ollama keeps the model after a request: `-1` = always, `10m`, or empty for the server's own setting | `-1` |
 | `Photos:OllamaUrl` | A local Ollama server that reads record photos (MediaVault › Add › From a photo). Empty = barcodes only; never used in the demo | — |
-| `Photos:Model` / `Photos:TimeoutSeconds` | The vision model, and how long one photo may take before falling back | `qwen3-vl:2b-instruct` / `120` |
+| `Photos:Model` / `Photos:TimeoutSeconds` | The vision model, the same as Ask's by default, and how long one photo may take before falling back | `qwen3.5:4b` / `120` |
 | `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
 | `GoogleCalendar:CalendarId` | A Google calendar shared with the Finance service account (Make changes to events). LifeHub writes its calendar there every 15 minutes. Empty = off; never in the demo | — |
 
