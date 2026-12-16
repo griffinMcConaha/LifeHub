@@ -2,6 +2,7 @@
 @inject LifeOsService Life
 @inject LifeHub.Infrastructure.Insights.ReminderService Reminders
 @inject LifeOsLogsService Logs
+@inject LearningService Learning
 @inject LifeHub.Infrastructure.MediaVault.Library.LoanService Loans
 
 <PageTitle>Today · LifeOS</PageTitle>
@@ -92,11 +93,15 @@
                     </section>
                 }
 
-                @if (_nudges is { } n && (n.Any || _lateLoans.Count > 0))
+                @if (_nudges is { } n && (n.Any || _lateLoans.Count > 0 || _skill is not null))
                 {
                     <section class="card" aria-labelledby="also-title">
                         <h2 class="card-title" id="also-title"><Icon Path="@Icons.Material.Rounded.Inbox" />Also today</h2>
                         <ul class="lo-nudges">
+                            @if (_skill is { } skill)
+                            {
+                                <li><a href="/lifeos/study"><Icon Path="@Icons.Material.Rounded.Lightbulb" /><span><b>Today's skill: @skill.Title</b><span class="subtle">@(skill.Area ?? "One of your topics")</span></span></a></li>
+                            }
                             @if (n.CardsDue.Count > 0)
                             {
                                 var decks = LifeOsLogs.DueByDeck(n.CardsDue);
@@ -173,6 +178,7 @@
     private CheckIn? _checkIn;
     private WeeklyReview? _review;
     private LogNudges? _nudges;
+    private DailySkill? _skill;
     private IReadOnlyList<LifeHub.Core.MediaVault.Services.LoanView> _lateLoans = [];
     private int _capacity = LifeOsService.DefaultCapacity;
     private string? _newTask;
@@ -199,6 +205,8 @@
         _capacity = await Life.CapacityMinutesAsync();
         _review = await Life.ReviewAsync(LifeOsViews.ReviewWeek(today));
         _nudges = await Logs.NudgesAsync();
+        // Today's skill until it's learned or marked known (decision 061).
+        _skill = (await Learning.TodayAsync()).Current is { Status: DailySkillStatus.Open } open ? open : null;
         _lateLoans = [.. (await Loans.OutAsync()).Where(v => v.Overdue)];
         _tomorrowBlocks = (await Life.BlocksAsync(today.AddDays(1), today.AddDays(1))).Where(b => b.Kind is BlockKind.Anchor or BlockKind.Event).ToList();
         // Due now, plus anything still to go off today.

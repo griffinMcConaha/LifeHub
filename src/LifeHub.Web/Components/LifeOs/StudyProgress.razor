@@ -1,0 +1,169 @@
+@inject LearningService Learning
+
+@* Study's Progress tab (decision 061): counts from the log, the day's picks and the cards. No streaks. *@
+<div class="lo-grid">
+    <div class="lo-side">
+        @if (Progress is { } p)
+        {
+            <section class="card" aria-labelledby="progress-title">
+                <h2 class="card-title" id="progress-title"><Icon Path="@Icons.Material.Rounded.Insights" />How it's going</h2>
+                <dl class="lo-money lo-learn-numbers">
+                    <div><dt>Days with learning, last 30</dt><dd class="num">@p.DaysLearnedLast30</dd></div>
+                    <div><dt>Minutes this week</dt><dd class="num">@p.MinutesThisWeek</dd></div>
+                    <div><dt>Minutes, last 30 days</dt><dd class="num">@p.MinutesLast30</dd></div>
+                    <div><dt>Skills learned</dt><dd class="num">@p.SkillsLearned</dd></div>
+                    <div><dt>Cards you know well</dt><dd class="num">@p.CardsSolid of @p.CardsTotal</dd></div>
+                </dl>
+                <StudyWeek Progress="p" Today="Today" />
+            </section>
+
+            <section class="card" aria-labelledby="areas-title">
+                <h2 class="card-title" id="areas-title"><Icon Path="@Icons.Material.Rounded.Memory" />Embedded track</h2>
+                <p class="subtle">Lessons learned or marked as known, by area.</p>
+                <ul class="lo-areas">
+                    @foreach (var a in p.Areas)
+                    {
+                        var pct = a.Total == 0 ? 0 : a.Covered * 100 / a.Total;
+                        <li>
+                            <div class="row-between"><span>@a.Area</span><span class="subtle num">@a.Covered of @a.Total</span></div>
+                            <span class="lo-meter" role="img" aria-label="@($"{a.Area}: {a.Covered} of {a.Total}")"><span style="width: @(pct)%"></span></span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+
+    <div class="lo-side">
+        <section class="card" aria-labelledby="log-title">
+            <h2 class="card-title" id="log-title"><Icon Path="@Icons.Material.Rounded.EditNote" />Log some learning</h2>
+            <form class="lo-stack-form" @onsubmit="LogAsync">
+                <label class="field"><span>What you worked on</span><input class="input" @bind="_what" maxlength="300" required placeholder="e.g. Read the STM32 DMA chapter" /></label>
+                <div class="row lo-decks">
+                    <label class="field lo-skill-minutes"><span>Minutes</span><input class="input num" type="number" min="1" max="600" inputmode="numeric" @bind="_minutes" required /></label>
+                    <label class="field lo-grow"><span>Area (optional)</span><input class="input" @bind="_area" maxlength="100" list="learn-areas" /></label>
+                </div>
+                <label class="field"><span>Note (optional)</span><textarea class="input" rows="2" @bind="_note" maxlength="4000"></textarea></label>
+                <button type="submit" class="btn btn-primary">Log it</button>
+            </form>
+            <datalist id="learn-areas">@foreach (var a in EmbeddedTrack.Lessons.Select(l => l.Area).Distinct()) { <option value="@a"></option> }</datalist>
+        </section>
+
+        <section class="card" aria-labelledby="topics-title">
+            <h2 class="card-title" id="topics-title"><Icon Path="@Icons.Material.Rounded.PlaylistAdd" />Things you want to learn</h2>
+            <p class="subtle">Your topics take the next days' skill, oldest first, before the built-in track.</p>
+            <form class="lo-stack-form" @onsubmit="AddTopicAsync">
+                <label class="field"><span>Topic</span><input class="input" @bind="_topic" maxlength="300" required placeholder="e.g. Zephyr device tree" /></label>
+                <label class="field"><span>Notes or a link to start from (optional)</span><textarea class="input" rows="2" @bind="_topicNotes" maxlength="4000"></textarea></label>
+                <button type="submit" class="btn">Add topic</button>
+            </form>
+            @if (_topics.Count > 0)
+            {
+                <ul class="lo-tasks">
+                    @foreach (var t in _topics)
+                    {
+                        var done = _covered.Contains(t.Id);
+                        <li class="lo-task">
+                            <div class="lo-task-text lo-grow">
+                                <span class="lo-task-title">@t.Title</span>
+                                <span class="subtle">@(done ? "Learned" : "Coming up")</span>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemoveTopicAsync(t)" aria-label="@($"Remove topic {t.Title}")">Remove</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="card" aria-labelledby="recent-title">
+            <h2 class="card-title" id="recent-title"><Icon Path="@Icons.Material.Rounded.History" />Recent learning</h2>
+            @if (_sessions.Count == 0)
+            {
+                <p class="muted">Nothing logged yet. Learning today's skill, finishing a round of cards or a quiz, or logging time here all count.</p>
+            }
+            else
+            {
+                <ul class="lo-tasks">
+                    @foreach (var s in _sessions.Take(15))
+                    {
+                        <li class="lo-task">
+                            <div class="lo-task-text lo-grow">
+                                <span class="lo-task-title">@s.Topic</span>
+                                <span class="subtle num">@Describe(s)</span>
+                                @if (!string.IsNullOrWhiteSpace(s.Note)) { <span class="subtle">@s.Note</span> }
+                            </div>
+                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => DeleteAsync(s)" aria-label="@($"Delete log entry {s.Topic} on {s.Date.ToString("MMM d", CultureInfo.InvariantCulture)}")">Delete</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+</div>
+<p class="visually-hidden" role="status">@_status</p>
+
+@code {
+    [Parameter] public LearningProgress? Progress { get; set; }
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<LearningSession> _sessions = [];
+    private List<LearningTopic> _topics = [];
+    private HashSet<int> _covered = [];
+    private string? _what, _area, _note, _topic, _topicNotes, _status;
+    private int? _minutes = 30;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _sessions = await Learning.SessionsAsync();
+        _topics = await Learning.TopicsAsync();
+        _covered = [.. (await Learning.HistoryAsync())
+            .Where(d => d.TopicId is not null).GroupBy(d => d.TopicId!.Value)
+            .Where(g => g.OrderBy(d => d.Date).ThenBy(d => d.Id).Last().Status is DailySkillStatus.Learned or DailySkillStatus.Known)
+            .Select(g => g.Key)];
+    }
+
+    private static string Describe(LearningSession s)
+    {
+        var day = s.Date.ToString("ddd MMM d", CultureInfo.InvariantCulture);
+        var score = s.Right is { } r && s.Total is { } t ? $" · {r} of {t} right" : "";
+        var kind = s.Kind switch { LearningKind.Skill => "Today's skill", LearningKind.Study => "Cards", LearningKind.Quiz => "Quiz", _ => s.Area ?? "Logged" };
+        return $"{day} · {kind} · {s.Minutes} min{score}";
+    }
+
+    private async Task LogAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_what) || _minutes is not > 0) return;
+        await Learning.LogAsync(LearningKind.Other, _what, _area, _minutes.Value, _note);
+        _status = $"Logged {_minutes} minutes.";
+        _what = _note = null;
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task AddTopicAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_topic)) return;
+        var t = await Learning.AddTopicAsync(_topic, null, _topicNotes);
+        _status = $"Added {t.Title}. It's up next once today's skill is done.";
+        _topic = _topicNotes = null;
+        await LoadAsync();
+    }
+
+    private async Task RemoveTopicAsync(LearningTopic t)
+    {
+        await Learning.ArchiveTopicAsync(t.Id);
+        _status = $"Removed {t.Title}.";
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(LearningSession s)
+    {
+        await Learning.DeleteSessionAsync(s.Id);
+        _status = "Log entry deleted.";
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+}

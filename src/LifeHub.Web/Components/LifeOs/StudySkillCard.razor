@@ -1,0 +1,100 @@
+@inject LearningService Learning
+
+@* Today's skill (decision 061): one thing a day, from your own topics first, then the embedded track. *@
+<section class="card lo-skill" aria-labelledby="skill-title">
+    <h2 class="card-title" id="skill-title"><Icon Path="@Icons.Material.Rounded.Lightbulb" />Today's skill</h2>
+    @if (_today is not { } t)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else if (t.Current is not { } pick)
+    {
+        <p>You've been through the whole track and all your own topics. Add a topic under Progress to keep going.</p>
+    }
+    else
+    {
+        <p class="subtle">@(pick.Area ?? "Your topic")@(t.Topic is not null ? " · one of yours" : $" · {Remaining(t)}")</p>
+        <h3 class="lo-skill-title">@pick.Title</h3>
+        @if (t.Lesson is { } lesson)
+        {
+            <p>@lesson.Summary</p>
+            <p><strong>Try it:</strong> @lesson.TryIt</p>
+        }
+        else if (!string.IsNullOrWhiteSpace(t.Topic?.Notes))
+        {
+            <p class="lo-skill-notes">@t.Topic.Notes</p>
+        }
+
+        @if (pick.Status == DailySkillStatus.Open)
+        {
+            <form class="lo-skill-form" @onsubmit="LearnedAsync">
+                <label class="field lo-skill-minutes"><span>Minutes</span><input class="input num" type="number" min="1" max="600" inputmode="numeric" @bind="_minutes" /></label>
+                <label class="field lo-grow"><span>What stuck (optional)</span><input class="input" @bind="_note" maxlength="4000" /></label>
+            </form>
+            <div class="row lo-decks">
+                <button type="button" class="btn btn-primary" @onclick="LearnedAsync">Learned it</button>
+                <button type="button" class="btn" @onclick="KnownAsync">I know this already</button>
+                <button type="button" class="btn btn-ghost" @onclick="SkipAsync">Not today</button>
+            </div>
+            @if (t.Lesson is { } l)
+            {
+                <p class="subtle">Learning it adds @Plural(l.Cards.Count, "card") to your @LifeHub.Core.LifeOs.Learning.TrackDeck deck, starting tomorrow.</p>
+            }
+        }
+        else
+        {
+            <p><Icon Path="@Icons.Material.Rounded.CheckCircle" Class="lo-ok" />@(pick.Status == DailySkillStatus.Known ? "Marked as known." : "Learned today.")</p>
+            <button type="button" class="btn" @onclick="AnotherAsync">Learn another</button>
+        }
+    }
+    <p class="visually-hidden" role="status">@_status</p>
+</section>
+
+@code {
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private TodaySkill? _today;
+    private int? _minutes = LifeHub.Core.LifeOs.Learning.DefaultSkillMinutes;
+    private string? _note, _status;
+
+    protected override async Task OnInitializedAsync() => _today = await Learning.TodayAsync();
+
+    private static string Plural(int n, string word) => LifeHub.Core.LifeOs.Learning.Plural(n, word);
+
+    private static string Remaining(TodaySkill t) => t.LeftInTrack == 0 ? "track done" : $"{Plural(t.LeftInTrack, "lesson")} left in the track";
+
+    private async Task LearnedAsync()
+    {
+        if (_today?.Current is not { Status: DailySkillStatus.Open } pick) return;
+        var added = await Learning.LearnedAsync(pick.Id, _minutes, _note);
+        _status = added > 0 ? $"Learned. {Plural(added, "card")} added to Study for tomorrow." : "Learned.";
+        _note = null;
+        _minutes = LifeHub.Core.LifeOs.Learning.DefaultSkillMinutes;
+        _today = await Learning.TodayAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task KnownAsync()
+    {
+        if (_today?.Current is not { Status: DailySkillStatus.Open } pick) return;
+        await Learning.KnownAsync(pick.Id);
+        _status = "Marked as known.";
+        _today = await Learning.TodayAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task SkipAsync()
+    {
+        if (_today?.Current is not { Status: DailySkillStatus.Open } pick) return;
+        _today = await Learning.SkipAsync(pick.Id);
+        _status = _today.Current is { } next ? $"Skipped. Today's skill is now {next.Title}." : "Skipped.";
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task AnotherAsync()
+    {
+        _today = await Learning.AnotherAsync();
+        _status = _today.Current is { Status: DailySkillStatus.Open } next ? $"Next up: {next.Title}." : "Nothing else left to learn.";
+        await OnChanged.InvokeAsync();
+    }
+}
