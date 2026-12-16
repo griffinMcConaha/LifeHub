@@ -79,7 +79,7 @@ public sealed partial class DemoReset(
 }
 
 /// <summary>Runs <see cref="DemoReset"/> once a day.</summary>
-public sealed partial class DemoResetService(DemoReset reset, TimeProvider clock, ILogger<DemoResetService> logger) : BackgroundService
+public sealed partial class DemoResetService(DemoReset reset, MediaVault.Streaming.StreamingSync streaming, TimeProvider clock, ILogger<DemoResetService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -90,6 +90,11 @@ public sealed partial class DemoResetService(DemoReset reset, TimeProvider clock
             try
             {
                 await reset.ResetAsync(stoppingToken);
+                // The reset wipes the sample Spotify connection and listening history. Put them back now,
+                // not at the next half-hourly sync, so the streaming page isn't empty in between.
+                await streaming.RestoreDemoListenerAsync(stoppingToken);
+                await streaming.SyncSpotifyAsync(stoppingToken);
+                await streaming.SyncSteamAsync(stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
