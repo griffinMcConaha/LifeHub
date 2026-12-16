@@ -27,9 +27,13 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
 
     public async Task<FinanceSnapshot> ReadAsync(CancellationToken cancellationToken)
     {
+        // One deadline for the whole read (token and values), so a stuck Google holds a page for
+        // seconds, not the minute and a half the retries alone would allow.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(options.ReadTimeout);
         try
         {
-            var tabs = await client.BatchGetAsync(_id, BudgetSheet.Ranges, cancellationToken);
+            var tabs = await client.BatchGetAsync(_id, BudgetSheet.Ranges, deadline.Token);
             var snapshot = BudgetSheet.Parse(tabs, clock.GetUtcNow(), Name);
             if (tabs.TryGetValue(BudgetSheet.TransactionsTab, out var grid))
             {
@@ -53,7 +57,8 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             }
             return snapshot;
         }
-        catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception e) when (e is SheetsException or HttpRequestException or System.Text.Json.JsonException or Polly.ExecutionRejectedException
+            || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             // Never log cell values: only that the read failed and why.
             LogReadFailed(logger, e.GetType().Name, (e as SheetsException)?.Status ?? 0);
@@ -105,7 +110,7 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             }
             return new(WriteOutcome.Written, $"{transaction.Description}: {category}" + (needWant is null ? "" : $", {needWant}"));
         }
-        catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException)
+        catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
         {
             LogWriteFailed(logger, "categorize", (e as SheetsException)?.Status ?? 0);
             return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't reach Google Sheets. Nothing was written.");
@@ -129,7 +134,7 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             await client.UpdateAsync(_id, cell, [[true]], cancellationToken);
             return new(WriteOutcome.Written, $"{bill.Name} marked paid");
         }
-        catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException)
+        catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
         {
             LogWriteFailed(logger, "mark paid", (e as SheetsException)?.Status ?? 0);
             return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't reach Google Sheets. Nothing was written.");

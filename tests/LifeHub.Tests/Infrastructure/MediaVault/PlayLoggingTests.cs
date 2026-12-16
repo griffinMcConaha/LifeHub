@@ -41,6 +41,19 @@ public sealed class PlayLoggingTests : IDisposable
     }
 
     [Fact]
+    public async Task Five_reads_of_a_sticker_at_once_log_one_play()
+    {
+        var releaseId = (await _writer.AddCopyAsync(Build.Details("Salt & Static", sourceId: "1"), new CopyDraft())).ReleaseId;
+
+        var taps = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Task.Run(() => _editor.LogPlayOnceAsync(releaseId, null, PlaySource.NfcTag))));
+
+        Assert.Single(taps, t => !t.AlreadyLogged);
+        Assert.Single(taps.Select(t => t.PlayId).Distinct());
+        await using var db = _db.CreateDbContext();
+        Assert.Equal(1, await db.Plays.CountAsync());
+    }
+
+    [Fact]
     public async Task A_tap_after_the_window_is_a_new_play()
     {
         var releaseId = (await _writer.AddCopyAsync(Build.Details("Salt & Static", sourceId: "1"), new CopyDraft())).ReleaseId;

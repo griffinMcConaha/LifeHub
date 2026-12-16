@@ -23,12 +23,14 @@ public sealed class SheetsFinanceSourceTests
         public List<(string Method, string Url, string? Body)> Calls { get; } = [];
         public int TokenRequests { get; private set; }
         public HttpStatusCode SheetStatus { get; set; } = HttpStatusCode.OK;
+        public bool Hang { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var url = Uri.UnescapeDataString(request.RequestUri!.ToString());
             var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Calls.Add((request.Method.Method, url, body));
+            if (Hang) await Task.Delay(Timeout.Infinite, cancellationToken);
             if (url.StartsWith(GoogleSheetsClient.DefaultTokenUri, StringComparison.Ordinal))
             {
                 TokenRequests++;
@@ -219,4 +221,49 @@ public sealed class SheetsFinanceSourceTests
     [InlineData("Transactions!A1:Z5000", "Transactions")]
     [InlineData("'Griffin''s tab'!A1", "Griffin's tab")]
     public void Tab_names_are_unquoted(string range, string tab) => Assert.Equal(tab, GoogleSheetsClient.TabName(range));
+
+    [Fact]
+    public async Task A_stuck_google_gives_up_at_the_read_timeout_with_a_problem_and_no_figures()
+    {
+        var google = new FakeGoogle { Hang = true };
+        var clock = new FixedClock(new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc));
+        var options = new FinanceOptions { SpreadsheetId = SheetId, ServiceAccountJson = "{}", ReadTimeout = TimeSpan.FromMilliseconds(300) };
+        var source = new SheetsFinanceSource(new GoogleSheetsClient(new HttpClient(google), Key(), clock), options, clock, NullLogger<SheetsFinanceSource>.Instance);
+
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var snapshot = await source.ReadAsync(default);
+        Assert.True(timer.Elapsed < TimeSpan.FromSeconds(5), timer.Elapsed.ToString());
+        Assert.True(snapshot.Failed);
+        Assert.Single(snapshot.Problems);
+    }
+
+    [Fact]
+    public async Task A_page_that_goes_away_still_cancels_the_read()
+    {
+        var google = new FakeGoogle { Hang = true };
+        var clock = new FixedClock(new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc));
+        var options = new FinanceOptions { SpreadsheetId = SheetId, ServiceAccountJson = "{}", ReadTimeout = TimeSpan.FromMinutes(1) };
+        var source = new SheetsFinanceSource(new GoogleSheetsClient(new HttpClient(google), Key(), clock), options, clock, NullLogger<SheetsFinanceSource>.Instance);
+        using var gone = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => source.ReadAsync(gone.Token));
+    }
+
+    [Theory]
+    [InlineData("{ not json", "isn't valid JSON")]
+    [InlineData("{\"client_email\":\"a@b.c\"}", "needs client_email and private_key")]
+    [InlineData("{\"client_email\":\"a@b.c\",\"private_key\":\"garbage\"}", "private_key can't be read")]
+    public void A_bad_key_is_explained_not_thrown_at_startup(string json, string expected)
+    {
+        var (key, problem) = FinanceServices.ReadKey(new FinanceOptions { SpreadsheetId = SheetId, ServiceAccountJson = json });
+        Assert.Null(key);
+        Assert.Contains(expected, problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_missing_key_file_is_explained()
+    {
+        var (key, problem) = FinanceServices.ReadKey(new FinanceOptions { SpreadsheetId = SheetId, ServiceAccountKeyFile = "/nowhere/key.json" });
+        Assert.Null(key);
+        Assert.Contains("wasn't found", problem, StringComparison.Ordinal);
+    }
 }

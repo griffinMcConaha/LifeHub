@@ -47,6 +47,10 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
     /// <summary>How close a second tag tap must be to count as the same play (decision 040).</summary>
     public static readonly TimeSpan RepeatWindow = TimeSpan.FromMinutes(5);
 
+    // One tag play at a time, so two reads of the same sticker arriving together can't both find
+    // "no recent play" and both log one. LifeHub runs as a single app, so this in-process gate is enough.
+    private readonly SemaphoreSlim _tagGate = new(1, 1);
+
     /// <summary>
     /// Logs a play from a tag unless this release was already played in the last few minutes:
     /// phones often read a sticker twice, and a record isn't played twice in five minutes.
@@ -54,17 +58,25 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
     /// </summary>
     public async Task<(int PlayId, bool AlreadyLogged)> LogPlayOnceAsync(int releaseId, int? copyId, PlaySource source, CancellationToken cancellationToken = default)
     {
-        var since = clock.GetUtcNow().UtcDateTime - RepeatWindow;
-        await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
+        await _tagGate.WaitAsync(cancellationToken);
+        try
         {
-            var recent = await db.Plays
-                .Where(p => p.ReleaseId == releaseId && p.PlayedAt >= since)
-                .OrderByDescending(p => p.PlayedAt)
-                .Select(p => (int?)p.Id)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (recent is { } id) return (id, true);
+            var since = clock.GetUtcNow().UtcDateTime - RepeatWindow;
+            await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
+            {
+                var recent = await db.Plays
+                    .Where(p => p.ReleaseId == releaseId && p.PlayedAt >= since)
+                    .OrderByDescending(p => p.PlayedAt)
+                    .Select(p => (int?)p.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (recent is { } id) return (id, true);
+            }
+            return (await LogPlayAsync(releaseId, copyId, source, cancellationToken: cancellationToken), false);
         }
-        return (await LogPlayAsync(releaseId, copyId, source, cancellationToken: cancellationToken), false);
+        finally
+        {
+            _tagGate.Release();
+        }
     }
 
     /// <summary>When this release was last played, if ever.</summary>

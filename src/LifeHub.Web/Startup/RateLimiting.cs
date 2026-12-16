@@ -27,7 +27,7 @@ public static class RateLimiting
             {
                 var who = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
                 var path = http.Request.Path;
-                if (HttpMethods.IsPost(http.Request.Method) && SignInPaths.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase)))
+                if (HttpMethods.IsPost(http.Request.Method) && IsSignInPath(path))
                     return RateLimitPartition.GetFixedWindowLimiter("signin:" + who, _ => Window(SignInPostsPerMinute));
                 if (path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
                     return RateLimitPartition.GetFixedWindowLimiter("api:" + who, _ => Window(ApiCallsPerMinute));
@@ -57,6 +57,13 @@ public static class RateLimiting
         });
         return services;
     }
+
+    /// <summary>
+    /// Routing treats "/account/login/" (and any casing) as the sign-in page, so the limit has to
+    /// as well; an exact match let a trailing slash skip it.
+    /// </summary>
+    internal static bool IsSignInPath(PathString path) =>
+        SignInPaths.Any(p => path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase));
 
     private static FixedWindowRateLimiterOptions Window(int permits) => new()
     {

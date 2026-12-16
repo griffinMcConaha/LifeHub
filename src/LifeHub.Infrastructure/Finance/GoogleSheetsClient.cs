@@ -11,12 +11,30 @@ public sealed record ServiceAccountKey(
     [property: JsonPropertyName("private_key")] string PrivateKey,
     [property: JsonPropertyName("token_uri")] string? TokenUri)
 {
+    /// <summary>Throws <see cref="InvalidOperationException"/>, with a message fit to show the owner, when the key can't be used.</summary>
     public static ServiceAccountKey Parse(string json)
     {
-        var key = JsonSerializer.Deserialize<ServiceAccountKey>(json)
-            ?? throw new InvalidOperationException("The service-account key is empty.");
+        ServiceAccountKey? key;
+        try
+        {
+            key = JsonSerializer.Deserialize<ServiceAccountKey>(json);
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException("The Google service-account key isn't valid JSON. Download a new key file from Google Cloud.");
+        }
+        if (key is null) throw new InvalidOperationException("The Google service-account key is empty.");
         if (string.IsNullOrWhiteSpace(key.ClientEmail) || string.IsNullOrWhiteSpace(key.PrivateKey))
-            throw new InvalidOperationException("The service-account key needs client_email and private_key.");
+            throw new InvalidOperationException("The Google service-account key needs client_email and private_key.");
+        try
+        {
+            using var rsa = System.Security.Cryptography.RSA.Create();
+            rsa.ImportFromPem(key.PrivateKey);
+        }
+        catch (Exception e) when (e is ArgumentException or System.Security.Cryptography.CryptographicException)
+        {
+            throw new InvalidOperationException("The Google service-account key's private_key can't be read. Download a new key file from Google Cloud.");
+        }
         return key;
     }
 }
