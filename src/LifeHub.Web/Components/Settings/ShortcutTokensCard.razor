@@ -1,0 +1,71 @@
+@* Settings › iPhone Shortcuts: tokens, shown once and revocable. *@
+@using LifeHub.Core.Platform
+@using LifeHub.Infrastructure.Platform
+@using static LifeHub.Web.Components.Settings.SettingsText
+@inject ApiTokens Tokens
+@inject IOptions<LifeHubOptions> Options
+@inject ISnackbar Snackbar
+
+<article class="card settings-card" id="tokens" aria-labelledby="tokens-title">
+    <h2 class="card-title" id="tokens-title"><Icon Path="@Icons.Material.Rounded.Key" />iPhone Shortcuts</h2>
+    <p class="card-note">A token lets Shortcuts reach LifeHub without your password. Each one can be revoked on its own. For stickers that log plays, see <a href="/media/tags">NFC tags</a>.</p>
+    @if (_newToken is { } made)
+    {
+        <div class="token-once" role="status">
+            <p><b>Copy this token now.</b> It's shown once and stored only as a hash.</p>
+            <code class="token-value">@made.PlainText</code>
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _newToken = null">Done, I've copied it</button>
+        </div>
+    }
+    @{ var active = _tokens.Where(t => t.IsActive).ToList(); }
+    @if (active.Count > 0)
+    {
+        <ul class="settings-list">
+            @foreach (var t in active)
+            {
+                <li>
+                    <span><b>@t.Name</b> <span class="subtle num">@t.Prefix…</span></span>
+                    <span class="subtle">@(t.LastUsedAt is { } used ? "used " + When(used) : "never used")</span>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RevokeAsync(t)" aria-label="Revoke token @t.Name">Revoke</button>
+                </li>
+            }
+        </ul>
+    }
+    <form class="row" @onsubmit="CreateTokenAsync" @onsubmit:preventDefault>
+        <label class="visually-hidden" for="token-name">Token name</label>
+        <input id="token-name" class="input" type="text" maxlength="60" placeholder="Name, e.g. iPhone" @bind="_tokenName" />
+        <button type="submit" class="btn btn-sm">Create token</button>
+    </form>
+    <details class="settings-details">
+        <summary>What a Shortcut can do with a token</summary>
+        <p class="muted">Log a play, get tonight's pick, hear what's on today, add, finish or snooze a reminder, and log a win. It can't delete anything or see Finance.</p>
+    </details>
+</article>
+
+@code {
+    private IReadOnlyList<ApiToken> _tokens = [];
+    private string? _tokenName;
+    private NewApiToken? _newToken;
+
+    protected override async Task OnInitializedAsync() => _tokens = await Tokens.ListAsync();
+
+    private async Task CreateTokenAsync()
+    {
+        if (Options.Value.Demo)
+        {
+            Snackbar.Add("Tokens are turned off in the demo.", Severity.Info);
+            return;
+        }
+        _newToken = await Tokens.CreateAsync(_tokenName ?? "");
+        _tokenName = null;
+        _tokens = await Tokens.ListAsync();
+    }
+
+    private async Task RevokeAsync(ApiToken token)
+    {
+        await Tokens.RevokeAsync(token.Id);
+        _tokens = await Tokens.ListAsync();
+        if (_newToken?.Token.Id == token.Id) _newToken = null;
+        Snackbar.Add($"Revoked {token.Name}. Shortcuts using it stop working now.", Severity.Info);
+    }
+}

@@ -1,0 +1,75 @@
+@* Settings › Collection: the Bulk add target, and clearing the sample records. *@
+@using System.Globalization
+@using LifeHub.Infrastructure.Platform
+@using LifeHub.Infrastructure.MediaVault.Seed
+@using LifeHub.Infrastructure.MediaVault.Library
+@inject PlatformSettings Platform
+@inject SampleData Samples
+@inject LibraryQueries Queries
+@inject IOptions<LifeHubOptions> Options
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+
+<article class="card settings-card" aria-labelledby="collection-title">
+    <h2 class="card-title" id="collection-title"><Icon Path="@Icons.Material.Rounded.LibraryMusic" />Collection</h2>
+    <form class="settings-inline" @onsubmit="SaveTargetAsync" @onsubmit:preventDefault>
+        <label for="target">Records you expect to catalogue <span class="subtle">(the Bulk add progress bar)</span></label>
+        <div class="row">
+            <input id="target" class="input num" type="number" inputmode="numeric" min="1" max="@PlatformSettings.MaxCollectionTarget" @bind="_target" aria-describedby="target-help" />
+            <button type="submit" class="btn btn-sm">Save</button>
+        </div>
+        <span id="target-help" class="subtle">Between 1 and 100,000.</span>
+    </form>
+    @if (_sampleCount > 0 && !Options.Value.Demo)
+    {
+        <div class="settings-danger">
+            <p class="card-note"><span class="num">@_sampleCount</span> sample @(_sampleCount == 1 ? "release is" : "releases are") still in the library. Your own records are not touched.</p>
+            @if (_confirmRemoveSamples)
+            {
+                <div class="row">
+                    <button type="button" class="btn btn-sm btn-danger" @onclick="RemoveSamplesAsync">Yes, remove @_sampleCount</button>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmRemoveSamples = false">Keep them</button>
+                </div>
+            }
+            else
+            {
+                <button type="button" class="btn btn-sm" @onclick="() => _confirmRemoveSamples = true">Remove sample data</button>
+            }
+        </div>
+    }
+</article>
+
+@code {
+    private int _target;
+    private int _sampleCount;
+    private bool _confirmRemoveSamples;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _target = await Queries.GetCollectionTargetAsync();
+        _sampleCount = await Samples.CountAsync();
+    }
+
+    private async Task SaveTargetAsync()
+    {
+        if (await Platform.SetCollectionTargetAsync(_target))
+        {
+            Shell.NotifyDataChanged();
+            Snackbar.Add($"Target set to {_target.ToString("N0", CultureInfo.InvariantCulture)} records", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add("Pick a number between 1 and 100,000.", Severity.Warning);
+            _target = await Queries.GetCollectionTargetAsync();
+        }
+    }
+
+    private async Task RemoveSamplesAsync()
+    {
+        var removed = await Samples.RemoveAsync();
+        _confirmRemoveSamples = false;
+        _sampleCount = 0;
+        Shell.NotifyDataChanged();
+        Snackbar.Add($"Removed {removed} sample {(removed == 1 ? "release" : "releases")}", Severity.Success);
+    }
+}

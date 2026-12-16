@@ -96,6 +96,11 @@
                 </div>
             }
         </div>
+
+        @* Phones only: the sidebar, where Settings lives on a computer, is hidden there. *@
+        <a class="btn btn-ghost btn-icon btn-settings" href="/settings" aria-label="Settings" aria-current="@(_path.StartsWith("settings", StringComparison.OrdinalIgnoreCase) ? "page" : null)">
+            <Icon Path="@Icons.Material.Rounded.Settings" />
+        </a>
     </div>
 </header>
 

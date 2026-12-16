@@ -484,3 +484,12 @@ Asked and answered with the owner:
 - **How you got it**: Bought (the default), Gift, Inherited or Don't know. Gifts and inherited copies have no price; "Bought at" becomes "From" and the date "Date you got it". Don't know asks for nothing more. Stored as `Acquired` on the copy (null = not said) and included in the export.
 - **Notifications clear with a swipe** (or the × on each, or Clear all). A cleared one is stored by what it says, in the same list as put-away insight cards, so it comes back when its text changes (a new count, a new due date).
 - **Finance on phones**: accounts are grouped (Cash, Investing, Other, Credit cards, Loans) with each group's total, debts shown as amounts owed and $0 accounts counted but not listed. To review shows five rows at a time, its chips on one sideways-scrolling line, and "Auto-sort" confirms every suggested row at once. When no sheet rule matches, a description seen before suggests its usual category (two or more past rows, three quarters agreeing). Transactions group under day headings, fold their filters behind one button and collapse long notes to a line. Review Inbox notes longer than a couple of lines fold behind More.
+
+## 056 · Settings is a list, with one page per section
+
+- **Why:** Settings had grown to 17 cards on one page, with everyday choices between server notes, and on a phone it could only be reached through search.
+- **A short list in four groups** (Everyday, Connections, Your data, On your server), each row opening its own page. Rows for things that connect say whether they do ("Spotify connected", "Last backup failed"), so checking doesn't take opening them. Signing out is at the bottom of the list.
+- **A gear in the phone's top bar, on every screen.** On a computer the sidebar lists the sections under Settings. Search finds each one by name.
+- **Old links still work.** `/settings#tokens` and the other anchors open the matching page (`SettingsSections`).
+- **Server steps fold away.** On Reminders, environment variable names sit behind "Turn a channel on or change it".
+- **On phones** every control is at least 44 px tall and text boxes are 16 px, because iPhones zoom the page in on anything smaller. The accessibility audit checks every section.

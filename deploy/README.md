@@ -123,7 +123,7 @@ a robot account that can open only the sheets you share with it. No billing acco
 7. Put the sheet id from its URL in `FINANCE_SPREADSHEET_ID` in `.env`, and set `TZ` to your
    time zone (for example `America/New_York`) so "due today" means your today.
 
-After `docker compose up -d`, Settings → Finance shows the email it signs in as and whether
+After `docker compose up -d`, Settings → Budget sheet shows the email it signs in as and whether
 the last read worked. The tabs are found by name (Transactions, Accounts & Goals, Recurring
 Bills, Net Worth History, Review Inbox, Categorization Rules) and their tables by their header
 rows, so adding rows or moving a table on a tab is fine. LifeHub writes only three kinds of
@@ -138,7 +138,7 @@ Sheets backup (one "PCC - …" tab per table):
 1. Set up the service account as in the section above (the Finance key is reused).
 2. **Share** the backup sheet with the service account's email as **Viewer**.
 3. Put the sheet id in `LIFEOS_IMPORT_SPREADSHEET_ID` in `.env` and restart the app.
-4. **Settings → LifeOS → Preview import** shows what would be added and which rows would be
+4. **Settings → Daily plan → Preview import** shows what would be added and which rows would be
    left out. Nothing is written until you press **Import**. Running it again adds only rows
    that are new since last time, and never changes the sheet.
 
@@ -174,9 +174,9 @@ Reminders always show in LifeHub. To also get each one when it goes off (all-day
   `{"title": "…", "date": "2026-12-31", "time": "09:30", "repeat": "weekly"}`, and
   `POST /api/v1/reminders/{id}/done` or `/snooze?until=hour|evening|tomorrow`.
 
-Settings → Reminders shows which channels are on and has a **Send a test** button for each.
+Settings → Reminders & digest shows which channels are on and has a **Send a test** button for each.
 
-Once a channel works, **Settings › Weekly digest** can also send a short look at the week ahead (off by default; bill amounts left out).
+Once a channel works, **Settings › Reminders & digest** can also send a short look at the week ahead (off by default; bill amounts left out).
 
 ### Ask with a local model (optional, free)
 
@@ -211,7 +211,7 @@ docker compose exec ollama ollama pull qwen3-vl:2b-instruct
 ```
 
 Then set `PHOTOS_OLLAMA_URL=http://ollama:11434` in `.env` and run `docker compose up -d` again.
-Settings › Photo reader says whether it's ready, and **Try a photo** times one photo.
+Settings › Ask & photo reader says whether it's ready, and **Try a photo** times one photo.
 
 - **Memory and speed.** `qwen3-vl:2b-instruct` needs about 2 GB; `qwen3-vl:4b-instruct` (about 3.5 GB) reads small
   print better. On Oracle's free Arm VM, resize it to 2 OCPUs and 12 GB first (the whole free
@@ -226,9 +226,9 @@ Settings › Photo reader says whether it's ready, and **Try a photo** times one
 
 ### Your calendar on your phone (optional, free)
 
-Settings › Calendar feed makes a private link that any calendar app can subscribe to. It shows tasks due, plans, bills, goal deadlines, reminders and your schedule, updated about every hour. It is read-only, and it leaves out bill amounts and notes.
+Settings › Calendar makes a private link that any calendar app can subscribe to. It shows tasks due, plans, bills, goal deadlines, reminders and your schedule, updated about every hour. It is read-only, and it leaves out bill amounts and notes.
 
-- **iPhone:** open Settings › Calendar feed on the phone and choose **Subscribe on this device**, or in the Calendar app choose Add Calendar › Add Subscription Calendar and paste the link.
+- **iPhone:** open Settings › Calendar on the phone and choose **Subscribe on this device**, or in the Calendar app choose Add Calendar › Add Subscription Calendar and paste the link.
 - **Google Calendar:** on a computer, Other calendars › From URL, and paste the link. Google fetches the feed from its own servers, so it sees what's in it, and it may take several hours to refresh.
 
 Anyone with the link can read the feed, so treat it like a password. If it leaks, turn it off in Settings and make a new one.
@@ -243,10 +243,10 @@ account from *Connect your budget sheet*.
    + › Create new calendar). A calendar of its own keeps LifeHub's events together, so you can
    hide or color them in one go.
 2. In that calendar's **Settings and sharing › Share with specific people**, add the service
-   account's email (Settings › Google Calendar shows it) with **Make changes to events**.
+   account's email (Settings › Calendar shows it) with **Make changes to events**.
 3. Copy the **Calendar ID** from *Integrate calendar* into `GOOGLE_CALENDAR_ID` in `.env`, and
    restart the app.
-4. Settings › Google Calendar shows the last sync, and **Sync now** writes at once.
+4. Settings › Calendar shows the last sync, and **Sync now** writes at once.
 
 LifeHub only changes or deletes events it wrote itself (they carry a private marker), so
 anything else in that calendar is left alone. Edit items in LifeHub: changes made to its events

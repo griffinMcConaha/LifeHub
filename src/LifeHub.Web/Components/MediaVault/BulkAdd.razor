@@ -25,7 +25,7 @@
         <article class="card progress-card" aria-labelledby="progress-title">
             <div class="row-between">
                 <h2 class="card-title" id="progress-title"><Icon Path="@Icons.Material.Rounded.Insights" />Progress</h2>
-                <a class="btn btn-sm btn-ghost" href="/settings#collection">Change target</a>
+                <a class="btn btn-sm btn-ghost" href="/settings/collection">Change target</a>
             </div>
             <p class="value-range"><span class="num">@s.RecordCount</span> <span class="muted progress-of">of <span class="num">@s.CollectionTarget</span> records</span></p>
             <div class="target-bar target-bar-wide" role="progressbar" aria-label="Records catalogued" aria-valuemin="0" aria-valuemax="@s.CollectionTarget" aria-valuenow="@Math.Min(s.RecordCount, s.CollectionTarget)"><span style="width:@(pct)%"></span></div>

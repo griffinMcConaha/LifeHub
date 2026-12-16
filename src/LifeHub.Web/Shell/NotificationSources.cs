@@ -30,14 +30,14 @@ public sealed class PlatformNotificationSource(PlatformSettings settings, IOptio
         switch (BackupHealth.Of(recent, nowUtc))
         {
             case BackupState.Failed:
-                list.Add(new("Last backup failed", $"{When(recent[0].StartedAt, nowUtc)}. The app's data is unaffected, but no new backup copy was made.", Icons.Material.Rounded.ErrorOutline, "/settings#backups"));
+                list.Add(new("Last backup failed", $"{When(recent[0].StartedAt, nowUtc)}. The app's data is unaffected, but no new backup copy was made.", Icons.Material.Rounded.ErrorOutline, "/settings/backups"));
                 break;
             case BackupState.Overdue:
                 var days = (int)Math.Round((nowUtc - (recent[0].FinishedAt ?? recent[0].StartedAt)).TotalDays);
-                list.Add(new("Backups are overdue", $"Last one {days} {(days == 1 ? "day" : "days")} ago. Is the backup job running?", Icons.Material.Rounded.Schedule, "/settings#backups"));
+                list.Add(new("Backups are overdue", $"Last one {days} {(days == 1 ? "day" : "days")} ago. Is the backup job running?", Icons.Material.Rounded.Schedule, "/settings/backups"));
                 break;
             case BackupState.NoneYet when expectBackups:
-                list.Add(new("No backups yet", "Start the backup job, or press Back up now.", Icons.Material.Rounded.Backup, "/settings#backups"));
+                list.Add(new("No backups yet", "Start the backup job, or press Back up now.", Icons.Material.Rounded.Backup, "/settings/backups"));
                 break;
         }
 
@@ -45,7 +45,7 @@ public sealed class PlatformNotificationSource(PlatformSettings settings, IOptio
         if (priceStatus is not null && priceStatus.Contains("failed", StringComparison.OrdinalIgnoreCase)
             && priceRunUtc is { } run && nowUtc - run < TimeSpan.FromDays(8))
         {
-            list.Add(new("Some prices weren't checked", priceStatus + ". They'll be tried again next week.", Icons.Material.Rounded.PriceCheck, "/settings#discogs"));
+            list.Add(new("Some prices weren't checked", priceStatus + ". They'll be tried again next week.", Icons.Material.Rounded.PriceCheck, "/settings/discogs"));
         }
         return list;
     }

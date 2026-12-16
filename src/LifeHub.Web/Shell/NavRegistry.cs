@@ -55,7 +55,8 @@ public static class NavRegistry
     public static readonly NavItem InsightsYear = new("Year in review", "/insights/year", Icons.Material.Rounded.CalendarMonth, Keywords: "annual recap wrapped summary review year");
     public static readonly NavItem Insights = new("Insights", "/insights", Icons.Material.Rounded.Insights,
         Children: [InsightsOverview, InsightsReminders, InsightsAsk, InsightsYear], Keywords: "stats reminders");
-    public static readonly NavItem Settings = new("Settings", "/settings", Icons.Material.Rounded.Settings, Keywords: "backup export discogs token sign out");
+    public static readonly NavItem Settings = new("Settings", "/settings", Icons.Material.Rounded.Settings,
+        Children: [.. SettingsSections.All.Select(s => new NavItem(s.Title, s.Href, s.Icon, Keywords: s.Keywords))], Keywords: "backup export discogs token sign out");
 
     public static IReadOnlyList<NavItem> Modules { get; } = [Overview, Finance, LifeOs, MediaVault];
     public static IReadOnlyList<NavItem> Tools { get; } = [Calendar, Insights, Settings];

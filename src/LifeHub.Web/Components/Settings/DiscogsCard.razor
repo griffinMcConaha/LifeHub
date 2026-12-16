@@ -1,0 +1,116 @@
+@* Settings › Discogs: prices, covers and whether new records go to Discogs too. Never shows the token. *@
+@using LifeHub.Core.MediaVault.Lookup
+@using LifeHub.Core.Platform
+@using LifeHub.Infrastructure.Platform
+@using static LifeHub.Web.Components.Settings.SettingsText
+@inject PlatformSettings Platform
+@inject IDiscogsClient Discogs
+@inject LifeHub.Infrastructure.MediaVault.Library.CoverUpgrade Covers
+@inject LifeHub.Infrastructure.MediaVault.Discogs.DiscogsSync Sync
+@inject IOptions<LifeHubOptions> Options
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+
+<article class="card settings-card" id="discogs" aria-labelledby="discogs-title">
+    <h2 class="card-title" id="discogs-title"><Icon Path="@Icons.Material.Rounded.Album" />Discogs</h2>
+    <dl class="settings-fields">
+        <div><dt>Username</dt><dd>@(Discogs.ConfiguredUsername is { Length: > 0 } u ? u : "Not set")</dd></div>
+        <div>
+            <dt>Token</dt>
+            <dd>
+                @if (Discogs.HasToken)
+                {
+                    <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />Set on server</span>
+                }
+                else
+                {
+                    <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />Not set</span>
+                }
+            </dd>
+        </div>
+        <div><dt>Prices checked</dt><dd class="num">@(_pricesChecked is { } pc ? When(pc) : "Not yet")@(_priceStatus is { Length: > 0 } ps ? $", {ps}" : "")</dd></div>
+    </dl>
+    @if (Discogs.HasToken && !Options.Value.UseFakeClients)
+    {
+        <div class="row">
+            <button type="button" class="btn btn-sm" @onclick="CheckPricesAsync" disabled="@_checkingPrices">
+                <Icon Path="@Icons.Material.Rounded.Refresh" />@(_checkingPrices ? "Checking prices…" : "Check prices now")
+            </button>
+            <span class="subtle">Runs weekly on its own. About a second per record.</span>
+        </div>
+    }
+    @if (!Options.Value.UseFakeClients)
+    {
+        <div class="row">
+            <button type="button" class="btn btn-sm" @onclick="RefreshCoversAsync" disabled="@_refreshingCovers">
+                <Icon Path="@Icons.Material.Rounded.Image" />@(_refreshingCovers ? "Refreshing covers…" : "Refresh covers")
+            </button>
+            <span class="subtle">Downloads the largest cover available for each record: 1200 px from the Cover Art Archive when MusicBrainz lists the release, otherwise 600 px from Discogs. About three seconds per record.</span>
+        </div>
+    }
+    <label class="check-row">
+        <input type="checkbox" checked="@_pushToDiscogs" disabled="@(!Discogs.HasToken)" @onchange="e => SetPushAsync(e.Value is true)" />
+        <span>Add new records to my Discogs collection too <span class="subtle">(keeps an outside copy)</span></span>
+    </label>
+    <p class="subtle card-note">
+        @if (Options.Value.UseFakeClients)
+        {
+            <text>This instance uses the offline sample catalog, so nothing is sent to Discogs. </text>
+        }
+        The token lives in a server secret (<code>deploy/secrets/discogs_token</code>). It is never shown here or sent to your browser.
+    </p>
+    <p class="subtle card-note discogs-notice">
+        This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs.
+        "Discogs" is a trademark of Zink Media, LLC.
+        <a href="https://www.discogs.com/" target="_blank" rel="noopener noreferrer">Data provided by Discogs</a>.
+    </p>
+</article>
+
+@code {
+    private DateTime? _pricesChecked;
+    private string? _priceStatus;
+    private bool _checkingPrices;
+    private bool _refreshingCovers;
+    private bool _pushToDiscogs;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _pricesChecked = await Platform.GetDateAsync(SettingKeys.PriceRefreshLastRun);
+        _priceStatus = await Platform.GetAsync(SettingKeys.PriceRefreshStatus);
+        _pushToDiscogs = await Platform.GetPushToDiscogsAsync();
+    }
+
+    private async Task CheckPricesAsync()
+    {
+        _checkingPrices = true;
+        try
+        {
+            var result = await Sync.RefreshPricesAsync();
+            _pricesChecked = await Platform.GetDateAsync(SettingKeys.PriceRefreshLastRun);
+            _priceStatus = await Platform.GetAsync(SettingKeys.PriceRefreshStatus);
+            Shell.NotifyDataChanged();
+            Snackbar.Add(result.Failed == 0 ? $"Prices checked for {result.Checked} records" : $"Prices checked; {result.Failed} records didn't answer", result.Failed == 0 ? Severity.Success : Severity.Warning);
+        }
+        finally { _checkingPrices = false; }
+    }
+
+    private async Task RefreshCoversAsync()
+    {
+        _refreshingCovers = true;
+        try
+        {
+            var r = await Covers.UpgradeAllAsync();
+            Shell.NotifyDataChanged();
+            var text = $"Covers refreshed for {r.Replaced} of {r.Checked} records ({r.FromCoverArtArchive} from the Cover Art Archive)";
+            Snackbar.Add(r.Failed == 0 ? text : $"{text}. {r.Failed} could not be downloaded.", r.Failed == 0 ? Severity.Success : Severity.Warning);
+        }
+        finally { _refreshingCovers = false; }
+    }
+
+    private async Task SetPushAsync(bool on)
+    {
+        _pushToDiscogs = on;
+        await Platform.SetPushToDiscogsAsync(on);
+        Snackbar.Add(on ? "New records will be added to your Discogs collection too" : "New records stay in LifeHub only", Severity.Info);
+    }
+}

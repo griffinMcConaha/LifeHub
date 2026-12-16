@@ -35,7 +35,7 @@ public class NotificationSourceTests
     {
         var failed = Assert.Single(PlatformNotificationSource.Build([Run(BackupStatus.Failed, 3)], Now, true, null, null));
         Assert.Equal("Last backup failed", failed.Title);
-        Assert.Equal("/settings#backups", failed.Href);
+        Assert.Equal("/settings/backups", failed.Href);
 
         var overdue = Assert.Single(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 24 * 3)], Now, true, null, null));
         Assert.Equal("Backups are overdue", overdue.Title);

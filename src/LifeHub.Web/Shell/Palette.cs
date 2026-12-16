@@ -40,9 +40,9 @@ public static class PaletteCommands
             new("cmd-played", CommandsGroup, "Played this…", MudBlazor.Icons.Material.Rounded.PlayCircleOutline, Subtitle: "Log what's on the turntable", Shortcut: "Alt P", Keywords: "log play spin", OpensOverlay: ShellOverlay.PlayedThis),
             new("cmd-quickadd", CommandsGroup, "Quick add", MudBlazor.Icons.Material.Rounded.Add, Shortcut: "Alt N", Keywords: "new create", OpensOverlay: ShellOverlay.QuickAdd),
             new("cmd-bulk", CommandsGroup, "Bulk add records", MudBlazor.Icons.Material.Rounded.LibraryAdd, "/media/bulk", "Discogs import, shelf session or pasted list", Keywords: "import discogs shelf session paste"),
-            new("cmd-export", CommandsGroup, "Export your data", MudBlazor.Icons.Material.Rounded.Download, "/settings#export", "Collection, LifeOS and reminders as CSV or JSON", Keywords: "csv json download collection tasks backup"),
-            new("cmd-backup", CommandsGroup, "Back up now", MudBlazor.Icons.Material.Rounded.Backup, "/settings#backups", "Settings › Backups", Keywords: "backup"),
-            new("cmd-signout", CommandsGroup, "Sign out", MudBlazor.Icons.Material.Rounded.Logout, "/settings#account", "Settings › Account", Keywords: "logout log out"),
+            new("cmd-export", CommandsGroup, "Export your data", MudBlazor.Icons.Material.Rounded.Download, "/settings/export", "Collection, LifeOS and reminders as CSV or JSON", Keywords: "csv json download collection tasks backup"),
+            new("cmd-backup", CommandsGroup, "Back up now", MudBlazor.Icons.Material.Rounded.Backup, "/settings/backups", "Settings › Backups", Keywords: "backup"),
+            new("cmd-signout", CommandsGroup, "Sign out", MudBlazor.Icons.Material.Rounded.Logout, "/settings", "At the bottom of Settings", Keywords: "logout log out"),
         };
 
         foreach (var top in NavRegistry.Modules.Concat(NavRegistry.Tools))

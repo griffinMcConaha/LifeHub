@@ -12,7 +12,7 @@
             <h1>Spotify &amp; Steam</h1>
             <p>What you stream and play, next to what's on the shelf.</p>
         </div>
-        <a class="btn btn-ghost" href="/settings#streaming"><Icon Path="@Icons.Material.Rounded.Settings" />Connections</a>
+        <a class="btn btn-ghost" href="/settings/streaming"><Icon Path="@Icons.Material.Rounded.Settings" />Connections</a>
     </header>
 
     @if (_status is null || _spotify is null || _steam is null)
@@ -24,7 +24,7 @@
         <div class="card empty-state">
             <h2>Nothing connected yet</h2>
             <p class="muted">Connect Spotify or add your Steam details in Settings, and this page fills in after the first sync.</p>
-            <a class="btn btn-primary" href="/settings#streaming">Go to Settings</a>
+            <a class="btn btn-primary" href="/settings/streaming">Go to Settings</a>
         </div>
     }
     else

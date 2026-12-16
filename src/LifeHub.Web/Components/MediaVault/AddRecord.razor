@@ -153,7 +153,7 @@
                         <span>@AddFlow.StatusText(s)</span>
                         @if (s.State == SourceState.Unavailable && s.Source == LookupSource.Discogs)
                         {
-                            <a href="/settings#discogs">Settings</a>
+                            <a href="/settings/discogs">Settings</a>
                         }
                     </div>
                 }
@@ -184,7 +184,7 @@
                     }
                     else if (_photo is not null && !_photo.ModelUsed && !_photo.Reading.HasAnything)
                     {
-                        <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />No barcode in @(_snaps.Count > 1 ? "these photos" : "this photo"), and no photo reader is set up to read the rest (Settings › Photo reader). Type what's on the sleeve below.</p>
+                        <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />No barcode in @(_snaps.Count > 1 ? "these photos" : "this photo"), and no photo reader is set up to read the rest (Settings › Ask & photo reader). Type what's on the sleeve below.</p>
                     }
                     @if (!_photoWorking)
                     {

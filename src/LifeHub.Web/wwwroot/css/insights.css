@@ -140,3 +140,4 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 /* Home lists on narrow phones: the name gets the line, the amount and date sit right, never wrapping mid-pair. */
 .home-list li > span:first-child { flex: 1 1 8rem; min-width: 0; }
 .home-list li > span:last-child { margin-left: auto; text-align: right; }
+.digest-pick { display: inline-flex; align-items: center; gap: var(--space-2); }

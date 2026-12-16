@@ -94,7 +94,7 @@ public static class AskAnswers
     // ---------- money ----------
 
     private static AskAnswer NoFinance() => AskAnswer.Plain(
-        "Finance isn't connected to a budget sheet yet, so there are no real figures to answer from.", "/settings", "Settings");
+        "Finance isn't connected to a budget sheet yet, so there are no real figures to answer from.", "/settings/finance", "Settings");
 
     public static AskAnswer Spending(AskData data, AskRange range, string? category, bool compare = false)
     {

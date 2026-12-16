@@ -43,7 +43,7 @@ public static class EndpointExtensions
             [FromServices] IOptions<LifeHub.Infrastructure.MediaVault.External.SpotifyOptions> spotifyOptions,
             [FromServices] IOptions<LifeHub.Infrastructure.Insights.Delivery.ReminderDeliveryOptions> delivery) =>
         {
-            if (options.Value.Demo || !spotify.IsConfigured) return Results.LocalRedirect("/settings#streaming");
+            if (options.Value.Demo || !spotify.IsConfigured) return Results.LocalRedirect("/settings/streaming");
             var redirect = SpotifyRedirect(http, spotifyOptions.Value, delivery.Value);
             return Results.Redirect(spotify.AuthorizeUrl(account.CreateState(), redirect).ToString());
         }).ExcludeFromDescription();
@@ -56,9 +56,9 @@ public static class EndpointExtensions
             [FromServices] IOptions<LifeHub.Infrastructure.Insights.Delivery.ReminderDeliveryOptions> delivery,
             [FromServices] ILoggerFactory logs, CancellationToken ct) =>
         {
-            if (options.Value.Demo) return Results.LocalRedirect("/settings#streaming");
-            if (!account.IsValidState(state)) return Results.LocalRedirect("/settings?spotify=expired#streaming");
-            if (!string.IsNullOrEmpty(error) || string.IsNullOrEmpty(code)) return Results.LocalRedirect("/settings?spotify=declined#streaming");
+            if (options.Value.Demo) return Results.LocalRedirect("/settings/streaming");
+            if (!account.IsValidState(state)) return Results.LocalRedirect("/settings/streaming?spotify=expired");
+            if (!string.IsNullOrEmpty(error) || string.IsNullOrEmpty(code)) return Results.LocalRedirect("/settings/streaming?spotify=declined");
             try
             {
                 await account.ConnectAsync(code, SpotifyRedirect(http, spotifyOptions.Value, delivery.Value), ct);
@@ -66,11 +66,11 @@ public static class EndpointExtensions
             catch (Exception ex) when (ex is LifeHub.Infrastructure.MediaVault.External.SpotifyApiException or HttpRequestException)
             {
                 logs.CreateLogger("Spotify").LogWarning(ex, "Spotify connect failed");
-                return Results.LocalRedirect("/settings?spotify=failed#streaming");
+                return Results.LocalRedirect("/settings/streaming?spotify=failed");
             }
             // The first sync runs in the background so the owner isn't kept waiting.
             _ = Task.Run(() => sync.SyncSpotifyAsync(CancellationToken.None), CancellationToken.None);
-            return Results.LocalRedirect("/settings?spotify=connected#streaming");
+            return Results.LocalRedirect("/settings/streaming?spotify=connected");
         }).ExcludeFromDescription();
 
         // Exports: behind sign-in (the fallback policy), never cached, downloaded as files.

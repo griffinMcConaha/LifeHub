@@ -19,6 +19,7 @@
                     <span>Send me a weekly digest</span>
                 </label>
                 <div class="row">
+                    <span class="digest-pick">
                     <label for="digest-day">Day</label>
                     <select id="digest-day" class="input" @bind="_day">
                         @foreach (var d in Days)
@@ -26,6 +27,8 @@
                             <option value="@d">@d</option>
                         }
                     </select>
+                    </span>
+                    <span class="digest-pick">
                     <label for="digest-hour">Time</label>
                     <select id="digest-hour" class="input" @bind="_hour">
                         @for (var h = 5; h <= 22; h++)
@@ -33,12 +36,13 @@
                             <option value="@h">@HourLabel(h)</option>
                         }
                     </select>
+                    </span>
                     <button type="submit" class="btn btn-sm">Save</button>
                 </div>
             </form>
             @if (!Digest.CanSend)
             {
-                <p class="subtle card-note">Nothing will go out until ntfy push or email is set up under <a href="#reminders">Reminders</a>.</p>
+                <p class="subtle card-note">Nothing will go out until ntfy push or email is set up under Reminders, above.</p>
             }
         }
         <div class="row">

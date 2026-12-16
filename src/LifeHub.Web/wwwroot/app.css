@@ -245,6 +245,37 @@ input.input::-webkit-date-and-time-value { text-align: left; }
 .token-value { display: block; padding: var(--space-2); border-radius: 6px; background: var(--surface-base); font-size: var(--font-size-sm); word-break: break-all; user-select: all; }
 .settings code { font-size: .92em; }
 
+/* The Settings list (decision 056): grouped rows, each opening its own page. */
+.settings-groups { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
+.settings-group-title { font-size: var(--font-size-sm); color: var(--text-muted); margin: 0 0 var(--space-2) var(--space-1); }
+.settings-rows { list-style: none; margin: 0; padding: 0; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--card-radius); overflow: hidden; }
+.settings-rows li + li { border-top: 1px solid var(--border-decorative); }
+.settings-row { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-3) var(--space-4); color: var(--text-primary); text-decoration: none; }
+.settings-row:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.settings-row:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: -3px; }
+.settings-row > svg { width: 22px; height: 22px; flex: none; fill: var(--accent-text); }
+.settings-row > svg:last-child { fill: var(--text-subtle); }
+.settings-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.settings-row-title { font-weight: 650; }
+.settings-row-note { font-size: var(--font-size-sm); color: var(--text-muted); }
+.settings-off { color: var(--text-muted); }
+.settings-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.settings-account p { margin: 0; overflow-wrap: anywhere; }
+
+/* One section. Pages with a single card use the page title; its own heading stays for screen readers. */
+.settings-section { max-width: 760px; }
+.settings-section-head { display: flex; flex-direction: column; align-items: flex-start; }
+.settings-back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; color: var(--text-link); font-size: var(--font-size-sm); font-weight: 600; text-decoration: none; }
+.settings-back:hover { text-decoration: underline; }
+.settings-back svg { width: 20px; height: 20px; fill: currentColor; }
+.settings-single .settings-card > .card-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.settings-section code { overflow-wrap: anywhere; }
+@media (max-width: 859.98px) {
+  .settings-section .btn-sm { min-height: 44px; }
+  /* Under 16px, iPhones zoom the whole page in when a box is tapped. */
+  .settings-section .input { font-size: 1rem; }
+}
+
 /* Radio groups laid out as check rows (Settings → Appearance). */
 .choice-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .gcal-steps { padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }

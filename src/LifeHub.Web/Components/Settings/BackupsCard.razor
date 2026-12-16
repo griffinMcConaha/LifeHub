@@ -1,0 +1,93 @@
+@* Settings › Backups: is the nightly copy healthy, and one now if you want it. *@
+@using LifeHub.Core.Platform
+@using LifeHub.Infrastructure.Platform
+@using static LifeHub.Web.Components.Settings.SettingsText
+@inject PlatformSettings Platform
+@inject ISnackbar Snackbar
+@inject TimeProvider Clock
+
+<article class="card settings-card" id="backups" aria-labelledby="backups-title">
+    <h2 class="card-title" id="backups-title"><Icon Path="@Icons.Material.Rounded.Backup" />Backups</h2>
+    @if (_loaded)
+    {
+        <p class="status @BackupHealthView.Class"><Icon Path="@BackupHealthView.Icon" />@BackupHealthView.Text</p>
+    }
+    @if (!_loaded)
+    {
+        <div class="skeleton skeleton-line" style="width:60%"></div>
+    }
+    else if (_backups.Count == 0)
+    {
+        <p class="muted card-note">No backups recorded yet. The backup job runs nightly at 2:00 AM and copies the database and covers off the server.</p>
+    }
+    else
+    {
+        var last = _backups[0];
+        <p class="card-note">Last backup <b>@When(last.StartedAt)</b>@(last.SizeBytes is { } size ? $", {Size(size)}" : ""), @last.Destination</p>
+        <ul class="settings-list">
+            @foreach (var b in _backups)
+            {
+                <li>
+                    <span class="num">@When(b.StartedAt)</span>
+                    <span class="subtle num">@(b.SizeBytes is { } s ? Size(s) : "—")</span>
+                    @switch (b.Status)
+                    {
+                        case BackupStatus.Succeeded:
+                            <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />Done</span>
+                            break;
+                        case BackupStatus.Running:
+                            <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />Running</span>
+                            break;
+                        default:
+                            <span class="status status-danger" title="@b.Error"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />Failed</span>
+                            break;
+                    }
+                </li>
+            }
+        </ul>
+    }
+    <div class="row card-actions">
+        <button type="button" class="btn btn-sm" @onclick="BackUpNowAsync" disabled="@(_backupRequested is not null && Clock.GetUtcNow().UtcDateTime - _backupRequested < TimeSpan.FromMinutes(2))">
+            <Icon Path="@Icons.Material.Rounded.CloudUpload" />Back up now
+        </button>
+        @if (_backupRequested is { } req)
+        {
+            <span class="subtle">Requested @When(req)</span>
+        }
+    </div>
+    <details class="settings-details">
+        <summary>How to restore</summary>
+        <p class="muted">On the server, run <code>deploy/restore.sh</code> with the backup's date. It rebuilds the database and the covers and photos folder into a fresh stack; then sign in as usual. Test a restore once a month.</p>
+    </details>
+</article>
+
+@code {
+    private IReadOnlyList<BackupRun> _backups = [];
+    private DateTime? _backupRequested;
+    private bool _loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _backups = await Platform.RecentBackupsAsync(3);
+        _backupRequested = await Platform.GetDateAsync(SettingKeys.BackupRequestedAt);
+        _loaded = true;
+    }
+
+    /// <summary>The same words on this page and on the Settings list.</summary>
+    public static (string Class, string Icon, string Text) Health(IReadOnlyList<BackupRun> recent, DateTime nowUtc) => BackupHealth.Of(recent, nowUtc) switch
+    {
+        BackupState.NoneYet => ("status-warning", Icons.Material.Rounded.ErrorOutline, "No backups yet"),
+        BackupState.Running => ("status-warning", Icons.Material.Rounded.Schedule, "Backing up…"),
+        BackupState.Failed => ("status-danger", Icons.Material.Rounded.ErrorOutline, "Last backup failed"),
+        BackupState.Overdue => ("status-warning", Icons.Material.Rounded.Schedule, "Overdue"),
+        _ => ("status-success", Icons.Material.Rounded.CheckCircle, "Healthy"),
+    };
+
+    private (string Class, string Icon, string Text) BackupHealthView => Health(_backups, Clock.GetUtcNow().UtcDateTime);
+
+    private async Task BackUpNowAsync()
+    {
+        _backupRequested = await Platform.RequestBackupAsync();
+        Snackbar.Add("Backup requested. The backup job picks it up within a minute.", Severity.Info);
+    }
+}

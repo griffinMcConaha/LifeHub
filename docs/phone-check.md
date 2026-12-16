@@ -15,7 +15,7 @@ Tick each box as you go. If something doesn't match, note what you saw and which
 
 ## 2. Calendar feed
 
-- [ ] **Make a link.** In LifeHub, open Settings › Calendar feed and create a link.
+- [ ] **Make a link.** In LifeHub, open Settings › Calendar and create a link.
   - *Expect:* the address is shown once and starts with `https://`.
 - [ ] **Subscribe.** On iPhone, choose **Subscribe on this device**; the Calendar app asks to subscribe, and you accept. On Android with Google Calendar, add the link on a computer under Other calendars › From URL.
 - [ ] **Events appear.** Within a few minutes (Google can take hours), the calendar shows tasks due, bills and reminders. Bills show their name but **no amount**.
@@ -26,10 +26,10 @@ Tick each box as you go. If something doesn't match, note what you saw and which
 
 Set up at least one channel first ([Reminders on your phone or by email](../deploy/README.md#reminders-on-your-phone-or-by-email-optional-free)).
 
-- [ ] **Test push.** Settings › Reminders › **Send a test** next to ntfy. The ntfy app shows a notification within a few seconds, even with the app closed.
+- [ ] **Test push.** Settings › Reminders & digest › **Send a test** next to ntfy. The ntfy app shows a notification within a few seconds, even with the app closed.
 - [ ] **Test email.** **Send a test** next to email. The message arrives, and isn't in spam. If it is, mark it "not spam" once.
 - [ ] **A real reminder.** Create a reminder for 5 minutes from now. It arrives by each channel on time, give or take a minute. Tapping **Done** in LifeHub stops it repeating.
-- [ ] **Weekly digest.** Settings › Weekly digest › **Send it now**. You get one short message: the week's tasks and bills by name and day, with **no amounts**.
+- [ ] **Weekly digest.** Settings › Reminders & digest › **Send it now**. You get one short message: the week's tasks and bills by name and day, with **no amounts**.
 - [ ] **Scheduled digest.** Turn the digest on for a day and time an hour from now. It arrives once, at that hour, and doesn't arrive again until the next week.
 
 ## 4. A quick look at the new pages
@@ -43,9 +43,9 @@ Note the step, what you expected and what you saw, plus the phone, its OS versio
 
 ## 5. Snap to add on your own shelf
 
-Do this once the photo reader is set up (Settings › Photo reader says it's ready). It is the test that decides whether snap to add is good enough. Note the results in docs/decisions.md under 050.
+Do this once the photo reader is set up (Settings › Ask & photo reader says it's ready). It is the test that decides whether snap to add is good enough. Note the results in docs/decisions.md under 050.
 
-- [ ] **Speed.** Settings › Photo reader › **Try a photo** with a back sleeve. Note the seconds. The first photo after a while also loads the model, so try twice.
+- [ ] **Speed.** Settings › Ask & photo reader › **Try a photo** with a back sleeve. Note the seconds. The first photo after a while also loads the model, so try twice.
 - [ ] **Twenty records you know.** Mix eras and formats: some from before 1985 with no barcode, some reissues, a few CDs. For each, in the installed app: Add › From a photo, the back sleeve, then **Add the label too**, then **Find this record**. Count it a first-try match if the right pressing is the top result. Don't add the records; **Start over** is fine.
 
   | | Count |

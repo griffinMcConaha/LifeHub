@@ -94,6 +94,7 @@
 }
 .topbar .btn { color: var(--shell-text); }
 .topbar .btn-quickadd { border-color: var(--border-interactive); color: var(--shell-text); }
+.topbar .btn-settings { display: none; }
 .notif-dot { position: absolute; top: 8px; right: 8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--status-warning-fill); color: var(--text-on-accent); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
 
 /* ---------- Popover panels (quick-add on desktop, notifications) ---------- */
@@ -197,6 +198,14 @@
   .search-button .search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .search-button .kbd { display: none; }
   .topbar .btn-quickadd { display: none; }
+  .topbar .btn-settings { display: inline-flex; }
+  .topbar .btn-settings[aria-current] { background: var(--shell-active-bg); }
+  .topbar .btn-settings[aria-current] svg { fill: var(--shell-accent); }
+  .topbar { gap: var(--space-2); }
+  .topbar-actions { gap: 2px; flex: none; }
+  .breadcrumbs { min-width: 0; }
+  .breadcrumbs li, .breadcrumbs li > * { min-width: 0; }
+  .breadcrumbs [aria-current="page"] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .breadcrumbs li:not(:last-child) { display: none; }
   .breadcrumbs li + li::before { content: none; }
   .shell-content { padding-bottom: calc(var(--shell-tabbar-height) + env(safe-area-inset-bottom)); }

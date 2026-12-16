@@ -98,6 +98,9 @@ const screens = [
   { name: 'LifeOS study', path: '/lifeos/study' },
   { name: 'Study card answer', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: /^Study all/ }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Settings', path: '/settings' },
+  // One page per section (decision 056).
+  ...['appearance', 'reminders', 'lifeos', 'collection', 'finance', 'calendar', 'streaming', 'discogs', 'tokens', 'backups', 'export', 'ask']
+    .map(s => ({ name: `Settings, ${s}`, path: `/settings/${s}` })),
   { name: 'Not found', path: '/not-found' },
   { name: 'Command palette', path: '/', then: async p => { await p.keyboard.press('Control+k'); await p.locator('[role=dialog]').waitFor(); await p.keyboard.type('a'); await settle(p, 600); }, scope: '[role=dialog]' },
   { name: 'Notifications', path: '/', then: async p => { await p.getByRole('button', { name: /notifications/i }).first().click(); await settle(p, 600); }, scope: '#notifications-panel' },
