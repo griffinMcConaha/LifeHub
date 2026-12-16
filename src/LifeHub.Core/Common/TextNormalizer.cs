@@ -12,6 +12,13 @@ public static class TextNormalizer
         var sb = new StringBuilder(value.Length);
         foreach (var ch in value)
         {
+            // Half of an emoji (or any character outside the basic plane) can't be normalized on its
+            // own; it has no accent to strip either, so it's kept as is, still one char for one char.
+            if (char.IsSurrogate(ch))
+            {
+                sb.Append(ch);
+                continue;
+            }
             var decomposed = ch.ToString().Normalize(NormalizationForm.FormD);
             var baseChar = decomposed.FirstOrDefault(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark);
             sb.Append(char.ToUpperInvariant(baseChar == default ? ch : baseChar));

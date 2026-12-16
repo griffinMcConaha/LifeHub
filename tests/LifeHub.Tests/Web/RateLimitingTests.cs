@@ -1,5 +1,6 @@
 using System.Net;
 using LifeHub.Web.Startup;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace LifeHub.Tests.Web;
@@ -28,6 +29,36 @@ public sealed class RateLimitingTests
 
         Assert.NotEqual(HttpStatusCode.TooManyRequests, (await client.GetAsync("/account/login")).StatusCode);
     }
+
+    [Fact]
+    public async Task A_trailing_slash_or_other_casing_shares_the_sign_in_limit()
+    {
+        await using var app = new ShortcutsApiTests.AppFactory();
+        var client = Client(app);
+        string[] paths = ["/account/login/", "/ACCOUNT/Login", "/account/login//"];
+
+        for (var i = 0; i < RateLimiting.SignInPostsPerMinute; i++)
+        {
+            var allowed = await client.PostAsync(paths[i % paths.Length], new FormUrlEncodedContent([new("Input.Email", "x@example.org"), new("Input.Password", "wrong-password-here")]));
+            Assert.NotEqual(HttpStatusCode.TooManyRequests, allowed.StatusCode);
+        }
+
+        foreach (var path in paths.Append("/account/login"))
+        {
+            var blocked = await client.PostAsync(path, new FormUrlEncodedContent([new("Input.Email", "x@example.org")]));
+            Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("/account/login", true)]
+    [InlineData("/account/login/", true)]
+    [InlineData("/Account/LOGIN/", true)]
+    [InlineData("/setup/", true)]
+    [InlineData("/account/loginx", false)]
+    [InlineData("/account/logout", false)]
+    public void Sign_in_paths_match_however_they_are_written(string path, bool expected) =>
+        Assert.Equal(expected, RateLimiting.IsSignInPath(new PathString(path)));
 
     [Fact]
     public async Task The_api_answers_429_in_json_when_flooded()

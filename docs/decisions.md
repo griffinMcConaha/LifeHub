@@ -509,3 +509,12 @@ Asked and answered with the owner:
 - **Undo stays on screen** for the last record, with a link to change its grades.
 - **An edition already owned still stops at "Your copy"**, because it is most likely the same record scanned twice. With "Check the runout" on, choosing the pressing is the tap that adds it.
 - Adding outside a session is unchanged: nothing is added until "Your copy" is confirmed.
+
+## 059 · Fixes from the December audit
+
+- **An emoji in a title is just another character.** Folding text for search and matching kept the two halves of an emoji apart and threw on them, so one emoji broke search, paste import and Spotify and Steam syncing. They are now kept as they are.
+- **A stuck Google holds a page for seconds, not a minute and a half.** A sheet read gives up after `Finance:ReadTimeout` (10 seconds), and a timeout or an open circuit is shown as a problem instead of an error page. Pages waiting on the same read share its answer.
+- **A bad Google key never stops LifeHub from starting.** A missing key file, broken JSON or an unreadable private key turns Finance off with the reason on the Finance pages; everything else works.
+- **A failed read shows no figures.** The Finance pages show the problem only, never $0 totals or "Inbox zero" that could be taken as real.
+- **The sign-in limit covers every way of writing its path,** "/account/login/" and other casings included.
+- **Two reads of one sticker at once log one play.**

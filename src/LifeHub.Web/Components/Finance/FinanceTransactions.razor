@@ -8,7 +8,7 @@
 <section class="page finance">
     <FinanceHeader Title="Transactions" Current="NavRegistry.FinanceTransactions" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
 
-    @if (_snapshot is { } s)
+    @if (_snapshot is { Failed: false } s)
     {
         var today = Cash.Today(Clock);
         var months = s.Transactions.Select(t => new DateOnly(t.Date.Year, t.Date.Month, 1)).Distinct().OrderDescending().ToList();

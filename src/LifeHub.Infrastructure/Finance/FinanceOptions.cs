@@ -26,6 +26,12 @@ public sealed class FinanceOptions
     /// <summary>How long a read is reused before the sheet is read again.</summary>
     public TimeSpan CacheFor { get; set; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// The longest a page waits for the sheet. After that it shows the problem and no figures,
+    /// rather than holding the page (and everything waiting behind it) while Google is stuck.
+    /// </summary>
+    public TimeSpan ReadTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(SpreadsheetId)
         && (!string.IsNullOrWhiteSpace(ServiceAccountJson) || !string.IsNullOrWhiteSpace(ServiceAccountKeyFile));
 

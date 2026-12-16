@@ -78,4 +78,10 @@ public sealed record FinanceSnapshot(
 {
     public static FinanceSnapshot Empty(string source, DateTimeOffset at, params string[] problems) =>
         new([], [], [], [], [], [], [], [], at, source, problems);
+
+    /// <summary>
+    /// The read failed outright: nothing came back but the problem. Pages show the problem and no
+    /// figures, because a $0 total would read as real.
+    /// </summary>
+    public bool Failed => Transactions.Count == 0 && Accounts.Count == 0 && Problems.Count > 0;
 }

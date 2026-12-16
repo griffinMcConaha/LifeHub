@@ -9,7 +9,7 @@
 <section class="page finance">
     <FinanceHeader Title="Cash flow" Current="NavRegistry.FinanceCashFlow" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
 
-    @if (_snapshot is { } s)
+    @if (_snapshot is { Failed: false } s)
     {
         var today = Cash.Today(Clock);
         var f = MoneyPatterns.Forecast(s, today);
