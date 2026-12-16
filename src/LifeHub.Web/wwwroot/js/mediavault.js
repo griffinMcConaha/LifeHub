@@ -203,8 +203,10 @@ let activeScan = null;
  * dotnetRef.OnBarcode(digits) once and then keeps the last frame on screen while the lookup runs.
  * Returns a handle with stop(). Any scan already running is stopped first, so restarting never
  * finds the camera still held (the black preview).
+ * skip: a code to pass over until it has been out of the picture for a moment, so the record just
+ * added in a shelf session isn't read again while it's still in front of the camera.
  */
-export async function startScanner(video, dotnetRef) {
+export async function startScanner(video, dotnetRef, skip = null) {
   activeScan?.stop();
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error("This browser can't use the camera here. Type the barcode instead.");
@@ -278,7 +280,7 @@ export async function startScanner(video, dotnetRef) {
 
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  let last = null, frames = 0;
+  let last = null, frames = 0, skipSeen = Date.now();
 
   const readFrame = async () => {
     const w = video.videoWidth, h = video.videoHeight;
@@ -309,6 +311,10 @@ export async function startScanner(video, dotnetRef) {
     let text = null;
     try { text = await readFrame(); } catch { text = null; }
     if (stopped) return;
+    if (skip) {
+      if (text === skip) { skipSeen = Date.now(); text = null; }
+      else if (text && validRetailCode(text) || Date.now() - skipSeen > 2000) skip = null;
+    }
     if (text && validRetailCode(text)) {
       if (text === last) {
         handle.freeze();

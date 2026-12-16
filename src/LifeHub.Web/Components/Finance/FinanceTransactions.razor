@@ -118,6 +118,8 @@
 @code {
     [SupplyParameterFromQuery(Name = "month")] public string? Month { get; set; }
     [SupplyParameterFromQuery(Name = "category")] public string? Category { get; set; }
+    /// <summary>Search words, so an answer in Ask can open the rows it added up.</summary>
+    [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
 
     private FinanceSnapshot? _snapshot;
     private bool _busy;
@@ -135,6 +137,7 @@
     {
         // A link from an insight card can open the list already filtered to one category.
         if (!string.IsNullOrWhiteSpace(Category)) _category = Category;
+        if (!string.IsNullOrWhiteSpace(Search)) _query = Search;
         _filtersOpen = ActiveFilters > 0;
         return LoadAsync(false);
     }

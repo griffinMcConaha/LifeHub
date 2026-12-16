@@ -26,10 +26,13 @@ public static partial class AskRules
     [GeneratedRegex(@"\bnet\s*worth\b|\bworth\b|\bassets?\b|\bdebts?\b", RegexOptions.IgnoreCase)]
     private static partial Regex NetWorthWords();
 
+    [GeneratedRegex(@"\bnet\s*worth\b|\bassets?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NetWorthProper();
+
     [GeneratedRegex(@"\bbills?\b|\bdue\s+to\s+pay\b|\bpayments?\s+due\b|\brent\s+due\b", RegexOptions.IgnoreCase)]
     private static partial Regex BillWords();
 
-    [GeneratedRegex(@"\bspen[dt]\b|\bspending\b|\bcost\b|\bexpenses?\b|\bpaid\b|\bpay\s+for\b|\bbudget\b|\bmoney\b|\bwent\s+(?:to|on|towards?)\b|\bhow much\b.*\b(?:on|for)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\bspen[dt]\b|\bspending\b|\bcost\b|\bexpenses?\b|\bpaid\b|\bpay\s+for\b|\bbudget\b|\bmoney\b|\bwent\s+(?:to|on|towards?)\b|\bhow much\b.*\b(?:on|for|at)\b|\b(?:buy|bought)\b.*\b(?:at|from)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SpendWords();
 
     [GeneratedRegex(@"\bslept\b|\bsleep(?:ing)?\b|\bhours?\s+of\s+rest\b", RegexOptions.IgnoreCase)]
@@ -132,17 +135,31 @@ public static partial class AskRules
         if (DecisionWords().IsMatch(q)) return new(AskTool.Decisions);
         if (StudyWords().IsMatch(q) && habit is null) return new(AskTool.Study);
         if (LoanWords().IsMatch(q)) return new(AskTool.Loans);
+        if (AskLookups.Collection(q, context) is { } collection) return collection;
+        if (NetWorthProper().IsMatch(q)) return new(AskTool.NetWorth);
+        if (AskLookups.Accounts(q, context) is { } accounts) return accounts;
         if (NetWorthWords().IsMatch(q)) return new(AskTool.NetWorth);
-        if (BillWords().IsMatch(q)) return new(AskTool.Bills, range ?? new AskRange(today, today.AddDays(13), "the next two weeks"));
+        if (AskLookups.IsIncome(q)) return new(AskTool.Income, range ?? AskDates.MonthOf(today, today));
+        if (AskLookups.IsRecurring(q)) return new(AskTool.Subscriptions);
+        // Looking ahead, one named day counts too ("what bills are due Friday").
+        var ahead = AskDates.Ahead(q, today);
+        if (BillWords().IsMatch(q)) return new(AskTool.Bills, ahead ?? new AskRange(today, today.AddDays(13), "the next two weeks"));
 
         var category = MatchCategory(q, context.Categories);
         if (SpendWords().IsMatch(q) || category is not null && Regex.IsMatch(q, @"\b(?:on|for)\b", RegexOptions.IgnoreCase))
-            return new(AskTool.Spending, range ?? AskDates.MonthOf(today, today), Category: category, Compare: compare);
+        {
+            // What comes after "than" is the baseline, never the thing bought.
+            var (merchant, unmatched) = AskLookups.Store(baseline.Success ? q[..baseline.Index] : q, context);
+            if (merchant is not null) category = null;
+            return new(AskTool.Spending, range ?? AskDates.MonthOf(today, today), Category: category, Compare: compare,
+                Merchant: merchant, Unmatched: category is null ? unmatched : null);
+        }
+        if (AskLookups.Agenda(q, context) is { } agenda) return agenda;
 
         // "How did I sleep" stays a sleep question unless a habit is named in full ("Sleep by 11").
         if (SleepWords().IsMatch(q) && (habit is null || MatchName(q, context.HabitNames, wholeOnly: true) is null))
             return new(AskTool.Sleep, range ?? new AskRange(today.AddDays(-7), today.AddDays(-1), "the last 7 nights"), Compare: compare);
-        if (ReminderWords().IsMatch(q)) return new(AskTool.Reminders, range ?? new AskRange(today, today.AddDays(6), "the next 7 days"));
+        if (ReminderWords().IsMatch(q)) return new(AskTool.Reminders, ahead ?? new AskRange(today, today.AddDays(6), "the next 7 days"));
         // A habit or goal named on its own: "did I meditate this week?", "how's the reading goal?"
         if (habit is not null) return new(AskTool.Habits, range ?? LastWeek(today), Name: habit);
         if (goal is not null) return new(AskTool.Goals, Name: goal);
@@ -157,12 +174,38 @@ public static partial class AskRules
             return new(AskTool.Plays, span, Artist: artist, Compare: compare && span is not null);
         }
 
-        if (TaskWords().IsMatch(q)) return new(AskTool.TasksDue, range ?? new AskRange(today, today, "today"));
+        if (TaskWords().IsMatch(q)) return new(AskTool.TasksDue, ahead ?? new AskRange(today, today, "today"));
         return new(AskTool.Help);
+    }
+
+    [GeneratedRegex(@"\bspen[dt]\b|\bspending\b|\bcost\b|\bexpenses?\b|\bpaid\b|\bpay\b|\bbuy\b|\bbought\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ClearSpendWords();
+
+    [GeneratedRegex(@"\bplay(?:s|ed|ing)?\b|\blisten(?:s|ed|ing)?\b|\bheard\b|\bspun\b|\bspin(?:s|ning)?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ClearPlayWords();
+
+    /// <summary>
+    /// True when a question was placed on a loose word alone ("money", "records", "worth"), so a
+    /// model, if there is one, may read it better. Questions placed on a clear word stand.
+    /// </summary>
+    public static bool IsLoose(string question, AskRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Tool switch
+        {
+            AskTool.Spending => request.Category is null && request.Merchant is null && !ClearSpendWords().IsMatch(question),
+            AskTool.Plays => !ClearPlayWords().IsMatch(question),
+            AskTool.NetWorth => !NetWorthProper().IsMatch(question),
+            _ => false,
+        };
     }
 
     [GeneratedRegex(@"^\s*(?:and|or|but|also|then|so)\b|^\s*(?:what|how)\s+about\b|^\s*(?:same|ok(?:ay)?)\b|^\s*(?:compared|vs\.?|versus)\b", RegexOptions.IgnoreCase)]
     private static partial Regex FollowUpStart();
+
+    [GeneratedRegex(@"^\s*(?:and\s+)?(?:(?:what|how)\s+about\s+)?", RegexOptions.IgnoreCase)]
+    private static partial Regex About();
 
     /// <summary>
     /// A follow-up in the chat ("and last month?", "what about groceries?", "compared to last month?"):
@@ -181,17 +224,33 @@ public static partial class AskRules
         var today = context.Today;
         var compare = CompareWords().IsMatch(q);
         var baseline = compare ? ThanWord().Match(q) : Match.Empty;
-        var range = AskDates.Range(baseline.Success ? q[..baseline.Index] : q, today);
+        var asked = baseline.Success ? q[..baseline.Index] : q;
+        var range = previous.Tool is AskTool.Agenda or AskTool.TasksDue or AskTool.Reminders or AskTool.Bills
+            ? AskDates.Ahead(asked, today) : AskDates.Range(asked, today);
         var next = previous;
         if (range is not null && previous.Range is not null) next = next with { Range = range };
         if (compare && previous.Tool is AskTool.Spending or AskTool.Sleep or AskTool.Plays) next = next with { Compare = true };
         switch (previous.Tool)
         {
             case AskTool.Spending when MatchCategory(q, context.Categories) is { } category:
-                next = next with { Category = category };
+                next = next with { Category = category, Merchant = null, Unmatched = null };
                 break;
             case AskTool.Spending when Regex.IsMatch(q, @"\b(?:everything|all|in total|overall|total)\b", RegexOptions.IgnoreCase):
-                next = next with { Category = null };
+                next = next with { Category = null, Merchant = null, Unmatched = null };
+                break;
+            case AskTool.Spending when AskLookups.Store(About().Replace(q, "on "), context).Merchant is { } merchant:
+                next = next with { Category = null, Merchant = merchant, Unmatched = null };
+                break;
+            case AskTool.Accounts when AskLookups.MatchAccount(q, context.AccountNames) is { } account:
+                next = next with { Name = account };
+                break;
+            case AskTool.Collection when previous.Fact != AskCollectionFact.Find:
+                next = next with
+                {
+                    Kind = AskLookups.KindOf(q) ?? next.Kind,
+                    Artist = MatchArtist(q, context.Artists) ?? next.Artist,
+                    Genre = AskLookups.MatchGenre(q, context.GenreNames) ?? next.Genre,
+                };
                 break;
             case AskTool.Plays when MatchArtist(q, context.Artists) is { } artist:
                 next = next with { Artist = artist };
@@ -219,7 +278,8 @@ public static partial class AskRules
         if (whole is not null) return whole;
         return categories
             .Select(c => (Name: c, Hit: Words(c).Where(w => w.Length >= 4 && !CategoryStopWords.Contains(w))
-                .Any(w => Regex.IsMatch(q, $@"\b{Regex.Escape(w)}(?:s|es)?\b") || w.EndsWith('s') && Regex.IsMatch(q, $@"\b{Regex.Escape(w[..^1])}\b"))))
+                .Any(w => Regex.IsMatch(q, $@"\b{Regex.Escape(w)}(?:s|es)?\b") || w.EndsWith("ies", StringComparison.Ordinal) && Regex.IsMatch(q, $@"\b{Regex.Escape(w[..^3])}y\b")
+                    || w.EndsWith('s') && Regex.IsMatch(q, $@"\b{Regex.Escape(w[..^1])}\b"))))
             .Where(x => x.Hit).Select(x => x.Name).FirstOrDefault();
     }
 

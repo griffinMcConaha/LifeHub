@@ -30,7 +30,7 @@
         </div>
         @if (_step != AddStep.Find && _step != AddStep.Done)
         {
-            <button type="button" class="btn btn-ghost" @onclick="StartOver"><Icon Path="@Icons.Material.Rounded.Close" />Start over</button>
+            <button type="button" class="btn btn-ghost" @onclick="NextRecordAsync"><Icon Path="@Icons.Material.Rounded.Close" />Start over</button>
         }
     </header>
 
@@ -44,7 +44,7 @@
     }
 
     <ol class="stepper" aria-label="Steps">
-        @foreach (var (step, label) in Steps)
+        @foreach (var (step, label) in ShownSteps)
         {
             var state = StepState(step);
             <li class="step step-@state" aria-current="@(state == "current" ? "step" : null)">
@@ -57,6 +57,24 @@
     @switch (_step)
     {
         case AddStep.Find:
+            @if (_justAdded is { } last)
+            {
+                <div class="card just-added">
+                    <p class="status status-success" role="status"><Icon Path="@Icons.Material.Rounded.CheckCircle" /><span>@(last.Result.AddedAnotherCopy ? "Added another copy of" : "Added") <strong>@last.Result.Title</strong>@(string.IsNullOrEmpty(last.Result.ArtistDisplay) ? "" : $", {last.Result.ArtistDisplay}")</span></p>
+                    @if (last.Push == PushOutcome.Pushed)
+                    {
+                        <p class="subtle">Also added to your Discogs collection. Undo here doesn't remove it there.</p>
+                    }
+                    else if (last.Push == PushOutcome.Failed)
+                    {
+                        <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />Couldn't add it to your Discogs collection just now. It's safe in LifeHub.</p>
+                    }
+                    <div class="row">
+                        <button type="button" class="btn" @onclick="UndoLastAsync" disabled="@_adding"><Icon Path="@Icons.Material.Rounded.Undo" />Undo</button>
+                        <a class="btn btn-ghost" href="@last.Href">Open to change grades</a>
+                    </div>
+                </div>
+            }
             <div class="add-find">
                 <div class="card scan-card">
                     @if (_scanning)
@@ -236,7 +254,7 @@
                     <p class="muted">@(_anyFailed ? "A source couldn't be reached, so this may be temporary." : _snaps.Count > 0 && _photo?.Tried.Count == 0 ? "Nothing could be searched yet." : "No source knows this one.") @(_snaps.Count > 0 ? "Save it to Match later with the photos, or correct what was read above." : "Save it and match it later, or search by title.")</p>
                     <div class="row">
                         <button type="button" class="btn btn-primary" @onclick="SaveToMatchLaterAsync"><Icon Path="@Icons.Material.Rounded.PendingActions" />Save to Match later</button>
-                        <button type="button" class="btn" @onclick="StartOver">Search again</button>
+                        <button type="button" class="btn" @onclick="NextRecordAsync">Search again</button>
                     </div>
                     @if (_snaps.Count == 0)
                     {
@@ -304,7 +322,7 @@
                         }
                     </ul>
                 </fieldset>
-                <p class="subtle field-hint">@(_kind is null or MediaType.Music && _results.Any(r => r.Candidate.MediaType == MediaType.Music) ? "For records, pick the one whose label, catalog number and country match your sleeve." : "Pick the edition you have.") Nothing is added automatically.</p>
+                <p class="subtle field-hint">@(_kind is null or MediaType.Music && _results.Any(r => r.Candidate.MediaType == MediaType.Music) ? "For records, pick the one whose label, catalog number and country match your sleeve." : "Pick the edition you have.") @(_session is { } here ? $"Tapping one adds it to {here.Shelf}; you can undo it." : "Nothing is added automatically.")</p>
                 @if (AddFlow.OfKind(_results, _kind).Any(m => m.Candidate.Source == LookupSource.Discogs))
                 {
                     <DiscogsCredit />
@@ -574,7 +592,17 @@
     private static readonly (AddStep, string)[] Steps =
         [(AddStep.Find, "Scan"), (AddStep.Pick, "Pick"), (AddStep.Runout, "Check the runout"), (AddStep.Copy, "Your copy"), (AddStep.Done, "Done")];
 
+    /// <summary>In a shelf session picking is the last step, so "Your copy" shows only when it's needed.</summary>
+    private IEnumerable<(AddStep, string)> ShownSteps => _session is not { } s ? Steps
+        : Steps.Where(x => x.Item1 == _step || x.Item1 switch { AddStep.Copy or AddStep.Done => false, AddStep.Runout => s.CheckRunout, _ => true });
+
     private AddStep _step = AddStep.Find;
+    /// <summary>The last record added in this shelf session, kept on screen for Undo while the camera runs.</summary>
+    private (AddResult Result, string Href, PushOutcome Push)? _justAdded;
+    /// <summary>The search came from the camera, so the camera opens again for the next record.</summary>
+    private bool _fromCamera;
+    /// <summary>The barcode just dealt with, which the camera passes over until it's out of the picture.</summary>
+    private string? _skipCode;
     private string _query = "";
     private LookupQuery? _lastQuery;
     private readonly Dictionary<LookupSource, SourceStatus> _statuses = [];
@@ -624,6 +652,8 @@
 
     private string StepHint => _step switch
     {
+        AddStep.Find when _session is { } s => $"Scan a record, tap its edition, and it's on {s.Shelf}. Then the next one.",
+        AddStep.Pick when _session is { CheckRunout: false } s => $"Tap your edition to add it to {s.Shelf}.",
         AddStep.Find => "Scan the barcode, snap a photo, or type a title, ISBN or catalog number.",
         AddStep.Pick => "Results from every source.",
         AddStep.Runout => "Optional: compares the dead-wax text with each pressing on file.",
@@ -706,7 +736,7 @@
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/mediavault.js");
             _self ??= DotNetObjectReference.Create(this);
-            _scanner = await _module.InvokeAsync<IJSObjectReference>("startScanner", _video, _self);
+            _scanner = await _module.InvokeAsync<IJSObjectReference>("startScanner", _video, _self, _skipCode);
         }
         catch (JSException ex)
         {
@@ -740,6 +770,7 @@
         _found = null;
         await StopScanAsync();
         await SearchAsync();
+        _fromCamera = true; // after SearchAsync, which a typed search also uses
         StateHasChanged();
     }
 
@@ -749,6 +780,7 @@
         await _cts.CancelAsync();
         _cts = new CancellationTokenSource();
         _runoutPrefetch = null;
+        _fromCamera = false;
         // Typing a search replaces any photos taken so far.
         _snaps.Clear();
         _photo = null;
@@ -808,7 +840,7 @@
         await Queue.SaveAsync(kind, _lastQuery?.Value, _matchPhoto, null);
         Shell.NotifyDataChanged();
         Snackbar.Add("Saved to Match later. Try it again from the queue any time.", Severity.Info);
-        StartOver();
+        await NextRecordAsync();
     }
 
     // ----- From a photo -----
@@ -880,6 +912,7 @@
         await _cts.CancelAsync();
         _cts = new CancellationTokenSource();
         _runoutPrefetch = null;
+        _fromCamera = false;
         _photo = null;
         _photoMessage = null;
         _statuses.Clear();
@@ -981,7 +1014,7 @@
             else
             {
                 _skippedRunout = true;
-                _step = AddStep.Copy;
+                await ChosenAsync();
             }
         }
         finally
@@ -1103,18 +1136,29 @@
         finally { _checking = false; }
     }
 
-    private void UsePressing(ReleaseDetails details)
+    /// <summary>
+    /// The edition is settled. In a shelf session it's added there and then with the shelf's defaults;
+    /// otherwise, and for an edition already owned (most likely the same record scanned twice), the
+    /// owner sees "Your copy" first.
+    /// </summary>
+    private async Task ChosenAsync()
+    {
+        if (_session is not null && _ownership?.Kind != OwnershipKind.SameRelease) await AddAsync();
+        else _step = AddStep.Copy;
+    }
+
+    private Task UsePressing(ReleaseDetails details)
     {
         _picked = details;
         _ownership = _results.FirstOrDefault(m => m.Candidate.Key == details.Summary.Key)?.Ownership ?? _ownership;
-        _step = AddStep.Copy;
+        return ChosenAsync();
     }
 
-    private void SkipRunout()
+    private Task SkipRunout()
     {
         _readings.ForEach(r => r.Text = "");
         _skippedRunout = true;
-        _step = AddStep.Copy;
+        return ChosenAsync();
     }
 
     // ----- Copy -----
@@ -1135,6 +1179,7 @@
 
     private async Task AddAsync()
     {
+        if (_adding) return;
         _adding = true;
         try
         {
@@ -1148,7 +1193,14 @@
             var group = await Queries.LoadGroupAsync($"release:{_added.ReleaseId}");
             _addedHref = MediaUrls.Item(group.FirstOrDefault()?.GroupKey ?? $"release:{_added.ReleaseId}");
             Shell.NotifyDataChanged();
-            _step = AddStep.Done;
+            if (_session is null)
+            {
+                _step = AddStep.Done;
+                return;
+            }
+            var last = (_added, _addedHref, _push);
+            await NextRecordAsync();
+            _justAdded = last;
         }
         finally { _adding = false; }
     }
@@ -1198,10 +1250,39 @@
         _step = _existing is not null ? AddStep.Copy : AddStep.Pick;
     }
 
+    /// <summary>Back to the start; in a shelf session with the camera already on, if that's how the last one was found.</summary>
+    private async Task NextRecordAsync()
+    {
+        var camera = _session is not null && _fromCamera;
+        var code = _lastQuery?.Value;
+        StartOver();
+        if (!camera) return;
+        _skipCode = code;
+        await StartScanAsync();
+    }
+
+    private async Task UndoLastAsync()
+    {
+        if (_justAdded is not { } last || _adding) return;
+        _adding = true;
+        try
+        {
+            await Writer.UndoAddAsync(last.Result.CopyId);
+            if (_session is not null) _session = await Sessions.GetAsync(_session.Id);
+            _justAdded = null;
+            Shell.NotifyDataChanged();
+            Snackbar.Add($"Removed {last.Result.Title}", Severity.Info);
+        }
+        finally { _adding = false; }
+    }
+
     private void StartOver()
     {
         _cts.Cancel();
         _step = AddStep.Find;
+        _skipCode = null;
+        _fromCamera = false;
+        _justAdded = null;
         _query = "";
         _results = [];
         _statuses.Clear();

@@ -42,6 +42,16 @@ const screens = [
   { name: 'Bulk add', path: '/media/bulk' },
   { name: 'Bulk paste', path: '/media/bulk/paste' },
   { name: 'Bulk shelf', path: '/media/bulk/shelf' },
+  // One tap adds; an edition already owned (the second time round) asks for its copy first (decision 058).
+  { name: 'Shelf session, just added', path: '/media/bulk/shelf', then: async p => {
+    await p.fill('#s-shelf', 'Shelf 1'); await p.getByRole('button', { name: 'Start scanning' }).click(); await p.waitForSelector('#add-query'); await settle(p, 400);
+    await p.fill('#add-query', 'Harbour Lights'); await p.press('#add-query', 'Enter');
+    await p.locator('button.candidate').first().click();
+    const copy = p.getByRole('button', { name: /^Add (another copy|to library)/ });
+    await p.locator('.just-added').or(copy).first().waitFor();
+    if (await copy.count()) await copy.click();
+    await p.locator('.just-added').waitFor(); await settle(p, 400);
+  } },
   { name: 'Discogs import', path: '/media/bulk/discogs' },
   { name: 'Shelf map', path: '/media/shelves' },
   { name: 'Lent out', path: '/media/loans' },

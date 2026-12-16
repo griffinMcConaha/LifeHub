@@ -4,7 +4,10 @@ namespace LifeHub.Core.Insights.Ask;
 /// The read-only questions Ask can answer, plus the two things it can draft. Every answer is worked
 /// out by LifeHub's own code from these; a model (when there is one) only picks which one fits.
 /// </summary>
-public enum AskTool { Help, Spending, NetWorth, Bills, TasksDue, Sleep, Reminders, Plays, DraftTask, DraftReminder, Habits, Goals, Wishlist, Waiting, People, Wins, Decisions, Study, Loans }
+public enum AskTool { Help, Spending, NetWorth, Bills, TasksDue, Sleep, Reminders, Plays, DraftTask, DraftReminder, Habits, Goals, Wishlist, Waiting, People, Wins, Decisions, Study, Loans, Collection, Accounts, Income, Subscriptions, Agenda }
+
+/// <summary>Which fact about the collection a question is after.</summary>
+public enum AskCollectionFact { Count, Find, Value, MostValuable, Newest, NotPlayed, NeedsGrading }
 
 /// <summary>Inclusive dates and the words used for them in answers ("this month", "last week").</summary>
 public sealed record AskRange(DateOnly From, DateOnly To, string Label)
@@ -47,12 +50,17 @@ public sealed record AskRequest(
     TimeOnly? Time = null,
     string? Name = null,
     bool Compare = false,
-    decimal? Under = null)
+    decimal? Under = null,
+    string? Merchant = null,
+    string? Unmatched = null,
+    AskCollectionFact Fact = AskCollectionFact.Count,
+    string? Kind = null,
+    string? Genre = null)
 {
     /// <summary>How the question was read, in words, so the owner can see what was looked up.</summary>
     public string Describe() => Tool switch
     {
-        AskTool.Spending => "Spending" + (Category is null ? "" : $" on {Category}") + When() + Against(),
+        AskTool.Spending => "Spending" + (Merchant is not null ? $" at {Merchant}" : Category is null ? "" : $" on {Category}") + When() + Against(),
         AskTool.NetWorth => "Net worth",
         AskTool.Bills => "Bills due" + When(),
         AskTool.TasksDue => "Tasks due or planned" + When(),
@@ -68,11 +76,27 @@ public sealed record AskRequest(
         AskTool.Decisions => "Decisions",
         AskTool.Study => "Study cards",
         AskTool.Loans => "Records lent out",
+        AskTool.Collection => Fact switch
+        {
+            AskCollectionFact.Find => $"Whether you own {Name}",
+            AskCollectionFact.Value => "What your collection is worth",
+            AskCollectionFact.MostValuable => "Your most valuable records",
+            AskCollectionFact.Newest => $"{Things()} you added" + When(),
+            AskCollectionFact.NotPlayed => $"{Things()} you haven't played" + When(),
+            AskCollectionFact.NeedsGrading => "Copies that need grading",
+            _ => $"{Things()} you own",
+        },
+        AskTool.Accounts => Name is null ? "Account balances" : $"Account balances: {Name}",
+        AskTool.Income => "Income" + When(),
+        AskTool.Subscriptions => "Recurring charges",
+        AskTool.Agenda => Name is null ? "Your calendar" + When() : $"When {Name} is coming up",
         AskTool.DraftTask => "A new task to check",
         AskTool.DraftReminder => "A new reminder to check",
         _ => "Not one of the questions I know",
     };
 
+    private string Things() =>
+        (Genre is null ? "" : Genre + " ") + (Kind ?? "things") + (Artist is null ? "" : $" by {Artist}") is var t ? char.ToUpperInvariant(t[0]) + t[1..] : "";
     private string When() => Range is null ? "" : $", {Range.Label}";
     private string Against() => Compare && Range is not null ? $", against {Range.Previous().Label}" : "";
 }
@@ -83,10 +107,19 @@ public sealed record AskContext(
     IReadOnlyList<string> Categories,
     IReadOnlyList<string> Artists,
     IReadOnlyList<string>? Habits = null,
-    IReadOnlyList<string>? Goals = null)
+    IReadOnlyList<string>? Goals = null,
+    IReadOnlyList<string>? Merchants = null,
+    IReadOnlyList<string>? Accounts = null,
+    IReadOnlyList<string>? Genres = null,
+    IReadOnlyList<string>? Titles = null)
 {
     public IReadOnlyList<string> HabitNames => Habits ?? [];
     public IReadOnlyList<string> GoalNames => Goals ?? [];
+    /// <summary>Transaction descriptions as they appear in the sheet ("GREEN GROCER #12").</summary>
+    public IReadOnlyList<string> MerchantNames => Merchants ?? [];
+    public IReadOnlyList<string> AccountNames => Accounts ?? [];
+    public IReadOnlyList<string> GenreNames => Genres ?? [];
+    public IReadOnlyList<string> TitleNames => Titles ?? [];
 
     public static AskContext Empty(DateOnly today) => new(today, [], []);
 }

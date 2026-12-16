@@ -493,3 +493,19 @@ Asked and answered with the owner:
 - **Old links still work.** `/settings#tokens` and the other anchors open the matching page (`SettingsSections`).
 - **Server steps fold away.** On Reminders, environment variable names sit behind "Turn a channel on or change it".
 - **On phones** every control is at least 44 px tall and text boxes are 16 px, because iPhones zoom the page in on anything smaller. The accessibility audit checks every section.
+
+## 057 · Ask knows stores, accounts, the collection and the calendar
+
+- **Why:** of 32 everyday questions, the rules understood about 9, confidently misread 9 ("How many records do I own?" answered with this month's plays, "How much did I spend at Costco?" with all spending) and missed 14.
+- **New lookups:** the collection (how many by format, genre or artist; whether a title is owned; what it's worth; what's newest, unplayed or ungraded), spending at one store, account balances, income, recurring charges, and the calendar ("am I free Friday?", "when is my dentist appointment?").
+- **Never pass off a total as the answer.** "How much on parking?" with no such category or store says so before giving the total. Stores match the way banks write them ("Trader Joe's" is "TRADER JOE S #552").
+- **The model can correct a loose reading.** Rules still go first. When they placed a question on a vague word alone ("records", "money", "worth"), the model may move it to another lookup, but not turn it into a draft. Store names, accounts, titles and artists are never in its prompt, and an artist it names must be in the library.
+- **One named day is that day.** "What's due Friday?" used to answer for today.
+- **The calendar answer is LifeHub's own calendar.** LifeHub writes to Google Calendar but doesn't read events from it, so answers say "your LifeHub calendar".
+
+## 058 · A shelf session is one tap per record
+
+- **Picking the edition adds it** with the session's shelf and grades, and the camera opens again when it was used for the last one. It used to take four taps: pick, add, add another, start camera. The barcode just added is passed over until it has left the picture for two seconds, or another one is read.
+- **Undo stays on screen** for the last record, with a link to change its grades.
+- **An edition already owned still stops at "Your copy"**, because it is most likely the same record scanned twice. With "Check the runout" on, choosing the pressing is the tap that adds it.
+- Adding outside a session is unchanged: nothing is added until "Your copy" is confirmed.

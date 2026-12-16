@@ -155,7 +155,7 @@ public static partial class AskDates
     [GeneratedRegex(@"\b(?:in\s+the\s+)?(?:last|past)\s+(\d{1,3})\s+(day|week|month)s?\b", RegexOptions.IgnoreCase)]
     private static partial Regex LastN();
 
-    [GeneratedRegex(@"\b(this|last|next)\s+(week|month|quarter|year)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(this|last|next)\s+(weekend|week|month|quarter|year)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ThisLast();
 
     [GeneratedRegex(@"\b(?:in|during|for)?\s*(" + Months + @")\.?(?:\s+(\d{4}))?\b", RegexOptions.IgnoreCase)]
@@ -181,6 +181,9 @@ public static partial class AskDates
             var label = $"{which} {tl.Groups[2].Value.ToLowerInvariant()}";
             switch (tl.Groups[2].Value.ToLowerInvariant())
             {
+                case "weekend":
+                    var saturday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7)).AddDays(5 + 7 * shift);
+                    return new(saturday, saturday.AddDays(1), label);
                 case "week":
                     var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7)).AddDays(7 * shift);
                     return new(monday, monday.AddDays(6), label);
@@ -213,6 +216,21 @@ public static partial class AskDates
             return new(first, first.AddMonths(1).AddDays(-1), first.ToString(year == today.Year ? "MMMM" : "MMMM yyyy", Us));
         }
         return null;
+    }
+
+    /// <summary>
+    /// The days a question looks ahead to: a stretch ("next week"), or one named day ("Friday",
+    /// "Dec 12"), which <see cref="Range"/> alone would miss or widen to the whole month.
+    /// </summary>
+    public static AskRange? Ahead(string text, DateOnly today)
+    {
+        var range = Range(text, today);
+        var monthOnly = range is { IsWholeMonth: true } && !ThisLast().IsMatch(text);
+        if (range is not null && !monthOnly) return range;
+        if (Day(text, today) is not { } day) return range;
+        var label = day == today ? "today" : day == today.AddDays(1) ? "tomorrow"
+            : day <= today.AddDays(7) ? "on " + day.ToString("dddd", Us) : "on " + day.ToString("ddd MMM d", Us);
+        return new(day, day, label);
     }
 
     /// <summary>A month range with the usual words: "this month", "last month", or its name.</summary>

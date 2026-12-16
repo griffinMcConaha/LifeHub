@@ -44,7 +44,9 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
     public bool IsConfigured => options.Value.OllamaUri is not null;
     public string Model => options.Value.Model;
 
-    private static readonly string[] Tools = ["help", "spending", "net_worth", "bills", "tasks_due", "sleep", "reminders", "plays", "habits", "goals", "wishlist", "waiting", "people", "wins", "decisions", "study", "loans", "draft_task", "draft_reminder"];
+    private static readonly string[] Tools = ["help", "spending", "net_worth", "bills", "tasks_due", "sleep", "reminders", "plays", "habits", "goals", "wishlist", "waiting", "people", "wins", "decisions", "study", "loans", "collection", "accounts", "income", "subscriptions", "calendar", "draft_task", "draft_reminder"];
+    private static readonly string[] Facts = ["count", "value", "most_valuable", "newest", "not_played", "needs_grading"];
+    private static readonly string[] Kinds = ["all", "records", "CDs", "cassettes", "albums", "games", "books", "movies"];
     private static readonly string[] Periods = ["none", "today", "yesterday", "tomorrow", "this_week", "last_week", "next_week", "this_month", "last_month", "this_year", "last_year", "last_7_days", "last_30_days", "next_7_days", "next_30_days", "month"];
 
     /// <summary>Checks the server answers and the configured model has been pulled.</summary>
@@ -148,9 +150,22 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
             - decisions: decisions the user logged and ones ready to look back on.
             - study: flash cards due to study.
             - loans: records the user lent out and who has them.
+            - collection: what the user OWNS, not what they played. "fact" is count, value (what it's worth), most_valuable, newest (added or bought lately), not_played or needs_grading; "kind" is the sort of item.
+            - accounts: how much is in a bank account, cash on hand, or owed on a card or loan.
+            - income: money the user earned or was paid, over a period.
+            - subscriptions: subscriptions and other repeating charges.
+            - calendar: what is on the user's calendar or schedule, whether they are free, over a period.
             - draft_task: the user asks to add a task. Put the task in "title" without the date words; put any date in "date".
             - draft_reminder: the user asks to be reminded. Put what to remember in "title" without date or time words; "date" and "time" if given.
             - help: anything else.
+
+            Examples:
+            "how big is my vinyl stash" -> tool collection, fact count, kind records
+            "what's left in the bank" -> tool accounts
+            "how much did work pay me last month" -> tool income, period last_month
+            "is tomorrow busy" -> tool calendar, period tomorrow
+            "what did I blow on takeout last week" -> tool spending, period last_week, category = the closest budget category
+            "tell me a joke" -> tool help
 
             Budget categories (use one exactly as written, or ""): {categories}
             Habits: {habits}
@@ -181,6 +196,8 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
                 ["name"] = Str(),
                 ["compare"] = new JsonObject { ["type"] = "boolean" },
                 ["under"] = new JsonObject { ["type"] = "number" },
+                ["fact"] = Enum(Facts),
+                ["kind"] = Enum(Kinds),
             },
             ["required"] = new JsonArray("tool", "period", "month", "category", "artist", "title", "date", "time", "name", "compare"),
         };
@@ -202,6 +219,7 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
             "tasks_due" => AskTool.TasksDue, "sleep" => AskTool.Sleep, "reminders" => AskTool.Reminders,
             "plays" => AskTool.Plays, "habits" => AskTool.Habits, "goals" => AskTool.Goals, "wishlist" => AskTool.Wishlist,
             "waiting" => AskTool.Waiting, "people" => AskTool.People, "wins" => AskTool.Wins, "decisions" => AskTool.Decisions, "study" => AskTool.Study, "loans" => AskTool.Loans,
+            "collection" => AskTool.Collection, "accounts" => AskTool.Accounts, "income" => AskTool.Income, "subscriptions" => AskTool.Subscriptions, "calendar" => AskTool.Agenda,
             "draft_task" => AskTool.DraftTask, "draft_reminder" => AskTool.DraftReminder,
             "help" => AskTool.Help, _ => (AskTool?)null,
         };
@@ -228,6 +246,21 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
         if (tool == AskTool.Habits) period ??= new AskRange(context.Today.AddDays(-6), context.Today, "the last 7 days");
         if (compare && tool is AskTool.Spending or AskTool.Plays) period ??= AskDates.MonthOf(context.Today, context.Today);
         if (compare && tool == AskTool.Sleep) period ??= new AskRange(context.Today.AddDays(-7), context.Today.AddDays(-1), "the last 7 nights");
+        if (tool == AskTool.Collection)
+        {
+            var fact = S("fact") switch
+            {
+                "value" => AskCollectionFact.Value, "most_valuable" => AskCollectionFact.MostValuable, "newest" => AskCollectionFact.Newest,
+                "not_played" => AskCollectionFact.NotPlayed, "needs_grading" => AskCollectionFact.NeedsGrading, _ => AskCollectionFact.Count,
+            };
+            // An artist the model names must be one in the library: a made-up one would turn "how many" into "none".
+            return new AskRequest(AskTool.Collection, fact is AskCollectionFact.Newest or AskCollectionFact.NotPlayed ? period : null,
+                Artist: S("artist") is { Length: > 1 } by ? AskRules.MatchArtist(by, context.Artists) : null,
+                Kind: S("kind") is { Length: > 0 } k and not "all" ? AskLookups.KindOf(k) : null, Fact: fact);
+        }
+        if (tool is AskTool.Accounts or AskTool.Subscriptions) return new AskRequest(tool.Value);
+        if (tool == AskTool.Income) return new AskRequest(AskTool.Income, period ?? AskDates.MonthOf(context.Today, context.Today));
+        if (tool == AskTool.Agenda) return new AskRequest(AskTool.Agenda, period ?? new AskRange(context.Today, context.Today, "today"));
         return new AskRequest(tool.Value, period, category, artist, title, date, time,
             Name: name, Compare: compare && tool is AskTool.Spending or AskTool.Sleep or AskTool.Plays, Under: tool == AskTool.Wishlist ? under : null);
     }

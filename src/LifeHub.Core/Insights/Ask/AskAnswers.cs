@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Calendar;
 using LifeHub.Core.Finance;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault;
@@ -24,13 +25,14 @@ public sealed record AskData(
     IReadOnlyList<Goal>? Goals = null,
     IReadOnlyList<Release>? Wishlist = null,
     LifeOsLogData? Logs = null,
-    IReadOnlyList<LoanView>? Loans = null);
+    IReadOnlyList<LoanView>? Loans = null,
+    IReadOnlyList<CalendarEntry>? Agenda = null);
 
 /// <summary>
 /// Turns a request into an answer from the owner's own rows. Every number in an answer is counted
 /// here, never written by a model.
 /// </summary>
-public static class AskAnswers
+public static partial class AskAnswers
 {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
     public const int MaxDetails = 6;
@@ -41,7 +43,7 @@ public static class AskAnswers
         ArgumentNullException.ThrowIfNull(data);
         return request.Tool switch
         {
-            AskTool.Spending => Spending(data, request.Range ?? AskDates.MonthOf(data.Today, data.Today), request.Category, request.Compare),
+            AskTool.Spending => Spending(data, request.Range ?? AskDates.MonthOf(data.Today, data.Today), request.Category, request.Compare, request.Merchant, request.Unmatched),
             AskTool.NetWorth => NetWorth(data),
             AskTool.Bills => Bills(data, request.Range ?? new AskRange(data.Today, data.Today.AddDays(13), "the next two weeks")),
             AskTool.TasksDue => Tasks(data, request.Range ?? new AskRange(data.Today, data.Today, "today")),
@@ -57,6 +59,11 @@ public static class AskAnswers
             AskTool.Decisions => Decisions(data),
             AskTool.Study => Study(data),
             AskTool.Loans => Loans(data),
+            AskTool.Collection => Collection(data, request),
+            AskTool.Accounts => Accounts(data, request.Name),
+            AskTool.Income => Income(data, request.Range ?? AskDates.MonthOf(data.Today, data.Today)),
+            AskTool.Subscriptions => Subscriptions(data),
+            AskTool.Agenda => Agenda(data, request.Range ?? new AskRange(data.Today, data.Today, "today"), request.Name),
             AskTool.DraftTask => Draft(AskDraftKind.Task, request),
             AskTool.DraftReminder => Draft(AskDraftKind.Reminder, request),
             _ => Help(),
@@ -66,8 +73,14 @@ public static class AskAnswers
     public static readonly IReadOnlyList<string> Examples =
     [
         "How much did I spend on dining out this month?",
-        "What's due today?",
+        "What's on my calendar tomorrow?",
+        "How many records do I own?",
+        "How much did I spend at Costco this month?",
         "How did I sleep this week?",
+        "What's due today?",
+        "How much is in checking?",
+        "Which records haven't I played in a while?",
+        "What's my collection worth?",
         "Did I spend more on groceries this month than last?",
         "How are my habits going?",
         "Am I on pace with my goals?",
@@ -82,12 +95,13 @@ public static class AskAnswers
 
     public static AskAnswer Help() => new(
         "I can answer questions about your own LifeHub data, and draft a task or reminder for you to check before it's saved.",
-        ["Money: spending by category or month, bills coming up, net worth",
+        ["Money: spending by category, store or month, income, account balances, subscriptions, bills coming up, net worth",
+         "Calendar: what's on a day or week, and when something is coming up",
          "LifeOS: what's due or planned, how you've slept, your habits and goals",
          "Reminders: what's coming up",
          "People and Journal: what you're waiting on, who to reach out to, your work wins and decisions to look back on",
          "Study: flash cards due today",
-         "MediaVault: what you've played, how often you've played an artist, your wishlist, and who has your records",
+         "MediaVault: what you own, what it's worth, what's new, what you've played or never played, how often you've played an artist, your wishlist, and who has your records",
          "Comparisons: add \"than last month\" or \"vs last week\" to spending, sleep or plays",
          "Drafts: \"Remind me to…\" or \"Add a task to…\""]);
 
@@ -96,7 +110,7 @@ public static class AskAnswers
     private static AskAnswer NoFinance() => AskAnswer.Plain(
         "Finance isn't connected to a budget sheet yet, so there are no real figures to answer from.", "/settings/finance", "Settings");
 
-    public static AskAnswer Spending(AskData data, AskRange range, string? category, bool compare = false)
+    public static AskAnswer Spending(AskData data, AskRange range, string? category, bool compare = false, string? merchant = null, string? unmatched = null)
     {
         if (data.Finance is not { } s) return NoFinance();
         // Whole months are read the way the sheet reads them (by spending month), so totals match the dashboard.
@@ -104,28 +118,35 @@ public static class AskAnswers
             ? s.Transactions.Where(t => (t.SpendingMonth ?? new DateOnly(t.Date.Year, t.Date.Month, 1)) == range.From)
             : s.Transactions.Where(t => range.Contains(t.Date));
         var spending = rows.Where(t => t.NetSpending is > 0 or < 0).ToList();
-        if (category is not null) spending = [.. spending.Where(t => string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase))];
+        bool Mine(FinanceTransaction t) => merchant is not null ? AskLookups.IsAt(t.Description, merchant)
+            : category is null || string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase);
+        spending = [.. spending.Where(Mine)];
         var total = spending.Sum(t => t.NetSpending!.Value);
         var month = range.IsWholeMonth ? range.From.ToString("yyyy-MM", Us) : null;
-        var href = "/finance/transactions" + Query(("category", category), ("month", month));
+        var href = "/finance/transactions" + Query(("q", SearchFor(merchant, spending)), ("category", merchant is null ? category : null), ("month", month));
 
-        var what = category is null ? "in total" : $"on {category}";
+        var what = merchant is not null ? $"at {merchant}" : category is null ? "in total" : $"on {category}";
+        // Say so rather than pass a total off as the answer to "how much on coffee?".
+        var lead = unmatched is not null && category is null && merchant is null ? $"I couldn't find a category or store for \u201c{unmatched}\u201d, so here's everything. " : "";
         if (spending.Count == 0)
-            return AskAnswer.Plain($"Nothing spent {what} {Span(range)}.", href, "Transactions");
+        {
+            var last = merchant is null ? null : s.Transactions.Where(t => t.NetSpending is > 0 && Mine(t) && t.Date < range.From).MaxBy(t => t.Date);
+            return AskAnswer.Plain($"{lead}Nothing spent {what} {Span(range)}."
+                + (last is null ? "" : $" The last time was {last.Date.ToString(last.Date.Year == data.Today.Year ? "MMM d" : "MMM d, yyyy", Us)}, {Money(last.NetSpending!.Value)}."),
+                last is null ? href : "/finance/transactions" + Query(("q", SearchFor(merchant, [last]))), "Transactions");
+        }
 
-        var text = $"You spent {Money(total)} {what} {Span(range)}, across {Count(spending.Count, "transaction")}.";
+        var text = $"{lead}You spent {Money(total)} {what} {Span(range)}, across {Count(spending.Count, "transaction")}.";
         if (compare && !range.IsWholeMonth)
         {
             var prior = range.Previous();
-            var prev = s.Transactions.Where(t => prior.Contains(t.Date) && t.NetSpending is > 0 or < 0
-                && (category is null || string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase))).Sum(t => t.NetSpending!.Value);
+            var prev = s.Transactions.Where(t => prior.Contains(t.Date) && t.NetSpending is > 0 or < 0 && Mine(t)).Sum(t => t.NetSpending!.Value);
             text += $" {Cap(Span(prior))} it was {Money(prev)}, so {Diff(total - prev, Money)} {(total >= prev ? "more" : "less")}.";
         }
         else if (range.IsWholeMonth)
         {
             var before = range.From.AddMonths(-1);
-            var prev = s.Transactions.Where(t => (t.SpendingMonth ?? new DateOnly(t.Date.Year, t.Date.Month, 1)) == before && t.NetSpending is > 0 or < 0
-                && (category is null || string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase))).Sum(t => t.NetSpending!.Value);
+            var prev = s.Transactions.Where(t => (t.SpendingMonth ?? new DateOnly(t.Date.Year, t.Date.Month, 1)) == before && t.NetSpending is > 0 or < 0 && Mine(t)).Sum(t => t.NetSpending!.Value);
             var unfinished = range.To >= data.Today && range.From <= data.Today;
             if (compare && prev == 0)
                 text += $" Nothing was spent {what} in {before.ToString("MMMM", Us)}.";
@@ -134,13 +155,18 @@ public static class AskAnswers
             else if (prev > 0)
                 text += $" {before.ToString("MMMM", Us)} was {Money(prev)}" + (unfinished ? $" (this month isn't over yet)." : ".");
         }
-        var details = category is null
+        var details = category is null && merchant is null
             ? spending.GroupBy(t => t.Category ?? "Uncategorized").Select(g => (g.Key, Sum: g.Sum(t => t.NetSpending!.Value)))
                 .OrderByDescending(x => x.Sum).Take(MaxDetails).Select(x => $"{x.Key}: {Money(x.Sum)}").ToList()
             : spending.OrderByDescending(t => t.NetSpending).Take(MaxDetails)
                 .Select(t => $"{t.Description}: {Money(t.NetSpending!.Value)} on {t.Date.ToString("MMM d", Us)}").ToList();
         return new(text, details, href, "Transactions");
     }
+
+    /// <summary>Words the Transactions search will find: the store as typed, or as the bank writes it ("trader joe" for "Trader Joe's").</summary>
+    private static string? SearchFor(string? merchant, IReadOnlyList<FinanceTransaction> rows) =>
+        merchant is null || rows.All(t => merchant.Split(' ').All(w => t.Description.Contains(w, StringComparison.OrdinalIgnoreCase)))
+            ? merchant : MoneyPatterns.MerchantKey(rows[0].Description).ToLowerInvariant();
 
     public static AskAnswer NetWorth(AskData data)
     {
@@ -507,6 +533,7 @@ public static class AskAnswers
     {
         "today" or "yesterday" or "tomorrow" => r.Label,
         var l when l.StartsWith("this ", StringComparison.Ordinal) || l.StartsWith("last ", StringComparison.Ordinal) || l.StartsWith("next ", StringComparison.Ordinal) => l,
+        var l when l.StartsWith("on ", StringComparison.Ordinal) => l,
         var l when l.StartsWith("the ", StringComparison.Ordinal) => "in " + l,
         var l => "in " + l,
     };

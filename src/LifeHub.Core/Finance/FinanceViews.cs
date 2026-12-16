@@ -163,8 +163,10 @@ public static class FinanceViews
                 [.. g.OrderByDescending(a => Math.Abs(a.Balance))]))];
     }
 
-    private static string GroupOf(FinanceAccount a)
+    /// <summary>Cash, Investing, Other, Credit cards or Loans.</summary>
+    public static string GroupOf(FinanceAccount a)
     {
+        ArgumentNullException.ThrowIfNull(a);
         var type = (a.AccountType ?? "") + " " + a.Name;
         bool Has(params string[] words) => words.Any(w => type.Contains(w, StringComparison.OrdinalIgnoreCase));
         if (a.Class == BalanceClass.Liability) return Has("card") ? "Credit cards" : "Loans";

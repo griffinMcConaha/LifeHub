@@ -1,3 +1,4 @@
+using LifeHub.Core.Calendar;
 using LifeHub.Core.Insights;
 using LifeHub.Core.Insights.Ask;
 using LifeHub.Infrastructure.Finance;
@@ -49,8 +50,9 @@ public sealed class AskService(
             var followData = await DataAsync(followUp, money, lib, habits, goals, ct);
             return new AskResult(q, followUp, AskAnswers.Answer(followUp, followData), false, FollowUp: true);
         }
-        var fromModel = UsesModel && q.Length > 0 && NeedsModel(rules, context) ? await model.InterpretAsync(q, context, ct) : null;
-        var (request, byModel) = Combine(rules, fromModel);
+        var loose = AskRules.IsLoose(q, rules);
+        var fromModel = UsesModel && q.Length > 0 && (loose || NeedsModel(rules, context)) ? await model.InterpretAsync(q, context, ct) : null;
+        var (request, byModel) = Combine(rules, fromModel, loose);
 
         var data = await DataAsync(request, money, lib, habits, goals, ct);
         return new AskResult(q, request, AskAnswers.Answer(request, data), byModel);
@@ -58,21 +60,23 @@ public sealed class AskService(
 
     /// <summary>
     /// Rules first: they are exact about dates, times, comparisons and price limits, and instant. The
-    /// model is asked only when the rules can't place the question, or found a spending question
-    /// but no budget category in it ("eating out" for Dining Out).
+    /// model is asked only when the rules can't place the question, placed it on a loose word alone
+    /// (<see cref="AskRules.IsLoose"/>), or found a spending question but no budget category or store
+    /// in it ("eating out" for Dining Out).
     /// </summary>
     public static bool NeedsModel(AskRequest rules, AskContext context)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(context);
-        return rules.Tool == AskTool.Help || (rules.Tool == AskTool.Spending && rules.Category is null && context.Categories.Count > 0);
+        return rules.Tool == AskTool.Help || (rules.Tool == AskTool.Spending && rules.Category is null && rules.Merchant is null && context.Categories.Count > 0);
     }
 
     /// <summary>
     /// The request to answer, and whether the model shaped it. The model replaces the rules only
-    /// where they found nothing; otherwise it can add the category the rules missed, nothing more.
+    /// where they found nothing or were unsure (<paramref name="loose"/>); otherwise it can add the
+    /// category the rules missed, nothing more.
     /// </summary>
-    public static (AskRequest Request, bool ByModel) Combine(AskRequest rules, AskRequest? fromModel)
+    public static (AskRequest Request, bool ByModel) Combine(AskRequest rules, AskRequest? fromModel, bool loose = false)
     {
         ArgumentNullException.ThrowIfNull(rules);
         if (fromModel is null) return (rules, false);
@@ -80,7 +84,9 @@ public sealed class AskService(
         var guess = fromModel.Tool == AskTool.Help || (fromModel.Tool == AskTool.Spending && fromModel.Category is null && fromModel.Range is null);
         if (rules.Tool == AskTool.Help) return guess ? (rules, false) : (fromModel, true);
         if (rules.Tool == AskTool.Spending && rules.Category is null && fromModel.Tool == AskTool.Spending && fromModel.Category is { } category)
-            return (rules with { Category = category }, true);
+            return (rules with { Category = category, Unmatched = null }, true);
+        // A loosely placed question can be moved to another lookup, but never turned into a draft nobody asked for.
+        if (loose && !guess && fromModel.Tool != rules.Tool && fromModel.Tool is not (AskTool.DraftTask or AskTool.DraftReminder)) return (fromModel, true);
         return (rules, false);
     }
 
@@ -130,8 +136,20 @@ public sealed class AskService(
             money is null ? [] : FinanceViews.Categories(money),
             [.. lib.Tiles.Select(t => t.Primary.ArtistDisplay).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase)],
             [.. habits.Select(h => h.Name)],
-            [.. goals.Select(g => g.Name)]);
+            [.. goals.Select(g => g.Name)],
+            money is null ? [] : [.. money.Transactions.Select(t => t.Description).Distinct(StringComparer.OrdinalIgnoreCase)],
+            money is null ? [] : [.. money.Accounts.Select(a => a.Name)],
+            [.. lib.Tiles.SelectMany(t => t.Genres).Distinct(StringComparer.OrdinalIgnoreCase)],
+            [.. lib.Tiles.SelectMany(t => t.Releases).Select(r => r.Title).Distinct(StringComparer.OrdinalIgnoreCase)]);
         return (context, lib, habits, goals);
+    }
+
+    /// <summary>What the Calendar page shows for these days.</summary>
+    private async Task<IReadOnlyList<CalendarEntry>> AgendaAsync(AskRange? range, FinanceSnapshot? money, List<Goal> goals, CancellationToken ct)
+    {
+        var (from, to) = range is null ? (life.Today, life.Today) : (range.From, range.To);
+        return CalendarViews.Build(await life.BlocksAsync(from, to, ct), await life.TasksAsync(0, ct), goals, money?.Bills ?? [],
+            life.Zone, from, to, await reminders.OpenAsync(ct));
     }
 
     private async Task<AskData> DataAsync(AskRequest request, FinanceSnapshot? money, LibrarySnapshot lib, List<Habit> habits, List<Goal> goals, CancellationToken ct)
@@ -141,14 +159,15 @@ public sealed class AskService(
         var from = request.Compare && request.Range is { } r ? r.Previous().From : request.Range?.From;
         return request.Tool switch
         {
-            AskTool.Spending or AskTool.NetWorth or AskTool.Bills => data with { Finance = money },
+            AskTool.Spending or AskTool.NetWorth or AskTool.Bills or AskTool.Accounts or AskTool.Income or AskTool.Subscriptions => data with { Finance = money },
             AskTool.TasksDue => data with { Tasks = await life.TasksAsync(0, ct) },
             AskTool.Sleep => data with
             {
                 CheckIns = await life.RecentCheckInsAsync(Math.Clamp(life.Today.DayNumber - (from ?? life.Today.AddDays(-8)).DayNumber + 1, 1, 800), ct),
             },
             AskTool.Reminders => data with { Reminders = await reminders.OpenAsync(ct) },
-            AskTool.Plays => data with { Library = lib.Tiles },
+            AskTool.Plays or AskTool.Collection => data with { Library = lib.Tiles },
+            AskTool.Agenda => data with { Agenda = await AgendaAsync(request.Range, money, goals, ct) },
             AskTool.Habits => data with { Habits = habits },
             AskTool.Goals => data with { Goals = goals, Finance = money },
             AskTool.Wishlist => data with { Wishlist = lib.Wishlist },

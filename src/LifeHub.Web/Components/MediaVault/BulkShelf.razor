@@ -10,7 +10,7 @@
     <header class="page-header">
         <div>
             <h1>Shelf session</h1>
-            <p>Set these once, then scan along the shelf. You still pick the pressing for every record.</p>
+            <p>Set these once, then scan along the shelf. Tap the right edition and it's added; the camera opens again for the next one.</p>
         </div>
         <a class="btn btn-ghost" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Bulk add</a>
     </header>
@@ -38,7 +38,7 @@
             </div>
         </div>
         <label class="checkbox"><input type="checkbox" @bind="_checkRunout" />Check the runout for every record (slower, more certain)</label>
-        <p class="field-hint">Defaults can be changed on each record before it's added. Leaving grades empty is fine: grade them later from the Needs grading filter.</p>
+        <p class="field-hint">Every record gets this shelf and these grades. Undo or change the last one at any time, and leave the grades empty to grade later from the Needs grading filter. An edition you already own asks before adding another copy.</p>
         <div class="row">
             <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_shelf)"><Icon Path="@Icons.Material.Rounded.PlayArrow" />Start scanning</button>
         </div>
