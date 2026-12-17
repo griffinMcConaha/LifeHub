@@ -16,7 +16,8 @@ public static class RateLimiting
     /// <summary>Calendar apps poll every few minutes at most; anything faster is guessing at links.</summary>
     public const int FeedFetchesPerMinute = 30;
 
-    private static readonly string[] SignInPaths = ["/account/login", "/setup"];
+    // The password change asks for the current password, so it is guessing too.
+    private static readonly string[] SignInPaths = ["/account/login", "/setup", "/account/password"];
 
     public static IServiceCollection AddLifeHubRateLimiting(this IServiceCollection services)
     {

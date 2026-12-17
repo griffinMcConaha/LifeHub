@@ -3,6 +3,7 @@
 @inject UserManager<IdentityUser> Users
 @inject SignInManager<IdentityUser> SignInManager
 @inject NavigationManager Nav
+@inject LifeHub.Web.Startup.KnownDevices Devices
 
 <PageTitle>First-run setup · LifeHub</PageTitle>
 
@@ -41,6 +42,7 @@
 </EditForm>
 
 @code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
     [SupplyParameterFromForm] private SetupInput? Input { get; set; }
     private List<string> _errors = [];
 
@@ -69,7 +71,8 @@
             _errors.AddRange(result.Errors.Select(e => e.Description));
             return;
         }
-        await SignInManager.PasswordSignInAsync(Input!.Email, Input!.Password, isPersistent: true, lockoutOnFailure: true);
+        await SignInManager.PasswordSignInAsync(Input!.Email, Input!.Password, isPersistent: true, lockoutOnFailure: false);
+        if (await Users.FindByNameAsync(Input!.Email) is { } owner) await Devices.RememberAsync(HttpContext, Users, owner);
         Nav.NavigateTo("/");
     }
 
