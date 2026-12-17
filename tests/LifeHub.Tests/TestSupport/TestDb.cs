@@ -1,6 +1,7 @@
 using LifeHub.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace LifeHub.Tests.TestSupport;
 
@@ -10,11 +11,11 @@ public sealed class TestDb : IDbContextFactory<LifeHubDbContext>, IDisposable
     private readonly SqliteConnection _connection;
     private readonly DbContextOptions<SqliteLifeHubDbContext> _options;
 
-    public TestDb()
+    public TestDb(params IInterceptor[] interceptors)
     {
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
-        _options = new DbContextOptionsBuilder<SqliteLifeHubDbContext>().UseSqlite(_connection).Options;
+        _options = new DbContextOptionsBuilder<SqliteLifeHubDbContext>().UseSqlite(_connection).AddInterceptors(interceptors).Options;
         using var db = CreateDbContext();
         db.Database.Migrate();
     }

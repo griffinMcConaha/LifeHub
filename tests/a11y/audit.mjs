@@ -25,6 +25,7 @@ const viewports = [
 ];
 
 // Screens are paths, or functions that bring the page into a state (an open dialog, search results).
+// `viewport: 'phone'` (or 'desktop') checks a screen at that size only.
 const screens = [
   { name: 'Sign in', path: '/account/login', signedOut: true },
   { name: 'Home', path: '/' },
@@ -118,6 +119,8 @@ const screens = [
   { name: 'Not found', path: '/not-found' },
   { name: 'Command palette', path: '/', then: async p => { await p.keyboard.press('Control+k'); await p.locator('[role=dialog]').waitFor(); await p.keyboard.type('a'); await settle(p, 600); }, scope: '[role=dialog]' },
   { name: 'Notifications', path: '/', then: async p => { await p.getByRole('button', { name: /notifications/i }).first().click(); await settle(p, 600); }, scope: '#notifications-panel' },
+  // Phones only: the tab bar's More sheet (decision 060), opened from a page that has no tab of its own.
+  { name: 'More sheet', path: '/calendar', viewport: 'phone', then: async p => { await p.getByRole('button', { name: /^More/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
 ];
 
 // ONLY=regex checks just the screens whose name matches, for a quick local run.
@@ -231,7 +234,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', e => fail(`${vp.name}, ${theme}`, 'page error', e.message));
     let signedIn = false;
-    for (const screen of screens.filter(s => !only || only.test(s.name))) {
+    for (const screen of screens.filter(s => (!only || only.test(s.name)) && (!s.viewport || s.viewport === vp.name))) {
       const where = `${screen.name} (${vp.name}, ${theme})`;
       try {
         if (screen.signedOut) {

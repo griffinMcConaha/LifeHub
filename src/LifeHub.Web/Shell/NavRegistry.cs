@@ -35,7 +35,10 @@ public static class NavRegistry
     public static readonly NavItem LifeOs = new("LifeOS", "/lifeos", Icons.Material.Rounded.TaskAlt, LifeOsModule,
         [LifeOsToday, LifeOsWeek, LifeOsTimeline, LifeOsBoard, LifeOsHabits, LifeOsGoals, LifeOsReview, LifeOsPeople, LifeOsJournal, LifeOsStudy], "tasks habits");
 
-    public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums");
+    public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums")
+    {
+        AlsoUnder = ["/media/item"],
+    };
     public static readonly NavItem MediaDiscover = new("Discover", "/media/discover", Icons.Material.Rounded.Explore, MediaModule, Keywords: "rediscover quiet unplayed musicbrainz more by artist recommend");
     public static readonly NavItem MediaStats = new("Stats", "/media/stats", Icons.Material.Rounded.BarChart, MediaModule, Keywords: "statistics most played genres decades labels counts");
     public static readonly NavItem MediaShelves = new("Shelf map", "/media/shelves", Icons.Material.Rounded.ViewColumn, MediaModule, Keywords: "shelf map labels dividers print where filed location");
@@ -43,11 +46,21 @@ public static class NavRegistry
     public static readonly NavItem MediaLoans = new("Lent out", "/media/loans", Icons.Material.Rounded.Handshake, MediaModule, Keywords: "loan lend lent borrowed borrow who has my records return back");
     public static readonly NavItem MediaWishlist = new("Wishlist", "/media/wishlist", Icons.Material.Rounded.FavoriteBorder, MediaModule, Keywords: "want buy");
     public static readonly NavItem MediaMatchLater = new("Match later", "/media/match-later", Icons.Material.Rounded.PendingActions, MediaModule, Keywords: "queue unmatched");
-    public static readonly NavItem MediaBulkAdd = new("Bulk add", "/media/bulk", Icons.Material.Rounded.LibraryAdd, MediaModule, Keywords: "import discogs shelf session paste list");
+    public static readonly NavItem MediaBulkAdd = new("Bulk add", "/media/bulk", Icons.Material.Rounded.LibraryAdd, MediaModule,
+    [
+        new("Import from Discogs", "/media/bulk/discogs", Icons.Material.Rounded.CloudDownload, MediaModule),
+        new("Paste a list", "/media/bulk/paste", Icons.Material.Rounded.ContentPaste, MediaModule),
+        new("Shelf session", "/media/bulk/shelf", Icons.Material.Rounded.QrCodeScanner, MediaModule),
+    ], "import discogs shelf session paste list");
     public static readonly NavItem MediaAdd = new("Add", "/media/add", Icons.Material.Rounded.AddCircleOutline, MediaModule, Keywords: "scan barcode new record");
+    public static readonly NavItem MediaPlayed = new("Played this", "/media/played", Icons.Material.Rounded.PlayCircleOutline, MediaModule, Keywords: "turntable log a play spin now playing")
+    {
+        AlsoUnder = ["/media/tap"],
+    };
+    public static readonly NavItem MediaTags = new("NFC tags", "/media/tags", Icons.Material.Rounded.Nfc, MediaModule, Keywords: "nfc sticker tag tap turntable sleeve");
 
     public static readonly NavItem MediaVault = new("MediaVault", "/media", Icons.Material.Rounded.Album, MediaModule,
-        [MediaLibrary, MediaDiscover, MediaStats, MediaStreaming, MediaShelves, MediaLoans, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd], "music vinyl");
+        [MediaLibrary, MediaDiscover, MediaStats, MediaStreaming, MediaShelves, MediaLoans, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd, MediaPlayed, MediaTags], "music vinyl");
 
     public static readonly NavItem Calendar = new("Calendar", "/calendar", Icons.Material.Rounded.CalendarMonth);
     public static readonly NavItem InsightsOverview = new("Overview", "/insights", Icons.Material.Rounded.AutoGraph, Keywords: "patterns trends stats");
@@ -62,40 +75,108 @@ public static class NavRegistry
     public static IReadOnlyList<NavItem> Modules { get; } = [Overview, Finance, LifeOs, MediaVault];
     public static IReadOnlyList<NavItem> Tools { get; } = [Calendar, Insights, Settings];
 
+    /// <summary>
+    /// The phone's tab bar, left to right. Quick add sits after the first <see cref="PhoneTabsBeforeQuickAdd"/>,
+    /// and More comes last.
+    /// </summary>
+    public static IReadOnlyList<PhoneTab> PhoneTabs { get; } =
+    [
+        new(Overview, "Home", Icons.Material.Rounded.Home),
+        new(LifeOs, "LifeOS", LifeOs.Icon),
+        new(MediaVault, "Media", MediaVault.Icon),
+        new(Finance, "Finance", Finance.Icon),
+    ];
+
+    public const int PhoneTabsBeforeQuickAdd = 2;
+
+    /// <summary>The big buttons at the top of the phone's More sheet: everything that has no tab of its own.</summary>
+    public static IReadOnlyList<NavItem> MoreShortcuts { get; } =
+        [.. Modules.Concat(Tools).Where(top => PhoneTabs.All(t => t.Item != top))];
+
+    /// <summary>
+    /// The lists in the More sheet: every section with sub-pages, tools first. Settings is left out because its
+    /// own page is the list of its sections, a tap from the gear in the top bar.
+    /// </summary>
+    public static IReadOnlyList<NavItem> MoreGroups { get; } =
+        [.. Tools.Concat(Modules).Where(top => top.Children.Count > 0 && top != Settings)];
+
+    /// <summary>Whether a phone tab is the one for this path. More is current when none is.</summary>
+    public static bool IsPhoneTabActive(PhoneTab tab, string relativePath) => IsActive(tab.Item, relativePath);
+
+    public static bool IsMoreActive(string relativePath) => !PhoneTabs.Any(t => IsPhoneTabActive(t, relativePath));
+
     /// <summary>Returns the module key for a path, used for [data-module] on the content root.</summary>
     public static string? ModuleFor(string relativePath)
     {
-        var path = "/" + relativePath.Split('?', '#')[0].Trim('/');
+        var path = Normalize(relativePath);
         if (IsUnder(path, "/media")) return MediaModule;
         if (IsUnder(path, "/finance")) return FinanceModule;
         if (IsUnder(path, "/lifeos")) return LifeOsModule;
         return null;
     }
 
-    /// <summary>Breadcrumb trail for a path: module, then sub-page when there is one.</summary>
+    /// <summary>
+    /// Breadcrumb trail for a path: the section, then each sub-page the path is on, deepest last.
+    /// A record page (/media/item/…) ends at Library, the page it belongs to.
+    /// </summary>
     public static IReadOnlyList<NavItem> TrailFor(string relativePath)
     {
-        var path = "/" + relativePath.Split('?', '#')[0].Trim('/');
+        var path = Normalize(relativePath);
         foreach (var top in Modules.Concat(Tools))
         {
-            if (top.Href == "/" ? path == "/" : IsUnder(path, top.Href))
+            if (!Owns(top, path)) continue;
+            var trail = new List<NavItem> { top };
+            var parent = top;
+            while (ChildFor(parent, path) is { } child)
             {
-                var child = top.Children
-                    .Where(c => c.Href != top.Href && IsUnder(path, c.Href))
-                    .OrderByDescending(c => c.Href.Length)
-                    .FirstOrDefault();
-                return child is null ? [top] : [top, child];
+                trail.Add(child);
+                parent = child;
             }
+            return trail;
         }
         return [];
     }
 
+    /// <summary>
+    /// Whether <paramref name="child"/> is the current sub-page of <paramref name="parent"/>. A child that shares
+    /// its parent's address (Library under MediaVault, Today under LifeOS) is current only there and on its own
+    /// deep links, not on every page below the parent.
+    /// </summary>
+    public static bool IsChildActive(NavItem parent, NavItem child, string relativePath) =>
+        ChildFor(parent, Normalize(relativePath)) is { } current
+            ? current == child
+            : child.Href == parent.Href && Owns(parent, Normalize(relativePath)) && IsExact(child, Normalize(relativePath));
+
     public static bool IsActive(NavItem item, string relativePath, bool exact = false)
     {
-        var path = "/" + relativePath.Split('?', '#')[0].Trim('/');
+        var path = Normalize(relativePath);
         if (item.Href == "/") return path == "/";
-        return exact ? path == item.Href : IsUnder(path, item.Href);
+        return exact ? IsExact(item, path) : Owns(item, path);
     }
+
+    /// <summary>The deepest-matching child of <paramref name="parent"/> for a path, other than one at the parent's own address.</summary>
+    private static NavItem? ChildFor(NavItem parent, string path) =>
+        parent.Children
+            .Select(c => (Child: c, Length: MatchLength(c, path, excluding: parent.Href)))
+            .Where(m => m.Length > 0)
+            .OrderByDescending(m => m.Length)
+            .Select(m => m.Child)
+            .FirstOrDefault();
+
+    /// <summary>How long the prefix of the item that matches the path is; 0 when none does.</summary>
+    private static int MatchLength(NavItem item, string path, string? excluding = null) =>
+        item.AlsoUnder.Prepend(item.Href)
+            .Where(prefix => prefix != excluding && (prefix == "/" ? path == "/" : IsUnder(path, prefix)))
+            .Select(prefix => prefix.Length)
+            .DefaultIfEmpty(0)
+            .Max();
+
+    private static bool Owns(NavItem item, string path) => MatchLength(item, path) > 0;
+
+    private static bool IsExact(NavItem item, string path) =>
+        path.Equals(item.Href, StringComparison.OrdinalIgnoreCase);
+
+    private static string Normalize(string relativePath) => "/" + relativePath.Split('?', '#')[0].Trim('/');
 
     private static bool IsUnder(string path, string prefix) =>
         path.Equals(prefix, StringComparison.OrdinalIgnoreCase)

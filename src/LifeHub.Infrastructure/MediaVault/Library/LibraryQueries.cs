@@ -21,14 +21,25 @@ public sealed record LibrarySnapshot(
 }
 
 /// <summary>
-/// Read side of MediaVault. A personal collection is hundreds of releases, not millions, so the
-/// library is loaded whole (no tracking) and filtered, grouped and sorted in memory.
+/// Read side of MediaVault. A personal collection is hundreds or a few thousand releases, so the
+/// library is held as one light snapshot (no tracking, no track lists, only the newest prices)
+/// and filtered, grouped and sorted in memory. With a <see cref="LibraryCache"/> (as registered in
+/// the app) that snapshot is loaded once and shared until the library changes; pages then send
+/// the browser only what they show.
 /// </summary>
-public sealed class LibraryQueries(IDbContextFactory<LifeHubDbContext> dbFactory)
+public sealed class LibraryQueries(IDbContextFactory<LifeHubDbContext> dbFactory, LibraryCache? cache = null)
 {
     public const int DefaultCollectionTarget = 85;
 
-    public async Task<LibrarySnapshot> LoadAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The whole library. Shared between callers when cached, so treat it as read-only.
+    /// <see cref="Release.PriceSnapshots"/> holds only the newest prices (see <see cref="NewestPrices"/>);
+    /// the record page's <see cref="LoadGroupAsync"/> still loads full price history.
+    /// </summary>
+    public Task<LibrarySnapshot> LoadAsync(CancellationToken cancellationToken = default) =>
+        cache is null ? LoadFreshAsync(cancellationToken) : cache.GetAsync(LoadFreshAsync, cancellationToken);
+
+    private async Task<LibrarySnapshot> LoadFreshAsync(CancellationToken cancellationToken)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var releases = await db.Releases.AsNoTracking().AsSplitQuery()
@@ -37,11 +48,15 @@ public sealed class LibraryQueries(IDbContextFactory<LifeHubDbContext> dbFactory
             .Include(r => r.Genres).ThenInclude(g => g.Genre)
             .Include(r => r.Media)
             .Include(r => r.Plays)
-            .Include(r => r.PriceSnapshots)
             .Include(r => r.WishlistEntries)
             .ToListAsync(cancellationToken);
-        // Back-references so Core services (valuation, CSV) can walk copy → release.
-        foreach (var r in releases) foreach (var c in r.Copies) c.Release = r;
+        var prices = (await NewestPrices(db, cancellationToken)).ToLookup(p => p.ReleaseId);
+        foreach (var r in releases)
+        {
+            r.PriceSnapshots = [.. prices[r.Id]];
+            // Back-references so Core services (valuation, CSV) can walk copy → release.
+            foreach (var c in r.Copies) c.Release = r;
+        }
 
         var queue = await db.MatchQueue.CountAsync(m => m.Status == MatchStatus.Waiting, cancellationToken);
         var target = await GetCollectionTargetAsync(db, cancellationToken);
@@ -103,6 +118,27 @@ public sealed class LibraryQueries(IDbContextFactory<LifeHubDbContext> dbFactory
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await GetCollectionTargetAsync(db, cancellationToken);
+    }
+
+    /// <summary>
+    /// Every price anything outside the record page reads: per release and condition, the newest
+    /// snapshot with a lowest listing and the newest with a suggested price. The newest of these is
+    /// also the newest overall, so valuation, the wishlist and Ask see the same figures as they
+    /// would with the full history, without loading every price check ever made.
+    /// </summary>
+    internal static async Task<IReadOnlyList<PriceSnapshot>> NewestPrices(LifeHubDbContext db, CancellationToken ct)
+    {
+        var lows = await db.PriceSnapshots.AsNoTracking()
+            .Where(s => s.Low != null)
+            .GroupBy(s => new { s.ReleaseId, s.Condition })
+            .Select(g => g.OrderByDescending(s => s.CheckedAt).ThenByDescending(s => s.Id).First())
+            .ToListAsync(ct);
+        var suggested = await db.PriceSnapshots.AsNoTracking()
+            .Where(s => s.Suggested != null)
+            .GroupBy(s => new { s.ReleaseId, s.Condition })
+            .Select(g => g.OrderByDescending(s => s.CheckedAt).ThenByDescending(s => s.Id).First())
+            .ToListAsync(ct);
+        return [.. lows.Concat(suggested).DistinctBy(s => s.Id)];
     }
 
     private static async Task<int> GetCollectionTargetAsync(LifeHubDbContext db, CancellationToken ct)
