@@ -21,7 +21,7 @@
         {
             <div class="lo-grid">
                 <div class="lo-side">
-                    <StudySkillCard OnChanged="ReloadAsync" />
+                    <StudySkillCard @key="_skillVersion" OnChanged="ReloadAsync" />
 
                     <section class="card" aria-labelledby="session-title">
                         <h2 class="card-title" id="session-title"><Icon Path="@(_quiz ? Icons.Material.Rounded.Quiz : Icons.Material.Rounded.Style)" />@SessionTitle</h2>
@@ -92,6 +92,8 @@
                             <StudyWeek Progress="p" Today="today" />
                             <p class="subtle">@Count(p.DaysLearnedLast30, "day") with some learning in the last 30. <a href="/lifeos/study?tab=progress">See progress</a></p>
                         </section>
+
+                        <StudyAreaCheck Areas="p.Areas" OnChanged="AreaCheckedAsync" />
                     }
                 </div>
             </div>
@@ -152,6 +154,13 @@
                 <div class="lo-side">
                     <section class="card" aria-labelledby="cards-title">
                         <h2 class="card-title" id="cards-title"><Icon Path="@Icons.Material.Rounded.Style" />Your cards</h2>
+                        @if (_missing > 0)
+                        {
+                            <div class="lo-notice">
+                                <p>Lessons you've learned have @Count(_missing, "new card"), asking why and when.</p>
+                                <button type="button" class="btn btn-sm" @onclick="AddMissingAsync">Add @(_missing == 1 ? "it" : "them")</button>
+                            </div>
+                        }
                         @if (cards.Count == 0) { <p class="muted">No cards yet.</p> }
                         @foreach (var d in decks)
                         {
@@ -219,6 +228,7 @@
     private string? _draftDeck = LifeHub.Core.LifeOs.Learning.TrackDeck;
     private bool _drafting;
     private readonly List<Draft> _drafts = [];
+    private int _missing, _skillVersion;
 
     private string TabTitle => _tab switch { "cards" => "Cards", "progress" => "Progress", _ => "Learn" };
     private string SessionTitle => _session is null ? "Cards" : $"{(_quiz ? "Quiz" : "Studying")}: {_sessionDeck ?? "all decks"}";
@@ -232,6 +242,21 @@
     {
         _cards = await Logs.CardsAsync();
         _progress = await Learning.ProgressAsync();
+        _missing = (await Learning.MissingTrackCardsAsync()).Count;
+    }
+
+    /// <summary>An area check can move today's skill on, so the skill card starts again.</summary>
+    private async Task AreaCheckedAsync()
+    {
+        _skillVersion++;
+        await ReloadAsync();
+    }
+
+    private async Task AddMissingAsync()
+    {
+        var added = await Learning.AddMissingTrackCardsAsync();
+        _status = $"Added {Count(added, "card")} to {LifeHub.Core.LifeOs.Learning.TrackDeck}. They start tomorrow.";
+        await ReloadAsync();
     }
 
     private static string Count(int n, string word) => LifeHub.Core.LifeOs.Learning.Plural(n, word);

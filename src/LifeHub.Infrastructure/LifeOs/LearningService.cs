@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LifeHub.Infrastructure.LifeOs;
 
-/// <summary>Learning (decision 062): today's skill, the learning log and quizzes. Each call is its own short unit of work.</summary>
+/// <summary>Learning (decisions 062 and 069): today's skill, the learning log and quizzes. Each call is its own short unit of work.</summary>
 public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactory, TimeProvider clock)
 {
     public DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
@@ -43,21 +43,34 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         current?.TopicId is { } id ? topics.FirstOrDefault(t => t.Id == id) : null,
         Learning.LeftInTrack(history, Track));
 
+    /// <summary>You've answered the questions and opened the lesson, so a reload shows the lesson, not the questions again.</summary>
+    public async Task ReadAsync(int dailySkillId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var now = NowUtc;
+        var n = await db.DailySkills.Where(d => d.Id == dailySkillId && d.ReadAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.ReadAt, now), ct);
+        if (n == 0 && !await db.DailySkills.AnyAsync(d => d.Id == dailySkillId, ct))
+            throw new InvalidOperationException($"Daily skill {dailySkillId} does not exist.");
+    }
+
     /// <summary>
-    /// Learned it: log the minutes and add the lesson's cards to Study (skipping any already there).
-    /// Returns how many cards were added.
+    /// Learned it: keep your explanation, log the minutes and add the lesson's cards to Study
+    /// (skipping any already there). Returns how many cards were added.
     /// </summary>
-    public async Task<int> LearnedAsync(int dailySkillId, int? minutes, string? note, CancellationToken ct = default)
+    public async Task<int> LearnedAsync(int dailySkillId, int? minutes, string? explanation, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var pick = await db.DailySkills.FindAsync([dailySkillId], ct) ?? throw new InvalidOperationException($"Daily skill {dailySkillId} does not exist.");
         if (pick.Status == DailySkillStatus.Learned) return 0;
         pick.Status = DailySkillStatus.Learned;
         pick.AnsweredAt = NowUtc;
+        pick.ReadAt ??= NowUtc;
+        pick.Explanation = Optional(explanation, 4000);
         db.LearningSessions.Add(new LearningSession
         {
             Date = Today, Kind = LearningKind.Skill, Topic = pick.Title, Area = pick.Area,
-            Minutes = Math.Clamp(minutes ?? Learning.DefaultSkillMinutes, 1, 600), Note = Optional(note, 4000), CreatedAt = NowUtc,
+            Minutes = Math.Clamp(minutes ?? Learning.DefaultSkillMinutes, 1, 600), Note = pick.Explanation, CreatedAt = NowUtc,
         });
 
         var added = 0;
@@ -100,6 +113,70 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         return await TodayAsync(ct);
     }
 
+    /// <summary>
+    /// The lessons you knew in an area check, marked known so they don't come up. If today's skill is
+    /// one of them, today moves on to the next one. Returns how many were marked.
+    /// </summary>
+    public async Task<int> MarkKnownAsync(IEnumerable<string> keys, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        var wanted = keys.ToHashSet(StringComparer.Ordinal);
+        bool movedOn;
+        int marked;
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+        {
+            var history = await db.DailySkills.ToListAsync(ct);
+            var covered = Learning.CoveredKeys(history);
+            var current = Learning.Current(history, Today);
+            var now = NowUtc;
+            var lessons = Track.Where(l => wanted.Contains(l.Key) && !covered.Contains(l.Key)).ToList();
+            foreach (var l in lessons)
+            {
+                if (current is { Status: DailySkillStatus.Open } && current.SkillKey == l.Key)
+                {
+                    current.Status = DailySkillStatus.Known;
+                    current.AnsweredAt = now;
+                    continue;
+                }
+                db.DailySkills.Add(new DailySkill { Date = Today, SkillKey = l.Key, Title = Text(l.Title, 300), Area = Optional(l.Area, 100), Status = DailySkillStatus.Known, AnsweredAt = now, FromCheck = true });
+            }
+            await db.SaveChangesAsync(ct);
+            movedOn = current?.Status == DailySkillStatus.Known && lessons.Any(l => l.Key == current.SkillKey);
+            marked = lessons.Count;
+        }
+        if (movedOn) await AnotherAsync(ct);
+        return marked;
+    }
+
+    /// <summary>An area check's questions: one per lesson in the area you haven't covered.</summary>
+    public async Task<IReadOnlyList<(SkillLesson Lesson, LessonCard Question)>> AreaCheckAsync(string area, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var history = await db.DailySkills.AsNoTracking().ToListAsync(ct);
+        return Learning.AreaCheck(history, Track, area);
+    }
+
+    /// <summary>Cards added to the track after you learned a lesson, waiting for you to add them.</summary>
+    public async Task<IReadOnlyList<LessonCard>> MissingTrackCardsAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var history = await db.DailySkills.AsNoTracking().ToListAsync(ct);
+        var cards = await db.StudyCards.AsNoTracking().Where(c => c.Deck == Learning.TrackDeck).ToListAsync(ct);
+        return Learning.MissingTrackCards(history, cards, Track);
+    }
+
+    /// <summary>Adds the missing track cards, due tomorrow like a newly learned lesson's. Returns how many.</summary>
+    public async Task<int> AddMissingTrackCardsAsync(CancellationToken ct = default)
+    {
+        var missing = await MissingTrackCardsAsync(ct);
+        if (missing.Count == 0) return 0;
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        foreach (var c in missing)
+            db.StudyCards.Add(new StudyCard { Deck = Learning.TrackDeck, Front = c.Front, Back = c.Back, Box = 1, DueOn = Today.AddDays(1), CreatedAt = NowUtc });
+        await db.SaveChangesAsync(ct);
+        return missing.Count;
+    }
+
     private async Task AnswerAsync(int dailySkillId, DailySkillStatus status, CancellationToken ct)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -112,7 +189,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
     public async Task<List<DailySkill>> HistoryAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.DailySkills.AsNoTracking().OrderByDescending(d => d.Date).ThenByDescending(d => d.Id).ToListAsync(ct);
+        return await db.DailySkills.AsNoTracking().Where(d => !d.FromCheck).OrderByDescending(d => d.Date).ThenByDescending(d => d.Id).ToListAsync(ct);
     }
 
     // ---------- Your own topics ----------

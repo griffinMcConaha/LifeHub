@@ -118,6 +118,16 @@ const screens = [
   { name: 'LifeOS study', path: '/lifeos/study' },
   { name: 'Study card answer', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: /^Study all/ }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Study quiz', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: 'Quiz all decks' }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
+  // Questions first, then explain it back (decision 069). A pass that already opened the lesson starts there.
+  { name: 'Study questions', path: '/lifeos/study', then: async p => { const check = p.getByRole('button', { name: 'Check my answers' }); if (await check.count()) { await check.click(); await settle(p, 300); } } },
+  { name: 'Study explain it back', path: '/lifeos/study', then: async p => {
+    const check = p.getByRole('button', { name: 'Check my answers' });
+    if (await check.count()) { await check.click(); await settle(p, 300); await p.getByRole('button', { name: 'Read the lesson' }).click(); await settle(p, 300); }
+    await p.getByRole('button', { name: 'Explain it back' }).click(); await settle(p, 300);
+    await p.getByLabel(/^Explain it in your own words/).fill('It lines fields up to their size, so order changes the padding.');
+    await p.getByRole('button', { name: /^(Compare with the lesson|Check it)$/ }).click(); await settle(p, 300);
+  } },
+  { name: 'Study area check', path: '/lifeos/study', then: async p => { await p.locator('section[aria-labelledby=check-title]').getByRole('button').first().click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Study cards', path: '/lifeos/study?tab=cards' },
   { name: 'Study progress', path: '/lifeos/study?tab=progress' },
   { name: 'Settings', path: '/settings' },
