@@ -301,6 +301,9 @@ public sealed class OllamaPhotoReaderTests
         Assert.Contains("\"images\":[\"AQID\"]", body, StringComparison.Ordinal);
         Assert.Contains("\"catalog_number\"", body, StringComparison.Ordinal);
         Assert.Contains("label of a record", body, StringComparison.Ordinal);
+        // The one model Ask also uses stays loaded, and doesn't think before reading.
+        Assert.Contains("\"keep_alive\":-1", body, StringComparison.Ordinal);
+        Assert.Contains("\"think\":false", body, StringComparison.Ordinal);
 
         model.Status = HttpStatusCode.InternalServerError;
         Assert.Null(await reader.ReadAsync(new StoredImage([1], "image/jpeg"), PhotoSubject.Unknown, CancellationToken.None));
