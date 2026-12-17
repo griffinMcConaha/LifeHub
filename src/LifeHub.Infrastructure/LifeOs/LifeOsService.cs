@@ -420,6 +420,99 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         await db.RoutineBlocks.Where(r => r.Id == id).ExecuteDeleteAsync(ct);
     }
 
+    // ---------- Week suggestions (decision 065) ----------
+
+    public const string SuggestionPrefsKey = "lifeos.suggestions";
+    public const string SuggestionsHandledKey = "lifeos.suggestions.handled";
+    private const int MaxHandledKeys = 400;
+    private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    public async Task<SuggestionPrefs> SuggestionPrefsAsync(CancellationToken ct = default)
+    {
+        var raw = await settings.GetAsync(SuggestionPrefsKey, ct);
+        if (string.IsNullOrWhiteSpace(raw)) return new SuggestionPrefs();
+        try { return (System.Text.Json.JsonSerializer.Deserialize<SuggestionPrefs>(raw, Json) ?? new SuggestionPrefs()).Normalised(); }
+        catch (System.Text.Json.JsonException) { return new SuggestionPrefs(); }
+    }
+
+    public async Task<SuggestionPrefs> SaveSuggestionPrefsAsync(SuggestionPrefs prefs, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(prefs);
+        var tidy = prefs.Normalised();
+        await settings.SetAsync(SuggestionPrefsKey, System.Text.Json.JsonSerializer.Serialize(tidy, Json), ct);
+        return tidy;
+    }
+
+    /// <summary>Keys of suggestions already added or dismissed.</summary>
+    public async Task<HashSet<string>> HandledSuggestionsAsync(CancellationToken ct = default)
+    {
+        var raw = await settings.GetAsync(SuggestionsHandledKey, ct);
+        if (string.IsNullOrWhiteSpace(raw)) return new(StringComparer.Ordinal);
+        try { return new(System.Text.Json.JsonSerializer.Deserialize<List<string>>(raw, Json) ?? [], StringComparer.Ordinal); }
+        catch (System.Text.Json.JsonException) { return new(StringComparer.Ordinal); }
+    }
+
+    /// <summary>The week's suggestions, from the plan the Week page already built.</summary>
+    public async Task<IReadOnlyList<Suggestion>> SuggestionsAsync(WeekPlan plan, IReadOnlyList<RoutineBlock> routine, CancellationToken ct = default)
+    {
+        var prefs = await SuggestionPrefsAsync(ct);
+        if (!prefs.Enabled) return [];
+        var capacity = await CapacityMinutesAsync(ct);
+        var handled = await HandledSuggestionsAsync(ct);
+        var now = TimeOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        return WeekSuggestions.For(plan, routine, prefs, capacity, Today, now, handled);
+    }
+
+    /// <summary>Does what the suggestion says (a routine block, a block on one day, or a task planned for a day) and returns what changed.</summary>
+    public async Task<string> AddSuggestionAsync(Suggestion suggestion, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(suggestion);
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        string message;
+        if (suggestion.TaskId is { } taskId && suggestion.Date is { } planDay)
+        {
+            await PlanTaskAsync(taskId, planDay, ct);
+            message = $"{suggestion.Title} is planned for {planDay.ToString("dddd", culture)}.";
+        }
+        else if (suggestion.Weekly && suggestion.Start is { } rs && suggestion.End is { } re)
+        {
+            var block = await SaveRoutineAsync(new RoutineBlock
+            {
+                Title = suggestion.Title, Days = suggestion.Days, Start = rs, End = re,
+                Kind = suggestion.Kind == SuggestionKind.WindDown ? BlockKind.Recovery : BlockKind.Routine,
+            }, ct);
+            message = $"Added {block.Title} to your routine: {block.Days.Label()}, {WeekSuggestions.Clock(block.Start)} to {WeekSuggestions.Clock(block.End)}.";
+        }
+        else if (suggestion.Date is { } day && suggestion.Start is { } s && suggestion.End is { } e)
+        {
+            await AddBlockAsync(suggestion.Title, day, s, e, suggestion.Kind == SuggestionKind.Hobby ? BlockKind.Recovery : BlockKind.Routine, ct);
+            message = $"Added {suggestion.Title} on {day.ToString("dddd", culture)} at {WeekSuggestions.Clock(s)}.";
+        }
+        else throw new ArgumentException("That suggestion has nothing to add.", nameof(suggestion));
+        await MarkHandledAsync(suggestion.Key, ct);
+        return message;
+    }
+
+    public Task DismissSuggestionAsync(string key, CancellationToken ct = default) => MarkHandledAsync(key, ct);
+
+    /// <summary>Brings back every dismissed suggestion (ones already added stay added).</summary>
+    public Task ResetSuggestionsAsync(CancellationToken ct = default) => settings.DeleteAsync(SuggestionsHandledKey, ct);
+
+    private async Task MarkHandledAsync(string key, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return;
+        var handled = await HandledSuggestionsAsync(ct);
+        if (!handled.Add(key)) return;
+        // Keys for weeks more than eight weeks back can't show again; drop them so the list stays small.
+        var oldest = WeekSuggestions.WeekPrefix(LifeOsViews.WeekStart(Today).AddDays(-56));
+        var keep = handled
+            .Where(k => k.Length < 11 || k[4] != '-' || string.CompareOrdinal(k, 0, oldest, 0, 11) >= 0)
+            .OrderByDescending(k => k, StringComparer.Ordinal)
+            .Take(MaxHandledKeys)
+            .ToList();
+        await settings.SetAsync(SuggestionsHandledKey, System.Text.Json.JsonSerializer.Serialize(keep, Json), ct);
+    }
+
     // ---------- Weekly review ----------
 
     public async Task<WeeklyReview?> ReviewAsync(DateOnly weekOf, CancellationToken ct = default)

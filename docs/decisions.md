@@ -552,3 +552,16 @@ Asked and answered with the owner:
 - **The local model drafts cards, it doesn't save them.** On the Cards tab, with Ask's Ollama model set up, notes or today's lesson can be turned into up to 5 draft cards. The prompt says to use only facts in the text. Nothing is saved until you tick the ones to keep. Without a model the section isn't shown.
 - **Today** lists today's skill under "Also today" until it's answered. The Week page will show learning minutes once it is in.
 - **Export** carries learning topics, daily skills and the learning log.
+
+## 065 · The Week page suggests exercise, winding down, hobbies and days for tasks
+
+- **Why:** the Week page showed the plan but didn't help make one. Griffin asked for a recommended schedule and hobby ideas.
+- **Fixed rules, not a model.** Suggestions come from `WeekSuggestions`, which reads the routine, the week's blocks and the open tasks. The same week always gives the same suggestions, and each says why in one line. A small local model isn't reliable at fitting times around a week, so Ask isn't used here; it could be asked later to word the reasons.
+- **Four kinds:**
+  - **Exercise.** With no exercise in the routine, one weekly block is offered (Monday, Thursday and Saturday for three days, spread the same way for other counts, 5:30 to 6:30 PM, skipping days the routine already fills). With some, but fewer exercise days this week than the target, one-off sessions are offered at the usual time, on days not next to another session where possible. Exercise is recognised by the block's name (gym, run, yoga and the like).
+  - **Winding down.** With nothing like reading or winding down in the routine, "Read to wind down" is offered every free night, 45 to 15 minutes before bedtime.
+  - **Hobbies.** Up to two evenings a week, the quietest ones with a free hour between the evening start and an hour before bedtime, each with a different hobby from a list that changes week to week.
+  - **Tasks with no day.** Up to three, by priority, each offered the lightest day after today, never past the day's capacity.
+- **Nothing changes until it's added.** Add puts a weekly suggestion in the routine, a one-off on that day's timeline, or plans the task for the day. Dismiss hides it. Both are remembered by key (`lifeos.suggestions.handled`), and each rule counts what was added or dismissed this week against its limit, so a dismissed hobby evening isn't replaced by another one. Keys older than eight weeks are dropped. "Bring back dismissed" clears the list.
+- **Settings on the Week page:** on or off, bedtime (8 to 11:30 PM, default 11 PM), when evenings start (default 6:30 PM), exercise days a week (default 3, 0 for none) and the hobby list (one per line, up to 30). They're one setting (`lifeos.suggestions`), so no table or migration was needed. The defaults are generic; nothing personal is filled in.
+- **Only this week and later.** A past week shows no suggestions, and today only gets slots that haven't started.

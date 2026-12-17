@@ -89,6 +89,50 @@
             }
         </ol>
 
+        @if (plan.Days[^1].Date >= today)
+        {
+            <section class="card lo-suggestions" id="suggestions" aria-labelledby="suggest-title">
+                <div class="row-between">
+                    <h2 class="card-title" id="suggest-title"><Icon Path="@Icons.Material.Rounded.AutoAwesome" /><span>Suggestions</span>
+                        @if (_prefs.Enabled)
+                        {
+                            <span class="badge num">@_suggestions.Count</span>
+                        }
+                    </h2>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="OpenPrefs"><Icon Path="@Icons.Material.Rounded.Tune" />Settings<span class="visually-hidden"> for suggestions</span></button>
+                </div>
+                @if (!_prefs.Enabled)
+                {
+                    <p class="muted">Suggestions are off. Turn them back on in Settings.</p>
+                }
+                else if (_suggestions.Count == 0)
+                {
+                    <p class="muted">Nothing to suggest for this week.</p>
+                }
+                else
+                {
+                    <p class="subtle">Ideas from your routine, open evenings and tasks with no day. Nothing changes until you add one.</p>
+                    <ul class="lo-suggestion-list">
+                        @foreach (var s in _suggestions)
+                        {
+                            <li class="lo-suggestion" @key="s.Key">
+                                <Icon Path="@SuggestionIcon(s.Kind)" Class="lo-suggestion-icon" />
+                                <span class="lo-task-text">
+                                    <span class="lo-task-title">@s.Title</span>
+                                    <span class="subtle num">@When(s)</span>
+                                    <span class="subtle">@s.Reason</span>
+                                </span>
+                                <span class="row lo-suggestion-actions">
+                                    <button type="button" class="btn btn-sm" disabled="@_busy" @onclick="() => AddSuggestionAsync(s)">@AddLabel(s)<span class="visually-hidden">: @s.Title, @When(s)</span></button>
+                                    <button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="() => DismissSuggestionAsync(s)">Dismiss<span class="visually-hidden">: @s.Title</span></button>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+
         <div class="lo-grid lo-week-lower">
             <section class="card" aria-labelledby="tray-title">
                 <h2 class="card-title" id="tray-title"><Icon Path="@Icons.Material.Rounded.Inbox" />No day yet <span class="badge num">@plan.Unplanned.Count</span></h2>
@@ -151,6 +195,42 @@
 </section>
 
 <TaskEditor Open="_editorOpen" TaskId="_editId" Draft="_draft" OnClose="() => _editorOpen = false" OnSaved="SavedAsync" />
+
+<Sheet Open="_prefsOpen" Title="Suggestion settings" Class="lo-editor" OnClose="() => _prefsOpen = false">
+    <form class="lo-editor-form" @onsubmit="SavePrefsAsync">
+        <label class="lo-check-row" for="sg-enabled">
+            <input id="sg-enabled" type="checkbox" class="checkbox" @bind="_pEnabled" />
+            <span>Show suggestions on the Week page</span>
+        </label>
+        <div class="lo-editor-pair">
+            <div class="field">
+                <label for="sg-bedtime">Bedtime</label>
+                <input id="sg-bedtime" type="time" class="input" min="20:00" max="23:30" @bind="_pBedtime" required />
+            </div>
+            <div class="field">
+                <label for="sg-evening">Evenings start</label>
+                <input id="sg-evening" type="time" class="input" @bind="_pEvening" required />
+            </div>
+        </div>
+        <p class="field-hint">Winding down is suggested just before bedtime, and hobbies between evening and an hour before bed.</p>
+        <div class="field">
+            <label for="sg-exercise">Exercise days a week</label>
+            <input id="sg-exercise" type="number" inputmode="numeric" min="0" max="7" class="input" @bind="_pExercise" />
+            <p class="field-hint">0 turns exercise suggestions off.</p>
+        </div>
+        <div class="field">
+            <label for="sg-hobbies">Hobbies to suggest, one per line</label>
+            <textarea id="sg-hobbies" class="input" rows="6" @bind="_pHobbies"></textarea>
+            <p class="field-hint">Up to @SuggestionPrefs.MaxHobbies. Leave it empty for no hobby suggestions.</p>
+        </div>
+        <div class="row lo-editor-actions">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _prefsOpen = false">Cancel</button>
+            <span class="lo-editor-spacer"></span>
+            <button type="button" class="btn btn-ghost" @onclick="ResetSuggestionsAsync">Bring back dismissed</button>
+        </div>
+    </form>
+</Sheet>
 
 <Sheet Open="_routineOpen" Title="@(_confirmRemove ? "Remove from your routine?" : _routineId == 0 ? "Add to your routine" : "Edit routine block")" Class="lo-editor" OnClose="CloseRoutine">
     @if (_confirmRemove)
@@ -252,6 +332,16 @@
     private string? _rNotes;
     private string? _routineProblem;
 
+    private IReadOnlyList<Suggestion> _suggestions = [];
+    private SuggestionPrefs _prefs = new();
+    private bool _busy;
+    private bool _prefsOpen;
+    private bool _pEnabled;
+    private TimeOnly _pBedtime;
+    private TimeOnly _pEvening;
+    private int _pExercise;
+    private string? _pHobbies;
+
     private static readonly CultureInfo Us = CultureInfo.InvariantCulture;
 
     protected override async Task OnInitializedAsync()
@@ -276,6 +366,8 @@
         _routine = await Life.RoutineAsync();
         _capacity = await Life.CapacityMinutesAsync();
         _plan = LifeOsViews.Week(tasks, blocks, _routine, _weekStart, today, Life.Zone, Life.NowUtc);
+        _prefs = await Life.SuggestionPrefsAsync();
+        _suggestions = await Life.SuggestionsAsync(_plan, _routine);
     }
 
     private async Task MoveAsync(int days)
@@ -386,5 +478,85 @@
         _status = $"Removed {_rTitle} from your routine.";
         CloseRoutine();
         Shell.NotifyDataChanged();
+    }
+
+    // ---------- Suggestions (decision 065) ----------
+
+    private static string SuggestionIcon(SuggestionKind kind) => kind switch
+    {
+        SuggestionKind.Exercise => Icons.Material.Rounded.FitnessCenter,
+        SuggestionKind.WindDown => Icons.Material.Rounded.Bedtime,
+        SuggestionKind.Hobby => Icons.Material.Rounded.Palette,
+        _ => Icons.Material.Rounded.EventAvailable,
+    };
+
+    private static string AddLabel(Suggestion s) => s.Weekly ? "Add to routine" : s.TaskId is not null ? "Plan it" : "Add";
+
+    private static string When(Suggestion s)
+    {
+        var time = s.Start is { } a && s.End is { } b ? $"{Clock(a)} to {Clock(b)}" : null;
+        if (s.Weekly) return $"{s.Days.Label()}, {time}";
+        var day = s.Date?.ToString("ddd, MMM d", Us) ?? "";
+        return time is null ? day : $"{day}, {time}";
+    }
+
+    private async Task AddSuggestionAsync(Suggestion s)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            _status = await Life.AddSuggestionAsync(s);
+            Shell.NotifyDataChanged();
+        }
+        catch (Exception e) when (e is ArgumentException or KeyNotFoundException)
+        {
+            _status = "That suggestion couldn't be added. The week may have changed.";
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DismissSuggestionAsync(Suggestion s)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await Life.DismissSuggestionAsync(s.Key);
+            _status = $"Dismissed {s.Title}.";
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private void OpenPrefs()
+    {
+        _pEnabled = _prefs.Enabled;
+        _pBedtime = _prefs.Bedtime;
+        _pEvening = _prefs.EveningStart;
+        _pExercise = _prefs.ExerciseDays;
+        _pHobbies = string.Join("\n", _prefs.Hobbies);
+        _prefsOpen = true;
+    }
+
+    private async Task SavePrefsAsync()
+    {
+        var hobbies = (_pHobbies ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        _prefs = await Life.SaveSuggestionPrefsAsync(new SuggestionPrefs
+        {
+            Enabled = _pEnabled, Bedtime = _pBedtime, EveningStart = _pEvening, ExerciseDays = _pExercise, Hobbies = hobbies,
+        });
+        _prefsOpen = false;
+        _status = _prefs.Enabled ? "Saved your suggestion settings." : "Suggestions are off.";
+        await LoadAsync();
+    }
+
+    private async Task ResetSuggestionsAsync()
+    {
+        await Life.ResetSuggestionsAsync();
+        _prefsOpen = false;
+        _status = "Dismissed suggestions are back.";
+        await LoadAsync();
     }
 }
