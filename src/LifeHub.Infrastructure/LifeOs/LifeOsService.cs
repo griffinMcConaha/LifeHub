@@ -246,7 +246,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.CheckIns.FirstOrDefaultAsync(c => c.Date == input.Date, ct);
         if (row is null) { row = new CheckIn { Date = input.Date }; db.CheckIns.Add(row); }
-        // A number you change yourself is yours from then on, so Health stops filling it (decision 069).
+        // A number you change yourself is yours from then on, so Health stops filling it (decision 070).
         if (row.SleepHours != input.SleepHours) row.SleepFromHealth = false;
         if (row.MovementMinutes != input.MovementMinutes) row.MovementFromHealth = false;
         row.SleepHours = input.SleepHours;
@@ -259,7 +259,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
     }
 
     /// <summary>
-    /// Puts Apple Health's numbers on that day's check-in (decision 069), making the row if the day has none.
+    /// Puts Apple Health's numbers on that day's check-in (decision 070), making the row if the day has none.
     /// Numbers you typed are kept. The values themselves are never logged.
     /// </summary>
     public async Task<(CheckIn CheckIn, HealthApplied Applied)> SaveHealthAsync(DateOnly day, decimal? sleepHours, int? exerciseMinutes, CancellationToken ct = default)

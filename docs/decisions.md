@@ -604,7 +604,7 @@ Asked and answered with the owner:
 - **12-hour times everywhere** a person reads a time (Calendar, reminders, Finance's read time, copy history), from one helper, `Clocks`.
 - **Names.** Overview is now Home everywhere, "Played this" is now Log a play, and the add page's first step is Add a record.
 
-## 069 · Apple Health fills the check-in's sleep and movement
+## 070 · Apple Health fills the check-in's sleep and movement
 
 - **Why:** you wanted the check-in to use your Apple Health data. A web app can't read HealthKit, so an iPhone Shortcut reads Health and sends it to `POST /api/v1/health` with an iPhone Shortcuts token (decision 051). Steps are in [`apple-health.md`](apple-health.md).
 - **Only what the check-in asks for.** Health fills sleep hours and movement minutes (exercise minutes). Steps, heart rate and workouts aren't sent or kept, because nothing in LifeHub uses them yet. The 1 to 5 ratings stay yours.

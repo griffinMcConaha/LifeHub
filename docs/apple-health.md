@@ -1,6 +1,6 @@
 # Apple Health for the daily check-in
 
-A web app can't read Apple Health, so an iPhone Shortcut reads it and sends two numbers to LifeHub's check-in (decision 069):
+A web app can't read Apple Health, so an iPhone Shortcut reads it and sends two numbers to LifeHub's check-in (decision 070):
 
 - **Sleep hours:** the time Health counts as asleep between noon yesterday and noon today. When your Apple Watch and iPhone both record the night, the overlap counts once. A nap after noon counts toward the next night. If Health has only "In Bed" time (an iPhone without a watch), that's used instead.
 - **Movement minutes:** today's exercise minutes (the green ring).

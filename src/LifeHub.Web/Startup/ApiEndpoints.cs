@@ -37,7 +37,7 @@ public static class ApiEndpoints
     public sealed record TodayResponse(string Summary, IReadOnlyList<TodayLine> Lines);
 
     /// <summary>
-    /// Apple Health for the check-in (decision 069). Send the night's sleep as <c>sleepText</c> (one sample a line:
+    /// Apple Health for the check-in (decision 070). Send the night's sleep as <c>sleepText</c> (one sample a line:
     /// <c>start|end|stage</c>, ISO 8601 with offset), as <c>sleep</c> (a list of samples), or already summed as
     /// <c>sleepHours</c>; and today's exercise as <c>exerciseMinutes</c>. <c>Date</c> is today when left out.
     /// </summary>
@@ -212,7 +212,7 @@ public static class ApiEndpoints
             return Results.Ok(new PersonItem(person.Id, person.Name, Day(logs.Today)));
         });
 
-        // ---------- Apple Health for the check-in (decision 069) ----------
+        // ---------- Apple Health for the check-in (decision 070) ----------
 
         // Health data is private: nothing here logs the values, and only the two summed numbers are stored.
         api.MapPost("/health", async (HealthRequest body, [FromServices] LifeOsService life, CancellationToken ct) =>

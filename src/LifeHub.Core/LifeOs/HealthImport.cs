@@ -12,7 +12,7 @@ public sealed record HealthDay(DateOnly Date, decimal? SleepHours, int? Exercise
 public sealed record HealthApplied(bool SleepSet, bool MovementSet, bool SleepKept, bool MovementKept);
 
 /// <summary>
-/// Apple Health numbers for the daily check-in (decision 069). Health fills only the two numbers the
+/// Apple Health numbers for the daily check-in (decision 070). Health fills only the two numbers the
 /// check-in already asks for, sleep hours and movement minutes. The 1 to 5 ratings stay yours, and
 /// the raw samples are worked out here and never stored.
 /// </summary>

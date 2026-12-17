@@ -246,7 +246,7 @@ public class CheckIn
     public string? Notes { get; set; }
     public string? ImportKey { get; set; }
 
-    /// <summary>Sleep hours came from Apple Health (decision 069). Typing your own number turns this off.</summary>
+    /// <summary>Sleep hours came from Apple Health (decision 070). Typing your own number turns this off.</summary>
     public bool SleepFromHealth { get; set; }
     /// <summary>Movement minutes came from Apple Health's exercise minutes. Typing your own number turns this off.</summary>
     public bool MovementFromHealth { get; set; }
