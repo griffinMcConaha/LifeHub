@@ -64,6 +64,9 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<DecisionEntry> Decisions => Set<DecisionEntry>();
     public DbSet<WorkWin> WorkWins => Set<WorkWin>();
     public DbSet<StudyCard> StudyCards => Set<StudyCard>();
+    public DbSet<LearningTopic> LearningTopics => Set<LearningTopic>();
+    public DbSet<DailySkill> DailySkills => Set<DailySkill>();
+    public DbSet<LearningSession> LearningSessions => Set<LearningSession>();
 
     // Insights
     public DbSet<Reminder> Reminders => Set<Reminder>();

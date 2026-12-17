@@ -10,6 +10,8 @@ public static class LifeOsServices
         services.Configure<LifeOsOptions>(configuration.GetSection(LifeOsOptions.SectionName));
         services.AddSingleton<LifeOsService>();
         services.AddSingleton<LifeOsLogsService>();
+        services.AddSingleton<LearningService>();
+        services.AddSingleton<CardDrafter>();
         services.AddSingleton<PccImporter>();
         services.AddSingleton<LifeOsSampleData>();
         return services;

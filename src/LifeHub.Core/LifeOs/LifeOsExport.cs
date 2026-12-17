@@ -22,6 +22,9 @@ public sealed record LifeOsExportData(
     public IReadOnlyList<DecisionEntry> Decisions { get; init; } = [];
     public IReadOnlyList<WorkWin> Wins { get; init; } = [];
     public IReadOnlyList<StudyCard> StudyCards { get; init; } = [];
+    public IReadOnlyList<LearningTopic> LearningTopics { get; init; } = [];
+    public IReadOnlyList<DailySkill> DailySkills { get; init; } = [];
+    public IReadOnlyList<LearningSession> LearningSessions { get; init; } = [];
     public IReadOnlyList<RoutineBlock> Routine { get; init; } = [];
 }
 
@@ -70,7 +73,10 @@ public static class LifeOsExport
             [.. data.Connections.OrderBy(c => c.Name).Select(c => new ConnectionDto(c.Name, c.Context, c.EveryDays, c.LastContact, c.Notes, c.Archived ? true : null, c.CreatedAt))],
             [.. data.Decisions.OrderBy(d => d.Date).ThenBy(d => d.Id).Select(d => new DecisionDto(d.Date, d.Title, d.Why, d.Expected, d.ReviewOn, d.Outcome, d.Verdict, d.ReviewedAt, d.CreatedAt))],
             [.. data.Wins.OrderBy(w => w.Date).ThenBy(w => w.Id).Select(w => new WinDto(w.Date, w.Title, w.Impact, w.Tag, w.CreatedAt))],
-            [.. data.StudyCards.OrderBy(c => c.Deck).ThenBy(c => c.Id).Select(c => new StudyCardDto(c.Deck, c.Front, c.Back, c.Box, c.DueOn, c.Reviews, c.Lapses, c.CreatedAt))])
+            [.. data.StudyCards.OrderBy(c => c.Deck).ThenBy(c => c.Id).Select(c => new StudyCardDto(c.Deck, c.Front, c.Back, c.Box, c.DueOn, c.Reviews, c.Lapses, c.CreatedAt))],
+            [.. data.LearningTopics.OrderBy(t => t.CreatedAt).ThenBy(t => t.Id).Select(t => new LearningTopicDto(t.Id, t.Title, t.Area, t.Notes, t.Archived ? true : null, t.CreatedAt))],
+            [.. data.DailySkills.OrderBy(d => d.Date).ThenBy(d => d.Id).Select(d => new DailySkillDto(d.Date, d.SkillKey, d.TopicId, d.Title, d.Area, d.Status, d.AnsweredAt))],
+            [.. data.LearningSessions.OrderBy(l => l.Date).ThenBy(l => l.Id).Select(l => new LearningSessionDto(l.Date, l.Kind, l.Topic, l.Area, l.Minutes, l.Note, l.Right, l.Total, l.CreatedAt))])
         {
             Routine = [.. data.Routine.OrderBy(r => r.Start).ThenBy(r => r.Id).Select(r => new RoutineDto(r.Title, r.Days.ToString(), r.Start, r.End, r.Kind, r.Area, r.Notes, r.Archived ? true : null, r.CreatedAt))],
         };
@@ -115,7 +121,8 @@ public static class LifeOsExport
     public sealed record Document(string Format, int Version, DateTime ExportedAt,
         IReadOnlyList<TaskDto> Tasks, IReadOnlyList<ProjectDto> Projects, IReadOnlyList<GoalDto> Goals, IReadOnlyList<HabitDto> Habits,
         IReadOnlyList<BlockDto> Schedule, IReadOnlyList<CheckInDto> CheckIns, IReadOnlyList<ReviewDto> WeeklyReviews, IReadOnlyList<ReminderDto> Reminders,
-        IReadOnlyList<ConnectionDto> Connections, IReadOnlyList<DecisionDto> Decisions, IReadOnlyList<WinDto> WorkWins, IReadOnlyList<StudyCardDto> StudyCards)
+        IReadOnlyList<ConnectionDto> Connections, IReadOnlyList<DecisionDto> Decisions, IReadOnlyList<WinDto> WorkWins, IReadOnlyList<StudyCardDto> StudyCards,
+        IReadOnlyList<LearningTopicDto> LearningTopics, IReadOnlyList<DailySkillDto> DailySkills, IReadOnlyList<LearningSessionDto> LearningLog)
     {
         /// <summary>The weekly routine (decision 061). Days is a list such as "Monday, Wednesday".</summary>
         public IReadOnlyList<RoutineDto> Routine { get; init; } = [];
@@ -123,6 +130,9 @@ public static class LifeOsExport
     public sealed record RoutineDto(string Title, string Days, TimeOnly Start, TimeOnly End, BlockKind Kind, string? Area, string? Notes, bool? Archived, DateTime CreatedAt);
     /// <summary>How a task comes back: every <c>Every</c> units, counted from the calendar (Anchor) or from when it's done.</summary>
     public sealed record RepeatDto(RepeatUnit Unit, int Every, RepeatFrom From, DateOnly? Anchor);
+    public sealed record LearningTopicDto(int Id, string Title, string? Area, string? Notes, bool? Archived, DateTime CreatedAt);
+    public sealed record DailySkillDto(DateOnly Date, string? SkillKey, int? TopicId, string Title, string? Area, DailySkillStatus Status, DateTime? AnsweredAt);
+    public sealed record LearningSessionDto(DateOnly Date, LearningKind Kind, string Topic, string? Area, int Minutes, string? Note, int? Right, int? Total, DateTime CreatedAt);
     public sealed record ConnectionDto(string Name, string? Context, int? EveryDays, DateOnly? LastContact, string? Notes, bool? Archived, DateTime CreatedAt);
     public sealed record DecisionDto(DateOnly Date, string Title, string? Why, string? Expected, DateOnly? ReviewOn, string? Outcome, DecisionVerdict? Verdict, DateTime? ReviewedAt, DateTime CreatedAt);
     public sealed record WinDto(DateOnly Date, string Title, string? Impact, string? Tag, DateTime CreatedAt);

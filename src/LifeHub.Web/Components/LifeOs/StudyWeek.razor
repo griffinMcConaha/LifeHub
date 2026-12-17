@@ -1,0 +1,18 @@
+@* The week, Monday first, with minutes learned each day. Shared by Study's Learn and Progress tabs. *@
+<ol class="lo-week lo-learn-week" aria-label="Learning this week">
+    @foreach (var day in Progress.Week)
+    {
+        var isToday = day.Date == Today;
+        <li class="@(isToday ? "lo-now" : null) @(day.Learned ? "lo-learned" : null)" aria-current="@(isToday ? "date" : null)">
+            <span>@day.Date.ToString("ddd", CultureInfo.InvariantCulture)</span>
+            <b class="num">@day.Date.Day</b>
+            <span class="subtle num">@(day.Minutes > 0 ? $"{day.Minutes} min" : "")</span>
+            <span class="visually-hidden">@(day.Learned ? $"{day.Minutes} minutes of learning" : day.Date > Today ? "still to come" : "no learning")</span>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public LearningProgress Progress { get; set; } = default!;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+}

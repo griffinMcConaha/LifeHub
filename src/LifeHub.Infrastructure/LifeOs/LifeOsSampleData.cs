@@ -38,6 +38,9 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         await db.Decisions.ExecuteDeleteAsync(ct);
         await db.WorkWins.ExecuteDeleteAsync(ct);
         await db.StudyCards.ExecuteDeleteAsync(ct);
+        await db.LearningSessions.ExecuteDeleteAsync(ct);
+        await db.DailySkills.ExecuteDeleteAsync(ct);
+        await db.LearningTopics.ExecuteDeleteAsync(ct);
         await db.Reminders.ExecuteDeleteAsync(ct);
         await db.DismissedInsights.ExecuteDeleteAsync(ct);
     }
@@ -195,6 +198,23 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
             new StudyCard { Deck = "Spanish", Front = "the weekend", Back = "el fin de semana", Box = 4, DueOn = today.AddDays(9), Reviews = 5, CreatedAt = now },
             new StudyCard { Deck = "SQL", Front = "Which runs first: WHERE or HAVING?", Back = "WHERE filters rows before grouping; HAVING filters groups after.", Box = 1, DueOn = today, CreatedAt = now },
             new StudyCard { Deck = "SQL", Front = "What does a LEFT JOIN keep?", Back = "Every row from the left table, with NULLs where the right has no match.", Box = 3, DueOn = today.AddDays(4), Reviews = 3, CreatedAt = now });
+
+        // Learning (decision 062): a few days into the embedded track, plus one topic of your own.
+        var track = EmbeddedTrack.Lessons;
+        db.LearningTopics.Add(new LearningTopic { Title = "Rust on a microcontroller", Area = "Languages", Notes = "Start with the Embedded Rust book's first chapters.", CreatedAt = now.AddDays(-1) });
+        for (var i = 0; i < 4; i++)
+        {
+            var day = today.AddDays(i - 5);
+            var lesson = track[i];
+            var known = i == 2;
+            db.DailySkills.Add(new DailySkill { Date = day, SkillKey = lesson.Key, Title = lesson.Title, Area = lesson.Area, Status = known ? DailySkillStatus.Known : DailySkillStatus.Learned, AnsweredAt = now.AddDays(i - 5) });
+            if (known) continue;
+            db.LearningSessions.Add(new LearningSession { Date = day, Kind = LearningKind.Skill, Topic = lesson.Title, Area = lesson.Area, Minutes = 15 + 5 * i, CreatedAt = now.AddDays(i - 5) });
+            db.StudyCards.AddRange(lesson.Cards.Select((c, n) => new StudyCard { Deck = Learning.TrackDeck, Front = c.Front, Back = c.Back, Box = n == 0 ? 2 : 1, DueOn = today.AddDays(n == 0 ? 2 : 0), Reviews = 1, CreatedAt = now.AddDays(i - 5) }));
+        }
+        db.LearningSessions.AddRange(
+            new LearningSession { Date = today.AddDays(-2), Kind = LearningKind.Quiz, Topic = "Quiz", Minutes = 6, Right = 7, Total = 10, CreatedAt = now.AddDays(-2) },
+            new LearningSession { Date = today.AddDays(-1), Kind = LearningKind.Other, Topic = "Read the FreeRTOS queue docs", Area = EmbeddedTrack.Rtos, Minutes = 25, Note = "FromISR variants and portYIELD_FROM_ISR.", CreatedAt = now.AddDays(-1) });
 
         await db.SaveChangesAsync(ct);
     }
