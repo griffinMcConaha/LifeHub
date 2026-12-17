@@ -5,7 +5,8 @@
 //   1. axe-core, WCAG 2.0–2.2 A and AA rules (contrast included);
 //   2. touch targets: every visible control is at least 44×44 px (links inside running text excepted,
 //      as WCAG 2.5.8 allows);
-//   3. keyboard: every element reachable with Tab shows a visible focus indicator.
+//   3. keyboard: every element reachable with Tab shows a visible focus indicator;
+//   4. card widths (phone): a card alone in its row spans the page, like the cards above and below it.
 // Exits 1 if anything fails, and prints each problem with the screen and element.
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -214,6 +215,36 @@ async function targets(page, where, scope) {
   for (const s of small) fail(where, 'target < 44px', s);
 }
 
+// On a phone the page is one column, so a card with no other card beside it should be as wide as the
+// page's content. A narrower one (a lone card in a swipe strip, a card shrunk by a flex row) looks out of
+// line with the cards around it. Cards inside other cards, sheets and dialogs are left out.
+async function widths(page, where) {
+  const narrow = await page.evaluate(() => {
+    const frame = document.querySelector('.page-frame');
+    if (!frame) return [];
+    const fs = getComputedStyle(frame), fr = frame.getBoundingClientRect();
+    const left = fr.left + parseFloat(fs.paddingLeft), right = fr.right - parseFloat(fs.paddingRight);
+    const cards = [...frame.querySelectorAll('.card')].filter(c => {
+      const r = c.getBoundingClientRect(), st = getComputedStyle(c);
+      return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden'
+        && st.position !== 'fixed' && st.position !== 'absolute'
+        && !c.parentElement.closest('.card, [role=dialog], dialog');
+    });
+    const out = [];
+    for (const c of cards) {
+      const r = c.getBoundingClientRect();
+      const beside = cards.some(o => o !== c && (() => { const q = o.getBoundingClientRect(); return q.top < r.bottom - 1 && q.bottom > r.top + 1; })());
+      if (beside) continue;
+      if (r.left > left + 2 || r.right < right - 2) {
+        const title = (c.querySelector('h2, h3, .card-title')?.textContent ?? c.textContent).trim().replace(/\s+/g, ' ').slice(0, 40);
+        out.push(`"${title}" is ${Math.round(r.width)}px wide, the page is ${Math.round(right - left)}px`);
+      }
+    }
+    return out;
+  });
+  for (const n of narrow) fail(where, 'card width', n);
+}
+
 // Tab through the page; each focused element must look different from its unfocused self
 // (outline, box-shadow, border or background).
 async function keyboard(page, where) {
@@ -270,6 +301,7 @@ try {
         await axe(page, where, screen.scope);
         await targets(page, where, screen.scope);
         if (!screen.scope) await keyboard(page, where);
+        if (!screen.scope && vp.name === 'phone') await widths(page, where);
         console.log(`checked ${where}`);
       } catch (e) {
         fail(where, 'could not check', e.message.split('\n')[0]);
