@@ -230,12 +230,13 @@
   .tab-link.active { color: var(--shell-text); font-weight: 750; }
   .tab-link.active svg { fill: var(--shell-accent); }
   .tab-link.active span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+  /* Sits inside the bar, centered on the same line as the other tabs (icon plus label). */
   .tab-add {
-    justify-self: center; width: 56px; height: 56px; border-radius: 18px; margin-top: -18px;
-    display: grid; place-items: center; border: 2px solid var(--shell-surface);
+    justify-self: center; align-self: center; width: 48px; height: 48px; border-radius: 14px; margin: 0;
+    display: grid; place-items: center; border: none;
     background: var(--shell-accent); color: var(--shell-accent-on); cursor: pointer;
   }
-  .tab-add svg { width: 30px; height: 30px; fill: currentColor; }
+  .tab-add svg { width: 28px; height: 28px; fill: currentColor; }
   .palette-backdrop { padding-top: 6vh; }
 }
 
