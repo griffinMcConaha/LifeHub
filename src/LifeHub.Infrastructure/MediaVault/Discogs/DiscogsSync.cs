@@ -38,7 +38,11 @@ public sealed partial class DiscogsSync(
     ILogger<DiscogsSync> logger)
 {
     public const string PriceSource = "Discogs";
-    public static readonly TimeSpan RefreshEvery = TimeSpan.FromDays(7);
+    /// <summary>
+    /// Discogs' API terms don't allow showing its data more than 6 hours older than the site,
+    /// so prices are checked this often. See docs/decisions.md (decision 050, Discogs data age).
+    /// </summary>
+    public static readonly TimeSpan RefreshEvery = TimeSpan.FromHours(6);
 
     /// <summary>
     /// After the owner adds a copy: if they opted in, add the release to their Discogs collection
@@ -73,7 +77,9 @@ public sealed partial class DiscogsSync(
     /// <summary>
     /// Records the lowest listing and suggested prices for every release the owner has or wants.
     /// Prices are observations with a date, never computed here: the value shown is worked out
-    /// from them when it's displayed.
+    /// from them when it's displayed. Only the newest check is kept: each one replaces the
+    /// release's earlier Discogs prices, and prices for releases no longer owned or wanted are
+    /// dropped, because Discogs' terms ask apps not to keep its data longer than needed.
     /// </summary>
     public async Task<PriceRefreshResult> RefreshPricesAsync(CancellationToken cancellationToken = default)
     {
@@ -93,6 +99,12 @@ public sealed partial class DiscogsSync(
                 .Select(r => new { r.Id, r.DiscogsReleaseId })
                 .ToListAsync(cancellationToken))
                 .Select(r => (r.Id, r.DiscogsReleaseId!.Value)).ToList();
+
+            // Prices for records that are no longer owned or wanted aren't needed any more.
+            var checking = releases.Select(r => r.Id).ToList();
+            await db.PriceSnapshots
+                .Where(p => p.Source == PriceSource && !checking.Contains(p.ReleaseId) && !p.Release!.IsSample)
+                .ExecuteDeleteAsync(cancellationToken);
         }
 
         int withPrices = 0, failed = 0;
@@ -107,14 +119,16 @@ public sealed partial class DiscogsSync(
                 if (stats?.LowestPrice is { } low)
                     snapshots.Add(new PriceSnapshot { ReleaseId = id, Source = PriceSource, Low = low, Currency = stats.Currency ?? "USD", CheckedAt = now });
                 snapshots.AddRange(suggestions.Select(s => new PriceSnapshot { ReleaseId = id, Source = PriceSource, Condition = s.Condition, Suggested = s.Value, Currency = s.Currency, CheckedAt = now }));
-                if (snapshots.Count == 0) continue;
 
+                // The newest check replaces the earlier ones, even when it found nothing:
+                // an old lowest listing would otherwise be shown after it sold.
                 await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+                db.PriceSnapshots.RemoveRange(await db.PriceSnapshots.Where(p => p.ReleaseId == id && p.Source == PriceSource).ToListAsync(cancellationToken));
                 db.PriceSnapshots.AddRange(snapshots);
                 foreach (var wish in await db.WishlistEntries.Where(w => w.ReleaseId == id && w.BoughtAt == null).ToListAsync(cancellationToken))
                     wish.CheckedAt = now;
                 await db.SaveChangesAsync(cancellationToken);
-                withPrices++;
+                if (snapshots.Count > 0) withPrices++;
             }
             catch (HttpRequestException ex)
             {
@@ -130,7 +144,7 @@ public sealed partial class DiscogsSync(
         return new PriceRefreshResult(releases.Count, withPrices, failed);
     }
 
-    /// <summary>When the next weekly check is due: now if it never ran or is overdue.</summary>
+    /// <summary>When the next check is due: now if it never ran or is overdue.</summary>
     public static TimeSpan DelayUntilNext(DateTime? lastRunUtc, DateTime nowUtc) =>
         lastRunUtc is { } last && last + RefreshEvery > nowUtc ? last + RefreshEvery - nowUtc : TimeSpan.Zero;
 
