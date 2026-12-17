@@ -21,7 +21,7 @@ public static class SettingsSections
         new("account", Everyday, "Account", "Password and signing out everywhere", Icons.Material.Rounded.ManageAccounts, "password change sign out everywhere devices security login"),
         new("appearance", Everyday, "Appearance", "Light, dark or match this device", Icons.Material.Rounded.Contrast, "theme dark light mode"),
         new("reminders", Everyday, "Reminders & digest", "Phone push, email and the weekly digest", Icons.Material.Rounded.NotificationsActive, "ntfy push email weekly digest test", "digest"),
-        new("lifeos", Everyday, "Daily plan", "Hours you can plan in a day", Icons.Material.Rounded.TaskAlt, "lifeos capacity hours import command center"),
+        new("lifeos", Everyday, "Daily plan", "Hours you can plan, and Apple Health", Icons.Material.Rounded.TaskAlt, "lifeos capacity hours import command center apple health sleep exercise check-in", "health"),
         new("collection", Everyday, "Collection", "Your cataloguing target", Icons.Material.Rounded.LibraryMusic, "target sample data records"),
 
         new("finance", Connections, "Budget sheet", "Where Finance gets its numbers", Icons.Material.Rounded.AccountBalanceWallet, "finance google sheets spreadsheet"),

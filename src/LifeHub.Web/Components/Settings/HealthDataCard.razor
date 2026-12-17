@@ -1,0 +1,74 @@
+@* Settings › Daily plan: Apple Health numbers on the check-in (decision 070). How many days have them, and removing them all. See docs/apple-health.md. *@
+@using LifeHub.Infrastructure.LifeOs
+@using static LifeHub.Web.Components.Settings.SettingsText
+@inject LifeOsService Life
+@inject ISnackbar Snackbar
+
+<article class="card settings-card" id="health" aria-labelledby="health-title">
+    <h2 class="card-title" id="health-title"><Icon Path="@Icons.Material.Rounded.Favorite" />Apple Health</h2>
+    <p class="card-note">
+        An iPhone Shortcut can send last night's sleep and today's exercise minutes from Apple Health to your check-in.
+        It uses an <a href="/settings/tokens">iPhone Shortcuts token</a>. LifeHub keeps only the two totals, never the samples,
+        and a number you type yourself is never replaced.
+    </p>
+    @if (_loaded)
+    {
+        @if (_days == 0)
+        {
+            <p class="subtle" role="status">No check-ins have numbers from Health yet.</p>
+        }
+        else
+        {
+            <p role="status">
+                <span class="num">@_days</span> @(_days == 1 ? "check-in has" : "check-ins have") numbers from Health@(_last is { } last ? ", last sent " + When(last) : "").
+            </p>
+            @if (_confirm)
+            {
+                <p class="card-note">This takes Health's sleep and movement numbers off every check-in. Ratings and numbers you typed stay.</p>
+                <div class="row">
+                    <button type="button" class="btn btn-sm btn-danger" @onclick="ClearAsync" disabled="@_busy">Yes, remove them</button>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirm = false">Keep them</button>
+                </div>
+            }
+            else
+            {
+                <button type="button" class="btn btn-sm" @onclick="() => _confirm = true">Remove Health numbers</button>
+            }
+        }
+    }
+    <details class="settings-details">
+        <summary>What Health fills in</summary>
+        <p class="muted">
+            Sleep hours: the time Health counts as asleep between noon yesterday and noon today, with overlaps between your
+            watch and phone counted once. Movement minutes: today's exercise minutes. Energy, mood and sleep quality stay yours to rate.
+            To stop sending, turn off the automation on your iPhone or revoke its token.
+        </p>
+    </details>
+</article>
+
+@code {
+    private int _days;
+    private DateTime? _last;
+    private bool _loaded, _confirm, _busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        (_days, _last) = await Life.HealthSummaryAsync();
+        _loaded = true;
+    }
+
+    private async Task ClearAsync()
+    {
+        _busy = true;
+        try
+        {
+            var changed = await Life.ClearHealthDataAsync();
+            _confirm = false;
+            Snackbar.Add(changed == 1 ? "Removed Health's numbers from 1 check-in." : $"Removed Health's numbers from {changed} check-ins.", Severity.Info);
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+}

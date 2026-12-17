@@ -36,6 +36,19 @@ public static class ApiEndpoints
     /// <summary>Summary: the lines' titles as one sentence, for Siri to read out.</summary>
     public sealed record TodayResponse(string Summary, IReadOnlyList<TodayLine> Lines);
 
+    /// <summary>
+    /// Apple Health for the check-in (decision 070). Send the night's sleep as <c>sleepText</c> (one sample a line:
+    /// <c>start|end|stage</c>, ISO 8601 with offset), as <c>sleep</c> (a list of samples), or already summed as
+    /// <c>sleepHours</c>; and today's exercise as <c>exerciseMinutes</c>. <c>Date</c> is today when left out.
+    /// </summary>
+    public sealed record HealthRequest(string? Date, string? SleepText, IReadOnlyList<HealthSampleItem>? Sleep, decimal? SleepHours, int? ExerciseMinutes);
+    public sealed record HealthSampleItem(string? Start, string? End, string? Value);
+    /// <summary>
+    /// What the day's check-in holds after the send. <c>Kept</c> names numbers left alone because you typed
+    /// them yourself. <c>Skipped</c> counts sleep lines that couldn't be read.
+    /// </summary>
+    public sealed record HealthResponse(string Date, decimal? SleepHours, int? MovementMinutes, IReadOnlyList<string> Saved, IReadOnlyList<string> Kept, int Skipped, string Summary);
+
     /// <summary>How far ahead a decision's look-back can be set from a Shortcut.</summary>
     public const int MaxReviewInDays = 730;
 
@@ -199,6 +212,56 @@ public static class ApiEndpoints
             return Results.Ok(new PersonItem(person.Id, person.Name, Day(logs.Today)));
         });
 
+        // ---------- Apple Health for the check-in (decision 070) ----------
+
+        // Health data is private: nothing here logs the values, and only the two summed numbers are stored.
+        api.MapPost("/health", async (HealthRequest body, [FromServices] LifeOsService life, CancellationToken ct) =>
+        {
+            var day = life.Today;
+            if (!string.IsNullOrWhiteSpace(body.Date))
+            {
+                if (!TryDate(body.Date, out day)) return Results.BadRequest(new { error = "Date must look like 2026-12-31." });
+                if (day > life.Today) return Results.BadRequest(new { error = "A check-in can't be in the future." });
+                if (day < life.Today.AddDays(-HealthImport.MaxDaysBack)) return Results.BadRequest(new { error = $"Health can fill check-ins up to {HealthImport.MaxDaysBack} days back." });
+            }
+            if (body.ExerciseMinutes is < 0 or > HealthImport.MaxExerciseMinutes)
+            {
+                return Results.BadRequest(new { error = $"exerciseMinutes must be 0 to {HealthImport.MaxExerciseMinutes}." });
+            }
+            if (body.SleepHours is < 0 or > 24) return Results.BadRequest(new { error = "sleepHours must be 0 to 24." });
+
+            var (samples, skipped) = HealthImport.ParseLines(body.SleepText);
+            foreach (var item in body.Sleep ?? [])
+            {
+                if (HealthImport.TryTime(item.Start, out var start) && HealthImport.TryTime(item.End, out var end) && end > start)
+                {
+                    samples.Add(new SleepSample(start, end, item.Value));
+                }
+                else
+                {
+                    skipped++;
+                }
+            }
+            if (samples.Count > HealthImport.MaxSamples) return Results.BadRequest(new { error = $"Send at most {HealthImport.MaxSamples} sleep samples." });
+
+            // A summed number wins over samples; an empty night (the phone was locked, or no watch) changes nothing.
+            var sleep = body.SleepHours is { } h ? Math.Round(h, 1, MidpointRounding.AwayFromZero) : HealthImport.SleepHours(samples, day, life.Zone);
+            if (sleep == 0) sleep = null;
+            if (sleep is null && body.ExerciseMinutes is null)
+            {
+                return Results.BadRequest(new { error = "Nothing to save: no sleep for that night and no exercise minutes. If the phone was locked, Health may have returned nothing.", skipped });
+            }
+
+            var (row, applied) = await life.SaveHealthAsync(day, sleep, body.ExerciseMinutes, ct);
+            var saved = new List<string>();
+            var kept = new List<string>();
+            if (applied.SleepSet) saved.Add("sleep");
+            if (applied.MovementSet) saved.Add("movement");
+            if (applied.SleepKept) kept.Add("sleep");
+            if (applied.MovementKept) kept.Add("movement");
+            return Results.Ok(new HealthResponse(Day(day), row.SleepHours, row.MovementMinutes, saved, kept, skipped, HealthSummary(row, kept)));
+        });
+
         api.MapGet("/today", async ([FromServices] LifeOsLogsService logs, [FromServices] LoanService loans, CancellationToken ct) =>
         {
             var nudges = await logs.NudgesAsync(ct);
@@ -222,6 +285,17 @@ public static class ApiEndpoints
         });
 
         return endpoints;
+    }
+
+    /// <summary>"Sleep 7.2 hours, movement 35 minutes", plus what was kept because you typed it.</summary>
+    private static string HealthSummary(CheckIn row, IReadOnlyList<string> kept)
+    {
+        var parts = new List<string>();
+        if (row.SleepHours is { } h) parts.Add($"sleep {h.ToString("0.#", CultureInfo.InvariantCulture)} hours");
+        if (row.MovementMinutes is { } m) parts.Add($"movement {m} minutes");
+        var text = parts.Count == 0 ? "Check-in saved." : "Check-in has " + string.Join(", ", parts) + ".";
+        if (kept.Count > 0) text += $" Kept the {string.Join(" and ", kept)} you typed.";
+        return text;
     }
 
     private static bool TryDate(string text, out DateOnly date) =>

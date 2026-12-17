@@ -154,6 +154,7 @@ internal sealed class CheckInConfiguration : IEntityTypeConfiguration<CheckIn>
         b.ToTable("lo_check_ins");
         b.Property(x => x.SleepHours).HasPrecision(4, 1);
         b.Property(x => x.Notes).HasMaxLength(2000);
+        b.Ignore(x => x.AnyFromHealth);
         b.Property(x => x.ImportKey).HasMaxLength(40);
         b.HasIndex(x => x.Date).IsUnique();
         b.HasIndex(x => x.ImportKey);

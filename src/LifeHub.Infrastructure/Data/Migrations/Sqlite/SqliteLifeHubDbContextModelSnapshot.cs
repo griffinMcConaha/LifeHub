@@ -92,11 +92,17 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Property<int?>("Energy")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("HealthUpdatedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ImportKey")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("Mood")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("MovementFromHealth")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("MovementMinutes")
@@ -105,6 +111,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Property<string>("Notes")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("SleepFromHealth")
+                        .HasColumnType("INTEGER");
 
                     b.Property<decimal?>("SleepHours")
                         .HasPrecision(4, 1)

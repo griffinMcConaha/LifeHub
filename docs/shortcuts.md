@@ -56,6 +56,10 @@ A first name is enough when it fits one person in People. If it fits two, nothin
 
 Siri reads the same things as Today's Also today card, or "Nothing else today."
 
+## Apple Health for the check-in
+
+A fifth Shortcut sends last night's sleep and today's exercise minutes from Apple Health to the check-in. It has its own page: [Apple Health for the daily check-in](apple-health.md).
+
 ## Checking them
 
 Run each Shortcut once from the Shortcuts app, then by Siri. [Phone check](phone-check.md) section 6 lists what to expect.

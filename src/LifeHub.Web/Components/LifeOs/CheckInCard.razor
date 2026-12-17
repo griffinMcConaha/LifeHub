@@ -14,9 +14,13 @@
         <dl class="lo-checkin-summary">
             <div><dt>Energy</dt><dd class="num">@Show(c.Energy)</dd></div>
             <div><dt>Mood</dt><dd class="num">@Show(c.Mood)</dd></div>
-            <div><dt>Sleep</dt><dd class="num">@(c.SleepHours is { } h ? h.ToString("0.#", CultureInfo.InvariantCulture) + "h" : "—")@(c.SleepQuality is { } q ? $", {q} of 5" : "")</dd></div>
-            <div><dt>Movement</dt><dd class="num">@(c.MovementMinutes is { } m ? m + " min" : "—")</dd></div>
+            <div><dt>Sleep@(FromHealth(c.SleepFromHealth))</dt><dd class="num">@(c.SleepHours is { } h ? h.ToString("0.#", CultureInfo.InvariantCulture) + "h" : "—")@(c.SleepQuality is { } q ? $", {q} of 5" : "")</dd></div>
+            <div><dt>Movement@(FromHealth(c.MovementFromHealth))</dt><dd class="num">@(c.MovementMinutes is { } m ? m + " min" : "—")</dd></div>
         </dl>
+        @if (c.Energy is null && c.Mood is null && c.SleepQuality is null && c.AnyFromHealth)
+        {
+            <p class="subtle">Apple Health filled in the numbers. <button type="button" class="btn btn-sm btn-ghost" @onclick="Edit">Rate energy and mood</button></p>
+        }
     }
     else
     {
@@ -33,6 +37,10 @@
                     }
                 </div>
             </fieldset>
+        }
+        @if (CheckIn?.AnyFromHealth == true)
+        {
+            <p class="subtle">Sleep and movement came from Apple Health. Change one and it's yours: Health won't replace it.</p>
         }
         <div class="lo-checkin-fields">
             <label class="field"><span>Sleep (hours)</span><input type="number" class="input" min="0" max="24" step="0.5" inputmode="decimal" @bind="_draft.SleepHours" /></label>
@@ -77,6 +85,8 @@
             default: _draft.SleepQuality = v; break;
         }
     }
+
+    private static string FromHealth(bool health) => health ? " · from Health" : "";
 
     private static string Show(int? v) => v is null ? "—" : $"{v} of 5";
 

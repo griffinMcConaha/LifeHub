@@ -245,6 +245,15 @@ public class CheckIn
     public int? MovementMinutes { get; set; }
     public string? Notes { get; set; }
     public string? ImportKey { get; set; }
+
+    /// <summary>Sleep hours came from Apple Health (decision 070). Typing your own number turns this off.</summary>
+    public bool SleepFromHealth { get; set; }
+    /// <summary>Movement minutes came from Apple Health's exercise minutes. Typing your own number turns this off.</summary>
+    public bool MovementFromHealth { get; set; }
+    /// <summary>When Health last changed this check-in.</summary>
+    public DateTime? HealthUpdatedAt { get; set; }
+
+    public bool AnyFromHealth => SleepFromHealth || MovementFromHealth;
 }
 
 /// <summary>A finished (or skipped) weekly review: when, and the top three picked for the next week.</summary>

@@ -246,6 +246,9 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var row = await db.CheckIns.FirstOrDefaultAsync(c => c.Date == input.Date, ct);
         if (row is null) { row = new CheckIn { Date = input.Date }; db.CheckIns.Add(row); }
+        // A number you change yourself is yours from then on, so Health stops filling it (decision 070).
+        if (row.SleepHours != input.SleepHours) row.SleepFromHealth = false;
+        if (row.MovementMinutes != input.MovementMinutes) row.MovementFromHealth = false;
         row.SleepHours = input.SleepHours;
         row.SleepQuality = Clamp(input.SleepQuality);
         row.Energy = Clamp(input.Energy);
@@ -253,6 +256,46 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         row.MovementMinutes = input.MovementMinutes;
         row.Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim();
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Puts Apple Health's numbers on that day's check-in (decision 070), making the row if the day has none.
+    /// Numbers you typed are kept. The values themselves are never logged.
+    /// </summary>
+    public async Task<(CheckIn CheckIn, HealthApplied Applied)> SaveHealthAsync(DateOnly day, decimal? sleepHours, int? exerciseMinutes, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await db.CheckIns.FirstOrDefaultAsync(c => c.Date == day, ct);
+        var isNew = row is null;
+        row ??= new CheckIn { Date = day };
+        var applied = HealthImport.Apply(row, sleepHours, exerciseMinutes, NowUtc);
+        if (isNew && (applied.SleepSet || applied.MovementSet)) db.CheckIns.Add(row);
+        await db.SaveChangesAsync(ct);
+        return (row, applied);
+    }
+
+    /// <summary>How many check-ins have a number from Health, and when Health last sent one.</summary>
+    public async Task<(int Days, DateTime? LastUtc)> HealthSummaryAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var rows = db.CheckIns.AsNoTracking().Where(c => c.SleepFromHealth || c.MovementFromHealth);
+        return (await rows.CountAsync(ct), await rows.MaxAsync(c => c.HealthUpdatedAt, ct));
+    }
+
+    /// <summary>
+    /// Removes every number Health put on a check-in, keeping what you typed. A check-in left with nothing
+    /// on it is deleted. Returns how many check-ins changed.
+    /// </summary>
+    public async Task<int> ClearHealthDataAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var rows = await db.CheckIns.Where(c => c.SleepFromHealth || c.MovementFromHealth || c.HealthUpdatedAt != null).ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            if (HealthImport.Clear(row)) db.CheckIns.Remove(row);
+        }
+        await db.SaveChangesAsync(ct);
+        return rows.Count;
     }
 
     private static int? Clamp(int? rating) => rating is null ? null : Math.Clamp(rating.Value, 1, 5);

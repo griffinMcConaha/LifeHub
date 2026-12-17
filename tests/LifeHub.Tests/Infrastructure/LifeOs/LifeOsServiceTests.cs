@@ -72,6 +72,49 @@ public sealed class LifeOsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Health_fills_a_check_in_and_a_number_you_change_is_yours_from_then_on()
+    {
+        // Health first: the day gets a check-in with only its numbers.
+        var (row, applied) = await _life.SaveHealthAsync(_life.Today, 7.2m, 30);
+        Assert.True(applied.SleepSet && applied.MovementSet);
+        var c = (await _life.CheckInAsync(_life.Today))!;
+        Assert.Equal((7.2m, 30), (c.SleepHours!.Value, c.MovementMinutes!.Value));
+        Assert.True(c.SleepFromHealth && c.MovementFromHealth);
+        Assert.Equal(_clock.Now, c.HealthUpdatedAt);
+
+        // Rating the day keeps Health's numbers as Health's.
+        await _life.SaveCheckInAsync(new CheckIn { Date = _life.Today, Energy = 4, SleepHours = 7.2m, MovementMinutes = 45 });
+        c = (await _life.CheckInAsync(_life.Today))!;
+        Assert.True(c.SleepFromHealth);
+        Assert.False(c.MovementFromHealth);
+
+        // The next send updates sleep and leaves the movement you typed.
+        (_, applied) = await _life.SaveHealthAsync(_life.Today, 6.5m, 60);
+        Assert.True(applied.SleepSet);
+        Assert.True(applied.MovementKept);
+        c = (await _life.CheckInAsync(_life.Today))!;
+        Assert.Equal((6.5m, 45, 4), (c.SleepHours!.Value, c.MovementMinutes!.Value, c.Energy!.Value));
+        Assert.Equal(row.Date, c.Date);
+    }
+
+    [Fact]
+    public async Task Removing_Health_numbers_keeps_what_you_typed_and_drops_days_left_empty()
+    {
+        await _life.SaveHealthAsync(_life.Today.AddDays(-1), 8m, 20);
+        await _life.SaveCheckInAsync(new CheckIn { Date = _life.Today, Mood = 3 });
+        await _life.SaveHealthAsync(_life.Today, 7m, null);
+        Assert.Equal(2, (await _life.HealthSummaryAsync()).Days);
+
+        Assert.Equal(2, await _life.ClearHealthDataAsync());
+
+        var left = await _life.RecentCheckInsAsync(7);
+        var today = Assert.Single(left);
+        Assert.Equal(3, today.Mood);
+        Assert.Null(today.SleepHours);
+        Assert.Equal((0, (DateTime?)null), await _life.HealthSummaryAsync());
+    }
+
+    [Fact]
     public async Task Capacity_setting_has_a_default_and_limits()
     {
         Assert.Equal(LifeOsService.DefaultCapacity, await _life.CapacityMinutesAsync());
