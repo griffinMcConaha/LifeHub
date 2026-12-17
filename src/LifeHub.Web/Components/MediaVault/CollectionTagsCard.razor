@@ -1,0 +1,177 @@
+@* Collection stickers (decision 064): one tap opens a part of the library. The sticker holds only
+   /t/{code}; what it opens is chosen here and can change without writing the sticker again. *@
+@inject CollectionTagService Tags
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@inject TimeProvider Clock
+
+<article class="card settings-card collection-tags" aria-labelledby="collections-title">
+    <h2 class="card-title" id="collections-title"><Icon Path="@Icons.Material.Rounded.LibraryMusic" />Open a collection</h2>
+    <p class="card-note">A sticker on the shelf that opens that part of the library, such as your vinyl, CDs, movies, games or books. Write its link once. You can change what it opens here at any time, and the sticker stays as it is.</p>
+
+    @if (_pendingCode is not null)
+    {
+        <div class="tag-setup" role="status">
+            <p><b>This sticker isn't set up yet.</b> Pick what it should open.</p>
+            <label for="setup-collection">Opens</label>
+            <select id="setup-collection" class="input" @bind="_setupCollection">
+                @foreach (var c in Enum.GetValues<TagCollection>())
+                {
+                    <option value="@c">@CollectionTag.Label(c)</option>
+                }
+            </select>
+            <div class="row">
+                <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="SetUpAsync">Use this sticker</button>
+                <button type="button" class="btn btn-ghost" @onclick="() => _pendingCode = null">Not now</button>
+            </div>
+        </div>
+    }
+
+    @if (_tags is null)
+    {
+        <div class="skeleton skeleton-line" style="width:70%"></div>
+    }
+    else if (_tags.Count == 0)
+    {
+        <p class="muted">No collection stickers yet.</p>
+        <div class="row">
+            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="StarterSetAsync"><Icon Path="@Icons.Material.Rounded.Add" />Make links for vinyl, CDs, movies, games and books</button>
+        </div>
+    }
+    else
+    {
+        <ul class="collection-tag-list">
+            @foreach (var tag in _tags)
+            {
+                <li class="collection-tag" @key="tag.Id">
+                    <div class="collection-tag-fields">
+                        <div>
+                            <label for="@($"tag-name-{tag.Id}")">Name</label>
+                            <input id="@($"tag-name-{tag.Id}")" class="input" maxlength="@CollectionTag.MaxNameLength" value="@tag.Name" @onchange="e => SaveAsync(tag, tag.Collection, e.Value?.ToString())" />
+                        </div>
+                        <div>
+                            <label for="@($"tag-opens-{tag.Id}")">Opens</label>
+                            <select id="@($"tag-opens-{tag.Id}")" class="input" value="@tag.Collection" @onchange="e => Retarget(tag, e.Value?.ToString())">
+                                @foreach (var c in Enum.GetValues<TagCollection>())
+                                {
+                                    <option value="@c">@CollectionTag.Label(c)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <TagUrl Url="@UrlFor(tag)" Label="@($"{tag.Name} sticker link")" CanWrite="CanWrite" OnCopy="OnCopy" OnWrite="OnWrite" />
+                    <div class="row collection-tag-foot">
+                        <span class="subtle">@LastTapped(tag)</span>
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemoveAsync(tag)" aria-label="@($"Remove the {tag.Name} sticker")">Remove</button>
+                    </div>
+                </li>
+            }
+        </ul>
+        <p class="card-note subtle">Removing one here leaves the sticker as it is. Tapping it again lets you set it up anew.</p>
+    }
+
+    <div class="collection-tag-add">
+        <label for="new-collection">Add a sticker for</label>
+        <div class="row">
+            <select id="new-collection" class="input" @bind="_newCollection">
+                @foreach (var c in Enum.GetValues<TagCollection>())
+                {
+                    <option value="@c">@CollectionTag.Label(c)</option>
+                }
+            </select>
+            <button type="button" class="btn" disabled="@_busy" @onclick="AddAsync">Add</button>
+        </div>
+    </div>
+</article>
+
+@code {
+    /// <summary>A sticker code from <c>/t/{code}</c> that isn't set up yet, if that's how the page was opened.</summary>
+    [Parameter] public string? SetUpCode { get; set; }
+    [Parameter] public bool CanWrite { get; set; }
+    [Parameter] public EventCallback<string> OnCopy { get; set; }
+    [Parameter] public EventCallback<string> OnWrite { get; set; }
+
+    private IReadOnlyList<CollectionTag>? _tags;
+    private string? _pendingCode;
+    private TagCollection _setupCollection = TagCollection.Vinyl;
+    private TagCollection _newCollection = TagCollection.Vinyl;
+    private bool _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await ReloadAsync();
+        _pendingCode = CollectionTag.IsValidCode(SetUpCode) && !_tags!.Any(t => t.Code == CollectionTag.NormalizeCode(SetUpCode!))
+            ? CollectionTag.NormalizeCode(SetUpCode!)
+            : null;
+    }
+
+    private async Task ReloadAsync() => _tags = await Tags.ListAsync();
+
+    private string UrlFor(CollectionTag tag) => Nav.BaseUri.TrimEnd('/') + CollectionLinks.TagPath(tag.Code);
+
+    private async Task SetUpAsync()
+    {
+        if (_pendingCode is null) return;
+        await RunAsync(async () =>
+        {
+            var tag = await Tags.CreateAsync(_setupCollection, code: _pendingCode);
+            _pendingCode = null;
+            Snackbar.Add($"Sticker set up. It opens {CollectionTag.Label(tag.Collection)}.", Severity.Success);
+        });
+    }
+
+    private Task StarterSetAsync() => RunAsync(async () =>
+    {
+        var made = await Tags.CreateStarterSetAsync();
+        Snackbar.Add(made.Count == 1 ? "1 sticker link made" : $"{made.Count} sticker links made", Severity.Success);
+    });
+
+    private Task AddAsync() => RunAsync(async () =>
+    {
+        var tag = await Tags.CreateAsync(_newCollection);
+        Snackbar.Add($"Link made for {tag.Name}. Copy it, then write it to a sticker.", Severity.Success);
+    });
+
+    private async Task Retarget(CollectionTag tag, string? value)
+    {
+        if (!Enum.TryParse<TagCollection>(value, out var collection)) return;
+        await SaveAsync(tag, collection, tag.Name);
+    }
+
+    private Task SaveAsync(CollectionTag tag, TagCollection collection, string? name) => RunAsync(async () =>
+    {
+        if (!await Tags.UpdateAsync(tag.Id, collection, name)) Snackbar.Add("That sticker was removed elsewhere.", Severity.Warning);
+    });
+
+    private Task RemoveAsync(CollectionTag tag) => RunAsync(async () =>
+    {
+        await Tags.DeleteAsync(tag.Id);
+        Snackbar.Add($"Removed {tag.Name}", Severity.Info);
+    });
+
+    private async Task RunAsync(Func<Task> work)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await work();
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            Snackbar.Add(e.Message, Severity.Warning);
+        }
+        finally
+        {
+            await ReloadAsync();
+            _busy = false;
+        }
+    }
+
+    private string LastTapped(CollectionTag tag)
+    {
+        if (tag.LastTappedAt is not { } at) return "Not tapped yet";
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), Clock.LocalTimeZone);
+        return "Last tapped " + local.ToString("MMM d, h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
+    }
+}

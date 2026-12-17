@@ -229,6 +229,21 @@
                     <div class="row"><a class="btn" href="/media/add">Add a record</a><a class="btn" href="/media/bulk">Bulk add</a></div>
                 </EmptyState>
             }
+            else if (sections.Count == 0 && _view.EmptyCollectionName(snapshot.Tiles) is { } emptyName)
+            {
+                @* A collection sticker can open a tab or format that has nothing in it yet (decision 064). *@
+                <div class="card empty-state">
+                    <h2>No @emptyName yet</h2>
+                    <p class="muted">Once you add some, they show up here.</p>
+                    <div class="row">
+                        <a class="btn btn-primary" href="/media/add">Add by barcode</a>
+                        @if (_view.SelectedChips.Count > 0)
+                        {
+                            <button type="button" class="btn" @onclick="ClearChips">@(_view.Tab == LibraryTab.Music ? "Show all music" : "Clear filters")</button>
+                        }
+                    </div>
+                </div>
+            }
             else if (sections.Count == 0)
             {
                 <EmptyState Title="No matches" Text="Nothing in this tab matches the selected filters.">
@@ -275,6 +290,9 @@
 @code {
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }
 
+    /// <summary>One format to show, such as "vinyl" from a collection sticker's link (decision 064).</summary>
+    [SupplyParameterFromQuery(Name = "format")] public string? FormatQuery { get; set; }
+
     private LibrarySnapshot? _snapshot;
     private ValuationResult? _value;
     private PickSuggestion? _pick;
@@ -292,6 +310,7 @@
     {
         _view.Tab = Enum.TryParse<LibraryTab>(TabQuery, ignoreCase: true, out var tab) ? tab : LibraryTab.All;
         _view.SelectedChips.Clear();
+        if (LibraryView.TryParseFormat(FormatQuery, out var format)) _view.ShowOnly(format);
         _shown = LibraryView.PageSize;
         if (_snapshot is null) await LoadAsync();
     }

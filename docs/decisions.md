@@ -562,6 +562,16 @@ Asked and answered with the owner:
 - **Ask asks for less.** Only `tool` is required in the schema and the prompt says to leave out fields that don't apply, so a reply is the query and its two or three fields instead of ten mostly empty ones. A cap of 128 tokens stops a looping model. `ASK_TIMEOUT_SECONDS` now reaches the app.
 - **A test set for the model.** `AskModelEval` holds 44 everyday and loosely worded questions with the lookup each should map to. It asks a real model only when `LIFEHUB_ASK_EVAL_URL` is set and prints accuracy and seconds per question. Settings › Ask › Try a question still times the model on the server itself.
 
+## 064 · Collection stickers: one tap opens a part of the library
+
+- **Why:** a sticker on the shelf should open that shelf's list (the vinyl, the CDs, the movies, games or books) with one tap, and a sticker on a shelf that gets rearranged shouldn't have to be written again.
+- **The sticker holds only a short link, `/t/{code}`.** The code is six characters from lowercase letters and digits, leaving out ones that are easy to misread (0/o, 1/l/i), so it fits the smallest NTAG213 sticker with room to spare. What the code opens is a row in `collection_tags`, so a sticker can be pointed at another collection, or renamed, on the NFC tags page without touching the sticker. Codes are matched in any case, because some tag apps change it.
+- **What a sticker can open:** vinyl, CDs, cassettes, all music, movies & TV, games, books, the wishlist or the whole library. Each is a library tab (`/media?tab=music`) and, for a format, a new `format=` link that picks that format's chip (`/media?tab=music&format=vinyl`). The page offers the five that were asked for (vinyl, CDs, movies, games, books) in one button, and any of the others one at a time.
+- **Opening it.** `/t/{code}` is behind sign-in like everything else (decision 004). Signed out, the sign-in page brings you back to the same sticker afterwards. On an iPhone the sticker's banner opens Safari, which keeps its own sign-in apart from the Home Screen app; "Keep me signed in" lasts 30 days and renews with use. The response is never cached, so a change on the page takes effect on the next tap.
+- **A sticker that isn't set up** (written from another LifeHub, or removed here) opens the NFC tags page with "This sticker isn't set up yet" and a picker, and saving keeps the sticker's own code. An empty collection says "No vinyl yet" with Add by barcode, not "No matches".
+- **No `mv_` prefix on the table.** Each tap stamps "last tapped", and a write to an `mv_` table drops the shared library snapshot (`LibraryCacheInterceptor`), which would make every tap reload the library. Stickers aren't part of that snapshot.
+- **Not done:** a sticker for one shelf, genre or game platform. The `format=` link and the collection list are where those would go.
+
 ## 065 · Tonight's pick changes every day
 
 - **Why it got stuck.** The daily shuffle added the same amount to every record's hash each day, so records whose keys differ only in the last digits (most albums are `discogs-master:` followed by a number) stayed in the same order and the same one won nearly every day. The pool was also at most three records within 60 points, which a single five-star record you hadn't played filled on its own.
