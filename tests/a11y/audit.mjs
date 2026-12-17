@@ -117,7 +117,7 @@ const screens = [
   { name: 'Study progress', path: '/lifeos/study?tab=progress' },
   { name: 'Settings', path: '/settings' },
   // One page per section (decision 056).
-  ...['appearance', 'reminders', 'lifeos', 'collection', 'finance', 'calendar', 'streaming', 'discogs', 'tokens', 'backups', 'export', 'ask']
+  ...['account', 'appearance', 'reminders', 'lifeos', 'collection', 'finance', 'calendar', 'streaming', 'discogs', 'tokens', 'backups', 'export', 'ask']
     .map(s => ({ name: `Settings, ${s}`, path: `/settings/${s}` })),
   { name: 'Not found', path: '/not-found' },
   { name: 'Command palette', path: '/', then: async p => { await p.keyboard.press('Control+k'); await p.locator('[role=dialog]').waitFor(); await p.keyboard.type('a'); await settle(p, 600); }, scope: '[role=dialog]' },

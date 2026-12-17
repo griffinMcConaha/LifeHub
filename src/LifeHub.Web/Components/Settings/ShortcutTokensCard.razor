@@ -26,7 +26,18 @@
                 <li>
                     <span><b>@t.Name</b> <span class="subtle num">@t.Prefix…</span></span>
                     <span class="subtle">@(t.LastUsedAt is { } used ? "used " + When(used) : "never used")</span>
-                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RevokeAsync(t)" aria-label="Revoke token @t.Name">Revoke</button>
+                    @if (_confirmRevoke == t.Id)
+                    {
+                        @* Asks once (decision 065): a Shortcut or sticker using it stops at once. *@
+                        <span class="row">
+                            <button type="button" class="btn btn-sm btn-danger" @onclick="() => RevokeAsync(t)" aria-label="Yes, revoke token @t.Name">Yes, revoke</button>
+                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmRevoke = null" aria-label="Keep token @t.Name">Keep</button>
+                        </span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmRevoke = t.Id" aria-label="Revoke token @t.Name">Revoke</button>
+                    }
                 </li>
             }
         </ul>
@@ -46,6 +57,7 @@
     private IReadOnlyList<ApiToken> _tokens = [];
     private string? _tokenName;
     private NewApiToken? _newToken;
+    private int? _confirmRevoke;
 
     protected override async Task OnInitializedAsync() => _tokens = await Tokens.ListAsync();
 
@@ -63,6 +75,7 @@
 
     private async Task RevokeAsync(ApiToken token)
     {
+        _confirmRevoke = null;
         await Tokens.RevokeAsync(token.Id);
         _tokens = await Tokens.ListAsync();
         if (_newToken?.Token.Id == token.Id) _newToken = null;

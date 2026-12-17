@@ -1,5 +1,8 @@
 @page "/account/login"
 @inject SignInManager<IdentityUser> SignInManager
+@inject UserManager<IdentityUser> Users
+@inject LifeHub.Web.Startup.SignInGuard Guard
+@inject LifeHub.Web.Startup.KnownDevices Devices
 @inject OwnerAccountService Owner
 @inject NavigationManager Nav
 @inject IOptions<LifeHubOptions> Options
@@ -11,6 +14,11 @@
 @if (Options.Value.Demo)
 {
     <p class="muted">This is the public demo. Sign in with <strong>@DemoAccount.Email</strong> and password <strong>@DemoAccount.Password</strong>.</p>
+}
+
+@if (SignedOut == "everywhere" && _error is null)
+{
+    <p class="status status-success" role="status"><Icon Path="@Icons.Material.Rounded.CheckCircle" /> Signed out on every device.</p>
 }
 
 @if (_error is not null)
@@ -40,6 +48,7 @@
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
     [SupplyParameterFromForm] private LoginInput? Input { get; set; }
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery] private string? SignedOut { get; set; }
 
     private string? _error;
 
@@ -54,15 +63,34 @@
 
     private async Task SignInAsync()
     {
-        var result = await SignInManager.PasswordSignInAsync(Input!.Email, Input!.Password, Input!.RememberMe, lockoutOnFailure: true);
+        // Decision 065: no account lockout. Wrong passwords pause the address they come from,
+        // and a browser that has signed in here before is never paused.
+        var address = LifeHub.Web.Startup.SignInGuard.AddressOf(HttpContext);
+        if (Guard.Check(address, await Devices.IsKnownAsync(HttpContext, Users)) is { } pause)
+        {
+            var wait = pause.Minutes == 1 ? "a minute" : $"{pause.Minutes} minutes";
+            _error = pause.Everywhere
+                ? $"Sign-in from new devices is paused for {wait} after many wrong passwords. A device you've signed in on before can still sign in."
+                : $"Too many wrong passwords from this network. Try again in {wait}, or use a device you've signed in on before.";
+            return;
+        }
+
+        var result = await SignInManager.PasswordSignInAsync(Input!.Email, Input!.Password, Input!.RememberMe, lockoutOnFailure: false);
         if (result.Succeeded)
         {
+            Guard.RecordSuccess(address);
+            if (await Users.FindByNameAsync(Input!.Email) is { } user) await Devices.RememberAsync(HttpContext, Users, user);
             Nav.NavigateTo(LifeHub.Web.Startup.ReturnUrls.Safe(ReturnUrl));
             return;
         }
-        _error = result.IsLockedOut
-            ? "Too many failed attempts. This account is locked for 15 minutes."
-            : "That email and password don't match.";
+        if (result.IsLockedOut)
+        {
+            // Only an account locked before decision 065; it unlocks on its own.
+            _error = "This account is locked for a few minutes. Try again soon.";
+            return;
+        }
+        Guard.RecordFailure(address);
+        _error = "That email and password don't match.";
     }
 
     private sealed class LoginInput

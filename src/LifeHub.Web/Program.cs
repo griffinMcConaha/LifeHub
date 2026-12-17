@@ -49,6 +49,7 @@ app.UseAntiforgery();
 // static files at all (they are served by an authorized endpoint).
 app.MapStaticAssets().AllowAnonymous();
 app.MapLifeHubEndpoints();
+app.MapLifeHubAccountEndpoints();
 app.MapLifeHubApi();
 app.MapRazorComponents<App>()
     // Blazor's own "frame-ancestors 'self'" header would block the full policy set by

@@ -1,0 +1,82 @@
+@* Settings › Account (decision 065): change the password and sign out everywhere. Both forms post
+   to /account/… as plain forms, because both write the sign-in cookie. *@
+@using Microsoft.AspNetCore.WebUtilities
+@inject IOptions<LifeHubOptions> Options
+@inject NavigationManager Nav
+
+<article class="card settings-card" id="account" aria-labelledby="account-title">
+    <h2 class="card-title" id="account-title"><Icon Path="@Icons.Material.Rounded.ManageAccounts" />Account</h2>
+    <AuthorizeView><p class="card-note">Signed in as <b>@context.User.Identity?.Name</b></p></AuthorizeView>
+
+    @if (Outcome() is { } outcome)
+    {
+        <p class="@(outcome.Ok ? "status status-success" : "field-error")" role="@(outcome.Ok ? "status" : "alert")">
+            <Icon Path="@(outcome.Ok ? Icons.Material.Rounded.CheckCircle : Icons.Material.Rounded.ErrorOutline)" />@outcome.Text
+        </p>
+    }
+
+    @if (Options.Value.Demo)
+    {
+        <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />The demo's sign-in is shared, so its password can't be changed and it can't be signed out everywhere.</p>
+    }
+    else
+    {
+        <form method="post" action="@LifeHub.Web.Startup.AccountEndpoints.PasswordPath" class="stack" aria-labelledby="password-title">
+            <AntiforgeryToken />
+            <h3 class="card-subtitle" id="password-title">Change password</h3>
+            <div class="field">
+                <label for="password-current">Current password</label>
+                <input id="password-current" name="current" class="input" type="password" autocomplete="current-password" required />
+            </div>
+            <div class="field">
+                <label for="password-new">New password</label>
+                <input id="password-new" name="new" class="input" type="password" autocomplete="new-password" minlength="12" required aria-describedby="password-hint" />
+                <span id="password-hint" class="field-hint">At least 12 characters.</span>
+            </div>
+            <div class="field">
+                <label for="password-confirm">New password again</label>
+                <input id="password-confirm" name="confirm" class="input" type="password" autocomplete="new-password" minlength="12" required />
+            </div>
+            <p class="card-note">Other devices are signed out within a minute. This one stays signed in.</p>
+            <div><button type="submit" class="btn">Change password</button></div>
+        </form>
+
+        <div class="settings-danger">
+            <h3 class="card-subtitle">Sign out everywhere</h3>
+            <p class="card-note">Signs out every browser and phone, this one too, within a minute. iPhone Shortcuts tokens and calendar links keep working; turn those off under iPhone Shortcuts and Calendar.</p>
+            @if (_confirmSignOut)
+            {
+                <form method="post" action="@LifeHub.Web.Startup.AccountEndpoints.SignOutEverywherePath" class="row">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-sm btn-danger">Yes, sign out everywhere</button>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmSignOut = false">Cancel</button>
+                </form>
+            }
+            else
+            {
+                <div><button type="button" class="btn btn-sm" @onclick="() => _confirmSignOut = true">Sign out everywhere</button></div>
+            }
+        </div>
+    }
+</article>
+
+@code {
+    private bool _confirmSignOut;
+
+    /// <summary>What the last form post did, from the address it came back to (/settings/account?result=…).</summary>
+    private (bool Ok, string Text)? Outcome()
+    {
+        var query = QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+        return (query.TryGetValue("result", out var value) ? value.ToString() : null) switch
+        {
+            "changed" => (true, "Password changed. Other devices are signed out within a minute."),
+            "wrong" => (false, "The current password isn't right."),
+            "mismatch" => (false, "The two new passwords don't match."),
+            "short" => (false, "The new password needs at least 12 characters."),
+            "same" => (false, "The new password is the same as the current one."),
+            "invalid" => (false, "That password can't be used. Try a longer one."),
+            "demo" => (false, "That's turned off in the demo."),
+            _ => null,
+        };
+    }
+}
