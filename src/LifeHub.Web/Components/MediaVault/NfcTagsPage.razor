@@ -1,5 +1,5 @@
 @page "/media/tags"
-@* How to set up NFC stickers that log plays: one by the turntable, or one per record. See docs/nfc-tags.md. *@
+@* NFC stickers: ones that open a collection (decision 064), and ones that log plays, by the turntable or one per record. See docs/nfc-tags.md. *@
 @implements IAsyncDisposable
 @inject LibraryQueries Queries
 @inject NavigationManager Nav
@@ -13,11 +13,13 @@
     <header class="page-header">
         <div>
             <h1>NFC tags</h1>
-            <p>Stickers that log what you play. Any blank NFC sticker works (NTAG213 or bigger).</p>
+            <p>Stickers that open a part of the library, or log what you play. Any blank NFC sticker works (NTAG213 or bigger).</p>
         </div>
     </header>
 
     <div class="tags-grid">
+        <CollectionTagsCard SetUpCode="@Code" CanWrite="_canWrite" OnCopy="CopyAsync" OnWrite="WriteAsync" />
+
         <article class="card settings-card" aria-labelledby="turntable-title">
             <h2 class="card-title" id="turntable-title"><Icon Path="@Icons.Material.Rounded.Album" />By the turntable</h2>
             <p class="card-note">One sticker for everything. Tapping it opens "What's on the turntable?", and one more tap on the record logs it.</p>
@@ -86,6 +88,9 @@
 @code {
     /// <summary>The record to tag, when arriving from a record's page.</summary>
     [SupplyParameterFromQuery(Name = "release")] public int? Release { get; set; }
+
+    /// <summary>A collection sticker's code, when a sticker that isn't set up yet was tapped.</summary>
+    [SupplyParameterFromQuery(Name = "code")] public string? Code { get; set; }
 
     private IReadOnlyList<LibraryTile>? _music;
     private int _releaseId;

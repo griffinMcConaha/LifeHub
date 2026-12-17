@@ -202,4 +202,4 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 
 Step-by-step Shortcuts for the last four calls are in [`docs/shortcuts.md`](docs/shortcuts.md).
 
-NFC stickers can also work without a token: **MediaVault → a record → NFC tag** (or `/media/tags`) gives a link for a sticker by the turntable and one per record. See [`docs/nfc-tags.md`](docs/nfc-tags.md).
+NFC stickers can also work without a token: **MediaVault → a record → NFC tag** (or `/media/tags`) gives a link for a sticker by the turntable and one per record, and links for stickers that open a collection (vinyl, CDs, movies, games, books and more) with one tap. See [`docs/nfc-tags.md`](docs/nfc-tags.md).

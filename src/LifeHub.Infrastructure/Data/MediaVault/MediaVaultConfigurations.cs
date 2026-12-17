@@ -297,3 +297,17 @@ internal sealed class SpotifySavedAlbumConfiguration : IEntityTypeConfiguration<
         b.HasIndex(x => x.SpotifyAlbumId).IsUnique();
     }
 }
+
+internal sealed class CollectionTagConfiguration : IEntityTypeConfiguration<CollectionTag>
+{
+    public void Configure(EntityTypeBuilder<CollectionTag> b)
+    {
+        // No "mv_" prefix on purpose: every tap stamps LastTappedAt, and a write to an mv_ table
+        // drops the shared library snapshot (LibraryCacheInterceptor). Stickers aren't part of it.
+        b.ToTable("collection_tags");
+        b.Property(x => x.Code).HasMaxLength(CollectionTag.MaxCodeLength);
+        b.Property(x => x.Name).HasMaxLength(CollectionTag.MaxNameLength);
+        b.Property(x => x.Collection).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(x => x.Code).IsUnique();
+    }
+}

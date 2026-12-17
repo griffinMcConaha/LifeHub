@@ -36,6 +36,19 @@ public static class EndpointExtensions
             return Results.Stream(file.Value.Content, file.Value.ContentType);
         }).ExcludeFromDescription();
 
+        // Collection stickers (decision 064): the sticker holds only /t/{code}. Sign-in covers this
+        // like everything else, and the sign-in page brings you back here afterwards. A code that
+        // isn't set up opens the NFC tags page, ready to say what it should open.
+        endpoints.MapGet(LifeHub.Web.MediaVault.CollectionLinks.TagPrefix + "{code}", async (string code, HttpContext http, [FromServices] CollectionTagService tags, CancellationToken ct) =>
+        {
+            if (!LifeHub.Core.MediaVault.Entities.CollectionTag.IsValidCode(code)) return Results.NotFound();
+            var tag = await tags.TapAsync(code, ct);
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.LocalRedirect(tag is null
+                ? LifeHub.Web.MediaVault.CollectionLinks.SetUp(LifeHub.Core.MediaVault.Entities.CollectionTag.NormalizeCode(code))
+                : LifeHub.Web.MediaVault.CollectionLinks.For(tag.Collection));
+        }).ExcludeFromDescription();
+
         // Spotify connect (decision 041): behind sign-in like everything else. The state is signed
         // and expires in 10 minutes, so a callback can't be forged or replayed later.
         endpoints.MapGet("/settings/spotify/connect", (HttpContext http, [FromServices] LifeHub.Infrastructure.MediaVault.Streaming.SpotifyAccount account,
