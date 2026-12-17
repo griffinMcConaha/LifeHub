@@ -39,7 +39,17 @@
                     <li>
                         <span><b>@t.Name</b> <span class="subtle num">@t.Prefix…</span></span>
                         <span class="subtle">@(t.LastUsedAt is { } used ? "last read " + used.ToString("MMM d, h:mm tt", CultureInfo.GetCultureInfo("en-US")) + " UTC" : "not read yet")</span>
-                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RevokeAsync(t)" aria-label="Turn off feed link @t.Name">Turn off</button>
+                        @if (_confirmTurnOff == t.Id)
+                        {
+                            <span class="row">
+                                <button type="button" class="btn btn-sm btn-danger" @onclick="() => RevokeAsync(t)" aria-label="Yes, turn off feed link @t.Name">Yes, turn off</button>
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmTurnOff = null" aria-label="Keep feed link @t.Name">Keep</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmTurnOff = t.Id" aria-label="Turn off feed link @t.Name">Turn off</button>
+                        }
                     </li>
                 }
             </ul>
@@ -59,6 +69,7 @@
     private NewApiToken? _made;
     private string? _name;
     private string? _status;
+    private int? _confirmTurnOff;
 
     protected override async Task OnInitializedAsync()
     {
@@ -83,6 +94,7 @@
 
     private async Task RevokeAsync(ApiToken token)
     {
+        _confirmTurnOff = null;
         await Tokens.RevokeAsync(token.Id);
         if (_made?.Token.Id == token.Id) _made = null;
         _feeds = await Tokens.ListAsync(ApiTokenScope.CalendarFeed);
