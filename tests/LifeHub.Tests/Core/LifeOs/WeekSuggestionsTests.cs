@@ -2,7 +2,7 @@ using LifeHub.Core.LifeOs;
 
 namespace LifeHub.Tests.Core.LifeOs;
 
-/// <summary>Suggestions on the Week page (decision 065).</summary>
+/// <summary>Suggestions on the Week page (decision 066).</summary>
 public class WeekSuggestionsTests
 {
     private static readonly DateOnly Monday = new(2026, 12, 14);

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace LifeHub.Tests.Infrastructure.LifeOs;
 
-/// <summary>Adding, dismissing and the settings for Week page suggestions (decision 065).</summary>
+/// <summary>Adding, dismissing and the settings for Week page suggestions (decision 066).</summary>
 public sealed class WeekSuggestionServiceTests : IDisposable
 {
     private readonly TestDb _db = new();

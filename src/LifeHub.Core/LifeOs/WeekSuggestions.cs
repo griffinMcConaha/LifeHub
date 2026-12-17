@@ -6,7 +6,7 @@ namespace LifeHub.Core.LifeOs;
 public enum SuggestionKind { Exercise, WindDown, Hobby, Task }
 
 /// <summary>
-/// One suggestion on the Week page (decision 065). It is one of three things: a block for the weekly routine
+/// One suggestion on the Week page (decision 066). It is one of three things: a block for the weekly routine
 /// (<see cref="Days"/> set), a one-off block on <see cref="Date"/>, or planning an open task onto
 /// <see cref="Date"/> (<see cref="TaskId"/> set). Nothing changes until it's added.
 /// </summary>
@@ -67,7 +67,7 @@ public sealed record SuggestionPrefs
 
 /// <summary>
 /// Suggestions for a week, worked out by fixed rules from the routine, the week's blocks and the open tasks
-/// (decision 065). The same week always gives the same suggestions, so a dismissed one doesn't come back in
+/// (decision 066). The same week always gives the same suggestions, so a dismissed one doesn't come back in
 /// another form: each rule counts what was already added or dismissed this week against its limit.
 /// </summary>
 public static partial class WeekSuggestions

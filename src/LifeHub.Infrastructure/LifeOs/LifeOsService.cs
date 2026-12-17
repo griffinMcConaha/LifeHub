@@ -420,7 +420,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         await db.RoutineBlocks.Where(r => r.Id == id).ExecuteDeleteAsync(ct);
     }
 
-    // ---------- Week suggestions (decision 065) ----------
+    // ---------- Week suggestions (decision 066) ----------
 
     public const string SuggestionPrefsKey = "lifeos.suggestions";
     public const string SuggestionsHandledKey = "lifeos.suggestions.handled";

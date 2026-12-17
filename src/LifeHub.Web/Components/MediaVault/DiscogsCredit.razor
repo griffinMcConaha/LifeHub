@@ -1,6 +1,13 @@
-@* The credit the Discogs API terms ask for next to Discogs data. The full "not affiliated" notice is on Settings › Discogs. *@
-<p class="subtle discogs-credit @Class">Data provided by <a href="https://www.discogs.com/" target="_blank" rel="noopener noreferrer">Discogs</a>.</p>
+@* The credit the Discogs API terms ask for next to Discogs data, linking to the discogs.com page that holds it.
+   Pages about one pressing pass its Discogs id; lists of many records link to Discogs itself.
+   The full "not affiliated" notice is on Settings › Discogs. *@
+<p class="subtle discogs-credit @Class">Data provided by <a href="@Href" target="_blank" rel="noopener noreferrer">Discogs</a>.</p>
 
 @code {
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>The Discogs release the data on this page came from, when there is one.</summary>
+    [Parameter] public int? ReleaseId { get; set; }
+
+    private string Href => ReleaseId is { } id ? $"https://www.discogs.com/release/{id}" : "https://www.discogs.com/";
 }

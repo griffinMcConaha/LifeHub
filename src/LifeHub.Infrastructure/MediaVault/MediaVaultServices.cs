@@ -67,7 +67,7 @@ public static class MediaVaultServices
         {
             services.AddRealMetadataClients(configuration);
             services.AddSingleton<IRecordPhotoReader>(sp => sp.GetRequiredService<OllamaPhotoReader>());
-            // Weekly price check, only against the real Discogs (samples carry their own prices).
+            // Price check every 6 hours, only against the real Discogs (samples carry their own prices).
             services.AddHostedService<Discogs.PriceRefreshService>();
             services.AddHostedService<CoverRepairService>();
         }
