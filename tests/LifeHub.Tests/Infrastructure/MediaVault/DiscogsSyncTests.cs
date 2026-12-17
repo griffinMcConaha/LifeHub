@@ -110,12 +110,71 @@ public sealed class DiscogsSyncTests : IDisposable
         Assert.Equal("Checked 3 records, 1 failed", await _settings.GetAsync(SettingKeys.PriceRefreshStatus));
     }
 
+    [Fact]
+    public async Task Each_check_replaces_the_earlier_prices()
+    {
+        await AddAsync("1001");
+        await _sync.RefreshPricesAsync();
+        var first = _clock.GetUtcNow().UtcDateTime;
+        _clock.Now += DiscogsSync.RefreshEvery;
+
+        await _sync.RefreshPricesAsync();
+
+        await using var db = _db.CreateDbContext();
+        var snapshots = await db.PriceSnapshots.Where(p => p.Source == DiscogsSync.PriceSource).ToListAsync();
+        Assert.Equal(3, snapshots.Count);
+        Assert.All(snapshots, s => Assert.Equal(first + DiscogsSync.RefreshEvery, s.CheckedAt));
+    }
+
+    [Fact]
+    public async Task A_check_that_finds_no_listings_clears_the_old_price()
+    {
+        await AddAsync("1001");
+        await _sync.RefreshPricesAsync();
+        _discogs.SoldOut.Add(1001);
+
+        Assert.Equal(new PriceRefreshResult(1, 0, 0), await _sync.RefreshPricesAsync());
+
+        await using var db = _db.CreateDbContext();
+        Assert.Empty(await db.PriceSnapshots.Where(p => p.Source == DiscogsSync.PriceSource).ToListAsync());
+    }
+
+    [Fact]
+    public async Task A_failed_check_keeps_the_last_prices()
+    {
+        await AddAsync("1001");
+        await _sync.RefreshPricesAsync();
+        _discogs.Fail.Add(1001);
+
+        Assert.Equal(new PriceRefreshResult(1, 0, 1), await _sync.RefreshPricesAsync());
+
+        await using var db = _db.CreateDbContext();
+        Assert.Equal(3, await db.PriceSnapshots.CountAsync(p => p.Source == DiscogsSync.PriceSource));
+    }
+
+    [Fact]
+    public async Task Prices_for_records_no_longer_owned_or_wanted_are_dropped()
+    {
+        var copy = await AddAsync("1001");
+        await _sync.RefreshPricesAsync();
+        await using (var db = _db.CreateDbContext())
+        {
+            db.Copies.Remove((await db.Copies.FindAsync(copy))!);
+            await db.SaveChangesAsync();
+        }
+
+        await _sync.RefreshPricesAsync();
+
+        await using var check = _db.CreateDbContext();
+        Assert.Empty(await check.PriceSnapshots.Where(p => p.Source == DiscogsSync.PriceSource).ToListAsync());
+    }
+
     [Theory]
     [InlineData(null, 0)]
-    [InlineData("2026-12-01T12:00:00", 0)]
-    [InlineData("2026-12-08T12:00:00", 6)]
-    public void The_weekly_check_is_due_seven_days_after_the_last(string? last, int daysToWait) =>
-        Assert.Equal(TimeSpan.FromDays(daysToWait), DiscogsSync.DelayUntilNext(last is null ? null : DateTime.Parse(last), new DateTime(2026, 12, 9, 12, 0, 0)));
+    [InlineData("2026-12-09T05:00:00", 0)]
+    [InlineData("2026-12-09T10:00:00", 4)]
+    public void The_check_is_due_six_hours_after_the_last(string? last, int hoursToWait) =>
+        Assert.Equal(TimeSpan.FromHours(hoursToWait), DiscogsSync.DelayUntilNext(last is null ? null : DateTime.Parse(last), new DateTime(2026, 12, 9, 12, 0, 0)));
 
     private sealed class RecordingDiscogs : IDiscogsClient
     {
@@ -123,6 +182,7 @@ public sealed class DiscogsSyncTests : IDisposable
         public List<int> Added { get; } = [];
         public List<int> Asked { get; } = [];
         public HashSet<int> Fail { get; } = [];
+        public HashSet<int> SoldOut { get; } = [];
 
         public LookupSource Source => LookupSource.Discogs;
         public bool IsAvailable => Token;
@@ -139,11 +199,11 @@ public sealed class DiscogsSyncTests : IDisposable
         {
             Asked.Add(releaseId);
             if (Fail.Contains(releaseId)) throw new HttpRequestException("503");
-            return Task.FromResult<DiscogsMarketStats?>(releaseId == 1001 ? new DiscogsMarketStats(20m, "USD", 3) : new DiscogsMarketStats(null, null, 0));
+            return Task.FromResult<DiscogsMarketStats?>(releaseId == 1001 && !SoldOut.Contains(releaseId) ? new DiscogsMarketStats(20m, "USD", 3) : new DiscogsMarketStats(null, null, 0));
         }
 
         public Task<IReadOnlyList<DiscogsPriceSuggestion>> GetPriceSuggestionsAsync(int releaseId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<DiscogsPriceSuggestion>>(releaseId == 1001
+            Task.FromResult<IReadOnlyList<DiscogsPriceSuggestion>>(releaseId == 1001 && !SoldOut.Contains(releaseId)
                 ? [new(MediaCondition.VeryGoodPlus, 30m, "USD"), new(MediaCondition.NearMint, 38m, "USD")]
                 : []);
 

@@ -8,7 +8,7 @@ using MudBlazor;
 
 namespace LifeHub.Web.Shell;
 
-/// <summary>Backups and the weekly price check: only things that need the owner to look.</summary>
+/// <summary>Backups and the price check: only things that need the owner to look.</summary>
 public sealed class PlatformNotificationSource(PlatformSettings settings, IOptions<LifeHubOptions> options, IHostEnvironment environment, TimeProvider clock) : INotificationSource
 {
     public async Task<IReadOnlyList<ShellNotification>> GetAsync(CancellationToken cancellationToken)
@@ -41,11 +41,11 @@ public sealed class PlatformNotificationSource(PlatformSettings settings, IOptio
                 break;
         }
 
-        // Only the latest weekly run, and only while it's recent enough to act on.
+        // Only the latest run, and only while it's recent enough to act on.
         if (priceStatus is not null && priceStatus.Contains("failed", StringComparison.OrdinalIgnoreCase)
-            && priceRunUtc is { } run && nowUtc - run < TimeSpan.FromDays(8))
+            && priceRunUtc is { } run && nowUtc - run < TimeSpan.FromDays(1))
         {
-            list.Add(new("Some prices weren't checked", priceStatus + ". They'll be tried again next week.", Icons.Material.Rounded.PriceCheck, "/settings/discogs"));
+            list.Add(new("Some prices weren't checked", priceStatus + ". They'll be tried again at the next check, within 6 hours.", Icons.Material.Rounded.PriceCheck, "/settings/discogs"));
         }
         return list;
     }

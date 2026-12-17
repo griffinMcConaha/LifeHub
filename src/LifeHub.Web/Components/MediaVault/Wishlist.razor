@@ -62,7 +62,7 @@
                 }
                 @if (plan.NoPrice.Count > 0)
                 {
-                    <p class="subtle">No price yet for @string.Join(", ", plan.NoPrice.Select(n => n.Title)). Prices are checked weekly with a Discogs token.</p>
+                    <p class="subtle">No price yet for @string.Join(", ", plan.NoPrice.Select(n => n.Title)). Prices are checked every 6 hours with a Discogs token.</p>
                 }
             }
         </section>
