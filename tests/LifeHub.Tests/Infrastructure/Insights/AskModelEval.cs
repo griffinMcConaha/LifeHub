@@ -10,7 +10,7 @@ namespace LifeHub.Tests.Infrastructure.Insights;
 
 /// <summary>
 /// A set of everyday questions with the lookup each should map to, for judging Ask's local model
-/// (decision 061). The set itself is checked on every run; asking a real model happens only when
+/// (decision 063). The set itself is checked on every run; asking a real model happens only when
 /// LIFEHUB_ASK_EVAL_URL is an Ollama address, for example after pulling a model on a PC:
 ///
 ///     LIFEHUB_ASK_EVAL_URL=http://localhost:11434 dotnet test --filter AskModelEval --logger "console;verbosity=detailed"

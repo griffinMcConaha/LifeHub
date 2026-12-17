@@ -133,13 +133,11 @@
         }
         if (token.IsCancellationRequested) return;
 
-        _results = candidates
+        _results = PaletteCommands.Limit(candidates
             .Select(item => new Ranked(item, BestMatch(item)!))
             .Where(r => r.Match is not null)
             .OrderBy(r => GroupOrder(r.Item.Group))
-            .ThenByDescending(r => r.Match.Score)
-            .Take(30)
-            .ToList();
+            .ThenByDescending(r => r.Match.Score), r => r.Item.Group);
         // Within the ranked list, keep groups contiguous.
         _results = _results.GroupBy(r => r.Item.Group).SelectMany(g => g).ToList();
     }

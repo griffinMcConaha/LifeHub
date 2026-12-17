@@ -21,7 +21,7 @@ public sealed class PhotoReaderOptions
 
     /// <summary>
     /// A small vision model that reads printed text well. The same model as Ask's by default, so the
-    /// one model stays loaded (decision 061); qwen3-vl:2b-instruct was the photo-only model before.
+    /// one model stays loaded (decision 063); qwen3-vl:2b-instruct was the photo-only model before.
     /// </summary>
     public string Model { get; set; } = OllamaRequest.DefaultModel;
 

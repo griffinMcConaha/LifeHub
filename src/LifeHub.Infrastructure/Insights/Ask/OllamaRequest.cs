@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace LifeHub.Infrastructure.Insights.Ask;
 
 /// <summary>
-/// What Ask and the photo reader send Ollama alike. They use one model (decision 061), so it can
+/// What Ask and the photo reader send Ollama alike. They use one model (decision 063), so it can
 /// stay loaded instead of the two pushing each other out of the one slot Ollama has.
 /// </summary>
 public static partial class OllamaRequest

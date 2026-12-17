@@ -34,4 +34,6 @@ public enum ShellOverlay
     PlayedThis,
     Notifications,
     Ask,
+    /// <summary>The phone's More sheet: every section that has no tab of its own.</summary>
+    More,
 }

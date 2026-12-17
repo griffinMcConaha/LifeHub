@@ -18,7 +18,7 @@ public sealed class AskOptions
 
     /// <summary>
     /// A small model that follows instructions well; it only picks a query, it never writes numbers.
-    /// The same model as the photo reader's by default, so the one model stays loaded (decision 061).
+    /// The same model as the photo reader's by default, so the one model stays loaded (decision 063).
     /// </summary>
     public string Model { get; set; } = OllamaRequest.DefaultModel;
 
@@ -219,7 +219,7 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
                 ["kind"] = Enum(Kinds),
             },
             // Only the query is required, so the model writes the few fields a question needs rather
-            // than ten mostly empty ones: on two CPU cores every token out costs time (decision 061).
+            // than ten mostly empty ones: on two CPU cores every token out costs time (decision 063).
             ["required"] = new JsonArray("tool"),
         };
     }

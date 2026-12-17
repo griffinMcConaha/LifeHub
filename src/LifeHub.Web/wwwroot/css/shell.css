@@ -206,12 +206,15 @@
   .breadcrumbs { min-width: 0; }
   .breadcrumbs li, .breadcrumbs li > * { min-width: 0; }
   .breadcrumbs [aria-current="page"] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* On a record the last crumb is a link back to Library (decision 060); it keeps its 44 px. */
+  .breadcrumbs li > a { min-width: 44px; flex: none; }
   .breadcrumbs li:not(:last-child) { display: none; }
   .breadcrumbs li + li::before { content: none; }
   .shell-content { padding-bottom: calc(var(--shell-tabbar-height) + env(safe-area-inset-bottom)); }
 
   .tabbar {
-    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    /* One column per tab, Quick add and More, however many tabs NavRegistry.PhoneTabs has (decision 060). */
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 800;
     height: calc(var(--shell-tabbar-height) + env(safe-area-inset-bottom));
     padding: 0 var(--space-2) env(safe-area-inset-bottom);
@@ -223,6 +226,7 @@
     border-radius: var(--control-radius);
   }
   .tab-link svg { width: 24px; height: 24px; fill: currentColor; }
+  button.tab-link { background: none; border: none; font-family: inherit; cursor: pointer; padding: 0; }
   .tab-link.active { color: var(--shell-text); font-weight: 750; }
   .tab-link.active svg { fill: var(--shell-accent); }
   .tab-link.active span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
@@ -285,3 +289,14 @@
 .notif-clear { flex: none; width: 44px; height: 44px; }
 .notif-clear svg { width: 18px; height: 18px; fill: var(--shell-text-muted); }
 .notif-hint { font-size: var(--font-size-xs); padding: var(--space-1) var(--space-3) var(--space-2); margin: 0; }
+
+/* ---------- More sheet (phones, decision 060) ----------
+   The sections without a tab as big buttons, then every sub-page in two columns. */
+.more-sheet ul { list-style: none; margin: 0; padding: 0; }
+.more-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-2); }
+.more-shortcut { min-height: 88px; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-3) var(--space-2); text-align: center; }
+.more-group h3 { font-size: var(--font-size-sm); font-weight: 700; color: var(--shell-text-muted); margin: var(--space-4) var(--space-1) var(--space-1); }
+.more-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px var(--space-2); }
+.more-link { min-height: 48px; padding: var(--space-1) var(--space-2); gap: var(--space-2); }
+.more-link span { min-width: 0; overflow-wrap: anywhere; }
+.more-sheet [aria-current="page"] { background: var(--shell-active-bg); border-color: var(--shell-accent); font-weight: 700; }
