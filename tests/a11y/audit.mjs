@@ -5,7 +5,8 @@
 //   1. axe-core, WCAG 2.0–2.2 A and AA rules (contrast included);
 //   2. touch targets: every visible control is at least 44×44 px (links inside running text excepted,
 //      as WCAG 2.5.8 allows);
-//   3. keyboard: every element reachable with Tab shows a visible focus indicator.
+//   3. keyboard: every element reachable with Tab shows a visible focus indicator;
+//   4. card widths (phone): a card alone in its row spans the page, like the cards above and below it.
 // Exits 1 if anything fails, and prints each problem with the screen and element.
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -69,6 +70,9 @@ const screens = [
   { name: 'Spotify & Steam, all time', path: '/media/streaming', then: async p => { await p.getByRole('button', { name: 'All time' }).click(); await settle(p, 300); } },
   { name: 'Game, log a session', path: '/media?tab=games', then: async p => { await p.locator('a[href^="/media/item/"]', { hasText: 'Starfall Tactics' }).first().click(); await settle(p); await p.getByRole('button', { name: 'Log a session' }).click(); await settle(p, 300); } },
   { name: 'NFC tags', path: '/media/tags' },
+  { name: 'NFC tags, collection stickers', path: '/media/tags', then: async p => { const make = p.getByRole('button', { name: /Make links for vinyl/ }); if (await make.count()) await make.click(); await p.locator('.collection-tag').first().waitFor(); await settle(p, 300); } },
+  { name: 'Sticker not set up', path: '/media/tags?code=abcd23' },
+  { name: 'Library, empty collection', path: '/media?tab=music&format=cassette' },
   { name: 'Sticker confirm', path: '/media/tags', then: async p => { const id = await p.locator('#tag-record').inputValue(); await p.goto(BASE + '/media/tap/' + id); await settle(p); } },
   { name: 'Sticker logged', path: '/media/tags', then: async p => { const id = await p.locator('#tag-record').inputValue(); await p.goto(BASE + '/media/tap/' + id); await settle(p); await p.getByRole('button', { name: 'Log a play' }).click(); await p.locator('.tap-status').waitFor(); await settle(p, 300); } },
   { name: 'Discover', path: '/media/discover' },
@@ -114,6 +118,16 @@ const screens = [
   { name: 'LifeOS study', path: '/lifeos/study' },
   { name: 'Study card answer', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: /^Study all/ }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Study quiz', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: 'Quiz all decks' }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
+  // Questions first, then explain it back (decision 069). A pass that already opened the lesson starts there.
+  { name: 'Study questions', path: '/lifeos/study', then: async p => { const check = p.getByRole('button', { name: 'Check my answers' }); if (await check.count()) { await check.click(); await settle(p, 300); } } },
+  { name: 'Study explain it back', path: '/lifeos/study', then: async p => {
+    const check = p.getByRole('button', { name: 'Check my answers' });
+    if (await check.count()) { await check.click(); await settle(p, 300); await p.getByRole('button', { name: 'Read the lesson' }).click(); await settle(p, 300); }
+    await p.getByRole('button', { name: 'Explain it back' }).click(); await settle(p, 300);
+    await p.getByLabel(/^Explain it in your own words/).fill('It lines fields up to their size, so order changes the padding.');
+    await p.getByRole('button', { name: /^(Compare with the lesson|Check it)$/ }).click(); await settle(p, 300);
+  } },
+  { name: 'Study area check', path: '/lifeos/study', then: async p => { await p.locator('section[aria-labelledby=check-title]').getByRole('button').first().click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Study cards', path: '/lifeos/study?tab=cards' },
   { name: 'Study progress', path: '/lifeos/study?tab=progress' },
   { name: 'Settings', path: '/settings' },
@@ -201,6 +215,36 @@ async function targets(page, where, scope) {
   for (const s of small) fail(where, 'target < 44px', s);
 }
 
+// On a phone the page is one column, so a card with no other card beside it should be as wide as the
+// page's content. A narrower one (a lone card in a swipe strip, a card shrunk by a flex row) looks out of
+// line with the cards around it. Cards inside other cards, sheets and dialogs are left out.
+async function widths(page, where) {
+  const narrow = await page.evaluate(() => {
+    const frame = document.querySelector('.page-frame');
+    if (!frame) return [];
+    const fs = getComputedStyle(frame), fr = frame.getBoundingClientRect();
+    const left = fr.left + parseFloat(fs.paddingLeft), right = fr.right - parseFloat(fs.paddingRight);
+    const cards = [...frame.querySelectorAll('.card')].filter(c => {
+      const r = c.getBoundingClientRect(), st = getComputedStyle(c);
+      return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden'
+        && st.position !== 'fixed' && st.position !== 'absolute'
+        && !c.parentElement.closest('.card, [role=dialog], dialog');
+    });
+    const out = [];
+    for (const c of cards) {
+      const r = c.getBoundingClientRect();
+      const beside = cards.some(o => o !== c && (() => { const q = o.getBoundingClientRect(); return q.top < r.bottom - 1 && q.bottom > r.top + 1; })());
+      if (beside) continue;
+      if (r.left > left + 2 || r.right < right - 2) {
+        const title = (c.querySelector('h2, h3, .card-title')?.textContent ?? c.textContent).trim().replace(/\s+/g, ' ').slice(0, 40);
+        out.push(`"${title}" is ${Math.round(r.width)}px wide, the page is ${Math.round(right - left)}px`);
+      }
+    }
+    return out;
+  });
+  for (const n of narrow) fail(where, 'card width', n);
+}
+
 // Tab through the page; each focused element must look different from its unfocused self
 // (outline, box-shadow, border or background).
 async function keyboard(page, where) {
@@ -257,6 +301,7 @@ try {
         await axe(page, where, screen.scope);
         await targets(page, where, screen.scope);
         if (!screen.scope) await keyboard(page, where);
+        if (!screen.scope && vp.name === 'phone') await widths(page, where);
         console.log(`checked ${where}`);
       } catch (e) {
         fail(where, 'could not check', e.message.split('\n')[0]);

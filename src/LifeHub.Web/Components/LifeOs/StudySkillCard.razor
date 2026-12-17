@@ -1,11 +1,13 @@
 @inject LearningService Learning
+@inject ExplanationChecker Checker
 
-@* Today's skill (decision 062): one thing a day, from your own topics first, then the embedded track. *@
+@* Today's skill (decisions 062 and 069): questions first, then the lesson, then you explain it back
+   without looking. Reading and ticking is the weakest way to learn, so learning it needs the explanation. *@
 <section class="card lo-skill" aria-labelledby="skill-title">
     <h2 class="card-title" id="skill-title"><Icon Path="@Icons.Material.Rounded.Lightbulb" />Today's skill</h2>
     @if (_today is not { } t)
     {
-        <PageLoading />
+        <p class="muted">Loading…</p>
     }
     else if (t.Current is not { } pick)
     {
@@ -15,36 +17,100 @@
     {
         <p class="subtle">@(pick.Area ?? "Your topic")@(t.Topic is not null ? " · one of yours" : $" · {Remaining(t)}")</p>
         <h3 class="lo-skill-title">@pick.Title</h3>
-        @if (t.Lesson is { } lesson)
-        {
-            <p>@lesson.Summary</p>
-            <p><strong>Try it:</strong> @lesson.TryIt</p>
-        }
-        else if (!string.IsNullOrWhiteSpace(t.Topic?.Notes))
-        {
-            <p class="lo-skill-notes">@t.Topic.Notes</p>
-        }
 
-        @if (pick.Status == DailySkillStatus.Open)
+        @if (pick.Status != DailySkillStatus.Open)
         {
-            <form class="lo-skill-form" @onsubmit="LearnedAsync">
-                <label class="field lo-skill-minutes"><span>Minutes</span><input class="input num" type="number" min="1" max="600" inputmode="numeric" @bind="_minutes" /></label>
-                <label class="field lo-grow"><span>What stuck (optional)</span><input class="input" @bind="_note" maxlength="4000" /></label>
-            </form>
+            <p><Icon Path="@Icons.Material.Rounded.CheckCircle" Class="lo-ok" />@(pick.Status == DailySkillStatus.Known ? "Marked as known." : "Learned today.")</p>
+            @if (!string.IsNullOrWhiteSpace(pick.Explanation))
+            {
+                <p class="subtle lo-skill-notes"><strong>In your words:</strong> @pick.Explanation</p>
+            }
+            <button type="button" class="btn" @onclick="AnotherAsync">Learn another</button>
+        }
+        else if (_stage == Stage.Questions && t.Lesson is { } lesson)
+        {
+            var questions = LifeHub.Core.LifeOs.Learning.Questions(lesson);
+            <p class="subtle">Before the lesson, have a go at these. A guess is fine: trying first helps the lesson stick.</p>
+            <ol class="lo-questions">
+                @for (var i = 0; i < questions.Count; i++)
+                {
+                    var n = i;
+                    var q = questions[n];
+                    <li>
+                        <label class="field"><span>@q.Front</span><textarea class="input" rows="2" maxlength="1000" @bind="_guesses[n]" readonly="@_revealed"></textarea></label>
+                        @if (_revealed) { <p class="lo-answer"><strong>Answer:</strong> @q.Back</p> }
+                    </li>
+                }
+            </ol>
             <div class="row lo-decks">
-                <button type="button" class="btn btn-primary" @onclick="LearnedAsync">Learned it</button>
-                <button type="button" class="btn" @onclick="KnownAsync">I know this already</button>
+                @if (!_revealed)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="Reveal">Check my answers</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => ReadAsync(pick)">Read the lesson</button>
+                    <button type="button" class="btn" @onclick="KnownAsync">I knew all of these</button>
+                }
                 <button type="button" class="btn btn-ghost" @onclick="SkipAsync">Not today</button>
             </div>
-            @if (t.Lesson is { } l)
-            {
-                <p class="subtle">Learning it adds @Plural(l.Cards.Count, "card") to your @LifeHub.Core.LifeOs.Learning.TrackDeck deck, starting tomorrow.</p>
-            }
+        }
+        else if (_stage == Stage.Lesson)
+        {
+            @LessonText(t)
+            <div class="row lo-decks">
+                <button type="button" class="btn btn-primary" @onclick="() => _stage = Stage.Explain">Explain it back</button>
+                <button type="button" class="btn btn-ghost" @onclick="SkipAsync">Not today</button>
+            </div>
+            <p class="subtle">Next, you'll put it in your own words without looking.</p>
         }
         else
         {
-            <p><Icon Path="@Icons.Material.Rounded.CheckCircle" Class="lo-ok" />@(pick.Status == DailySkillStatus.Known ? "Marked as known." : "Learned today.")</p>
-            <button type="button" class="btn" @onclick="AnotherAsync">Learn another</button>
+            @if (_checked) { @LessonText(t) }
+            <label class="field">
+                <span>Explain it in your own words, as if to someone new to it</span>
+                <textarea class="input" rows="5" maxlength="4000" @bind="_explanation" @bind:event="oninput" readonly="@_checked"></textarea>
+            </label>
+            @if (!_checked)
+            {
+                <div class="row lo-decks">
+                    <button type="button" class="btn btn-primary" @onclick="() => CheckAsync(t)" disabled="@(!Explained || _checking)">@(_checking ? "Checking…" : CanCheck(t) ? "Check it" : "Compare with the lesson")</button>
+                    <button type="button" class="btn btn-ghost" @onclick="() => _stage = Stage.Lesson">Read it again</button>
+                </div>
+                @if (!Explained) { <p class="subtle">A sentence or two is enough.</p> }
+            }
+            else
+            {
+                @if (_feedback is { Problem: null } f)
+                {
+                    <div class="lo-feedback">
+                        @Points("You covered", f.Covered)
+                        @Points("You left out", f.Missing)
+                        @Points("The lesson says otherwise", f.Wrong)
+                        <p class="subtle">Your model can misjudge, so it's your call.</p>
+                    </div>
+                }
+                else if (_feedback?.Problem is { } problem)
+                {
+                    <p class="lo-near">@problem Compare yours with the lesson above instead.</p>
+                }
+                else
+                {
+                    <p class="subtle">Compare yours with the lesson above. Anything you left out is worth another look.</p>
+                }
+                <form class="lo-skill-form" @onsubmit="LearnedAsync">
+                    <label class="field lo-skill-minutes"><span>Minutes</span><input class="input num" type="number" min="1" max="600" inputmode="numeric" @bind="_minutes" /></label>
+                </form>
+                <div class="row lo-decks">
+                    <button type="button" class="btn btn-primary" @onclick="LearnedAsync">Learned it</button>
+                    <button type="button" class="btn" @onclick="() => _checked = false">Change my explanation</button>
+                    <button type="button" class="btn btn-ghost" @onclick="SkipAsync">Not today</button>
+                </div>
+                @if (t.Lesson is { } l)
+                {
+                    <p class="subtle">Learning it adds @Plural(l.Cards.Count, "card") to your @LifeHub.Core.LifeOs.Learning.TrackDeck deck, starting tomorrow.</p>
+                }
+            }
         }
     }
     <p class="visually-hidden" role="status">@_status</p>
@@ -53,24 +119,109 @@
 @code {
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    private TodaySkill? _today;
-    private int? _minutes = LifeHub.Core.LifeOs.Learning.DefaultSkillMinutes;
-    private string? _note, _status;
+    private enum Stage { Questions, Lesson, Explain }
 
-    protected override async Task OnInitializedAsync() => _today = await Learning.TodayAsync();
+    private TodaySkill? _today;
+    private Stage _stage;
+    private string?[] _guesses = new string?[LifeHub.Core.LifeOs.Learning.QuestionsFirst];
+    private bool _revealed, _checked, _checking;
+    private string? _explanation, _status;
+    private ExplanationFeedback? _feedback;
+    private int? _minutes = LifeHub.Core.LifeOs.Learning.DefaultSkillMinutes;
+
+    private bool Explained => LifeHub.Core.LifeOs.Learning.Explained(_explanation);
+
+    protected override async Task OnInitializedAsync() => Show(await Learning.TodayAsync());
+
+    /// <summary>Starts a pick fresh: its questions if it's a lesson you haven't opened yet, the lesson otherwise.</summary>
+    private void Show(TodaySkill today)
+    {
+        _today = today;
+        _stage = today.Current is { ReadAt: null } && today.Lesson is { Cards.Count: > 0 } ? Stage.Questions : Stage.Lesson;
+        _guesses = new string?[LifeHub.Core.LifeOs.Learning.QuestionsFirst];
+        _revealed = _checked = false;
+        _explanation = null;
+        _feedback = null;
+        _minutes = LifeHub.Core.LifeOs.Learning.DefaultSkillMinutes;
+    }
+
+    private static RenderFragment LessonText(TodaySkill t) => __builder =>
+    {
+        if (t.Lesson is { } lesson)
+        {
+            <p>@lesson.Summary</p>
+            <p><strong>Try it:</strong> @lesson.TryIt</p>
+        }
+        else if (!string.IsNullOrWhiteSpace(t.Topic?.Notes))
+        {
+            <p class="lo-skill-notes">@t.Topic.Notes</p>
+        }
+    };
+
+    private static RenderFragment Points(string title, IReadOnlyList<string> items) => __builder =>
+    {
+        if (items.Count > 0)
+        {
+            <h4 class="lo-feedback-title">@title</h4>
+            <ul>@foreach (var item in items) { <li>@item</li> }</ul>
+        }
+    };
 
     private static string Plural(int n, string word) => LifeHub.Core.LifeOs.Learning.Plural(n, word);
 
     private static string Remaining(TodaySkill t) => t.LeftInTrack == 0 ? "track done" : $"{Plural(t.LeftInTrack, "lesson")} left in the track";
 
+    /// <summary>The lesson to check against: the track lesson, or your topic's notes when it has some.</summary>
+    private static SkillLesson? CheckAgainst(TodaySkill t) =>
+        t.Lesson ?? (t.Topic is { Notes: { Length: > 0 } notes } topic ? new SkillLesson("", topic.Area ?? "", topic.Title, notes, "", []) : null);
+
+    private bool CanCheck(TodaySkill t) => Checker.IsConfigured && CheckAgainst(t) is not null;
+
+    private void Reveal()
+    {
+        _revealed = true;
+        _status = "Answers shown under each question.";
+    }
+
+    private async Task ReadAsync(DailySkill pick)
+    {
+        await Learning.ReadAsync(pick.Id);
+        _stage = Stage.Lesson;
+        _status = "Lesson shown.";
+    }
+
+    private async Task CheckAsync(TodaySkill t)
+    {
+        if (!Explained || _checking) return;
+        _feedback = null;
+        if (CanCheck(t))
+        {
+            _checking = true;
+            _status = "Checking your explanation…";
+            try
+            {
+                _feedback = await Checker.CheckAsync(CheckAgainst(t)!, _explanation!);
+            }
+            finally
+            {
+                _checking = false;
+            }
+        }
+        _checked = true;
+        _status = _feedback switch
+        {
+            { Problem: { } p } => p,
+            { } f => f.Missing.Count + f.Wrong.Count == 0 ? "Your model found nothing missing." : $"Your model found {Plural(f.Missing.Count + f.Wrong.Count, "thing")} to look at again.",
+            null => "The lesson is shown again to compare.",
+        };
+    }
+
     private async Task LearnedAsync()
     {
-        if (_today?.Current is not { Status: DailySkillStatus.Open } pick) return;
-        var added = await Learning.LearnedAsync(pick.Id, _minutes, _note);
+        if (_today?.Current is not { Status: DailySkillStatus.Open } pick || !Explained) return;
+        var added = await Learning.LearnedAsync(pick.Id, _minutes, _explanation);
+        Show(await Learning.TodayAsync());
         _status = added > 0 ? $"Learned. {Plural(added, "card")} added to Study for tomorrow." : "Learned.";
-        _note = null;
-        _minutes = LifeHub.Core.LifeOs.Learning.DefaultSkillMinutes;
-        _today = await Learning.TodayAsync();
         await OnChanged.InvokeAsync();
     }
 
@@ -78,23 +229,23 @@
     {
         if (_today?.Current is not { Status: DailySkillStatus.Open } pick) return;
         await Learning.KnownAsync(pick.Id);
+        Show(await Learning.TodayAsync());
         _status = "Marked as known.";
-        _today = await Learning.TodayAsync();
         await OnChanged.InvokeAsync();
     }
 
     private async Task SkipAsync()
     {
         if (_today?.Current is not { Status: DailySkillStatus.Open } pick) return;
-        _today = await Learning.SkipAsync(pick.Id);
-        _status = _today.Current is { } next ? $"Skipped. Today's skill is now {next.Title}." : "Skipped.";
+        Show(await Learning.SkipAsync(pick.Id));
+        _status = _today?.Current is { } next ? $"Skipped. Today's skill is now {next.Title}." : "Skipped.";
         await OnChanged.InvokeAsync();
     }
 
     private async Task AnotherAsync()
     {
-        _today = await Learning.AnotherAsync();
-        _status = _today.Current is { Status: DailySkillStatus.Open } next ? $"Next up: {next.Title}." : "Nothing else left to learn.";
+        Show(await Learning.AnotherAsync());
+        _status = _today?.Current is { Status: DailySkillStatus.Open } next ? $"Next up: {next.Title}." : "Nothing else left to learn.";
         await OnChanged.InvokeAsync();
     }
 }

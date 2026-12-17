@@ -176,7 +176,8 @@ public sealed class LearningTests
             Assert.True(l.Title.Length <= 300);
             Assert.False(string.IsNullOrWhiteSpace(l.Summary));
             Assert.False(string.IsNullOrWhiteSpace(l.TryIt));
-            Assert.InRange(l.Cards.Count, 1, 4);
+            // Enough cards for the questions first, and the why and when ones besides (decision 069).
+            Assert.InRange(l.Cards.Count, Learning.QuestionsFirst + 1, 6);
             Assert.All(l.Cards, c => Assert.False(string.IsNullOrWhiteSpace(c.Front) || string.IsNullOrWhiteSpace(c.Back)));
         });
         // Every card front is unique across the track, so learning one lesson never blocks another's cards.
@@ -185,5 +186,56 @@ public sealed class LearningTests
         Assert.Equal("c-volatile", EmbeddedTrack.Lessons[0].Key);
         Assert.Same(EmbeddedTrack.Lessons[1], EmbeddedTrack.Find("c-memory-map"));
         Assert.Null(EmbeddedTrack.Find("nope"));
+    }
+
+    [Fact]
+    public void Questions_first_are_the_lessons_first_cards_and_an_explanation_needs_a_sentence()
+    {
+        var lesson = new SkillLesson("k", "A", "T", "S", "Try", [new("1", "a"), new("2", "b"), new("3", "c"), new("4", "d")]);
+        Assert.Equal(["1", "2", "3"], Learning.Questions(lesson).Select(c => c.Front));
+        Assert.Equal(["Q a"], Learning.Questions(Lesson("a")).Select(c => c.Front));
+
+        Assert.False(Learning.Explained(null));
+        Assert.False(Learning.Explained("   it stores bits    "));
+        Assert.True(Learning.Explained("It keeps the reads in, so the loop sees the flag."));
+    }
+
+    [Fact]
+    public void An_area_check_asks_one_question_per_lesson_not_yet_covered()
+    {
+        var track = new[] { Lesson("a"), Lesson("b"), Lesson("c", "B"), Lesson("d") };
+        var history = new[] { Pick("b", DailySkillStatus.Learned, Today.AddDays(-1)) };
+
+        var check = Learning.AreaCheck(history, track, "A");
+        Assert.Equal(["a", "d"], check.Select(q => q.Lesson.Key));
+        Assert.Equal("Q a", check[0].Question.Front);
+        Assert.Empty(Learning.AreaCheck(history, track, "Nope"));
+    }
+
+    [Fact]
+    public void Lessons_skipped_in_an_area_check_are_covered_but_never_today_s_skill()
+    {
+        var open = Pick("a", DailySkillStatus.Open, Today);
+        var known = Pick("b", DailySkillStatus.Known, Today);
+        known.FromCheck = true;
+        var history = new[] { open, known };
+
+        Assert.Same(open, Learning.Current(history, Today));
+        Assert.Contains("b", Learning.CoveredKeys(history));
+        Assert.Null(Learning.PickForToday(history, [], Track, Today));
+        Assert.Equal(2, Learning.LeftInTrack(history, Track));
+    }
+
+    [Fact]
+    public void Missing_track_cards_are_offered_only_for_learned_lessons()
+    {
+        var a = new SkillLesson("a", "A", "T", "S", "Try", [new("Q1", "A1"), new("Q2", "A2")]);
+        var b = new SkillLesson("b", "A", "T", "S", "Try", [new("Q3", "A3")]);
+        var history = new[] { Pick("a", DailySkillStatus.Learned, Today), Pick("b", DailySkillStatus.Known, Today) };
+        var cards = new[] { new StudyCard { Deck = "embedded", Front = " q1 " }, new StudyCard { Deck = "Rust", Front = "Q2" } };
+
+        var missing = Learning.MissingTrackCards(history, cards, [a, b]);
+        Assert.Equal(["Q2"], missing.Select(c => c.Front));
+        Assert.Equal(["a"], Learning.LearnedKeys(history));
     }
 }

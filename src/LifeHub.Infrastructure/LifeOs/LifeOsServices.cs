@@ -12,6 +12,7 @@ public static class LifeOsServices
         services.AddSingleton<LifeOsLogsService>();
         services.AddSingleton<LearningService>();
         services.AddSingleton<CardDrafter>();
+        services.AddSingleton<ExplanationChecker>();
         services.AddSingleton<PccImporter>();
         services.AddSingleton<LifeOsSampleData>();
         return services;

@@ -191,19 +191,97 @@ public sealed class LearningServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Opening_the_lesson_is_remembered_and_the_explanation_is_kept()
+    {
+        var today = await _learn.TodayAsync();
+        Assert.Null(today.Current!.ReadAt);
+
+        await _learn.ReadAsync(today.Current.Id);
+        var read = (await _learn.TodayAsync()).Current!.ReadAt;
+        Assert.Equal(_clock.Now, read);
+        _clock.Now = _clock.Now.AddMinutes(5);
+        await _learn.ReadAsync(today.Current.Id);
+        Assert.Equal(read, (await _learn.TodayAsync()).Current!.ReadAt); // the first time counts
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _learn.ReadAsync(99));
+
+        await _learn.LearnedAsync(today.Current.Id, 20, "  It keeps every read, so the loop sees the flag.  ");
+        var learned = (await _learn.TodayAsync()).Current!;
+        Assert.Equal("It keeps every read, so the loop sees the flag.", learned.Explanation);
+        Assert.Equal("It keeps every read, so the loop sees the flag.", Assert.Single(await _learn.SessionsAsync()).Note);
+    }
+
+    [Fact]
+    public async Task Lessons_you_knew_in_an_area_check_drop_out_and_today_moves_on()
+    {
+        var today = await _learn.TodayAsync();
+        Assert.Equal("one", today.Current!.SkillKey);
+
+        var check = await _learn.AreaCheckAsync("Area A");
+        Assert.Equal(["one", "two"], check.Select(q => q.Lesson.Key));
+        Assert.Equal("Front one", check[0].Question.Front);
+
+        Assert.Equal(2, await _learn.MarkKnownAsync(["one", "two", "nope"]));
+        var after = await _learn.TodayAsync();
+        Assert.Equal("three", after.Current!.SkillKey);
+        Assert.Equal(DailySkillStatus.Open, after.Current.Status);
+        Assert.Equal(1, after.LeftInTrack);
+        Assert.Empty(await _learn.AreaCheckAsync("Area A"));
+        Assert.Empty(await _learn.SessionsAsync());
+
+        // The checked lesson shows in history as the day's known pick; the other isn't a pick at all.
+        var history = await _learn.HistoryAsync();
+        Assert.Equal(["three", "one"], history.Select(d => d.SkillKey));
+        Assert.Equal(0, await _learn.MarkKnownAsync(["one"]));
+    }
+
+    [Fact]
+    public async Task An_area_check_leaves_today_alone_when_its_skill_is_not_among_them()
+    {
+        var today = await _learn.TodayAsync();
+        Assert.Equal(1, await _learn.MarkKnownAsync(["three"]));
+        var after = await _learn.TodayAsync();
+        Assert.Equal(today.Current!.Id, after.Current!.Id);
+        Assert.Equal(DailySkillStatus.Open, after.Current.Status);
+        Assert.Equal(2, after.LeftInTrack);
+    }
+
+    [Fact]
+    public async Task Cards_added_to_a_lesson_after_you_learned_it_are_offered_once()
+    {
+        var today = await _learn.TodayAsync();
+        await _learn.LearnedAsync(today.Current!.Id, null, null);
+        Assert.Empty(await _learn.MissingTrackCardsAsync());
+
+        var grown = new LearningService(_db, _clock)
+        {
+            Track = [new("one", "Area A", "Lesson one", "S1", "T1", [new("Front one", "Back one"), new("Front one b", "Back one b"), new("Why one?", "Because")]), ShortTrack[1], ShortTrack[2]],
+        };
+        Assert.Equal(["Why one?"], (await grown.MissingTrackCardsAsync()).Select(c => c.Front));
+        Assert.Equal(1, await grown.AddMissingTrackCardsAsync());
+        Assert.Equal(0, await grown.AddMissingTrackCardsAsync());
+
+        await using var db = _db.CreateDbContext();
+        var added = db.StudyCards.Single(c => c.Front == "Why one?");
+        Assert.Equal((Learning.TrackDeck, 1, _learn.Today.AddDays(1)), (added.Deck, added.Box, added.DueOn));
+    }
+
+    [Fact]
     public async Task The_export_holds_topics_daily_skills_and_the_log()
     {
         await _learn.AddTopicAsync("Rust", null, null);
         var today = await _learn.TodayAsync();
-        await _learn.LearnedAsync(today.Current!.Id, 20, null);
+        await _learn.LearnedAsync(today.Current!.Id, 20, "My own words about lesson one.");
+        await _learn.MarkKnownAsync(["two"]);
 
         var life = new LifeOsService(_db, new PlatformSettings(_db, Options.Create(new LifeHubOptions()), _clock), _clock);
         var data = await life.ExportAsync();
         Assert.Single(data.LearningTopics);
-        Assert.Single(data.DailySkills);
+        Assert.Equal(2, data.DailySkills.Count);
         Assert.Single(data.LearningSessions);
 
         var json = LifeOsExport.Json(data, _clock.Now);
+        Assert.Contains("\"explanation\": \"My own words about lesson one.\"", json);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(json, "\"fromCheck\": true"));
         Assert.Contains("\"learningTopics\"", json);
         Assert.Contains("\"dailySkills\"", json);
         Assert.Contains("\"learningLog\"", json);
@@ -222,13 +300,13 @@ public sealed class CardDrafterTests
               {"front":"","back":"no front"},
               {"front":"No back"},
               {"front":3,"back":"not text"},
-              {"front":"A","back":"1"},{"front":"B","back":"2"},{"front":"C","back":"3"},{"front":"D","back":"4"},{"front":"E","back":"5"}
+              {"front":"A","back":"1"},{"front":"B","back":"2"},{"front":"C","back":"3"},{"front":"D","back":"4"},{"front":"E","back":"5"},{"front":"F","back":"6"}
             ]}
             """;
         var cards = CardDrafter.Read(json);
         Assert.Equal(CardDrafter.MaxCards, cards.Count);
         Assert.Equal(new LessonCard("Why use DMA?", "Frees the CPU during transfers"), cards[0]);
-        Assert.Equal(["Why use DMA?", "A", "B", "C", "D"], cards.Select(c => c.Front));
+        Assert.Equal(["Why use DMA?", "A", "B", "C", "D", "E"], cards.Select(c => c.Front));
 
         Assert.Empty(CardDrafter.Read(null));
         Assert.Empty(CardDrafter.Read("not json"));
@@ -291,7 +369,7 @@ public sealed class CardDrafterTests
     private static CardDrafter Build(Model model, string? url) =>
         new(new Factory(model), Options.Create(new AskOptions { OllamaUrl = url, Model = "test-model" }), NullLogger<CardDrafter>.Instance);
 
-    private sealed class Model : HttpMessageHandler
+    internal sealed class Model : HttpMessageHandler
     {
         public string Reply { get; set; } = """{"cards":[]}""";
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
@@ -307,8 +385,76 @@ public sealed class CardDrafterTests
         }
     }
 
-    private sealed class Factory(HttpMessageHandler handler) : IHttpClientFactory
+    internal sealed class Factory(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
     }
+}
+
+public sealed class ExplanationCheckerTests
+{
+    private static readonly SkillLesson Volatile = new("c-volatile", "C", "What volatile does", "volatile keeps every read and write.", "Try it",
+        [new("What does volatile guarantee?", "Every access happens."), new("Is counter++ safe?", "No.")]);
+
+    private const string Words = "It makes the compiler read the flag every time.";
+
+    [Fact]
+    public void Model_replies_are_trimmed_deduped_and_capped_per_list()
+    {
+        var feedback = ExplanationChecker.Read("""
+            {"covered":[" every read is kept ","Every read is kept",""],
+             "missing":["It isn't atomic.","Not a critical section.","Ordering.","Fourth"],
+             "wrong":[3]}
+            """);
+        Assert.Equal(["every read is kept"], feedback.Covered);
+        Assert.Equal(ExplanationChecker.MaxPoints, feedback.Missing.Count);
+        Assert.Empty(feedback.Wrong);
+        Assert.Null(feedback.Problem);
+
+        Assert.Empty(ExplanationChecker.Read("not json").Missing);
+        Assert.Empty(ExplanationChecker.Read(null).Covered);
+    }
+
+    [Fact]
+    public async Task Without_a_model_or_with_too_little_written_nothing_is_sent()
+    {
+        var model = new CardDrafterTests.Model();
+        var off = await Build(model, null).CheckAsync(Volatile, Words);
+        Assert.Equal("The local model isn't set up.", off.Problem);
+
+        var shortOne = await Build(model, "http://ollama:11434").CheckAsync(Volatile, "keeps reads");
+        Assert.Equal("Write a sentence or two first.", shortOne.Problem);
+        Assert.Empty(model.Bodies);
+    }
+
+    [Fact]
+    public async Task The_model_gets_the_lesson_its_key_points_and_your_words()
+    {
+        var model = new CardDrafterTests.Model { Reply = """{"covered":["Every read is kept"],"missing":["It isn't atomic"],"wrong":[]}""" };
+        var feedback = await Build(model, "http://ollama:11434").CheckAsync(Volatile, "  " + Words + "  ");
+
+        Assert.Null(feedback.Problem);
+        Assert.Equal(["It isn't atomic"], feedback.Missing);
+
+        using var body = JsonDocument.Parse(Assert.Single(model.Bodies));
+        Assert.False(body.RootElement.GetProperty("think").GetBoolean());
+        Assert.Equal(JsonValueKind.Object, body.RootElement.GetProperty("format").ValueKind);
+        var user = body.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!;
+        Assert.StartsWith("Lesson: What volatile does\n", user, StringComparison.Ordinal);
+        Assert.Contains("- Is counter++ safe? No.", user, StringComparison.Ordinal);
+        Assert.EndsWith("Learner's explanation:\n" + Words, user, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_failing_or_empty_reply_is_a_problem()
+    {
+        var down = await Build(new CardDrafterTests.Model { Status = HttpStatusCode.BadGateway }, "http://ollama:11434").CheckAsync(Volatile, Words);
+        Assert.Equal("The local model didn't answer. Try again in a minute.", down.Problem);
+
+        var empty = await Build(new CardDrafterTests.Model { Reply = """{"covered":[],"missing":[],"wrong":[]}""" }, "http://ollama:11434").CheckAsync(Volatile, Words);
+        Assert.Equal("The model didn't come back with anything usable.", empty.Problem);
+    }
+
+    private static ExplanationChecker Build(HttpMessageHandler model, string? url) =>
+        new(new CardDrafterTests.Factory(model), Options.Create(new AskOptions { OllamaUrl = url, Model = "test-model" }), NullLogger<ExplanationChecker>.Instance);
 }

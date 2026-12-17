@@ -562,6 +562,16 @@ Asked and answered with the owner:
 - **Ask asks for less.** Only `tool` is required in the schema and the prompt says to leave out fields that don't apply, so a reply is the query and its two or three fields instead of ten mostly empty ones. A cap of 128 tokens stops a looping model. `ASK_TIMEOUT_SECONDS` now reaches the app.
 - **A test set for the model.** `AskModelEval` holds 44 everyday and loosely worded questions with the lookup each should map to. It asks a real model only when `LIFEHUB_ASK_EVAL_URL` is set and prints accuracy and seconds per question. Settings › Ask › Try a question still times the model on the server itself.
 
+## 064 · Collection stickers: one tap opens a part of the library
+
+- **Why:** a sticker on the shelf should open that shelf's list (the vinyl, the CDs, the movies, games or books) with one tap, and a sticker on a shelf that gets rearranged shouldn't have to be written again.
+- **The sticker holds only a short link, `/t/{code}`.** The code is six characters from lowercase letters and digits, leaving out ones that are easy to misread (0/o, 1/l/i), so it fits the smallest NTAG213 sticker with room to spare. What the code opens is a row in `collection_tags`, so a sticker can be pointed at another collection, or renamed, on the NFC tags page without touching the sticker. Codes are matched in any case, because some tag apps change it.
+- **What a sticker can open:** vinyl, CDs, cassettes, all music, movies & TV, games, books, the wishlist or the whole library. Each is a library tab (`/media?tab=music`) and, for a format, a new `format=` link that picks that format's chip (`/media?tab=music&format=vinyl`). The page offers the five that were asked for (vinyl, CDs, movies, games, books) in one button, and any of the others one at a time.
+- **Opening it.** `/t/{code}` is behind sign-in like everything else (decision 004). Signed out, the sign-in page brings you back to the same sticker afterwards. On an iPhone the sticker's banner opens Safari, which keeps its own sign-in apart from the Home Screen app; "Keep me signed in" lasts 30 days and renews with use. The response is never cached, so a change on the page takes effect on the next tap.
+- **A sticker that isn't set up** (written from another LifeHub, or removed here) opens the NFC tags page with "This sticker isn't set up yet" and a picker, and saving keeps the sticker's own code. An empty collection says "No vinyl yet" with Add by barcode, not "No matches".
+- **No `mv_` prefix on the table.** Each tap stamps "last tapped", and a write to an `mv_` table drops the shared library snapshot (`LibraryCacheInterceptor`), which would make every tap reload the library. Stickers aren't part of that snapshot.
+- **Not done:** a sticker for one shelf, genre or game platform. The `format=` link and the collection list are where those would go.
+
 ## 065 · Tonight's pick changes every day
 
 - **Why it got stuck.** The daily shuffle added the same amount to every record's hash each day, so records whose keys differ only in the last digits (most albums are `discogs-master:` followed by a number) stayed in the same order and the same one won nearly every day. The pool was also at most three records within 60 points, which a single five-star record you hadn't played filled on its own.
@@ -603,6 +613,15 @@ Asked and answered with the owner:
 - **A page that breaks doesn't take the app with it.** An error boundary around each page shows "This page couldn't be shown" with Try again and a link Home, in place of the app-wide error bar. Moving to another page clears it.
 - **12-hour times everywhere** a person reads a time (Calendar, reminders, Finance's read time, copy history), from one helper, `Clocks`.
 - **Names.** Overview is now Home everywhere, "Played this" is now Log a play, and the add page's first step is Add a record.
+
+## 069 · Learning: questions first, explain it back, skip what you know
+
+- **Why:** the daily skill was read and then ticked, which works about as well as rereading notes, one of the weakest ways to learn. Practice testing and spaced practice are the strongest (Dunlosky and others, 2013), and answering questions before a lesson improves memory of what it covers (pretesting research, 2023). The track also started every area at the basics, though Griffin already works as an embedded engineer.
+- **Questions first.** A built-in lesson now opens with its first three cards as questions. You type an answer or a guess, then check them, then read the lesson. "I knew all of these" marks it known from there. Opening the lesson is saved (`ReadAt`), so a reload doesn't ask again.
+- **Explain it back.** After reading, the lesson is hidden and you write it in your own words. "Learned it" needs a sentence or two (20 characters). With the local model set up, "Check it" lists what you covered, what you left out and anything the lesson says otherwise, using only the lesson and its cards. A small model can misjudge, so it only points things out and you still decide. Without the model the lesson comes back to compare. The explanation is kept with the day's skill and in the learning log.
+- **Skip what you know.** On the Learn tab, pick an area for a quick check: one question per lesson you haven't covered, shown, then "Knew it" or "Didn't know it". Nothing changes until you choose to skip the lessons you knew. They're marked known (`FromCheck`), are never the day's skill and don't show as picks; if today's skill is one of them, today moves on.
+- **Better cards.** Each lesson has five cards instead of two: the original two plus three that ask why, when to use it, what goes wrong, or how two things differ. Lessons already learned offer their new cards on the Cards tab, added only when you ask, so a card you deleted doesn't come back by itself. The model's card drafts ask for the same mix, up to 6, with at most one card on what a term means.
+- **Unchanged:** Leitner boxes, quizzes and no streaks (decisions 046 and 062).
 
 ## 070 · Apple Health fills the check-in's sleep and movement
 

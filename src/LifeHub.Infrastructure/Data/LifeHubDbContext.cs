@@ -46,6 +46,7 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<GamePlaytime> GamePlaytimes => Set<GamePlaytime>();
     public DbSet<SpotifyTopItem> SpotifyTopItems => Set<SpotifyTopItem>();
     public DbSet<SpotifySavedAlbum> SpotifySavedAlbums => Set<SpotifySavedAlbum>();
+    public DbSet<CollectionTag> CollectionTags => Set<CollectionTag>();
 
     // LifeOS
     public DbSet<LifeTask> LifeTasks => Set<LifeTask>();

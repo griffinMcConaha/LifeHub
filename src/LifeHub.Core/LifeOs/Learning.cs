@@ -4,6 +4,7 @@ namespace LifeHub.Core.LifeOs;
 
 // Learning (decision 062): a skill a day, a log of what you studied, and quizzes on the Study cards.
 // Three small tables; progress is counted from them, never stored. No streaks (decision 046).
+// Decision 069: questions before each lesson, explaining it back, and area checks to skip what you know.
 
 /// <summary>Something you want to learn, added by you. Your topics take the next free days, ahead of the built-in track.</summary>
 public class LearningTopic
@@ -40,6 +41,12 @@ public class DailySkill
     public string? Area { get; set; }
     public DailySkillStatus Status { get; set; }
     public DateTime? AnsweredAt { get; set; }
+    /// <summary>When you answered the questions and opened the lesson, so a reload doesn't ask them again.</summary>
+    public DateTime? ReadAt { get; set; }
+    /// <summary>The lesson in your own words, written before you marked it learned.</summary>
+    public string? Explanation { get; set; }
+    /// <summary>Marked known in an area check, not picked for the day. Never today's skill.</summary>
+    public bool FromCheck { get; set; }
 }
 
 public enum LearningKind { Skill, Study, Quiz, Other }
@@ -107,6 +114,36 @@ public static class Learning
     /// <summary>Minutes logged for a learned skill unless you say otherwise.</summary>
     public const int DefaultSkillMinutes = 15;
 
+    /// <summary>How many of a lesson's cards are asked before you read it.</summary>
+    public const int QuestionsFirst = 3;
+
+    /// <summary>The shortest explanation that counts: about a sentence.</summary>
+    public const int MinExplanation = 20;
+
+    /// <summary>
+    /// The questions asked before a lesson: its first cards. Answering, even with a guess, before
+    /// reading makes the lesson stick better than reading alone (decision 069).
+    /// </summary>
+    public static IReadOnlyList<LessonCard> Questions(SkillLesson lesson)
+    {
+        ArgumentNullException.ThrowIfNull(lesson);
+        return [.. lesson.Cards.Take(QuestionsFirst)];
+    }
+
+    /// <summary>Whether an explanation is long enough to count. Blank or a few words isn't.</summary>
+    public static bool Explained(string? text) => !string.IsNullOrWhiteSpace(text) && text.Trim().Length >= MinExplanation;
+
+    /// <summary>
+    /// An area check: one question for each lesson in the area you haven't learned or marked known,
+    /// in track order. The question is the lesson's first card.
+    /// </summary>
+    public static IReadOnlyList<(SkillLesson Lesson, LessonCard Question)> AreaCheck(IEnumerable<DailySkill> history, IReadOnlyList<SkillLesson> track, string area)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        var covered = CoveredKeys(history);
+        return [.. track.Where(l => l.Area == area && !covered.Contains(l.Key) && l.Cards.Count > 0).Select(l => (l, l.Cards[0]))];
+    }
+
     private static bool Covered(DailySkillStatus s) => s is DailySkillStatus.Learned or DailySkillStatus.Known;
 
     private static string ItemKey(DailySkill d) => d.SkillKey is { } k ? "s:" + k : "t:" + d.TopicId?.ToString(CultureInfo.InvariantCulture);
@@ -148,7 +185,7 @@ public static class Learning
 
     /// <summary>Today's latest pick, or null when nothing has been picked today.</summary>
     public static DailySkill? Current(IEnumerable<DailySkill> history, DateOnly today) =>
-        history.Where(d => d.Date == today).OrderBy(d => d.Id).LastOrDefault();
+        history.Where(d => d.Date == today && !d.FromCheck).OrderBy(d => d.Id).LastOrDefault();
 
     /// <summary>
     /// What today's pick should be: keep today's latest unless it was skipped; carry over an open pick
@@ -179,6 +216,36 @@ public static class Learning
             .Where(g => Covered(g.OrderBy(d => d.Date).ThenBy(d => d.Id).Last().Status))
             .Select(g => g.Key)
             .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Built-in lessons whose latest answer is learned (not just known).</summary>
+    public static HashSet<string> LearnedKeys(IEnumerable<DailySkill> history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        return history.Where(d => d.SkillKey is not null && d.Status != DailySkillStatus.Open)
+            .GroupBy(d => d.SkillKey!)
+            .Where(g => g.OrderBy(d => d.Date).ThenBy(d => d.Id).Last().Status == DailySkillStatus.Learned)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Track cards for lessons you've learned that aren't in your deck: new cards added to a lesson
+    /// after you learned it. Offered, never added by themselves, so a card you deleted stays deleted
+    /// unless you ask.
+    /// </summary>
+    public static IReadOnlyList<LessonCard> MissingTrackCards(IEnumerable<DailySkill> history, IEnumerable<StudyCard> cards, IReadOnlyList<SkillLesson> track)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        var learned = LearnedKeys(history);
+        var have = cards.ToList();
+        var missing = new List<LessonCard>();
+        foreach (var lesson in track.Where(l => learned.Contains(l.Key)))
+        {
+            foreach (var c in NewCards(lesson, have.Concat(missing.Select(m => new StudyCard { Deck = TrackDeck, Front = m.Front }))))
+                missing.Add(c);
+        }
+        return missing;
     }
 
     /// <summary>

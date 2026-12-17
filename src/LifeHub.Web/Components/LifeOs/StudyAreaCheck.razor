@@ -1,0 +1,118 @@
+@inject LearningService Learning
+
+@* Skip what you know (decision 069): one question per lesson in an area. The ones you knew are
+   marked known, only when you say so, and stop coming up as the day's skill. *@
+<section class="card" aria-labelledby="check-title">
+    <h2 class="card-title" id="check-title"><Icon Path="@Icons.Material.Rounded.FactCheck" />Skip what you know</h2>
+    @if (_area is null)
+    {
+        var open = Areas.Where(a => a.Covered < a.Total).ToList();
+        @if (open.Count == 0)
+        {
+            <p class="muted">You've covered every lesson in the track.</p>
+        }
+        else
+        {
+            <p class="subtle">Pick an area for a quick check, one question per lesson. Lessons you already know drop out of the track.</p>
+            <div class="row lo-decks">
+                @foreach (var a in open)
+                {
+                    <button type="button" class="btn" @onclick="() => StartAsync(a.Area)">@a.Area (@(a.Total - a.Covered))</button>
+                }
+            </div>
+        }
+    }
+    else if (_index < _questions.Count)
+    {
+        var (lesson, q) = _questions[_index];
+        <p class="subtle num">@_area · question @(_index + 1) of @_questions.Count</p>
+        <div class="lo-flash">
+            <p class="lo-flash-front">@q.Front</p>
+            @if (_shown) { <p class="lo-flash-back">@q.Back</p> }
+        </div>
+        <div class="row lo-decks">
+            @if (!_shown)
+            {
+                <button type="button" class="btn btn-primary" @onclick="() => _shown = true">Show answer</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary" @onclick="() => Answer(lesson, true)">Knew it</button>
+                <button type="button" class="btn" @onclick="() => Answer(lesson, false)">Didn't know it</button>
+            }
+            <button type="button" class="btn btn-ghost" @onclick="FinishHere">Finish here</button>
+        </div>
+    }
+    else
+    {
+        <p>You knew @_knew.Count of @_questions.Count in @_area.</p>
+        @if (_knew.Count > 0)
+        {
+            <ul class="lo-check-list">@foreach (var l in _knew) { <li>@l.Title</li> }</ul>
+            <div class="row lo-decks">
+                <button type="button" class="btn btn-primary" @onclick="SkipKnownAsync">Skip @(_knew.Count == 1 ? "that lesson" : $"those {_knew.Count} lessons")</button>
+                <button type="button" class="btn btn-ghost" @onclick="Stop">Keep them all</button>
+            </div>
+        }
+        else
+        {
+            <p class="subtle">Every lesson in @_area stays in the track.</p>
+            <button type="button" class="btn" @onclick="Stop">Back to areas</button>
+        }
+    }
+    <p class="visually-hidden" role="status">@_status</p>
+</section>
+
+@code {
+    /// <summary>Each area's lessons covered and in total, from the Progress counts.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<AreaProgress> Areas { get; set; } = [];
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string? _area, _status;
+    private IReadOnlyList<(SkillLesson Lesson, LessonCard Question)> _questions = [];
+    private readonly List<SkillLesson> _knew = [];
+    private int _index;
+    private bool _shown;
+
+    private async Task StartAsync(string area)
+    {
+        _questions = await Learning.AreaCheckAsync(area);
+        _area = area;
+        _knew.Clear();
+        _index = 0;
+        _shown = false;
+        _status = $"{LifeHub.Core.LifeOs.Learning.Plural(_questions.Count, "question")} on {area}.";
+    }
+
+    private void Answer(SkillLesson lesson, bool knew)
+    {
+        if (knew) _knew.Add(lesson);
+        _index++;
+        _shown = false;
+        _status = _index < _questions.Count ? null : $"You knew {_knew.Count} of {_questions.Count}.";
+    }
+
+    /// <summary>Ends the check early, keeping what you've answered so far.</summary>
+    private void FinishHere()
+    {
+        _questions = [.. _questions.Take(_index)];
+        if (_questions.Count == 0) Stop();
+        else _status = $"You knew {_knew.Count} of {_questions.Count}.";
+    }
+
+    private void Stop()
+    {
+        _area = null;
+        _questions = [];
+        _knew.Clear();
+        _status = null;
+    }
+
+    private async Task SkipKnownAsync()
+    {
+        var marked = await Learning.MarkKnownAsync(_knew.Select(l => l.Key));
+        Stop();
+        _status = $"Skipped {LifeHub.Core.LifeOs.Learning.Plural(marked, "lesson")}. They won't come up as the day's skill.";
+        await OnChanged.InvokeAsync();
+    }
+}

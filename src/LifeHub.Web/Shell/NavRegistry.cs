@@ -57,7 +57,7 @@ public static class NavRegistry
     {
         AlsoUnder = ["/media/tap"],
     };
-    public static readonly NavItem MediaTags = new("NFC tags", "/media/tags", Icons.Material.Rounded.Nfc, MediaModule, Keywords: "nfc sticker tag tap turntable sleeve");
+    public static readonly NavItem MediaTags = new("NFC tags", "/media/tags", Icons.Material.Rounded.Nfc, MediaModule, Keywords: "nfc sticker tag tap turntable sleeve shelf collection");
 
     public static readonly NavItem MediaVault = new("MediaVault", "/media", Icons.Material.Rounded.Album, MediaModule,
         [MediaLibrary, MediaDiscover, MediaStats, MediaStreaming, MediaShelves, MediaLoans, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd, MediaPlayed, MediaTags], "music vinyl");

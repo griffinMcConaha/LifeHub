@@ -53,6 +53,8 @@ body { --mud-palette-primary-rgb: 67,136,245; }
 .mud-snackbar.mud-alert-text-error .mud-snackbar-icon,
 .mud-snackbar.mud-alert-filled-error .mud-snackbar-icon { color: var(--status-danger); }
 .mud-snackbar .mud-button-root { min-height: var(--control-height); color: var(--shell-accent) !important; font-weight: 700; }
+/* The close X is an icon button: give it the full 44px touch target. */
+.mud-snackbar .mud-icon-button { min-width: var(--control-height); }
 .mud-snackbar-location-bottom-center { bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }
 @media (max-width: 859.98px) {
   .mud-snackbar-location-bottom-center { bottom: calc(var(--shell-tabbar-height) + var(--space-3) + env(safe-area-inset-bottom)); }
