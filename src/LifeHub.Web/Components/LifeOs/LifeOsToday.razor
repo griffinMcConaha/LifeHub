@@ -205,7 +205,7 @@
         _capacity = await Life.CapacityMinutesAsync();
         _review = await Life.ReviewAsync(LifeOsViews.ReviewWeek(today));
         _nudges = await Logs.NudgesAsync();
-        // Today's skill until it's learned or marked known (decision 061).
+        // Today's skill until it's learned or marked known (decision 062).
         _skill = (await Learning.TodayAsync()).Current is { Status: DailySkillStatus.Open } open ? open : null;
         _lateLoans = [.. (await Loans.OutAsync()).Where(v => v.Overdue)];
         _tomorrowBlocks = (await Life.BlocksAsync(today.AddDays(1), today.AddDays(1))).Where(b => b.Kind is BlockKind.Anchor or BlockKind.Event).ToList();

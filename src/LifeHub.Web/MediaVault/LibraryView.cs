@@ -15,7 +15,11 @@ public sealed record Chip(ChipKind Kind, string Value, string Label, int Count)
     public string Key => $"{Kind}:{Value}";
 }
 
-public sealed record TileSection(string Title, IReadOnlyList<LibraryTile> Tiles);
+public sealed record TileSection(string Title, IReadOnlyList<LibraryTile> Tiles)
+{
+    /// <summary>Tiles in the whole section; more than <see cref="Tiles"/> holds when only the first page is shown.</summary>
+    public int Total { get; init; } = Tiles.Count;
+}
 
 /// <summary>
 /// The library's filter/group/sort state and the pure functions that apply it. Kept out of the
@@ -129,6 +133,28 @@ public sealed class LibraryView
             .OrderBy(g => g.Key.Order).ThenBy(g => g.Key.Title, StringComparer.OrdinalIgnoreCase)
             .Select(g => new TileSection(g.Key.Title, g.ToList()))
             .ToList();
+    }
+
+    /// <summary>How many tiles the library shows at first, and how many more each "Show more" adds.</summary>
+    public const int PageSize = 120;
+
+    /// <summary>
+    /// The first <paramref name="limit"/> tiles across the sections, in order, so the page sends the
+    /// browser only what's on screen. Sections keep their full count for the heading; sections past
+    /// the limit are left out until more is shown.
+    /// </summary>
+    public static IReadOnlyList<TileSection> FirstPage(IReadOnlyList<TileSection> sections, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(sections);
+        var page = new List<TileSection>();
+        var left = Math.Max(0, limit);
+        foreach (var section in sections)
+        {
+            if (left == 0) break;
+            page.Add(section.Tiles.Count <= left ? section : section with { Tiles = [.. section.Tiles.Take(left)], Total = section.Total });
+            left -= Math.Min(left, section.Tiles.Count);
+        }
+        return page;
     }
 
     private (int Order, string Title) GroupKeyOf(LibraryTile t) => Grouping switch

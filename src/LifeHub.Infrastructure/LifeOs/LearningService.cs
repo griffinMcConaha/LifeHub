@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LifeHub.Infrastructure.LifeOs;
 
-/// <summary>Learning (decision 061): today's skill, the learning log and quizzes. Each call is its own short unit of work.</summary>
+/// <summary>Learning (decision 062): today's skill, the learning log and quizzes. Each call is its own short unit of work.</summary>
 public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactory, TimeProvider clock)
 {
     public DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);

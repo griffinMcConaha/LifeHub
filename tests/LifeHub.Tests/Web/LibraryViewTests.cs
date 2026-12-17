@@ -93,4 +93,31 @@ public class LibraryViewTests
         var view = new LibraryView { Tab = LibraryTab.Games };
         Assert.Contains(view.ChipsFor(tiles), c => c.Kind == ChipKind.Platform && c.Label == "Game Boy");
     }
+
+    [Fact]
+    public void The_first_page_takes_tiles_across_sections_in_order_and_keeps_full_counts()
+    {
+        var view = new LibraryView { Grouping = LibraryGrouping.Format, Sort = LibrarySort.Year };
+        var sections = view.Sections(Tiles());    // Vinyl (2), CDs (1), Games (1)
+
+        var page = LibraryView.FirstPage(sections, 3);
+
+        Assert.Equal(["Vinyl", "CDs"], page.Select(s => s.Title));
+        Assert.Equal([2, 1], page.Select(s => s.Tiles.Count));
+        Assert.Equal(sections.Sum(s => s.Tiles.Count), sections.Sum(s => s.Total));
+
+        var cut = LibraryView.FirstPage(sections, 1);
+        var vinyl = Assert.Single(cut);
+        Assert.Equal("Alpha", Assert.Single(vinyl.Tiles).Primary.Title);
+        Assert.Equal(2, vinyl.Total);    // the heading still counts the whole section
+    }
+
+    [Fact]
+    public void A_page_bigger_than_the_library_shows_everything()
+    {
+        var sections = new LibraryView().Sections(Tiles());
+
+        Assert.Equal(sections, LibraryView.FirstPage(sections, LibraryView.PageSize));
+        Assert.Empty(LibraryView.FirstPage(sections, 0));
+    }
 }

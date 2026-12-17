@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace LifeHub.Core.LifeOs;
 
-// Learning (decision 061): a skill a day, a log of what you studied, and quizzes on the Study cards.
+// Learning (decision 062): a skill a day, a log of what you studied, and quizzes on the Study cards.
 // Three small tables; progress is counted from them, never stored. No streaks (decision 046).
 
 /// <summary>Something you want to learn, added by you. Your topics take the next free days, ahead of the built-in track.</summary>

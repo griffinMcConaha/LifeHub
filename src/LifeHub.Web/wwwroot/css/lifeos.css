@@ -178,7 +178,7 @@
   .lo-col-empty .lo-col-none, .lo-col-empty .lo-cards { display: none; }
 }
 
-/* Study: today's skill, quiz, learning progress (decision 061) */
+/* Study: today's skill, quiz, learning progress (decision 062) */
 .lo-skill-title { margin: 0 0 var(--space-2); font-size: var(--font-size-lg); }
 .lo-skill p { overflow-wrap: anywhere; }
 .lo-skill-notes { white-space: pre-wrap; }

@@ -650,3 +650,6 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
   .scanner-line { animation: none; top: 50%; }
   .spinner { animation-duration: 2.4s; }
 }
+/* "Show more" under the library; hidden once every tile is on the page. */
+.library-more { justify-content: center; }
+.library-more:not(:has(button)) { display: none; }

@@ -14,7 +14,7 @@ public sealed record CardDrafts(IReadOnlyList<LessonCard> Cards, string? Problem
 /// <summary>
 /// Asks the same local Ollama model Ask uses to draft study cards from a piece of text: today's
 /// lesson or notes you paste. The model is told to use only what the text says, and the drafts are
-/// shown for you to edit or drop, because a small model can still get facts wrong (decision 061).
+/// shown for you to edit or drop, because a small model can still get facts wrong (decision 062).
 /// The text is never logged.
 /// </summary>
 public sealed class CardDrafter(IHttpClientFactory http, IOptions<AskOptions> options, ILogger<CardDrafter> logger)

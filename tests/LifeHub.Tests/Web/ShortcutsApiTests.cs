@@ -94,6 +94,21 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
     }
 
     [Fact]
+    public async Task A_logged_play_shows_on_the_next_read_of_the_shared_library()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var music = (await client.GetFromJsonAsync<List<ApiEndpoints.MusicItem>>("/api/v1/music"))!;
+        var never = music.FirstOrDefault(m => m.LastPlayed is null) ?? music[0];
+
+        var logged = await client.PostAsJsonAsync("/api/v1/plays", new { releaseId = never.ReleaseId });
+        Assert.Equal(HttpStatusCode.OK, logged.StatusCode);
+
+        var after = (await client.GetFromJsonAsync<List<ApiEndpoints.MusicItem>>("/api/v1/music"))!;
+        var today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(today, after.Single(m => m.ReleaseId == never.ReleaseId).LastPlayed);
+    }
+
+    [Fact]
     public async Task An_nfc_tap_is_counted_once_and_a_shortcut_play_every_time()
     {
         var client = Client(await _factory.CreateTokenAsync());

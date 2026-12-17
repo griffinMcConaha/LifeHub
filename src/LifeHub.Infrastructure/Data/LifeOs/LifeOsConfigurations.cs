@@ -207,7 +207,7 @@ internal sealed class StudyCardConfiguration : IEntityTypeConfiguration<StudyCar
     }
 }
 
-// Learning (decision 061).
+// Learning (decision 062).
 
 internal sealed class LearningTopicConfiguration : IEntityTypeConfiguration<LearningTopic>
 {

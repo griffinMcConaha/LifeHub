@@ -185,7 +185,7 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
             new StudyCard { Deck = "SQL", Front = "Which runs first: WHERE or HAVING?", Back = "WHERE filters rows before grouping; HAVING filters groups after.", Box = 1, DueOn = today, CreatedAt = now },
             new StudyCard { Deck = "SQL", Front = "What does a LEFT JOIN keep?", Back = "Every row from the left table, with NULLs where the right has no match.", Box = 3, DueOn = today.AddDays(4), Reviews = 3, CreatedAt = now });
 
-        // Learning (decision 061): a few days into the embedded track, plus one topic of your own.
+        // Learning (decision 062): a few days into the embedded track, plus one topic of your own.
         var track = EmbeddedTrack.Lessons;
         db.LearningTopics.Add(new LearningTopic { Title = "Rust on a microcontroller", Area = "Languages", Notes = "Start with the Embedded Rust book's first chapters.", CreatedAt = now.AddDays(-1) });
         for (var i = 0; i < 4; i++)

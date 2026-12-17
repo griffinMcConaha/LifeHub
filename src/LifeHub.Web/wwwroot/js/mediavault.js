@@ -54,10 +54,35 @@ export function attachLibrary(selector) {
   root.addEventListener("click", onClick);
   const transitions = attachTileTransitions(selector);
 
+  // The library sends the first page of tiles; press "Show more" as it nears the screen so
+  // scrolling feels endless. The button stays for keyboard and screen reader users.
+  let watched = null;
+  const more = "IntersectionObserver" in window
+    ? new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          const button = entry.isIntersecting && entry.target.querySelector("button");
+          if (!button) continue;
+          button.click();
+          // Watch again once the next page is in, in case the button is still on screen.
+          more.unobserve(entry.target);
+          setTimeout(() => { if (watched === entry.target) more.observe(entry.target); }, 300);
+        }
+      }, { rootMargin: "800px 0px" })
+    : null;
+  const watchMore = () => {
+    const sentinel = root.querySelector("[data-mv-more]");
+    if (!more || sentinel === watched) return;
+    if (watched) more.unobserve(watched);
+    watched = sentinel;
+    if (sentinel) more.observe(sentinel);
+  };
+  watchMore();
+
   // Blazor replaces toolbar nodes on re-render (e.g. after switching tabs); keep them in sync.
   const observer = new MutationObserver(() => {
     applySize(Number(read("tileSize")) || 168);
     applyView(root.dataset.view || "grid");
+    watchMore();
   });
   observer.observe(root, { childList: true, subtree: false });
 
@@ -66,6 +91,7 @@ export function attachLibrary(selector) {
       root.removeEventListener("input", onInput);
       root.removeEventListener("click", onClick);
       observer.disconnect();
+      more?.disconnect();
       transitions?.dispose();
     },
   };
