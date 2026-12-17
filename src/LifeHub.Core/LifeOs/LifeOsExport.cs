@@ -22,6 +22,7 @@ public sealed record LifeOsExportData(
     public IReadOnlyList<DecisionEntry> Decisions { get; init; } = [];
     public IReadOnlyList<WorkWin> Wins { get; init; } = [];
     public IReadOnlyList<StudyCard> StudyCards { get; init; } = [];
+    public IReadOnlyList<RoutineBlock> Routine { get; init; } = [];
 }
 
 /// <summary>
@@ -47,7 +48,12 @@ public static class LifeOsExport
         ArgumentNullException.ThrowIfNull(data);
         var doc = new Document(FormatName, FormatVersion, exportedAtUtc,
             [.. data.Tasks.OrderBy(t => t.Id).Select(t => new TaskDto(t.Id, t.Title, t.State, t.Priority, t.Area, t.ProjectId, t.DueDate, t.PlannedFor,
-                t.EstimateMinutes, t.WaitingOn, t.Link, t.Notes, t.CreatedAt, t.CompletedAt))],
+                t.EstimateMinutes, t.WaitingOn, t.Link, t.Notes, t.CreatedAt, t.CompletedAt)
+                {
+                    GoalId = t.GoalId,
+                    Repeat = t.Repeats ? new RepeatDto(t.RepeatUnit, t.RepeatEvery, t.RepeatFrom, t.RepeatAnchor) : null,
+                    RepeatedFromId = t.RepeatedFromId,
+                })],
             [.. data.Projects.OrderBy(p => p.Id).Select(p => new ProjectDto(p.Id, p.Name, p.State, p.Priority, p.Area, p.ProjectType, p.Outcome,
                 p.NextMilestone, p.TargetDate, p.Notes, p.CreatedAt,
                 [.. p.Steps.OrderBy(s => s.Sequence).Select(s => new StepDto(s.Title, s.Phase, s.State, s.Priority, s.Deliverable, s.EstimatedHours, s.TargetDate, s.CompletedAt))]))],
@@ -64,12 +70,15 @@ public static class LifeOsExport
             [.. data.Connections.OrderBy(c => c.Name).Select(c => new ConnectionDto(c.Name, c.Context, c.EveryDays, c.LastContact, c.Notes, c.Archived ? true : null, c.CreatedAt))],
             [.. data.Decisions.OrderBy(d => d.Date).ThenBy(d => d.Id).Select(d => new DecisionDto(d.Date, d.Title, d.Why, d.Expected, d.ReviewOn, d.Outcome, d.Verdict, d.ReviewedAt, d.CreatedAt))],
             [.. data.Wins.OrderBy(w => w.Date).ThenBy(w => w.Id).Select(w => new WinDto(w.Date, w.Title, w.Impact, w.Tag, w.CreatedAt))],
-            [.. data.StudyCards.OrderBy(c => c.Deck).ThenBy(c => c.Id).Select(c => new StudyCardDto(c.Deck, c.Front, c.Back, c.Box, c.DueOn, c.Reviews, c.Lapses, c.CreatedAt))]);
+            [.. data.StudyCards.OrderBy(c => c.Deck).ThenBy(c => c.Id).Select(c => new StudyCardDto(c.Deck, c.Front, c.Back, c.Box, c.DueOn, c.Reviews, c.Lapses, c.CreatedAt))])
+        {
+            Routine = [.. data.Routine.OrderBy(r => r.Start).ThenBy(r => r.Id).Select(r => new RoutineDto(r.Title, r.Days.ToString(), r.Start, r.End, r.Kind, r.Area, r.Notes, r.Archived ? true : null, r.CreatedAt))],
+        };
         return JsonSerializer.Serialize(doc, Options);
     }
 
     public static readonly string[] TaskHeader =
-        ["Title", "State", "Priority", "Area", "Project", "Due", "Planned for", "Estimate (min)", "Waiting on", "Created", "Completed", "Notes"];
+        ["Title", "State", "Priority", "Area", "Project", "Due", "Planned for", "Estimate (min)", "Waiting on", "Created", "Completed", "Notes", "Repeats"];
 
     /// <summary>One row per task, RFC 4180 quoting, formula-safe, like the collection CSV.</summary>
     public static string TasksCsv(IEnumerable<LifeTask> tasks)
@@ -85,6 +94,7 @@ public static class LifeOsExport
                 Day(t.DueDate), Day(t.PlannedFor), t.EstimateMinutes?.ToString(CultureInfo.InvariantCulture) ?? "", t.WaitingOn ?? "",
                 t.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 t.CompletedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", t.Notes ?? "",
+                t.Repeats ? TaskRepeats.Describe(t) : "",
             ]);
         }
         return sb.ToString();
@@ -105,13 +115,26 @@ public static class LifeOsExport
     public sealed record Document(string Format, int Version, DateTime ExportedAt,
         IReadOnlyList<TaskDto> Tasks, IReadOnlyList<ProjectDto> Projects, IReadOnlyList<GoalDto> Goals, IReadOnlyList<HabitDto> Habits,
         IReadOnlyList<BlockDto> Schedule, IReadOnlyList<CheckInDto> CheckIns, IReadOnlyList<ReviewDto> WeeklyReviews, IReadOnlyList<ReminderDto> Reminders,
-        IReadOnlyList<ConnectionDto> Connections, IReadOnlyList<DecisionDto> Decisions, IReadOnlyList<WinDto> WorkWins, IReadOnlyList<StudyCardDto> StudyCards);
+        IReadOnlyList<ConnectionDto> Connections, IReadOnlyList<DecisionDto> Decisions, IReadOnlyList<WinDto> WorkWins, IReadOnlyList<StudyCardDto> StudyCards)
+    {
+        /// <summary>The weekly routine (decision 061). Days is a list such as "Monday, Wednesday".</summary>
+        public IReadOnlyList<RoutineDto> Routine { get; init; } = [];
+    }
+    public sealed record RoutineDto(string Title, string Days, TimeOnly Start, TimeOnly End, BlockKind Kind, string? Area, string? Notes, bool? Archived, DateTime CreatedAt);
+    /// <summary>How a task comes back: every <c>Every</c> units, counted from the calendar (Anchor) or from when it's done.</summary>
+    public sealed record RepeatDto(RepeatUnit Unit, int Every, RepeatFrom From, DateOnly? Anchor);
     public sealed record ConnectionDto(string Name, string? Context, int? EveryDays, DateOnly? LastContact, string? Notes, bool? Archived, DateTime CreatedAt);
     public sealed record DecisionDto(DateOnly Date, string Title, string? Why, string? Expected, DateOnly? ReviewOn, string? Outcome, DecisionVerdict? Verdict, DateTime? ReviewedAt, DateTime CreatedAt);
     public sealed record WinDto(DateOnly Date, string Title, string? Impact, string? Tag, DateTime CreatedAt);
     public sealed record StudyCardDto(string Deck, string Front, string Back, int Box, DateOnly DueOn, int Reviews, int Lapses, DateTime CreatedAt);
     public sealed record TaskDto(int Id, string Title, TaskState State, TaskPriority Priority, string? Area, int? ProjectId, DateOnly? Due, DateOnly? PlannedFor,
-        int? EstimateMinutes, string? WaitingOn, string? Link, string? Notes, DateTime CreatedAt, DateTime? CompletedAt);
+        int? EstimateMinutes, string? WaitingOn, string? Link, string? Notes, DateTime CreatedAt, DateTime? CompletedAt)
+    {
+        public int? GoalId { get; init; }
+        public RepeatDto? Repeat { get; init; }
+        /// <summary>The finished or skipped occurrence this one was made from.</summary>
+        public int? RepeatedFromId { get; init; }
+    }
     public sealed record StepDto(string Title, string? Phase, StepState State, TaskPriority Priority, string? Deliverable, decimal? EstimatedHours, DateOnly? TargetDate, DateTime? CompletedAt);
     public sealed record ProjectDto(int Id, string Name, ProjectState State, TaskPriority Priority, string? Area, string? Type, string? Outcome, string? NextMilestone,
         DateOnly? TargetDate, string? Notes, DateTime CreatedAt, IReadOnlyList<StepDto> Steps);

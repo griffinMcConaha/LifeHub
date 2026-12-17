@@ -17,7 +17,19 @@ public sealed record GoalProgress(decimal Current, decimal Target, string Summar
     public double Ratio => Target <= 0 ? 0 : Math.Clamp((double)(Current / Target), 0, 1);
 }
 
-public sealed record TimelineItem(DateTime StartLocal, DateTime EndLocal, string Title, string Kind, string? Detail, bool Past, int? BlockId);
+public sealed record TimelineItem(DateTime StartLocal, DateTime EndLocal, string Title, string Kind, string? Detail, bool Past, int? BlockId, int? RoutineId = null);
+
+/// <summary>A repeat that falls on a day but has no row yet: the copy is made when the current one is done.</summary>
+public sealed record ProjectedTask(LifeTask Source, DateOnly Date);
+
+/// <summary>One day of the Week page.</summary>
+public sealed record WeekDay(DateOnly Date, IReadOnlyList<LifeTask> Tasks, IReadOnlyList<ProjectedTask> Repeats, IReadOnlyList<TimelineItem> Schedule)
+{
+    /// <summary>Open tasks' minutes, a guess of 30 for those with no estimate, as on Today.</summary>
+    public int PlannedMinutes => Tasks.Where(t => t.IsOpen).Sum(t => t.EstimateMinutes ?? LifeOsViews.DefaultEstimate);
+}
+
+public sealed record WeekPlan(IReadOnlyList<WeekDay> Days, IReadOnlyList<LifeTask> Unplanned);
 
 public sealed record QuickTask(string Title, int? Minutes);
 
@@ -138,15 +150,68 @@ public static partial class LifeOsViews
     };
 
     /// <summary>A day in order: schedule blocks plus timed nothing else; tasks stay on the Today list.</summary>
-    public static IReadOnlyList<TimelineItem> Timeline(IEnumerable<ScheduleBlock> blocks, DateOnly day, TimeZoneInfo zone, DateTime nowUtc)
+    public static IReadOnlyList<TimelineItem> Timeline(IEnumerable<ScheduleBlock> blocks, DateOnly day, TimeZoneInfo zone, DateTime nowUtc) =>
+        Timeline(blocks, [], day, zone, nowUtc);
+
+    /// <summary>A day in order: that day's blocks and the weekly routine's blocks for its weekday.</summary>
+    public static IReadOnlyList<TimelineItem> Timeline(IEnumerable<ScheduleBlock> blocks, IEnumerable<RoutineBlock> routine, DateOnly day, TimeZoneInfo zone, DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(blocks);
-        return blocks
+        ArgumentNullException.ThrowIfNull(routine);
+        var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc), zone);
+        var dayBlocks = blocks
             .Select(b => (Block: b, Start: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.StartUtc, DateTimeKind.Utc), zone), End: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.EndUtc, DateTimeKind.Utc), zone)))
             .Where(x => DateOnly.FromDateTime(x.Start) == day && !x.Block.Skipped)
-            .OrderBy(x => x.Start)
-            .Select(x => new TimelineItem(x.Start, x.End, x.Block.Title, KindLabel(x.Block.Kind), x.Block.Focus, x.Block.EndUtc <= nowUtc, x.Block.Id))
-            .ToList();
+            .Select(x => new TimelineItem(x.Start, x.End, x.Block.Title, KindLabel(x.Block.Kind), x.Block.Focus, x.Block.EndUtc <= nowUtc, x.Block.Id));
+        // Routine times are wall-clock, so 4 PM is 4 PM on both sides of a daylight-saving change.
+        var routineItems = routine
+            .Where(r => !r.Archived && r.OnDay(day.DayOfWeek))
+            .Select(r => (Routine: r, Start: day.ToDateTime(r.Start), End: r.End > r.Start ? day.ToDateTime(r.End) : day.AddDays(1).ToDateTime(r.End)))
+            .Select(x => new TimelineItem(x.Start, x.End, x.Routine.Title, "Routine", x.Routine.Notes, x.End <= nowLocal, null, x.Routine.Id));
+        return dayBlocks.Concat(routineItems).OrderBy(i => i.StartLocal).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// The Week page: each day's tasks (planned for it, or due that day when not planned), the copies repeats
+    /// will make that week, and the day's blocks and routine. In the current week, anything carried over or
+    /// overdue sits on today, as on the Today list. Copies a repeat will make show after today only, since finishing
+    /// it today would skip any date already reached. Open tasks with no day and no due date go in the tray.
+    /// </summary>
+    public static WeekPlan Week(IEnumerable<LifeTask> tasks, IEnumerable<ScheduleBlock> blocks, IEnumerable<RoutineBlock> routine,
+        DateOnly weekStart, DateOnly today, TimeZoneInfo zone, DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(tasks);
+        var all = tasks.ToList();
+        var blockList = blocks.ToList();
+        var routineList = routine.ToList();
+        var weekEnd = weekStart.AddDays(6);
+        var thisWeek = today >= weekStart && today <= weekEnd;
+
+        DateOnly? DayFor(LifeTask t)
+        {
+            if (!t.IsOpen)
+                return t.State == TaskState.Done && t.CompletedAt is { } c ? LocalDate(c, zone) : null;
+            if (t.State is TaskState.Someday or TaskState.Waiting) return null;
+            if ((t.PlannedFor ?? t.DueDate) is not { } d) return null;
+            // Planned for an earlier day but due later: it still counts as carried over to today.
+            var late = (t.PlannedFor is { } p && p < today) || (t.DueDate is { } due && due < today);
+            return thisWeek && late ? today : d;
+        }
+
+        var placed = all.Select(t => (Task: t, Day: DayFor(t))).Where(x => x.Day is { } d && d >= weekStart && d <= weekEnd).ToList();
+        var days = Enumerable.Range(0, 7).Select(i =>
+        {
+            var day = weekStart.AddDays(i);
+            var dayTasks = placed.Where(x => x.Day == day).Select(x => x.Task)
+                .OrderBy(t => t.IsOpen ? 0 : 1).ThenBy(t => t.Priority).ThenBy(t => t.DueDate ?? DateOnly.MaxValue).ThenBy(t => t.Id).ToList();
+            var repeats = all.SelectMany(t => TaskRepeats.Upcoming(t, day, day).Select(d => new ProjectedTask(t, d)))
+                .Where(r => r.Date > today).OrderBy(r => r.Source.Title, StringComparer.OrdinalIgnoreCase).ToList();
+            return new WeekDay(day, dayTasks, repeats, Timeline(blockList, routineList, day, zone, nowUtc));
+        }).ToList();
+
+        var unplanned = all.Where(t => t.IsOpen && t.State is not (TaskState.Someday or TaskState.Waiting) && t.PlannedFor is null && t.DueDate is null)
+            .OrderBy(t => t.Priority).ThenBy(t => t.Id).ToList();
+        return new WeekPlan(days, unplanned);
     }
 
     public static string KindLabel(BlockKind kind) => kind switch

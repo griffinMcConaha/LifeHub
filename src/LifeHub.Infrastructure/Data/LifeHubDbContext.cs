@@ -56,6 +56,7 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Habit> Habits => Set<Habit>();
     public DbSet<HabitLog> HabitLogs => Set<HabitLog>();
     public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
+    public DbSet<RoutineBlock> RoutineBlocks => Set<RoutineBlock>();
     public DbSet<CheckIn> CheckIns => Set<CheckIn>();
     public DbSet<WeeklyReview> WeeklyReviews => Set<WeeklyReview>();
     public DbSet<Connection> Connections => Set<Connection>();

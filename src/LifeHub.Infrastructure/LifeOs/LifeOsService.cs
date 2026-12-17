@@ -26,7 +26,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
     {
         var since = NowUtc.AddDays(-doneDays);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.LifeTasks.AsNoTracking().Include(t => t.Project)
+        return await db.LifeTasks.AsNoTracking().Include(t => t.Project).Include(t => t.Goal)
             .Where(t => (t.State != TaskState.Done && t.State != TaskState.Dropped) || t.CompletedAt >= since)
             .OrderBy(t => t.Id).ToListAsync(ct);
     }
@@ -49,6 +49,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             Decisions = await db.Decisions.AsNoTracking().ToListAsync(ct),
             Wins = await db.WorkWins.AsNoTracking().ToListAsync(ct),
             StudyCards = await db.StudyCards.AsNoTracking().ToListAsync(ct),
+            Routine = await db.RoutineBlocks.AsNoTracking().ToListAsync(ct),
         };
     }
 
@@ -70,14 +71,115 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         return task;
     }
 
+    /// <summary>
+    /// Moves a task to a state. Finishing a repeating task makes its next copy (decision 061), once;
+    /// reopening it takes that copy away again while the copy is still open.
+    /// </summary>
     public async Task SetTaskStateAsync(int id, TaskState state, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var task = await db.LifeTasks.FindAsync([id], ct) ?? throw new KeyNotFoundException();
+        var wasOpen = task.IsOpen;
         task.State = state;
         task.CompletedAt = state == TaskState.Done ? task.CompletedAt ?? NowUtc : null;
+        if (task.Repeats && wasOpen && !task.IsOpen) await AddNextCopyAsync(db, task, ct);
+        else if (task.Repeats && !wasOpen && task.IsOpen) await RemoveNextCopyAsync(db, task.Id, ct);
         await db.SaveChangesAsync(ct);
     }
+
+    /// <summary>"Skip this time": the occurrence is dropped and the next one is made, as if it were done.</summary>
+    public async Task SkipTaskAsync(int id, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var task = await db.LifeTasks.FindAsync([id], ct) ?? throw new KeyNotFoundException();
+        if (!task.IsOpen) return;
+        task.State = TaskState.Dropped;
+        task.CompletedAt = null;
+        if (task.Repeats) await AddNextCopyAsync(db, task, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>One task with its project and goal, for the editor.</summary>
+    public async Task<LifeTask?> TaskAsync(int id, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.LifeTasks.AsNoTracking().Include(t => t.Project).Include(t => t.Goal).FirstOrDefaultAsync(t => t.Id == id, ct);
+    }
+
+    /// <summary>Adds a task (no id) or saves changes to one, from the editor. Returns the saved task.</summary>
+    public async Task<LifeTask> SaveTaskAsync(TaskEdit edit, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var errors = edit.Validate();
+        if (errors.Count > 0) throw new ArgumentException(errors[0], nameof(edit));
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        LifeTask task;
+        if (edit.Id is { } id)
+        {
+            task = await db.LifeTasks.FindAsync([id], ct) ?? throw new KeyNotFoundException();
+        }
+        else
+        {
+            task = new LifeTask { CreatedAt = NowUtc, State = TaskState.Inbox };
+            db.LifeTasks.Add(task);
+        }
+
+        var dueChanged = task.DueDate != edit.DueDate;
+        task.Title = edit.Title.Trim();
+        task.Notes = Blank(edit.Notes);
+        task.Area = Blank(edit.Area);
+        task.Priority = edit.Priority;
+        task.EstimateMinutes = edit.EstimateMinutes;
+        task.DueDate = edit.DueDate;
+        task.PlannedFor = edit.PlannedFor;
+        task.ProjectId = edit.ProjectId;
+        task.GoalId = edit.GoalId;
+        if (edit.State is { } state && state != task.State)
+        {
+            task.State = state;
+            task.CompletedAt = state == TaskState.Done ? task.CompletedAt ?? NowUtc : null;
+        }
+        else if (task.State is TaskState.Inbox && (task.PlannedFor is not null || task.DueDate is not null))
+        {
+            task.State = TaskState.Next;
+        }
+
+        task.RepeatUnit = edit.RepeatUnit;
+        task.RepeatEvery = edit.RepeatUnit == RepeatUnit.None ? 1 : Math.Clamp(edit.RepeatEvery, 1, TaskRepeats.MaxEvery);
+        task.RepeatFrom = edit.RepeatFrom;
+        if (task.Repeats)
+        {
+            // A repeat needs a date to count from: the due date, else the planned day, else today.
+            task.DueDate ??= task.PlannedFor ?? Today;
+            if (dueChanged || task.RepeatAnchor is null) task.RepeatAnchor = task.DueDate;
+        }
+        else
+        {
+            task.RepeatAnchor = null;
+        }
+        await db.SaveChangesAsync(ct);
+        return task;
+    }
+
+    /// <summary>Deletes a task for good (the editor asks first). A copy it made forgets where it came from.</summary>
+    public async Task DeleteTaskAsync(int id, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await db.LifeTasks.Where(t => t.RepeatedFromId == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.RepeatedFromId, (int?)null), ct);
+        await db.LifeTasks.Where(t => t.Id == id).ExecuteDeleteAsync(ct);
+    }
+
+    private async Task AddNextCopyAsync(LifeHubDbContext db, LifeTask task, CancellationToken ct)
+    {
+        // Done, reopened and done again: the copy from the first time is still there, so don't make another.
+        if (await db.LifeTasks.AnyAsync(t => t.RepeatedFromId == task.Id, ct)) return;
+        db.LifeTasks.Add(TaskRepeats.NextCopy(task, Today, NowUtc));
+    }
+
+    private static async Task RemoveNextCopyAsync(LifeHubDbContext db, int id, CancellationToken ct) =>
+        await db.LifeTasks.Where(t => t.RepeatedFromId == id && t.State != TaskState.Done && t.State != TaskState.Dropped).ExecuteDeleteAsync(ct);
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     public async Task PlanTaskAsync(int id, DateOnly? day, CancellationToken ct = default)
     {
@@ -106,6 +208,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             case SlipDecision.Drop:
                 task.State = TaskState.Dropped;
                 task.PlannedFor = null;
+                // Dropping one month's "pay rent" isn't dropping the rent: the next one still comes.
+                if (task.Repeats) await AddNextCopyAsync(db, task, ct);
                 break;
         }
         await db.SaveChangesAsync(ct);
@@ -249,8 +353,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         var block = new ScheduleBlock
         {
             Title = title.Trim(),
-            StartUtc = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(start), Zone),
-            EndUtc = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(end), Zone),
+            StartUtc = ToUtc(day.ToDateTime(start)),
+            EndUtc = ToUtc(day.ToDateTime(end)),
             Kind = kind,
         };
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -259,10 +363,58 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         return block;
     }
 
+    /// <summary>
+    /// Local wall-clock time to UTC. A time the clocks skip (2:30 AM on the spring change) doesn't exist,
+    /// so it's read as the same time an hour later rather than throwing.
+    /// </summary>
+    internal DateTime ToUtc(DateTime local)
+    {
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        if (Zone.IsInvalidTime(local)) local = local.AddHours(1);
+        return TimeZoneInfo.ConvertTimeToUtc(local, Zone);
+    }
+
     public async Task RemoveBlockAsync(int id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await db.ScheduleBlocks.Where(b => b.Id == id).ExecuteDeleteAsync(ct);
+    }
+
+    // ---------- Weekly routine ----------
+
+    /// <summary>The weekly routine, earliest first.</summary>
+    public async Task<List<RoutineBlock>> RoutineAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var list = await db.RoutineBlocks.AsNoTracking().Where(r => !r.Archived).ToListAsync(ct);
+        return [.. list.OrderBy(r => r.Start).ThenBy(r => r.Title, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>Adds a routine block (no id) or saves changes to one.</summary>
+    public async Task<RoutineBlock> SaveRoutineAsync(RoutineBlock input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (string.IsNullOrWhiteSpace(input.Title)) throw new ArgumentException("Give it a name.", nameof(input));
+        if ((input.Days & RoutineDays.Every) == RoutineDays.None) throw new ArgumentException("Pick at least one day.", nameof(input));
+        if (input.End == input.Start) throw new ArgumentException("A block has to end after it starts.", nameof(input));
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = input.Id == 0 ? null : await db.RoutineBlocks.FindAsync([input.Id], ct) ?? throw new KeyNotFoundException();
+        if (row is null) { row = new RoutineBlock { CreatedAt = NowUtc }; db.RoutineBlocks.Add(row); }
+        row.Title = input.Title.Trim();
+        row.Days = input.Days & RoutineDays.Every;
+        row.Start = input.Start;
+        row.End = input.End;
+        row.Kind = input.Kind;
+        row.Area = Blank(input.Area);
+        row.Notes = Blank(input.Notes);
+        await db.SaveChangesAsync(ct);
+        return row;
+    }
+
+    public async Task RemoveRoutineAsync(int id, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await db.RoutineBlocks.Where(r => r.Id == id).ExecuteDeleteAsync(ct);
     }
 
     // ---------- Weekly review ----------
