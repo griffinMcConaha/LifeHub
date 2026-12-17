@@ -246,3 +246,18 @@
 .lo-feedback ul, .lo-check-list { margin: 0 0 var(--space-2); padding-left: var(--space-5); overflow-wrap: anywhere; }
 .lo-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); padding: var(--space-3); border: 1px solid var(--border-decorative); border-radius: var(--radius-md); background: var(--surface-raised); }
 .lo-notice p { margin: 0; }
+
+
+/* ---------- Week suggestions (decision 066) ---------- */
+.lo-suggestions { margin-top: var(--space-4); }
+.lo-suggestion-list { list-style: none; margin: 0; padding: 0; }
+.lo-suggestion { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) 0; border-top: 1px solid var(--border-decorative); }
+.lo-suggestion:first-child { border-top: 0; }
+.lo-suggestion > .lo-task-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.lo-suggestion-icon { flex: none; margin-top: 2px; color: var(--accent); }
+.lo-suggestion-actions { flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.lo-check-row { display: flex; gap: var(--space-2); align-items: center; min-height: 44px; }
+@media (max-width: 640px) {
+  .lo-suggestion { flex-wrap: wrap; }
+  .lo-suggestion-actions { width: 100%; justify-content: flex-start; padding-left: calc(24px + var(--space-2)); }
+}
