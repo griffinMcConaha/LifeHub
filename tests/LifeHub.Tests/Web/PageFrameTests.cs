@@ -5,7 +5,7 @@ using LifeHub.Web.Shell;
 
 namespace LifeHub.Tests.Web;
 
-/// <summary>One frame on every page (decision 065): one heading, one title format, at most one primary button.</summary>
+/// <summary>One frame on every page (decision 068): one heading, one title format, at most one primary button.</summary>
 public sealed partial class WebSecurityTests
 {
     private static readonly string[] FramedPages =

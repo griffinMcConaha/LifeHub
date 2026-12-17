@@ -4,7 +4,7 @@ namespace LifeHub.Core.Common;
 
 /// <summary>
 /// How LifeHub writes a time of day for people: the 12-hour clock ("7:30 PM"), the same on every page
-/// (decision 065). Machine formats (the Shortcuts API, calendar feeds) keep their own.
+/// (decision 068). Machine formats (the Shortcuts API, calendar feeds) keep their own.
 /// </summary>
 public static class Clocks
 {

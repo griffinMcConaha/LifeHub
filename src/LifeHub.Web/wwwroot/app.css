@@ -198,7 +198,7 @@ input.input::-webkit-date-and-time-value { text-align: left; }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .page-header p { color: var(--text-muted); margin-top: var(--space-1); }
 
-/* ---------- The page frame (decision 065) ---------- */
+/* ---------- The page frame (decision 068) ---------- */
 .page-heading { min-width: 0; }
 .page-actions { justify-content: flex-end; }
 /* A section's pages: links with aria-current. Selected is text colour, weight and underline, not colour alone. */

@@ -2,7 +2,7 @@ namespace LifeHub.Web.Shell;
 
 /// <summary>
 /// The browser-tab title for a page: the page, then its section, then LifeHub, with a part left out when it
-/// repeats the one before ("Spending · Finance · LifeHub", "Calendar · LifeHub"). Decision 065.
+/// repeats the one before ("Spending · Finance · LifeHub", "Calendar · LifeHub"). Decision 068.
 /// </summary>
 public static class PageTitles
 {
