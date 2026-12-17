@@ -9,7 +9,7 @@ namespace LifeHub.Web.Startup;
 /// <summary>
 /// An open page (a Blazor circuit) keeps the sign-in it started with. This checks it against the
 /// account's security stamp every minute, so "Sign out everywhere" and a password change close
-/// pages already open on other devices, not just new requests (decision 065).
+/// pages already open on other devices, not just new requests (decision 067).
 /// </summary>
 internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     ILoggerFactory loggerFactory, IServiceScopeFactory scopeFactory, IOptions<IdentityOptions> options)

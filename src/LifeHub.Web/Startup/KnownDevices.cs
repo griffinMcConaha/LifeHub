@@ -6,7 +6,7 @@ namespace LifeHub.Web.Startup;
 
 /// <summary>
 /// Remembers browsers the owner has signed in on, so a flood of wrong passwords from elsewhere
-/// never pauses them (decision 065). The cookie is signed and encrypted with the app's key ring
+/// never pauses them (decision 067). The cookie is signed and encrypted with the app's key ring
 /// and carries the account's security stamp, so changing the password or signing out everywhere
 /// makes every remembered device a stranger again (this one is remembered again after a change).
 /// </summary>

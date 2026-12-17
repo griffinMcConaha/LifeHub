@@ -380,7 +380,7 @@ real database.
 
 - Everything requires sign-in; there is one account, and it is never locked. Five wrong
   passwords in 15 minutes pause sign-in from that address, and devices you've signed in on
-  before are never paused (decision 065). Sign-in and setup also accept at most 10 attempts a
+  before are never paused (decision 067). Sign-in and setup also accept at most 10 attempts a
   minute per address, and the Shortcuts API 120 calls a minute.
 - Settings → Account changes the password and signs out every device within a minute.
 - The app believes X-Forwarded-* headers only from private networks, where Caddy reaches it.

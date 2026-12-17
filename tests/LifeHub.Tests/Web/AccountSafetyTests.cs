@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 
 namespace LifeHub.Tests.Web;
 
-/// <summary>Decision 065: no lockout anyone can trigger, trusted proxies only, change password, sign out everywhere.</summary>
+/// <summary>Decision 067: no lockout anyone can trigger, trusted proxies only, change password, sign out everywhere.</summary>
 public sealed partial class AccountSafetyTests
 {
     private const string Email = "owner@example.com";

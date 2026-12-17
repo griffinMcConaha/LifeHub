@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 namespace LifeHub.Web.Startup;
 
 /// <summary>
-/// Settings › Account (decision 065): change the password and sign out everywhere. Plain form
+/// Settings › Account (decision 067): change the password and sign out everywhere. Plain form
 /// posts rather than circuit events, because both have to write the sign-in cookie.
 /// </summary>
 public static class AccountEndpoints

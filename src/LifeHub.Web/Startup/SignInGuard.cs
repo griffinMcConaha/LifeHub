@@ -4,7 +4,7 @@ using System.Net.Sockets;
 namespace LifeHub.Web.Startup;
 
 /// <summary>
-/// Slows down password guessing without letting anyone lock the owner out (decision 065).
+/// Slows down password guessing without letting anyone lock the owner out (decision 067).
 /// LifeHub has one account, so locking the account after wrong passwords handed every visitor a
 /// way to keep the owner out. Instead wrong passwords pause the address they came from, and only
 /// a flood from many addresses at once pauses sign-in for devices LifeHub hasn't seen before.

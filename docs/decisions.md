@@ -24,7 +24,7 @@ behind the model (`dotnet ef migrations has-pending-model-changes`).
 Credentials in an env file would leave a password sitting on the server, and an open setup screen
 would let whoever reaches the site first claim it. Instead: when no user exists, the app logs a
 random setup code; `/setup` requires it, creates the single owner, and then disappears.
-Lockout: 5 failed attempts → 15 minutes (replaced by decision 065). Passwords: minimum 12 characters, no composition rules.
+Lockout: 5 failed attempts → 15 minutes (replaced by decision 067). Passwords: minimum 12 characters, no composition rules.
 
 ## 004 · Sign-in covers everything except the Blazor framework script
 
@@ -171,7 +171,7 @@ Kept different on purpose:
 
 ## 020 · Rate limits, notifications and the demo sign-in
 
-- **Rate limits** per client address (the real one, from Caddy's X-Forwarded-For): 10 sign-in or setup posts a minute, 120 API calls a minute. Lockout still applied to the account itself (until decision 065); the rate limit also covers guesses at addresses that aren't the account. Pages are never limited.
+- **Rate limits** per client address (the real one, from Caddy's X-Forwarded-For): 10 sign-in or setup posts a minute, 120 API calls a minute. Lockout still applied to the account itself (until decision 067); the rate limit also covers guesses at addresses that aren't the account. Pages are never limited.
 - **Notifications** only list things that need the owner: a failed or overdue backup (and "none yet" on a production server, never on a development machine), a price check where some records failed (for a week), and records waiting in Match later. Nothing is stored; each is worked out when the bell loads.
 - **The demo's shared account** is created at start-up with lockout off, because one visitor's wrong guesses would otherwise lock out every visitor.
 
@@ -553,10 +553,10 @@ Asked and answered with the owner:
 - **Today** lists today's skill under "Also today" until it's answered. The Week page will show learning minutes once it is in.
 - **Export** carries learning topics, daily skills and the learning log.
 
-## 065 · Nobody else can lock you out, and you can sign out everywhere
+## 067 · Nobody else can lock you out, and you can sign out everywhere
 
 - **Why:** the December audit found that five wrong passwords locked the one account for 15 minutes, so anyone who reached the sign-in page could keep the owner out. There was also no way to change the password or end sessions on a lost phone, and revoking a token happened on one tap.
-- **No account lockout.** Five wrong passwords in 15 minutes pause sign-in from that address (an IPv6 address counts as its /64) until the oldest of them is 15 minutes old. Fifty wrong passwords from all addresses together pause sign-in for new devices the same way. The 10-a-minute limit per address stays (decision 019). The account itself is never locked.
+- **No account lockout.** Five wrong passwords in 15 minutes pause sign-in from that address (an IPv6 address counts as its /64) until the oldest of them is 15 minutes old. Fifty wrong passwords from all addresses together pause sign-in for new devices the same way. The 10-a-minute limit per address stays (decision 020). The account itself is never locked.
 - **Devices you've signed in on are never paused.** A successful sign-in leaves a `lifehub.device` cookie (180 days, `/account` only, encrypted with the app's key ring) holding the account's security stamp. A browser with a valid one skips both pauses, so a guesser sharing your phone carrier's address can't keep you out.
 - **Forwarded headers only from Caddy.** X-Forwarded-For, -Proto and -Host are believed only from this machine and private networks (`SecurityExtensions.TrustedProxyNetworks`), where Caddy reaches the app on the compose network. From anywhere else they are ignored, so a visitor can't make up a new address for every guess.
 - **Settings › Account** changes the password (current password, then the new one twice, at least 12 characters) and signs out everywhere (after asking once). Both are plain form posts to `/account/password` and `/account/sign-out-everywhere`, because both write the sign-in cookie. The password form shares the sign-in rate limit.

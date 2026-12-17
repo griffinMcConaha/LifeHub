@@ -21,7 +21,7 @@ public static class SecurityExtensions
     /// <summary>
     /// Where X-Forwarded-* headers are believed from: this machine and private networks, which is
     /// where Caddy talks to the app on the compose network. From anywhere else they are ignored, so
-    /// a visitor can't pick their own address to dodge the sign-in limits (decision 065).
+    /// a visitor can't pick their own address to dodge the sign-in limits (decision 067).
     /// </summary>
     internal static readonly string[] TrustedProxyNetworks =
         ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"];
@@ -65,7 +65,7 @@ public static class SecurityExtensions
                 o.Password.RequireUppercase = false;
                 o.Password.RequireDigit = false;
                 // No account lockout: with one account, anyone could lock the owner out.
-                // SignInGuard pauses the guesser's address instead (decision 065).
+                // SignInGuard pauses the guesser's address instead (decision 067).
                 o.Lockout.AllowedForNewUsers = false;
             })
             .AddEntityFrameworkStores<LifeHubDbContext>()

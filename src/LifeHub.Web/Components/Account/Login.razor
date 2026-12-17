@@ -63,7 +63,7 @@
 
     private async Task SignInAsync()
     {
-        // Decision 065: no account lockout. Wrong passwords pause the address they come from,
+        // Decision 067: no account lockout. Wrong passwords pause the address they come from,
         // and a browser that has signed in here before is never paused.
         var address = LifeHub.Web.Startup.SignInGuard.AddressOf(HttpContext);
         if (Guard.Check(address, await Devices.IsKnownAsync(HttpContext, Users)) is { } pause)
@@ -85,7 +85,7 @@
         }
         if (result.IsLockedOut)
         {
-            // Only an account locked before decision 065; it unlocks on its own.
+            // Only an account locked before decision 067; it unlocks on its own.
             _error = "This account is locked for a few minutes. Try again soon.";
             return;
         }

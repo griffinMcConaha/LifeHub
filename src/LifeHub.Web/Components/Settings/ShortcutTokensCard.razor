@@ -28,7 +28,7 @@
                     <span class="subtle">@(t.LastUsedAt is { } used ? "used " + When(used) : "never used")</span>
                     @if (_confirmRevoke == t.Id)
                     {
-                        @* Asks once (decision 065): a Shortcut or sticker using it stops at once. *@
+                        @* Asks once (decision 067): a Shortcut or sticker using it stops at once. *@
                         <span class="row">
                             <button type="button" class="btn btn-sm btn-danger" @onclick="() => RevokeAsync(t)" aria-label="Yes, revoke token @t.Name">Yes, revoke</button>
                             <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmRevoke = null" aria-label="Keep token @t.Name">Keep</button>
