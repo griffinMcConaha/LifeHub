@@ -1,4 +1,5 @@
 @page "/"
+@implements IDisposable
 @* Home: the day across every module on one screen. Each card links to where the full view lives. *@
 @using System.Globalization
 @using LifeHub.Core.Finance
@@ -192,15 +193,27 @@
     private string? _status;
     private string _question = "";
 
+    // Quick add and the task editor say when tasks change, so Home's list and count stay current.
+    private void OnDataChanged() => _ = InvokeAsync(async () =>
+    {
+        _tasks = await Life.TasksAsync(1);
+        Summarise();
+        StateHasChanged();
+    });
+
+    public void Dispose() => Shell.DataChanged -= OnDataChanged;
+
     protected override async Task OnInitializedAsync()
     {
+        Shell.DataChanged += OnDataChanged;
         _now = Reminders.NowLocal;
         var today = Life.Today;
         _tasks = await Life.TasksAsync(1);
         _capacity = await Life.CapacityMinutesAsync();
         _checkIn = await Life.CheckInAsync(today);
         var blocks = await Life.BlocksAsync(today, today);
-        _next = LifeOsViews.Timeline(blocks, today, Life.Zone, Clock.GetUtcNow().UtcDateTime).FirstOrDefault(i => i.EndLocal > _now);
+        var routine = await Life.RoutineAsync();
+        _next = LifeOsViews.Timeline(blocks, routine, today, Life.Zone, Clock.GetUtcNow().UtcDateTime).FirstOrDefault(i => i.EndLocal > _now);
         _reminders = await Reminders.OpenAsync();
         _money = await Finance.OwnAsync(Options.Value.Demo, default);
 

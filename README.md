@@ -13,7 +13,8 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   your usual by this day of the month, your savings rate, charges that stand out, repeating
   charges (with price rises and ones missing from the sheet) and a 30-day checking forecast.
 - **LifeOS**, a daily planner: Today with a capacity that follows your morning check-in, a
-  timeline, a task board, habits, goals (including Finance goals), a guided weekly review, People (waiting on and keep in
+  Week page with your weekly routine, a timeline, a task board, tasks you can edit and that can
+  repeat (every few days, weekly, monthly, every few months or yearly), habits, goals (including Finance goals), a guided weekly review, People (waiting on and keep in
   touch), a Journal of decisions and work wins, and Study flash cards.
   It can import your Airtable Command Center once, from its Google Sheets backup, after you
   confirm.

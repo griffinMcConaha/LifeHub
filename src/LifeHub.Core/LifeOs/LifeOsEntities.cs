@@ -30,9 +30,27 @@ public class LifeTask
     public DateTime? CompletedAt { get; set; }
     /// <summary>The source record id when imported, so a second import never duplicates.</summary>
     public string? ImportKey { get; set; }
+    public int? GoalId { get; set; }
+    public Goal? Goal { get; set; }
+
+    /// <summary>How often it comes back (decision 061). <see cref="RepeatUnit.None"/> for a one-off.</summary>
+    public RepeatUnit RepeatUnit { get; set; }
+    /// <summary>Every how many units: 1 for monthly, 3 for every three months.</summary>
+    public int RepeatEvery { get; set; } = 1;
+    public RepeatFrom RepeatFrom { get; set; }
+    /// <summary>The date the schedule counts from, so a task on the 31st comes back to the 31st after a short month.</summary>
+    public DateOnly? RepeatAnchor { get; set; }
+    /// <summary>For a repeat's next copy: the task it was made from when that one was finished or skipped.</summary>
+    public int? RepeatedFromId { get; set; }
 
     public bool IsOpen => State is not (TaskState.Done or TaskState.Dropped);
+    public bool Repeats => RepeatUnit != RepeatUnit.None;
 }
+
+public enum RepeatUnit { None, Day, Week, Month, Year }
+
+/// <summary>On a schedule (rent on the 1st) or counted from the day it was finished (a filter every 3 months).</summary>
+public enum RepeatFrom { Schedule, Completion }
 
 public enum ProjectState { Active, Paused, Someday, Done, Dropped }
 
@@ -149,6 +167,70 @@ public class ScheduleBlock
     public EnergyLevel? Energy { get; set; }
     public bool Skipped { get; set; }
     public string? ImportKey { get; set; }
+}
+
+/// <summary>
+/// A block of the weekly routine (decision 061): the same wall-clock time on chosen weekdays, every week,
+/// so it stays at 4 PM across daylight-saving changes. Shown with the day's own blocks; never stored per day.
+/// </summary>
+public class RoutineBlock
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public RoutineDays Days { get; set; }
+    public TimeOnly Start { get; set; }
+    public TimeOnly End { get; set; }
+    public BlockKind Kind { get; set; } = BlockKind.Routine;
+    public string? Area { get; set; }
+    public string? Notes { get; set; }
+    public bool Archived { get; set; }
+    public DateTime CreatedAt { get; set; }
+
+    public bool OnDay(DayOfWeek day) => Days.HasFlag(RoutineDaysExtensions.For(day));
+}
+
+[Flags]
+public enum RoutineDays
+{
+    None = 0,
+    Monday = 1,
+    Tuesday = 2,
+    Wednesday = 4,
+    Thursday = 8,
+    Friday = 16,
+    Saturday = 32,
+    Sunday = 64,
+    Weekdays = Monday | Tuesday | Wednesday | Thursday | Friday,
+    Weekend = Saturday | Sunday,
+    Every = Weekdays | Weekend,
+}
+
+public static class RoutineDaysExtensions
+{
+    public static RoutineDays For(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => RoutineDays.Monday,
+        DayOfWeek.Tuesday => RoutineDays.Tuesday,
+        DayOfWeek.Wednesday => RoutineDays.Wednesday,
+        DayOfWeek.Thursday => RoutineDays.Thursday,
+        DayOfWeek.Friday => RoutineDays.Friday,
+        DayOfWeek.Saturday => RoutineDays.Saturday,
+        _ => RoutineDays.Sunday,
+    };
+
+    /// <summary>Monday first, the order the Week page uses.</summary>
+    public static readonly IReadOnlyList<DayOfWeek> WeekOrder =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
+
+    /// <summary>"Every day", "Weekdays", "Weekends", or "Mon, Wed, Fri".</summary>
+    public static string Label(this RoutineDays days) => days switch
+    {
+        RoutineDays.Every => "Every day",
+        RoutineDays.Weekdays => "Weekdays",
+        RoutineDays.Weekend => "Weekends",
+        RoutineDays.None => "No days",
+        _ => string.Join(", ", WeekOrder.Where(d => days.HasFlag(For(d))).Select(d => d.ToString()[..3])),
+    };
 }
 
 /// <summary>The daily Health &amp; Energy check-in: honest 1–5 ratings for planning, not diagnosis.</summary>
