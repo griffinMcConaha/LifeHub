@@ -603,3 +603,12 @@ Asked and answered with the owner:
 - **A page that breaks doesn't take the app with it.** An error boundary around each page shows "This page couldn't be shown" with Try again and a link Home, in place of the app-wide error bar. Moving to another page clears it.
 - **12-hour times everywhere** a person reads a time (Calendar, reminders, Finance's read time, copy history), from one helper, `Clocks`.
 - **Names.** Overview is now Home everywhere, "Played this" is now Log a play, and the add page's first step is Add a record.
+
+## 069 · Apple Health fills the check-in's sleep and movement
+
+- **Why:** you wanted the check-in to use your Apple Health data. A web app can't read HealthKit, so an iPhone Shortcut reads Health and sends it to `POST /api/v1/health` with an iPhone Shortcuts token (decision 051). Steps are in [`apple-health.md`](apple-health.md).
+- **Only what the check-in asks for.** Health fills sleep hours and movement minutes (exercise minutes). Steps, heart rate and workouts aren't sent or kept, because nothing in LifeHub uses them yet. The 1 to 5 ratings stay yours.
+- **Sleep is worked out in LifeHub, not on the phone.** The Shortcut sends the night's samples (start, end, stage), one a line. LifeHub counts asleep stages between noon the day before and noon that day, in LifeHub's time zone (so a nap after noon counts toward the next night), and merges overlaps so a watch and a phone recording the same night count once. "In Bed" time is used only when there's no asleep time. Times must carry their offset. Only the total is stored; the samples are never kept or logged.
+- **Your own numbers win.** Each check-in remembers whether its sleep and movement came from Health (`SleepFromHealth`, `MovementFromHealth`, `HealthUpdatedAt`). Health fills a number only when it's empty or Health filled it before; changing one yourself makes it yours. The card says "from Health" next to Health's numbers.
+- **A send that finds nothing changes nothing.** An empty night (a locked phone can't read Health) and no exercise minutes is a 400, never a blank. A date can be today or up to 7 days back.
+- **You can take it all back.** Settings › Daily plan › Apple Health counts the check-ins with Health numbers and removes them after asking once, keeping your ratings and typed numbers. A check-in left empty is deleted.

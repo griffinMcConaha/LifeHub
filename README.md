@@ -200,6 +200,7 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 | `POST /api/v1/decisions` `{"title": "Move to the bigger VM"}` | Log a decision. Optional `why`, `expected` and `reviewInDays` (90 by default, 1 to 730). |
 | `POST /api/v1/people/talked` `{"name": "Dana"}` | Mark that you talked to someone in People today. A first name works when it fits one person; if it fits more, you get 409 with the matches and nothing changes. |
 | `GET /api/v1/today` | What Today's Also today card shows: `summary` (one sentence for Siri) and `lines` (`title`, `detail`). |
+| `POST /api/v1/health` `{"sleepText": "start\|end\|stage…", "exerciseMinutes": 35}` | Apple Health for today's check-in: last night's sleep (noon to noon, overlaps counted once) and today's exercise minutes. Numbers you typed are kept. Optional `date` (up to 7 days back), or `sleepHours` already summed. See [`docs/apple-health.md`](docs/apple-health.md). |
 
 Step-by-step Shortcuts for the last four calls are in [`docs/shortcuts.md`](docs/shortcuts.md).
 

@@ -55,6 +55,63 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
     }
 
     [Fact]
+    public async Task Health_sleep_lines_and_exercise_fill_the_check_in()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var life = _factory.Services.GetRequiredService<LifeOsService>();
+        var date = life.Today.AddDays(-2);
+        var night = date.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var morning = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var lines = $"{night}T23:00:00Z|{morning}T03:00:00Z|Core\n{morning}T02:00:00Z|{morning}T06:30:00Z|Deep\nnonsense";
+
+        var response = await client.PostAsJsonAsync("/api/v1/health", new { date = morning, sleepText = lines, exerciseMinutes = 35 });
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var body = (await response.Content.ReadFromJsonAsync<ApiEndpoints.HealthResponse>())!;
+        Assert.Equal(morning, body.Date);
+        Assert.Equal(1, body.Skipped);
+        Assert.Equal(["sleep", "movement"], body.Saved);
+
+        var c = (await life.CheckInAsync(date))!;
+        Assert.True(c.SleepFromHealth && c.MovementFromHealth);
+        Assert.Equal(35, c.MovementMinutes);
+    }
+
+    [Fact]
+    public async Task Health_keeps_numbers_you_typed()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var life = _factory.Services.GetRequiredService<LifeOsService>();
+        var date = life.Today.AddDays(-3);
+        await life.SaveCheckInAsync(new LifeHub.Core.LifeOs.CheckIn { Date = date, SleepHours = 6m, Energy = 3 });
+
+        var response = await client.PostAsJsonAsync("/api/v1/health", new { date = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), sleepHours = 7.4, exerciseMinutes = 20 });
+        var body = (await response.Content.ReadFromJsonAsync<ApiEndpoints.HealthResponse>())!;
+        Assert.Equal(["sleep"], body.Kept);
+        Assert.Equal(6m, body.SleepHours);
+        Assert.Equal(20, body.MovementMinutes);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"sleepText\":\"\"}")]
+    [InlineData("{\"exerciseMinutes\":-5}")]
+    [InlineData("{\"exerciseMinutes\":5000}")]
+    [InlineData("{\"sleepHours\":30}")]
+    [InlineData("{\"date\":\"12/31/2026\",\"exerciseMinutes\":10}")]
+    [InlineData("{\"date\":\"2099-01-01\",\"exerciseMinutes\":10}")]
+    [InlineData("{\"date\":\"2020-01-01\",\"exerciseMinutes\":10}")]
+    public async Task Bad_or_empty_health_sends_are_refused_and_change_nothing(string json)
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var response = await client.PostAsync("/api/v1/health", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Health_needs_a_token() =>
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync("/api/v1/health", new { exerciseMinutes = 10 })).StatusCode);
+
+    [Fact]
     public async Task Reminders_need_a_token_too() =>
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/v1/reminders")).StatusCode);
 
