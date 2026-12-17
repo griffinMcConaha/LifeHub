@@ -91,6 +91,56 @@ public sealed class LibraryView
         return chips;
     }
 
+    /// <summary>
+    /// Reads a format from a link, such as <c>format=vinyl</c> from a collection sticker. Accepts any
+    /// release format by name, and "cds"/"cassettes" too.
+    /// </summary>
+    public static bool TryParseFormat(string? value, out ReleaseFormat format)
+    {
+        format = default;
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var v = value.Trim();
+        if (v.Length > 1 && v.EndsWith('s') && !Enum.TryParse<ReleaseFormat>(v, ignoreCase: true, out _)) v = v[..^1];
+        return Enum.TryParse(v, ignoreCase: true, out format) && Enum.IsDefined(format) && !int.TryParse(v, out _);
+    }
+
+    /// <summary>Shows only one format, as a sticker's link asks. Replaces any chips already picked.</summary>
+    public void ShowOnly(ReleaseFormat format)
+    {
+        SelectedChips.Clear();
+        SelectedChips.Add(new Chip(ChipKind.Format, format.ToString(), FormatLabel(format), 0).Key);
+    }
+
+    /// <summary>
+    /// When the open tab, or the one format picked in it, has nothing at all in the library, a few
+    /// words naming it ("vinyl", "games"); otherwise null. A sticker can open a collection before
+    /// anything is in it, and that page should say so rather than "No matches".
+    /// </summary>
+    public string? EmptyCollectionName(IReadOnlyList<LibraryTile> tiles)
+    {
+        if (MediaTypeFor(Tab) is null) return null;
+        var inTab = InTab(tiles).ToList();
+        if (inTab.Count == 0) return TabNoun(Tab);
+        var formats = SelectedChips.Select(k => k.Split(':', 2)).Where(p => p[0] == nameof(ChipKind.Format)).Select(p => p[1]).ToList();
+        if (formats.Count != 1 || SelectedChips.Count != 1) return null;
+        if (!Enum.TryParse<ReleaseFormat>(formats[0], out var format)) return null;
+        return inTab.Any(t => t.Primary.Format == format) ? null : FormatNoun(format);
+    }
+
+    private static string TabNoun(LibraryTab tab) => tab switch
+    {
+        LibraryTab.Movies => "movies or TV",
+        _ => tab.ToString().ToLowerInvariant(),
+    };
+
+    private static string FormatNoun(ReleaseFormat f) => f switch
+    {
+        ReleaseFormat.Vinyl => "vinyl",
+        ReleaseFormat.CD => "CDs",
+        ReleaseFormat.Other => "other formats",
+        _ => f.ToString().ToLowerInvariant() + "s",
+    };
+
     public void Toggle(Chip chip)
     {
         if (!SelectedChips.Remove(chip.Key)) SelectedChips.Add(chip.Key);

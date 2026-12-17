@@ -67,3 +67,12 @@ Build the four Shortcuts first, as [Shortcuts for People, Journal and Today](sho
 - [ ] **Log a decision.** The same with `/api/v1/decisions`. It shows on Journal › Decisions with a look-back day 90 days out.
 - [ ] **Talked to someone.** Post `{"name": …}` to `/api/v1/people/talked` with a first name from People. That person's "last talked" becomes today. With a first name two people share, the Shortcut gets an error and nothing changes.
 - [ ] **What's on today.** GET `/api/v1/today`, then **Get Dictionary Value** `summary` and **Speak Text**. Siri reads the same things as Today's Also today card, or "Nothing else today."
+
+## 7. Collection stickers
+
+Needs a few blank NFC stickers and a tag-writing app (NFC Tools, for example). See [NFC stickers](nfc-tags.md).
+
+- [ ] **Make the links.** NFC tags › Open a collection › **Make links for vinyl, CDs, movies, games and books**. Five appear, each with its own short link.
+- [ ] **Write one.** Copy the Vinyl link, write it to a sticker, and tap the sticker with the phone unlocked. The banner opens Safari on Library › Music with only Vinyl picked. If Safari asks you to sign in, tick **Keep me signed in**; you land on the vinyl list afterwards, and the next tap goes straight there.
+- [ ] **Point it elsewhere.** Change that sticker's **Opens** to Games. Tap the same sticker: it opens Games, and "Last tapped" on the page shows the time.
+- [ ] **Remove and set up again.** Remove the sticker on the page and tap it. You get "This sticker isn't set up yet"; pick Books and save. The next tap opens Books.

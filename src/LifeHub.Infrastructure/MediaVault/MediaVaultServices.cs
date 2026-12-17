@@ -24,6 +24,7 @@ public static class MediaVaultServices
         services.AddSingleton<LibraryQueries>();
         services.AddSingleton<LibraryEditor>();
         services.AddSingleton<LoanService>();
+        services.AddSingleton<CollectionTagService>();
         services.AddSingleton<SampleData>();
         services.AddSingleton<MatchQueue>();
         services.AddSingleton<LookupCoordinator>();

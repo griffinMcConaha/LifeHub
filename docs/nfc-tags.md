@@ -1,6 +1,22 @@
-# NFC stickers that log plays
+# NFC stickers
 
 Any blank NFC sticker works (NTAG213 or bigger). The **NFC tags** page (`/media/tags`, or **NFC tag** on a record's page) shows the exact links for your server, with a Copy button and, in Chrome on Android, **Write to a sticker**.
+
+Stickers do one of two things: open a part of the library, or log a play.
+
+## Stickers that open a collection
+
+One tap opens a list: the vinyl, the CDs, movies & TV, games, books, cassettes, all music, the wishlist or the whole library (decision 064).
+
+1. On the NFC tags page, under **Open a collection**, choose **Make links for vinyl, CDs, movies, games and books**, or add one at a time with **Add a sticker for**.
+2. Copy a sticker's link (it looks like `https://<your LifeHub>/t/k7m2qx`) and write it to a sticker, as below.
+3. Stick it on the shelf. A tap opens that list in LifeHub.
+
+The sticker holds only the short link. To have it open something else, change **Opens** on the NFC tags page; the sticker stays as it is. **Remove** leaves the sticker alone too: tapping it again shows "This sticker isn't set up yet" with a picker, and saving keeps its code.
+
+On an iPhone the banner opens Safari, which keeps its own sign-in apart from LifeHub on the Home Screen. Sign in once in Safari with **Keep me signed in** ticked and taps go straight to the list for 30 days, renewed each time you use it. If you're signed out, you'll sign in and land on the list.
+
+# Stickers that log plays
 
 ## Three ways to set one up
 

@@ -56,6 +56,7 @@ public sealed partial class DemoReset(
             await db.Releases.ExecuteDeleteAsync(cancellationToken);
             await db.Genres.ExecuteDeleteAsync(cancellationToken);
             await db.Artists.ExecuteDeleteAsync(cancellationToken);
+            await db.CollectionTags.ExecuteDeleteAsync(cancellationToken);
             await db.ApiTokens.ExecuteDeleteAsync(cancellationToken);
             await db.AppSettings.ExecuteDeleteAsync(cancellationToken);
             await lifeOsSample.ClearAsync(db, cancellationToken);
