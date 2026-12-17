@@ -1,23 +1,29 @@
+@* The phone's tab bar (decision 060). Built from NavRegistry.PhoneTabs; More opens a sheet with everything else. *@
 @implements IDisposable
 @inject NavigationManager Nav
 @inject ShellState Shell
 
 <nav class="tabbar" aria-label="Main">
-    <a href="/" class="tab-link @(Active(NavRegistry.Overview))" aria-current="@Current(NavRegistry.Overview)">
-        <Icon Path="@Icons.Material.Rounded.Home" /><span>Home</span>
-    </a>
-    <a href="/lifeos" class="tab-link @(Active(NavRegistry.LifeOs))" aria-current="@Current(NavRegistry.LifeOs)">
-        <Icon Path="@NavRegistry.LifeOs.Icon" /><span>LifeOS</span>
-    </a>
-    <button type="button" class="tab-add" @onclick="() => Shell.Open(ShellOverlay.QuickAdd)" aria-label="Quick add" aria-haspopup="dialog">
-        <Icon Path="@Icons.Material.Rounded.Add" />
+    @for (var i = 0; i < NavRegistry.PhoneTabs.Count; i++)
+    {
+        if (i == NavRegistry.PhoneTabsBeforeQuickAdd)
+        {
+            <button type="button" class="tab-add" @onclick="() => Shell.Open(ShellOverlay.QuickAdd)" aria-label="Quick add" aria-haspopup="dialog">
+                <Icon Path="@Icons.Material.Rounded.Add" />
+            </button>
+        }
+        var tab = NavRegistry.PhoneTabs[i];
+        var active = NavRegistry.IsPhoneTabActive(tab, _path);
+        <a href="@tab.Item.Href" class="tab-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)">
+            <Icon Path="@tab.Icon" /><span>@tab.Label</span>
+        </a>
+    }
+    @{ var moreActive = NavRegistry.IsMoreActive(_path); }
+    <button type="button" class="tab-link tab-more @(moreActive ? "active" : null)" @onclick="ToggleMore"
+            aria-haspopup="dialog" aria-expanded="@(Shell.Overlay == ShellOverlay.More ? "true" : "false")"
+            aria-label="@(moreActive && CurrentTitle() is { } here ? $"More, {here} is open" : "More")">
+        <Icon Path="@Icons.Material.Rounded.GridView" /><span aria-hidden="true">More</span>
     </button>
-    <a href="/media" class="tab-link @(Active(NavRegistry.MediaVault))" aria-current="@Current(NavRegistry.MediaVault)">
-        <Icon Path="@NavRegistry.MediaVault.Icon" /><span>Media</span>
-    </a>
-    <a href="/finance" class="tab-link @(Active(NavRegistry.Finance))" aria-current="@Current(NavRegistry.Finance)">
-        <Icon Path="@NavRegistry.Finance.Icon" /><span>Finance</span>
-    </a>
 </nav>
 
 @code {
@@ -27,10 +33,17 @@
     {
         _path = Nav.ToBaseRelativePath(Nav.Uri);
         Nav.LocationChanged += OnLocationChanged;
+        Shell.Changed += OnShellChanged;
     }
 
-    private string? Active(NavItem item) => NavRegistry.IsActive(item, _path) ? "active" : null;
-    private string? Current(NavItem item) => NavRegistry.IsActive(item, _path) ? "page" : null;
+    private void ToggleMore()
+    {
+        if (Shell.Overlay == ShellOverlay.More) Shell.Close();
+        else Shell.Open(ShellOverlay.More);
+    }
+
+    /// <summary>The section the page is in, for More's accessible name when More is the current tab.</summary>
+    private string? CurrentTitle() => NavRegistry.TrailFor(_path) is { Count: > 0 } trail ? trail[0].Title : null;
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
@@ -38,5 +51,11 @@
         InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+    private void OnShellChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        Shell.Changed -= OnShellChanged;
+    }
 }
