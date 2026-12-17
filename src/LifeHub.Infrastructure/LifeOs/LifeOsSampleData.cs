@@ -31,6 +31,7 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         await db.HabitLogs.ExecuteDeleteAsync(ct);
         await db.Habits.ExecuteDeleteAsync(ct);
         await db.ScheduleBlocks.ExecuteDeleteAsync(ct);
+        await db.RoutineBlocks.ExecuteDeleteAsync(ct);
         await db.CheckIns.ExecuteDeleteAsync(ct);
         await db.WeeklyReviews.ExecuteDeleteAsync(ct);
         await db.Connections.ExecuteDeleteAsync(ct);
@@ -94,7 +95,20 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
             new LifeTask { Title = "Return library books", Area = "Personal", State = TaskState.Done, CompletedAt = now.AddDays(-2), CreatedAt = now.AddDays(-4) },
             new LifeTask { Title = "Plan a weekend hike", Area = "Personal", State = TaskState.Someday, CreatedAt = now },
             new LifeTask { Title = "Ask the landlord about the balcony rail", Area = "Home", State = TaskState.Waiting, WaitingOn = "Landlord", CreatedAt = now },
-            new LifeTask { Title = "Sort receipts from the trip", Area = "Money", State = TaskState.Inbox, CreatedAt = now });
+            new LifeTask { Title = "Sort receipts from the trip", Area = "Money", State = TaskState.Inbox, CreatedAt = now },
+            // Repeating tasks (decision 061): one row now; finishing it makes the next.
+            new LifeTask { Title = "Pay rent", Area = "Money", State = TaskState.Next, DueDate = FirstOfNextMonth(today), EstimateMinutes = 5, CreatedAt = now,
+                RepeatUnit = RepeatUnit.Month, RepeatEvery = 1, RepeatFrom = RepeatFrom.Schedule, RepeatAnchor = FirstOfNextMonth(today) },
+            new LifeTask { Title = "Change the furnace filter", Area = "Home", State = TaskState.Next, DueDate = today.AddDays(4), EstimateMinutes = 15, CreatedAt = now,
+                RepeatUnit = RepeatUnit.Month, RepeatEvery = 3, RepeatFrom = RepeatFrom.Completion, RepeatAnchor = today.AddDays(4) },
+            new LifeTask { Title = "Water the plants", Area = "Home", State = TaskState.Next, DueDate = today.AddDays(1), EstimateMinutes = 10, CreatedAt = now,
+                RepeatUnit = RepeatUnit.Day, RepeatEvery = 3, RepeatFrom = RepeatFrom.Schedule, RepeatAnchor = today.AddDays(1) });
+
+        // A sample weekly routine, the same wall-clock times every week.
+        db.RoutineBlocks.AddRange(
+            new RoutineBlock { Title = "Gym", Days = RoutineDays.Tuesday | RoutineDays.Thursday | RoutineDays.Saturday, Start = new TimeOnly(7, 30), End = new TimeOnly(8, 30), Kind = BlockKind.Recovery, Area = "Health", CreatedAt = now },
+            new RoutineBlock { Title = "Evening walk", Days = RoutineDays.Every, Start = new TimeOnly(20, 0), End = new TimeOnly(20, 30), Kind = BlockKind.Recovery, Area = "Health", CreatedAt = now },
+            new RoutineBlock { Title = "Read before bed", Days = RoutineDays.Every, Start = new TimeOnly(21, 45), End = new TimeOnly(22, 15), Kind = BlockKind.Routine, Area = "Personal", Notes = "Phone in the other room.", CreatedAt = now });
 
         var habits = new[] { ("Walk 20 minutes", 7, 0.8), ("Read 30 minutes", 7, 0.7), ("Strength training", 3, 0.45), ("Lights out by 11", 7, 0.6) };
         var order = 0;
@@ -204,4 +218,6 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
 
         await db.SaveChangesAsync(ct);
     }
+
+    private static DateOnly FirstOfNextMonth(DateOnly day) => new DateOnly(day.Year, day.Month, 1).AddMonths(1);
 }

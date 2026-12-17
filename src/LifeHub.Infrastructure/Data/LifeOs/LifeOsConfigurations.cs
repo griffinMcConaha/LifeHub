@@ -22,8 +22,13 @@ internal sealed class LifeTaskConfiguration : IEntityTypeConfiguration<LifeTask>
         b.Property(x => x.ImportKey).HasMaxLength(40);
         b.Ignore(x => x.IsOpen);
         b.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.SetNull);
+        b.HasOne(x => x.Goal).WithMany().HasForeignKey(x => x.GoalId).OnDelete(DeleteBehavior.SetNull);
+        b.Property(x => x.RepeatUnit).HasConversion<string>().HasMaxLength(10);
+        b.Property(x => x.RepeatFrom).HasConversion<string>().HasMaxLength(12);
+        b.Ignore(x => x.Repeats);
         b.HasIndex(x => x.State);
         b.HasIndex(x => x.PlannedFor);
+        b.HasIndex(x => x.RepeatedFromId);
         b.HasIndex(x => x.ImportKey);
     }
 }
@@ -111,6 +116,18 @@ internal sealed class HabitLogConfiguration : IEntityTypeConfiguration<HabitLog>
         // One mark per habit per day: logging twice is the same as once.
         b.HasKey(x => new { x.HabitId, x.Date });
         b.HasOne(x => x.Habit).WithMany(h => h.Logs).HasForeignKey(x => x.HabitId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class RoutineBlockConfiguration : IEntityTypeConfiguration<RoutineBlock>
+{
+    public void Configure(EntityTypeBuilder<RoutineBlock> b)
+    {
+        b.ToTable("lo_routine_blocks");
+        b.Property(x => x.Title).HasMaxLength(300);
+        b.Property(x => x.Area).HasMaxLength(80);
+        b.Property(x => x.Notes).HasMaxLength(2000);
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
     }
 }
 

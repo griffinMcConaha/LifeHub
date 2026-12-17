@@ -1,5 +1,7 @@
 @page "/lifeos"
+@implements IDisposable
 @inject LifeOsService Life
+@inject ShellState Shell
 @inject LifeHub.Infrastructure.Insights.ReminderService Reminders
 @inject LifeOsLogsService Logs
 @inject LearningService Learning
@@ -8,7 +10,12 @@
 <PageTitle>Today · LifeOS</PageTitle>
 
 <section class="page lifeos">
-    <LifeOsHeader Title="Today" Current="NavRegistry.LifeOsToday" Subtitle="@Subtitle()" />
+    <LifeOsHeader Title="Today" Current="NavRegistry.LifeOsToday" Subtitle="@Subtitle()">
+        <Actions>
+            <a class="btn btn-ghost" href="/lifeos/week"><Icon Path="@Icons.Material.Rounded.CalendarViewWeek" />Week</a>
+            <button type="button" class="btn btn-primary" @onclick="() => OpenEditor(null)"><Icon Path="@Icons.Material.Rounded.Add" />New task</button>
+        </Actions>
+    </LifeOsHeader>
 
     @if (_tasks is null)
     {
@@ -54,7 +61,7 @@
                     <p class="muted">Nothing planned. Add a task below, or pull one in from the <a href="/lifeos/board">board</a>.</p>
                 }
                 <ul class="lo-tasks">
-                    @foreach (var t in list) { <TaskRow Task="t" Today="today" OnToggle="ToggleAsync" /> }
+                    @foreach (var t in list) { <TaskRow @key="t.Id" Task="t" Today="today" OnToggle="ToggleAsync" OnEdit="t => OpenEditor(t.Id)" /> }
                 </ul>
 
                 <form class="lo-add" @onsubmit="AddAsync">
@@ -170,7 +177,16 @@
     }
 </section>
 
+<TaskEditor Open="_editorOpen" TaskId="_editId" Draft="_draft" OnClose="() => _editorOpen = false" OnSaved="EditorSavedAsync" />
+
 @code {
+    /// <summary>Quick add's "More options" opens the editor here with the typed text.</summary>
+    [SupplyParameterFromQuery(Name = "add")] public string? AddQuery { get; set; }
+    private bool _editorOpen;
+    private int? _editId;
+    private TaskEdit? _draft;
+    private string? _handledAdd;
+
     private List<LifeTask>? _tasks;
     private List<Habit> _habits = [];
     private List<LifeHub.Core.Insights.Reminder> _reminders = [];
@@ -184,7 +200,42 @@
     private string? _newTask;
     private string? _status;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        Shell.DataChanged += OnDataChanged;
+        await LoadAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (AddQuery is not null && AddQuery != _handledAdd)
+        {
+            _handledAdd = AddQuery;
+            var quick = LifeOsViews.ParseQuick(AddQuery);
+            _editId = null;
+            _draft = new TaskEdit { Title = quick.Title, EstimateMinutes = quick.Minutes, PlannedFor = Life.Today };
+            _editorOpen = true;
+        }
+    }
+
+    // Quick add and other pages say when tasks change, so Today doesn't show a stale list.
+    private void OnDataChanged() => _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    public void Dispose() => Shell.DataChanged -= OnDataChanged;
+
+    private void OpenEditor(int? id)
+    {
+        _editId = id;
+        _draft = id is null ? new TaskEdit { PlannedFor = Life.Today } : null;
+        _editorOpen = true;
+    }
+
+    // Telling the shell reloads this page too (OnDataChanged), and Home and the top bar with it.
+    private void EditorSavedAsync(string message)
+    {
+        _status = message;
+        Shell.NotifyDataChanged();
+    }
 
     private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
 
