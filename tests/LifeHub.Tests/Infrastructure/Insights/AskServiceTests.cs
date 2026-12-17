@@ -67,6 +67,42 @@ public sealed class AskServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_model_is_kept_loaded_told_not_to_think_and_asked_for_a_short_reply()
+    {
+        _model.Reply = """{"tool":"sleep","period":"this_week"}""";
+        var (ask, _, _) = Build(ollamaUrl: "http://ollama:11434");
+        await ask.AskAsync("how was my rest");
+
+        var sent = System.Text.Json.Nodes.JsonNode.Parse(Assert.Single(_model.Bodies))!;
+        Assert.Equal(-1, sent["keep_alive"]!.GetValue<int>());
+        Assert.False(sent["think"]!.GetValue<bool>());
+        Assert.Equal(OllamaInterpreter.MaxReplyTokens, sent["options"]!["num_predict"]!.GetValue<int>());
+        // Only the query is required, so the model can leave out the fields a question doesn't use.
+        Assert.Equal("""["tool"]""", sent["format"]!["required"]!.ToJsonString());
+        Assert.Contains("leave every other field out", sent["messages"]![0]!["content"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("-1", "-1")]
+    [InlineData(" 300 ", "300")]
+    [InlineData("10m", "\"10m\"")]
+    [InlineData("1h30m", "\"1h30m\"")]
+    [InlineData("forever", "-1")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Keep_alive_goes_as_seconds_a_duration_or_not_at_all(string? setting, string? json) =>
+        Assert.Equal(json, OllamaRequest.KeepAlive(setting)?.ToJsonString());
+
+    [Fact]
+    public void Ask_and_the_photo_reader_default_to_the_same_model()
+    {
+        Assert.Equal("qwen3.5:4b", new AskOptions().Model);
+        Assert.Equal(new AskOptions().Model, new LifeHub.Infrastructure.MediaVault.Photos.PhotoReaderOptions().Model);
+        Assert.Equal("-1", new AskOptions().KeepAlive);
+        Assert.Equal("-1", new LifeHub.Infrastructure.MediaVault.Photos.PhotoReaderOptions().KeepAlive);
+    }
+
+    [Fact]
     public async Task A_failing_or_unsure_model_falls_back_to_the_rules()
     {
         var (ask, _, _) = Build(ollamaUrl: "http://ollama:11434");
