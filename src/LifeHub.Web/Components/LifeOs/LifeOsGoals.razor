@@ -2,10 +2,7 @@
 @inject LifeOsService Life
 @inject LifeHub.Infrastructure.Finance.FinanceStore Finance
 
-<PageTitle>Goals · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="Goals and projects" Current="NavRegistry.LifeOsGoals" Subtitle="Progress is worked out from what you log and the steps you finish." />
+<PageFrame Title="Goals and projects" Lead="Progress is worked out from what you log and the steps you finish." Class="lifeos">
 
     @if (_goals is { } goals && _projects is { } projects)
     {
@@ -90,7 +87,7 @@
         @if (projects.Count == 0) { <p class="muted">No projects yet.</p> }
         <p class="visually-hidden" role="status">@_status</p>
     }
-</section>
+</PageFrame>
 
 @code {
     private List<Goal>? _goals;

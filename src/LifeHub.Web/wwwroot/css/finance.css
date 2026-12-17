@@ -1,23 +1,13 @@
 /* Finance: dashboard, transactions, recurring. Tokens only; the accent comes from [data-module="finance"]. */
 
-.fin-tabs { margin-bottom: var(--space-2); }
 .fin-sample {
   display: inline-flex; align-items: center; gap: var(--space-2);
   padding: 4px 10px; border: 1px solid var(--status-warning); border-radius: var(--radius-pill);
   color: var(--status-warning); font-size: var(--font-size-sm); font-weight: 600;
 }
-.fin-sample svg, .fin-problem svg, .fin-problem-inline svg, .fin-needs svg, .fin-soon svg, .fin-late svg, .fin-paid svg {
+.fin-sample svg, .fin-needs svg, .fin-soon svg, .fin-late svg, .fin-paid svg {
   width: 16px; height: 16px; fill: currentColor; flex: none; vertical-align: -3px; margin-right: 4px;
 }
-.fin-problem {
-  display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4);
-  border: 1px solid var(--status-danger); border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--status-danger) 8%, transparent);
-}
-.fin-problem > svg { color: var(--status-danger); width: 20px; height: 20px; }
-.fin-problem ul { margin: var(--space-1) 0; padding-left: var(--space-5); }
-.fin-problem p { margin: 0; }
-.fin-problem-inline { color: var(--status-danger); margin: var(--space-2) 0 0; }
 
 .fin-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin-bottom: var(--space-4); align-items: start; }
 @media (max-width: 960px) { .fin-grid { grid-template-columns: minmax(0, 1fr); } }

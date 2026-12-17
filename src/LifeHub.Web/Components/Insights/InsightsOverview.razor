@@ -3,17 +3,14 @@
 @inject ReminderService Reminders
 @inject InsightService Insights
 
-<PageTitle>Insights · LifeHub</PageTitle>
-
-<section class="page insights">
-    <InsightsHeader Title="Insights" Current="NavRegistry.InsightsOverview" Subtitle="Patterns from across LifeHub, worked out from your own data, plus your reminders." />
+<PageFrame Title="Insights" Lead="Patterns from across LifeHub, worked out from your own data, plus your reminders." Class="insights">
     <p class="visually-hidden" role="status">@_status</p>
 
     <section aria-labelledby="ov-cards" class="ins-section">
         <h2 id="ov-cards" class="visually-hidden">Patterns</h2>
         @if (_cards is null)
         {
-            <p class="muted">Loading…</p>
+            <PageLoading />
         }
         else if (_cards.Count == 0)
         {
@@ -56,7 +53,7 @@
             }
         </section>
     }
-</section>
+</PageFrame>
 
 @code {
     private List<Reminder>? _list;

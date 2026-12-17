@@ -1,0 +1,29 @@
+@* Decision 068: the one loading look. Grey lines that shimmer (never a spinner), announced once to screen readers. *@
+<div class="page-loading @Class" role="status">
+    <span class="visually-hidden">@Label</span>
+    @if (ChildContent is not null)
+    {
+        <div aria-hidden="true">@ChildContent</div>
+    }
+    else
+    {
+        @for (var i = 0; i < Lines; i++)
+        {
+            <span class="skeleton skeleton-line" aria-hidden="true" style="width:@Widths[i % Widths.Length]%"></span>
+        }
+    }
+</div>
+
+@code {
+    private static readonly int[] Widths = [60, 85, 45, 75, 55];
+
+    /// <summary>What a screen reader hears.</summary>
+    [Parameter] public string Label { get; set; } = "Loading…";
+
+    [Parameter] public int Lines { get; set; } = 3;
+
+    /// <summary>A placeholder shaped like the content (tiles, cards). Hidden from screen readers.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

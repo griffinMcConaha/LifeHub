@@ -101,7 +101,7 @@
     <section class="card" aria-labelledby="plays-title">
         <div class="row-between">
             <h3 id="plays-title">Plays <span class="subtle num">@Plays.Count</span></h3>
-            <button type="button" class="btn btn-sm btn-primary" @onclick="OnPlayed"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="OnPlayed"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Log a play</button>
         </div>
         @if (Plays.Count == 0)
         {
@@ -112,7 +112,7 @@
             <ol class="plays">
                 @foreach (var p in Plays.Take(_showAllPlays ? int.MaxValue : 8))
                 {
-                    <li><span class="num">@p.PlayedAt.ToLocalTime().ToString("ddd MMM d, yyyy 'at' HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span> <span class="subtle">@PlayNote(p)</span></li>
+                    <li><span class="num">@(p.PlayedAt.ToLocalTime().ToString("ddd MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)) at @Clocks.Time(p.PlayedAt.ToLocalTime())</span> <span class="subtle">@PlayNote(p)</span></li>
                 }
             </ol>
             @if (Plays.Count > 8 && !_showAllPlays)

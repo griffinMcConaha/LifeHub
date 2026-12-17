@@ -8,25 +8,23 @@
 @inject IJSRuntime JS
 @inject CoverRepair Covers
 
-<PageTitle>@(_primary?.Title ?? "Record") · MediaVault</PageTitle>
-
-<section class="page detail" data-mv-detail>
+<PageFrame Title="@(_primary?.Title ?? "Record")" OwnHeading="true" ShowTabs="false" Class="detail" data-mv-detail>
     <nav class="detail-back"><a href="/media" class="btn btn-sm btn-ghost"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Library</a></nav>
 
     @if (_releases is null)
     {
-        <div class="detail-top" aria-hidden="true">
-            <div class="disc-hero"><div class="sleeve"><div class="cover cover-square skeleton"></div></div></div>
-            <div class="stack"><div class="skeleton skeleton-line" style="width:60%;height:32px"></div><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:80px"></div></div>
-        </div>
+        <PageLoading Label="Loading the record…">
+            <div class="detail-top">
+                <div class="disc-hero"><div class="sleeve"><div class="cover cover-square skeleton"></div></div></div>
+                <div class="stack"><div class="skeleton skeleton-line" style="width:60%;height:32px"></div><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:80px"></div></div>
+            </div>
+        </PageLoading>
     }
     else if (_primary is null)
     {
-        <div class="card empty-state">
-            <h1>Not in your library</h1>
-            <p class="muted">This record may have been removed.</p>
+        <EmptyState Title="Not in your library" Text="This record may have been removed." HeadingLevel="1">
             <a class="btn" href="/media">Back to the library</a>
-        </div>
+        </EmptyState>
     }
     else
     {
@@ -159,7 +157,7 @@
             }
         </div>
     }
-</section>
+</PageFrame>
 
 @code {
     private enum DetailTab { Tracklist, Artist, Copies }
@@ -293,7 +291,7 @@
     {
         MediaType.Movie => ("Watched this", "Times watched", "Last watched"),
         MediaType.Book => ("Read this", "Times read", "Last read"),
-        _ => ("Played this", "Plays", "Last played"),
+        _ => ("Log a play", "Plays", "Last played"),
     };
 
     private static string KindText(Release r) => r.MediaType switch

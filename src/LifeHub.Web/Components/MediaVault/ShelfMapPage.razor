@@ -4,28 +4,22 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Shelf map · MediaVault</PageTitle>
-
-<section class="page shelf-page" data-view="@View">
-    <header class="page-header no-print">
-        <div>
-            <h1>Shelf map</h1>
-            <p>Where everything lives, filed by artist then year. Print it as a map, as dividers for each shelf, or as labels.</p>
-        </div>
+<PageFrame Title="Shelf map" Class="shelf-page" HeaderClass="no-print" data-view="@View">
+    <LeadContent><p class="page-lead">Where everything lives, filed by artist then year. Print it as a map, as dividers for each shelf, or as labels.</p></LeadContent>
+    <Actions>
         <button type="button" class="btn btn-primary" @onclick="PrintAsync" disabled="@(_groups is null || Shown.Count == 0)"><Icon Path="@Icons.Material.Rounded.Print" />Print</button>
-    </header>
+    </Actions>
+    <ChildContent>
 
     @if (_groups is null)
     {
-        <p class="muted">Loading the shelves…</p>
+        <PageLoading Label="Loading the shelves…" />
     }
     else if (_groups.Count == 0)
     {
-        <div class="card empty-state">
-            <h2>Nothing to map yet</h2>
-            <p class="muted">Add records, and give each copy a shelf in Edit copy.</p>
+        <EmptyState Title="Nothing to map yet" Text="Add records, and give each copy a shelf in Edit copy.">
             <a class="btn btn-primary" href="/media/add">Add a record</a>
-        </div>
+        </EmptyState>
     }
     else
     {
@@ -102,7 +96,8 @@
                 break;
         }
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private static readonly (string View, string Label)[] Views = [("map", "Map"), ("dividers", "Dividers"), ("labels", "Labels")];

@@ -4,16 +4,12 @@
 @inject StreamingQueries Streaming
 @inject BuyNextPrices Prices
 
-<PageTitle>Spotify &amp; Steam · MediaVault</PageTitle>
-
-<section class="page mv-stats mv-streaming">
-    <header class="page-header">
-        <div>
-            <h1>Spotify &amp; Steam</h1>
-            <p>What you stream and play, next to what's on the shelf.</p>
-        </div>
+<PageFrame Title="Spotify & Steam" Class="mv-stats mv-streaming">
+    <LeadContent><p class="page-lead">What you stream and play, next to what's on the shelf.</p></LeadContent>
+    <Actions>
         <a class="btn btn-ghost" href="/settings/streaming"><Icon Path="@Icons.Material.Rounded.Settings" />Connections</a>
-    </header>
+    </Actions>
+    <ChildContent>
 
     @if (_status is null || _spotify is null || _steam is null)
     {
@@ -21,11 +17,9 @@
     }
     else if (!_status.SpotifyConnected && _spotify.IsEmpty && _steam.IsEmpty)
     {
-        <div class="card empty-state">
-            <h2>Nothing connected yet</h2>
-            <p class="muted">Connect Spotify or add your Steam details in Settings, and this page fills in after the first sync.</p>
+        <EmptyState Title="Nothing connected yet" Text="Connect Spotify or add your Steam details in Settings, and this page fills in after the first sync.">
             <a class="btn btn-primary" href="/settings/streaming">Go to Settings</a>
-        </div>
+        </EmptyState>
     }
     else
     {
@@ -208,7 +202,8 @@
             <p class="status status-warning"><Icon Path="@Icons.Material.Rounded.Schedule" />@note</p>
         }
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private static readonly (SpotifyTimeRange Range, string Label)[] Ranges =

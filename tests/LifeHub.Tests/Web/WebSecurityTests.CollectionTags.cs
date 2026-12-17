@@ -22,8 +22,10 @@ public sealed partial class WebSecurityTests
         Assert.Null((await _factory.Services.GetRequiredService<CollectionTagService>().FindAsync(tag.Code))!.LastTappedAt);
     }
 
+    // One signed-in test, not two: this class shares one app, and sign-in posts are
+    // limited to RateLimiting.SignInPostsPerMinute from one address.
     [Fact]
-    public async Task A_sticker_link_opens_its_collection_and_follows_a_change()
+    public async Task A_sticker_link_opens_its_collection_follows_a_change_and_an_unknown_one_asks_to_be_set_up()
     {
         var tags = _factory.Services.GetRequiredService<CollectionTagService>();
         var tag = await tags.CreateAsync(TagCollection.Vinyl);
@@ -41,13 +43,8 @@ public sealed partial class WebSecurityTests
 
         var page = await client.GetAsync(second.Headers.Location!.OriginalString);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-    }
 
-    [Fact]
-    public async Task A_sticker_that_isnt_set_up_opens_the_tags_page_and_a_bad_code_is_not_found()
-    {
-        var client = await SignedInClientAsync();
-
+        // A sticker that isn't set up opens the tags page, and a bad code is not found.
         var unknown = await client.GetAsync("/t/WXYZ23");
         Assert.Equal(HttpStatusCode.Redirect, unknown.StatusCode);
         Assert.Equal("/media/tags?code=wxyz23", unknown.Headers.Location!.OriginalString);

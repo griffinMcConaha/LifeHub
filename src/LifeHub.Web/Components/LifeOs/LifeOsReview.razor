@@ -2,10 +2,7 @@
 @inject LifeOsService Life
 @inject LifeHub.Infrastructure.Finance.FinanceStore Finance
 
-<PageTitle>Weekly review · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="Weekly review" Current="NavRegistry.LifeOsReview" Subtitle="@($"The week of {_week.ToString("MMM d", CultureInfo.InvariantCulture)}. About five minutes; skip any part.")" />
+<PageFrame Title="Weekly review" Lead="@($"The week of {_week.ToString("MMM d", CultureInfo.InvariantCulture)}. About five minutes; skip any part.")" Class="lifeos">
 
     @if (_tasks is null) { }
     else if (_saved is { } saved)
@@ -130,7 +127,7 @@
             </div>
         </section>
     }
-</section>
+</PageFrame>
 
 @code {
     private static readonly string[] Steps = ["Done", "Slipped", "Routines", "Money", "Next week", "Wrap up"];

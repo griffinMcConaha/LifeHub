@@ -3,15 +3,11 @@
 @inject LifeHub.Web.Insights.AskChat Chat
 @inject NavigationManager Nav
 
-<PageTitle>Ask · Insights</PageTitle>
-
-<section class="page insights">
-    <InsightsHeader Title="Ask" Current="NavRegistry.InsightsAsk"
-                    Subtitle="One chat across LifeHub: open it from any page with the chat button in the top bar, and it picks up where you left off." />
+<PageFrame Title="Ask" Lead="One chat across LifeHub: open it from any page with the chat button in the top bar, and it picks up where you left off." Class="insights">
     <section class="card ask-page">
         <AskThread InputId="ask-input" />
     </section>
-</section>
+</PageFrame>
 
 @code {
     /// <summary>A question sent from the command palette or a home-screen shortcut, answered on arrival.</summary>

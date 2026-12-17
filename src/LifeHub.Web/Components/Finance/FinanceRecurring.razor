@@ -3,10 +3,7 @@
 @inject TimeProvider Clock
 @using System.Globalization
 
-<PageTitle>Recurring · Finance</PageTitle>
-
-<section class="page finance">
-    <FinanceHeader Title="Recurring" Current="NavRegistry.FinanceRecurring" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+<FinanceFrame Title="Recurring" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)">
 
     @if (_snapshot is { Failed: false } s)
     {
@@ -77,7 +74,7 @@
                 <p class="visually-hidden" role="status">@_status</p>
                 @if (_problem is not null)
                 {
-                    <p class="fin-problem-inline" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p>
+                    <p class="inline-problem" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p>
                 }
                 <p class="muted card-note">From the Recurring Bills tab. Mark paid ticks that bill's Paid box in the sheet. LifeHub never moves money.</p>
             </section>
@@ -133,7 +130,7 @@
             </section>
         </div>
     }
-</section>
+</FinanceFrame>
 
 <Sheet Open="_confirm is not null" Title="Mark as paid?" OnClose="() => _confirm = null">
     @if (_confirm is { } bill)

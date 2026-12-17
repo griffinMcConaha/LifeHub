@@ -7,15 +7,11 @@
 @inject LearningService Learning
 @inject LifeHub.Infrastructure.MediaVault.Library.LoanService Loans
 
-<PageTitle>Today · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="Today" Current="NavRegistry.LifeOsToday" Subtitle="@Subtitle()">
+<PageFrame Title="Today" Lead="@Subtitle()" Class="lifeos">
         <Actions>
-            <a class="btn btn-ghost" href="/lifeos/week"><Icon Path="@Icons.Material.Rounded.CalendarViewWeek" />Week</a>
             <button type="button" class="btn btn-primary" @onclick="() => OpenEditor(null)"><Icon Path="@Icons.Material.Rounded.Add" />New task</button>
         </Actions>
-    </LifeOsHeader>
+    <ChildContent>
 
     @if (_tasks is null)
     {
@@ -175,7 +171,8 @@
             </div>
         </div>
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 <TaskEditor Open="_editorOpen" TaskId="_editId" Draft="_draft" OnClose="() => _editorOpen = false" OnSaved="EditorSavedAsync" />
 

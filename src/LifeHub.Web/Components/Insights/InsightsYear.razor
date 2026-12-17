@@ -3,10 +3,7 @@
 @using System.Globalization
 @inject YearReviewService Years
 
-<PageTitle>@(_review?.Year.ToString(CultureInfo.InvariantCulture) ?? "Year") in review · Insights</PageTitle>
-
-<section class="page insights">
-    <InsightsHeader Title="Year in review" Current="NavRegistry.InsightsYear" Subtitle="Your year across LifeHub, counted from what you logged.">
+<PageFrame Title="Year in review" Lead="Your year across LifeHub, counted from what you logged." Class="insights" BrowserTitle="@($"{_review?.Year.ToString(CultureInfo.InvariantCulture) ?? "Year"} in review")">
         <Actions>
             @if (_review is { } r)
             {
@@ -20,11 +17,11 @@
                 }
             }
         </Actions>
-    </InsightsHeader>
+    <ChildContent>
 
     @if (_review is null)
     {
-        <p class="muted">Loading…</p>
+        <PageLoading />
     }
     else
     {
@@ -85,7 +82,8 @@
             </section>
         }
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");

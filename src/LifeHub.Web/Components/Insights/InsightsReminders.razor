@@ -1,20 +1,17 @@
 @page "/insights/reminders"
 @inject ReminderService Reminders
 
-<PageTitle>Reminders · Insights</PageTitle>
-
-<section class="page insights">
-    <InsightsHeader Title="Reminders" Current="NavRegistry.InsightsReminders" Subtitle="@Summary()">
+<PageFrame Title="Reminders" Lead="@Summary()" Class="insights">
         <Actions>
             <button type="button" class="btn btn-primary" @onclick="New"><Icon Path="@Icons.Material.Rounded.Add" />New reminder</button>
         </Actions>
-    </InsightsHeader>
+    <ChildContent>
 
     <p class="visually-hidden" role="status">@_status</p>
 
     @if (_list is null)
     {
-        <p class="muted">Loading…</p>
+        <PageLoading />
     }
     else
     {
@@ -46,7 +43,8 @@
             </section>
         }
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 <Sheet Open="_editing" Title="@(_id is null ? "New reminder" : "Edit reminder")" OnClose="Close">
     <form class="rem-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
@@ -63,7 +61,7 @@
         </div>
         <label class="field"><span>Link <span class="subtle">(optional: a LifeHub page like /finance/recurring, or an https address)</span></span><input class="input" @bind="_link" maxlength="1000" autocomplete="off" inputmode="url" /></label>
         <label class="field"><span>Notes <span class="subtle">(optional)</span></span><textarea class="input" rows="2" maxlength="4000" @bind="_notes"></textarea></label>
-        @if (_error is not null) { <p class="fin-problem-inline" role="alert">@_error</p> }
+        @if (_error is not null) { <p class="inline-problem" role="alert">@_error</p> }
         <div class="row-between">
             @if (_id is not null)
             {

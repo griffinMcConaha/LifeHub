@@ -12,7 +12,7 @@ public static class NavRegistry
     public const string FinanceModule = "finance";
     public const string LifeOsModule = "lifeos";
 
-    public static readonly NavItem Overview = new("Overview", "/", Icons.Material.Rounded.SpaceDashboard, Keywords: "home dashboard");
+    public static readonly NavItem Overview = new("Home", "/", Icons.Material.Rounded.SpaceDashboard, Keywords: "home overview dashboard today");
     public static readonly NavItem FinanceDashboard = new("Dashboard", "/finance", Icons.Material.Rounded.Insights, FinanceModule, Keywords: "net worth accounts to review spending");
     public static readonly NavItem FinanceTransactions = new("Transactions", "/finance/transactions", Icons.Material.Rounded.ReceiptLong, FinanceModule, Keywords: "spending search purchases");
     public static readonly NavItem FinanceSpending = new("Spending", "/finance/spending", Icons.Material.Rounded.QueryStats, FinanceModule, Keywords: "usual compare category savings rate unusual charges");
@@ -52,8 +52,8 @@ public static class NavRegistry
         new("Paste a list", "/media/bulk/paste", Icons.Material.Rounded.ContentPaste, MediaModule),
         new("Shelf session", "/media/bulk/shelf", Icons.Material.Rounded.QrCodeScanner, MediaModule),
     ], "import discogs shelf session paste list");
-    public static readonly NavItem MediaAdd = new("Add", "/media/add", Icons.Material.Rounded.AddCircleOutline, MediaModule, Keywords: "scan barcode new record");
-    public static readonly NavItem MediaPlayed = new("Played this", "/media/played", Icons.Material.Rounded.PlayCircleOutline, MediaModule, Keywords: "turntable log a play spin now playing")
+    public static readonly NavItem MediaAdd = new("Add a record", "/media/add", Icons.Material.Rounded.AddCircleOutline, MediaModule, Keywords: "add scan barcode new record find search photo");
+    public static readonly NavItem MediaPlayed = new("Log a play", "/media/played", Icons.Material.Rounded.PlayCircleOutline, MediaModule, Keywords: "played this turntable spin now playing listen")
     {
         AlsoUnder = ["/media/tap"],
     };
@@ -71,6 +71,23 @@ public static class NavRegistry
         Children: [InsightsOverview, InsightsReminders, InsightsAsk, InsightsYear], Keywords: "stats reminders");
     public static readonly NavItem Settings = new("Settings", "/settings", Icons.Material.Rounded.Settings,
         Children: [.. SettingsSections.All.Select(s => new NavItem(s.Title, s.Href, s.Icon, Keywords: s.Keywords))], Keywords: "backup export discogs token sign out");
+
+    /// <summary>
+    /// MediaVault's tab row: the pages for browsing the collection, in sidebar order. The pages that add to it
+    /// (Add a record, Bulk add, Log a play, NFC tags, Match later) are buttons and sidebar rows instead, so the
+    /// row stays short enough to read at a glance (decision 063).
+    /// </summary>
+    public static IReadOnlyList<NavItem> MediaTabs { get; } =
+        [MediaLibrary, MediaDiscover, MediaStats, MediaStreaming, MediaShelves, MediaLoans, MediaWishlist];
+
+    /// <summary>The tab row a page frame shows under a section's pages. Settings and single pages have none.</summary>
+    public static IReadOnlyList<NavItem> TabsFor(NavItem section) =>
+        section == MediaVault ? MediaTabs
+        : section == Settings ? []
+        : section.Children;
+
+    /// <summary>The section (top-level destination) a path belongs to, or null for pages outside the menus.</summary>
+    public static NavItem? SectionFor(string relativePath) => TrailFor(relativePath) is [var top, ..] ? top : null;
 
     public static IReadOnlyList<NavItem> Modules { get; } = [Overview, Finance, LifeOs, MediaVault];
     public static IReadOnlyList<NavItem> Tools { get; } = [Calendar, Insights, Settings];

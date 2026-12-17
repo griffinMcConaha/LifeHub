@@ -6,23 +6,21 @@
 @inject ShellState Shell
 @inject TimeProvider Clock
 
-<PageTitle>Played this · MediaVault</PageTitle>
-
-<section class="page tap-page">
+<PageFrame Title="Log a play" BrowserTitle="@(_release is null ? "Log a play" : $"Log a play: {_release.Title}")" OwnHeading="true" Class="tap-page">
     @if (!_loaded)
     {
-        <div class="card tap-card" aria-hidden="true">
-            <div class="skeleton" style="width:160px;height:160px"></div>
-            <div class="skeleton skeleton-line" style="width:60%"></div>
-        </div>
+        <PageLoading>
+            <div class="card tap-card">
+                <div class="skeleton" style="width:160px;height:160px"></div>
+                <div class="skeleton skeleton-line" style="width:60%"></div>
+            </div>
+        </PageLoading>
     }
     else if (_release is null)
     {
-        <div class="card empty-state">
-            <h1>This tag points at a record that isn't in the library</h1>
-            <p class="muted">It may have been removed. Write the tag again from the record's page, or pick from the list.</p>
-            <a class="btn btn-primary" href="/media/played?via=nfc">What's on the turntable?</a>
-        </div>
+        <EmptyState Title="This tag points at a record that isn't in the library" Text="It may have been removed. Write the tag again from the record's page, or pick from the list." HeadingLevel="1">
+            <a class="btn btn-primary" href="/media/played?via=nfc">Log a play</a>
+        </EmptyState>
     }
     else
     {
@@ -60,7 +58,7 @@
             }
         </div>
     }
-</section>
+</PageFrame>
 
 @code {
     [Parameter] public int ReleaseId { get; set; }

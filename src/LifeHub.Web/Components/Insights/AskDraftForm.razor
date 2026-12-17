@@ -24,7 +24,7 @@ else
                 <label class="field"><span>Time <span class="subtle">(optional)</span></span><input type="time" class="input" @bind="_time" /></label>
             }
         </div>
-        @if (_error is not null) { <p class="fin-problem-inline" role="alert">@_error</p> }
+        @if (_error is not null) { <p class="inline-problem" role="alert">@_error</p> }
         <div class="row">
             <button type="submit" class="btn btn-primary">@(IsTask ? "Save task" : "Save reminder")</button>
             <button type="button" class="btn btn-ghost" @onclick="DiscardAsync">Discard</button>

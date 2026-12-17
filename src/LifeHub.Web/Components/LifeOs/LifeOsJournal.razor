@@ -3,10 +3,7 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<PageTitle>@(Wins ? "Work wins" : "Decisions") · Journal · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="Journal" Current="NavRegistry.LifeOsJournal" Subtitle="Write down why you decided something, and look back later. Keep the wins you'd otherwise forget by review time." />
+<PageFrame Title="Journal" Lead="Write down why you decided something, and look back later. Keep the wins you'd otherwise forget by review time." Class="lifeos" BrowserTitle="@((Wins ? "Work wins" : "Decisions") + " · Journal")">
 
     <nav class="library-tabs lo-subtabs" aria-label="Journal">
         <a href="/lifeos/journal" class="library-tab" aria-current="@(Wins ? null : "page")"><Icon Path="@Icons.Material.Rounded.AltRoute" />Decisions</a>
@@ -151,7 +148,7 @@
         </div>
     }
     <p class="visually-hidden" role="status">@_status</p>
-</section>
+</PageFrame>
 
 <Sheet Open="_deleteWin is not null" Title="Delete this win?" OnClose="() => _deleteWin = null">
     @if (_deleteWin is { } w)

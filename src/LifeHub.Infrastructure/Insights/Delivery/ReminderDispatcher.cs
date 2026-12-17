@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 using LifeHub.Core.Insights;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -77,7 +78,7 @@ public sealed partial class ReminderDispatcher(
         ArgumentNullException.ThrowIfNull(options);
         var when = ReminderRules.When(r);
         var body = r.Time is { } t && DateOnly.FromDateTime(when) == DateOnly.FromDateTime(nowLocal) && r.SnoozedUntil is null
-            ? "Due at " + t.ToString("HH:mm", CultureInfo.InvariantCulture)
+            ? "Due at " + Clocks.Time(t)
             : r.SnoozedUntil is not null ? "Snoozed reminder" : "Due today";
         if (r.Notes is { } notes) body += "\n" + notes;
         var url = r.Link switch
