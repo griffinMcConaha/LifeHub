@@ -23,7 +23,7 @@
     [Parameter, EditorRequired] public LifeTask Task { get; set; } = default!;
     [Parameter, EditorRequired] public DateOnly Today { get; set; }
     [Parameter] public EventCallback<(LifeTask, bool)> OnToggle { get; set; }
-    /// <summary>Shows an Edit button that opens the task editor (decision 060).</summary>
+    /// <summary>Shows an Edit button that opens the task editor (decision 061).</summary>
     [Parameter] public EventCallback<LifeTask> OnEdit { get; set; }
 
     private string Meta()

@@ -33,7 +33,7 @@ public class LifeTask
     public int? GoalId { get; set; }
     public Goal? Goal { get; set; }
 
-    /// <summary>How often it comes back (decision 060). <see cref="RepeatUnit.None"/> for a one-off.</summary>
+    /// <summary>How often it comes back (decision 061). <see cref="RepeatUnit.None"/> for a one-off.</summary>
     public RepeatUnit RepeatUnit { get; set; }
     /// <summary>Every how many units: 1 for monthly, 3 for every three months.</summary>
     public int RepeatEvery { get; set; } = 1;
@@ -170,7 +170,7 @@ public class ScheduleBlock
 }
 
 /// <summary>
-/// A block of the weekly routine (decision 060): the same wall-clock time on chosen weekdays, every week,
+/// A block of the weekly routine (decision 061): the same wall-clock time on chosen weekdays, every week,
 /// so it stays at 4 PM across daylight-saving changes. Shown with the day's own blocks; never stored per day.
 /// </summary>
 public class RoutineBlock

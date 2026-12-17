@@ -117,7 +117,7 @@ public static class LifeOsExport
         IReadOnlyList<BlockDto> Schedule, IReadOnlyList<CheckInDto> CheckIns, IReadOnlyList<ReviewDto> WeeklyReviews, IReadOnlyList<ReminderDto> Reminders,
         IReadOnlyList<ConnectionDto> Connections, IReadOnlyList<DecisionDto> Decisions, IReadOnlyList<WinDto> WorkWins, IReadOnlyList<StudyCardDto> StudyCards)
     {
-        /// <summary>The weekly routine (decision 060). Days is a list such as "Monday, Wednesday".</summary>
+        /// <summary>The weekly routine (decision 061). Days is a list such as "Monday, Wednesday".</summary>
         public IReadOnlyList<RoutineDto> Routine { get; init; } = [];
     }
     public sealed record RoutineDto(string Title, string Days, TimeOnly Start, TimeOnly End, BlockKind Kind, string? Area, string? Notes, bool? Archived, DateTime CreatedAt);

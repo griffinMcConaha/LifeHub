@@ -178,7 +178,7 @@
   .lo-col-empty .lo-col-none, .lo-col-empty .lo-cards { display: none; }
 }
 
-/* ---------- Task editor and routine sheet (decision 060) ---------- */
+/* ---------- Task editor and routine sheet (decision 061) ---------- */
 .lo-task-edit { flex: none; color: var(--text-muted); }
 .lo-task-edit:hover, .lo-task-edit:focus-visible { color: var(--text-primary); }
 .lo-editor-form { display: flex; flex-direction: column; gap: var(--space-3); }

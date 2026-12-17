@@ -3,7 +3,7 @@ using System.Globalization;
 namespace LifeHub.Core.LifeOs;
 
 /// <summary>
-/// Rules for tasks that come back (decision 060). A repeating task is one row at a time: finishing or
+/// Rules for tasks that come back (decision 061). A repeating task is one row at a time: finishing or
 /// skipping it makes the next copy, due on the next date. A missed one stays a single overdue task, so
 /// copies never pile up; when it's finally done the next lands on the first date after today.
 /// </summary>

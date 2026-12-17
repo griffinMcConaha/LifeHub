@@ -72,7 +72,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
     }
 
     /// <summary>
-    /// Moves a task to a state. Finishing a repeating task makes its next copy (decision 060), once;
+    /// Moves a task to a state. Finishing a repeating task makes its next copy (decision 061), once;
     /// reopening it takes that copy away again while the copy is still open.
     /// </summary>
     public async Task SetTaskStateAsync(int id, TaskState state, CancellationToken ct = default)

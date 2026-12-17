@@ -93,7 +93,7 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
             new LifeTask { Title = "Plan a weekend hike", Area = "Personal", State = TaskState.Someday, CreatedAt = now },
             new LifeTask { Title = "Ask the landlord about the balcony rail", Area = "Home", State = TaskState.Waiting, WaitingOn = "Landlord", CreatedAt = now },
             new LifeTask { Title = "Sort receipts from the trip", Area = "Money", State = TaskState.Inbox, CreatedAt = now },
-            // Repeating tasks (decision 060): one row now; finishing it makes the next.
+            // Repeating tasks (decision 061): one row now; finishing it makes the next.
             new LifeTask { Title = "Pay rent", Area = "Money", State = TaskState.Next, DueDate = FirstOfNextMonth(today), EstimateMinutes = 5, CreatedAt = now,
                 RepeatUnit = RepeatUnit.Month, RepeatEvery = 1, RepeatFrom = RepeatFrom.Schedule, RepeatAnchor = FirstOfNextMonth(today) },
             new LifeTask { Title = "Change the furnace filter", Area = "Home", State = TaskState.Next, DueDate = today.AddDays(4), EstimateMinutes = 15, CreatedAt = now,

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace LifeHub.Tests.Infrastructure.LifeOs;
 
-/// <summary>The task editor, repeating tasks and the weekly routine (decision 060).</summary>
+/// <summary>The task editor, repeating tasks and the weekly routine (decision 061).</summary>
 public sealed class TaskEditorServiceTests : IDisposable
 {
     private readonly TestDb _db = new();
