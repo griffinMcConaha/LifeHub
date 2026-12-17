@@ -52,8 +52,8 @@ public class NotificationSourceTests
     [Fact]
     public void A_partly_failed_price_check_is_raised_until_it_is_stale()
     {
-        Assert.Single(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 1)], Now, true, "Checked 85 records, 3 failed", Now.AddDays(-1)));
-        Assert.Empty(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 1)], Now, true, "Checked 85 records, 3 failed", Now.AddDays(-9)));
+        Assert.Single(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 1)], Now, true, "Checked 85 records, 3 failed", Now.AddHours(-3)));
+        Assert.Empty(PlatformNotificationSource.Build([Run(BackupStatus.Succeeded, 1)], Now, true, "Checked 85 records, 3 failed", Now.AddDays(-2)));
     }
 
     [Theory]

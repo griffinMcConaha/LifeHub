@@ -164,15 +164,15 @@ Kept different on purpose:
 - **User-Agent.** "LifeHub/1.0 ( contact )" with `MusicBrainz:ContactEmail`, as MusicBrainz asks; "(self-hosted)" when it isn't set. The Discogs token is only ever set as a header on the Discogs client.
 - **Fixtures.** The MusicBrainz tests run against real recorded responses. The Discogs fixtures are hand-written to the documented shapes with fictional data, because no token was available while building; replace them with recorded ones once there is.
 
-## 019 · Pushing to Discogs and the weekly price check
+## 019 · Pushing to Discogs and the price check
 
 - **Push is opt-in** (Settings › Discogs, off by default). After a manual add or a list import, the release goes to the owner's "Uncategorized" folder and the copy keeps the Discogs instance id, so it is never sent twice. Copies that came from a Discogs import, sample records and MusicBrainz-only pressings are never sent. Undo in LifeHub doesn't remove it from Discogs, and the Done step says so. With the offline sample catalog nothing is sent and nothing is claimed.
-- **Prices** are checked weekly (and from Settings › Check prices now) for releases that have copies or open wishlist entries. Each check adds dated snapshots, the lowest listing plus per-grade suggestions. Values are worked out from the snapshots when shown, never stored. Records that fail are counted and noted; the rest still update.
+- **Prices** are checked every 6 hours (and from Settings › Check prices now) for releases that have copies or open wishlist entries. Each check replaces the release's earlier dated snapshots: the lowest listing plus per-grade suggestions (decision 050, Discogs data age). Values are worked out from the snapshots when shown, never stored. Records that fail are counted and noted; the rest still update.
 
 ## 020 · Rate limits, notifications and the demo sign-in
 
 - **Rate limits** per client address (the real one, from Caddy's X-Forwarded-For): 10 sign-in or setup posts a minute, 120 API calls a minute. Lockout still applies to the account itself; the rate limit also covers guesses at addresses that aren't the account. Pages are never limited.
-- **Notifications** only list things that need the owner: a failed or overdue backup (and "none yet" on a production server, never on a development machine), a price check where some records failed (for a week), and records waiting in Match later. Nothing is stored; each is worked out when the bell loads.
+- **Notifications** only list things that need the owner: a failed or overdue backup (and "none yet" on a production server, never on a development machine), a price check where some records failed (for a day), and records waiting in Match later. Nothing is stored; each is worked out when the bell loads.
 - **The demo's shared account** is created at start-up with lockout off, because one visitor's wrong guesses would otherwise lock out every visitor.
 
 ## 021 · Security review: sign-out, return links and headers
@@ -387,7 +387,7 @@ Asked and answered with the owner:
 
 - **What to buy next → Check prices** looks each album up on Discogs only when you press it. It searches for the album and artist, keeps results whose cleaned title matches, prefers a vinyl release, and reads that release's lowest listing and how many are for sale. Results are kept for a day (in memory), so pressing again costs no Discogs calls. A failed lookup isn't kept, so the next press tries again. It needs the Discogs token, like every Discogs price. Without one, the page says so.
 - **These are pointers, not pressings.** The pick is the first matching vinyl release Discogs returns, not necessarily the pressing you'd want. So the line names the format, and **Find it** still opens Add to choose.
-- **Wishlist → Plan a shop.** Given a budget, it picks the order to buy in: priority, then Spotify signs (decision 043), then the cheaper record. It skips anything that doesn't fit what's left, so a cheaper record further down can still fit. It uses each record's latest lowest-listing snapshot from the weekly price check. Records without one are listed separately, never guessed. Nothing is bought or changed.
+- **Wishlist → Plan a shop.** Given a budget, it picks the order to buy in: priority, then Spotify signs (decision 043), then the cheaper record. It skips anything that doesn't fit what's left, so a cheaper record further down can still fit. It uses each record's latest lowest-listing snapshot from the price check. Records without one are listed separately, never guessed. Nothing is bought or changed.
 
 ## 045 · Shelf map, dividers and labels
 
@@ -440,7 +440,7 @@ Asked and answered with the owner:
 - **Match later reads photo entries in the background** (when saved, then every 30 minutes, three tries at most). It keeps up to five suggestions with each entry, so the queue reads "Is it one of these?". One tap opens Add with that search, the suggestion marked and first.
 - **The phone sends photos through the installed web app** (Add › From a photo), as the plan suggested. A Shortcuts upload endpoint (`POST /api/v1/photos`, with its own token scope) waits until matching has proved reliable on the real shelf.
 - **Discogs attribution.** The API terms ask for "Data provided by Discogs" next to Discogs data, and a not-affiliated and trademark notice. The first is beside add results, the record page, collection value and the wishlist; the notice is on Settings › Discogs and in the README.
-- **Discogs data age.** The terms ask apps not to show Discogs content more than 6 hours older than the site, and not to keep it longer than needed. LifeHub keeps release details and weekly price snapshots for a personal, single-owner collection. That is left as it is for now and is the owner's call. If it needs to change, release details can be refreshed on view and old price snapshots trimmed.
+- **Discogs data age.** The terms ask apps not to show Discogs content more than 6 hours older than the site, and not to keep it longer than needed. Prices and marketplace data are restricted data; release details (titles, tracks, labels, catalog numbers, barcodes) are CC0. The owner chose (Dec 16): prices are checked every 6 hours and only the newest check is kept. A check that finds nothing clears the old price, a failed one keeps the last, and prices for records no longer owned or wanted are dropped. Release details stay as stored. The record page's "Data provided by Discogs" links to that pressing's Discogs page; lists of many records link to Discogs itself.
 - **The demo never calls a model.** A sample reader stands in. It reads every photo as one of the fictional sample pressings, chosen from the photo's bytes, and says so on the Add page and in Settings.
 
 ## 051 · Shortcuts for People, Journal and Today
@@ -571,3 +571,10 @@ Asked and answered with the owner:
 - **A sticker that isn't set up** (written from another LifeHub, or removed here) opens the NFC tags page with "This sticker isn't set up yet" and a picker, and saving keeps the sticker's own code. An empty collection says "No vinyl yet" with Add by barcode, not "No matches".
 - **No `mv_` prefix on the table.** Each tap stamps "last tapped", and a write to an `mv_` table drops the shared library snapshot (`LibraryCacheInterceptor`), which would make every tap reload the library. Stickers aren't part of that snapshot.
 - **Not done:** a sticker for one shelf, genre or game platform. The `format=` link and the collection list are where those would go.
+
+## 065 · Tonight's pick changes every day
+
+- **Why it got stuck.** The daily shuffle added the same amount to every record's hash each day, so records whose keys differ only in the last digits (most albums are `discogs-master:` followed by a number) stayed in the same order and the same one won nearly every day. The pool was also at most three records within 60 points, which a single five-star record you hadn't played filled on its own.
+- **Now the best seven take turns.** Records rated 3 stars or more (or not rated) that haven't been played in the last 14 days are scored as before (rating first, then how long since a play), and the top seven share the pick. Each gets one day per round, and every round is shuffled with a well-mixed hash of the album and the round. A new round never opens with the record that closed the last one, so the pick is never the same two days running when there's more than one record to suggest. With only recently played or low-rated music left, the pick falls back to all music.
+- **It still holds for the whole day** on Home, the Library, the "What's on the turntable?" list and the Shortcuts `GET /pick`, which all call the same code. "Another pick" on the Library still steps past the ones you've skipped.
+- **The day turns over at midnight in the server's time zone** (the `TZ` setting in `deploy/.env`). With `TZ=UTC` that's 7 PM in New York in winter.

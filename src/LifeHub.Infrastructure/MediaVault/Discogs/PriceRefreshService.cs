@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace LifeHub.Infrastructure.MediaVault.Discogs;
 
-/// <summary>Checks Discogs prices once a week (a few minutes after start-up when it's overdue).</summary>
+/// <summary>Checks Discogs prices every 6 hours (a few minutes after start-up when it's overdue).</summary>
 public sealed partial class PriceRefreshService(DiscogsSync sync, PlatformSettings settings, TimeProvider clock, ILogger<PriceRefreshService> logger) : BackgroundService
 {
     private static readonly TimeSpan StartupGrace = TimeSpan.FromMinutes(5);
@@ -29,12 +29,12 @@ public sealed partial class PriceRefreshService(DiscogsSync sync, PlatformSettin
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 LogFailed(logger, ex);
-                // Don't hammer Discogs after an unexpected failure: try again in a day.
-                await Task.Delay(TimeSpan.FromDays(1), clock, stoppingToken);
+                // Don't hammer Discogs after an unexpected failure: try again at the next check.
+                await Task.Delay(DiscogsSync.RefreshEvery, clock, stoppingToken);
             }
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Weekly price check failed")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Price check failed")]
     private static partial void LogFailed(ILogger logger, Exception ex);
 }

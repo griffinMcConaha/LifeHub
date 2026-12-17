@@ -99,7 +99,7 @@
                 </dl>
                 @if (_releases.Any(r => r.DiscogsReleaseId is not null))
                 {
-                    <DiscogsCredit />
+                    <DiscogsCredit ReleaseId="@(_primary.DiscogsReleaseId ?? _releases.First(r => r.DiscogsReleaseId is not null).DiscogsReleaseId)" />
                 }
 
                 @if (_releases.Count > 1)

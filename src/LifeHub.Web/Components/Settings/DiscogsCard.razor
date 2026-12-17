@@ -36,7 +36,7 @@
             <button type="button" class="btn btn-sm" @onclick="CheckPricesAsync" disabled="@_checkingPrices">
                 <Icon Path="@Icons.Material.Rounded.Refresh" />@(_checkingPrices ? "Checking prices…" : "Check prices now")
             </button>
-            <span class="subtle">Runs weekly on its own. About a second per record.</span>
+            <span class="subtle">Runs every 6 hours on its own. About two seconds per record.</span>
         </div>
     }
     @if (!Options.Value.UseFakeClients)
