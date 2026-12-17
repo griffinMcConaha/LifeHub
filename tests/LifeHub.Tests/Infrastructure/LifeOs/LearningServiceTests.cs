@@ -271,6 +271,8 @@ public sealed class CardDrafterTests
         using var body = JsonDocument.Parse(Assert.Single(model.Bodies));
         Assert.Equal("test-model", body.RootElement.GetProperty("model").GetString());
         Assert.Equal(JsonValueKind.Object, body.RootElement.GetProperty("format").ValueKind);
+        Assert.Equal(-1, body.RootElement.GetProperty("keep_alive").GetInt32());
+        Assert.False(body.RootElement.GetProperty("think").GetBoolean());
         var user = body.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!;
         Assert.StartsWith("Topic: DMA\n", user, StringComparison.Ordinal);
         Assert.Equal(CardDrafter.MaxSourceLength, user.Count(ch => ch == 'n'));

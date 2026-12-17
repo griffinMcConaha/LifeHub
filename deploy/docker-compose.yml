@@ -57,13 +57,18 @@ services:
       Reminders__Email__Username: ${SMTP_USERNAME:-}
       Reminders__Email__From: ${REMINDER_EMAIL_FROM:-}
       Reminders__Email__To: ${REMINDER_EMAIL_TO:-}
+      # Ask and the photo reader use one model, OLLAMA_MODEL, kept loaded for OLLAMA_KEEP_ALIVE
+      # (-1 = always). ASK_MODEL or PHOTOS_MODEL gives one of them its own model instead.
       # Insights → Ask. Empty = built-in rules only. With the "ask" profile: http://ollama:11434
       Ask__OllamaUrl: ${ASK_OLLAMA_URL:-}
-      Ask__Model: ${ASK_MODEL:-llama3.2:3b}
+      Ask__Model: ${ASK_MODEL:-${OLLAMA_MODEL:-qwen3.5:4b}}
+      Ask__TimeoutSeconds: ${ASK_TIMEOUT_SECONDS:-30}
+      Ask__KeepAlive: ${OLLAMA_KEEP_ALIVE:--1}
       # MediaVault → Add → From a photo. Empty = barcodes only. With the "ask" profile: http://ollama:11434
       Photos__OllamaUrl: ${PHOTOS_OLLAMA_URL:-}
-      Photos__Model: ${PHOTOS_MODEL:-qwen3-vl:2b-instruct}
+      Photos__Model: ${PHOTOS_MODEL:-${OLLAMA_MODEL:-qwen3.5:4b}}
       Photos__TimeoutSeconds: ${PHOTOS_TIMEOUT_SECONDS:-120}
+      Photos__KeepAlive: ${OLLAMA_KEEP_ALIVE:--1}
       # "Today" for bills and the spending month.
       TZ: ${TZ:-UTC}
     secrets:
@@ -138,11 +143,12 @@ services:
     profiles: [ask]
     restart: unless-stopped
     environment:
-      # One model in memory at a time, one request at a time: Ask and the photo reader take turns,
-      # so a 12 GB server keeps room for Postgres and the app.
+      # One model in memory, one request at a time, so a 12 GB server keeps room for Postgres and
+      # the app. Ask and the photo reader share that model, so it can stay loaded; if ASK_MODEL or
+      # PHOTOS_MODEL gives them different models, they take turns and the idle one is pushed out.
       OLLAMA_MAX_LOADED_MODELS: 1
       OLLAMA_NUM_PARALLEL: 1
-      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-10m}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:--1}
     # A runaway model is stopped here instead of pushing the database out of memory.
     mem_limit: ${OLLAMA_MEMORY_LIMIT:-6g}
     volumes:

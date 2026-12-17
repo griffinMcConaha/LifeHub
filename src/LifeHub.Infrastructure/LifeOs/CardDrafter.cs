@@ -39,7 +39,9 @@ public sealed class CardDrafter(IHttpClientFactory http, IOptions<AskOptions> op
             {
                 ["model"] = options.Value.Model,
                 ["stream"] = false,
-                ["keep_alive"] = "15m",
+                // Same model as Ask and photos, so no thinking and the same keep-alive: a "15m" here
+                // would let the shared model unload a quarter hour after drafting (decision 063).
+                ["think"] = false,
                 ["format"] = Schema(),
                 ["options"] = new JsonObject { ["temperature"] = 0.2 },
                 ["messages"] = new JsonArray
@@ -48,6 +50,7 @@ public sealed class CardDrafter(IHttpClientFactory http, IOptions<AskOptions> op
                     new JsonObject { ["role"] = "user", ["content"] = $"Topic: {topic.Trim()}\n\nText:\n{text}" },
                 },
             };
+            if (OllamaRequest.KeepAlive(options.Value.KeepAlive) is { } keepAlive) body["keep_alive"] = keepAlive;
             using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
             using var response = await http.CreateClient(OllamaInterpreter.ClientName).PostAsync(new Uri(root, "/api/chat"), payload, timeout.Token);
             if (!response.IsSuccessStatusCode)
