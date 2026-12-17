@@ -112,6 +112,9 @@ const screens = [
   { name: 'LifeOS work wins', path: '/lifeos/journal?tab=wins' },
   { name: 'LifeOS study', path: '/lifeos/study' },
   { name: 'Study card answer', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: /^Study all/ }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
+  { name: 'Study quiz', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: 'Quiz all decks' }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
+  { name: 'Study cards', path: '/lifeos/study?tab=cards' },
+  { name: 'Study progress', path: '/lifeos/study?tab=progress' },
   { name: 'Settings', path: '/settings' },
   // One page per section (decision 056).
   ...['appearance', 'reminders', 'lifeos', 'collection', 'finance', 'calendar', 'streaming', 'discogs', 'tokens', 'backups', 'export', 'ask']

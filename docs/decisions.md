@@ -541,3 +541,14 @@ Asked and answered with the owner:
 - **A Timeline block at a time that doesn't exist** (2:30 AM on the day clocks go forward) is saved an hour later instead of failing.
 - **The export** includes each task's repeat rule, goal and the copy it came from, a Repeats column in the tasks CSV, and the weekly routine.
 - **The demo** has a sample routine (gym, an evening walk, reading before bed) and three repeating tasks. Nothing is added to a real database.
+
+## 062 · Learning: a skill a day, quizzes and a log
+
+- **Study now has three tabs.** Learn is today's skill and the cards; Cards is adding, drafting and editing cards; Progress is what you've learned.
+- **One skill a day.** Your own "things you want to learn" come first, oldest first, then a built-in embedded engineering track of 47 short lessons (C and memory, interrupts and timers, peripherals, buses and radios, RTOS, debugging, power, testing and tools, boot and updates, design). Each has a summary, something to try on a board and two cards. The day's pick stays put. "Not today" moves on and the skipped skill comes back after everything new; an open pick carries over to the next day. "Learn another" offers the next one once the day's is answered.
+- **Learning it logs the minutes and adds its cards** to the Embedded deck, due tomorrow, skipping any already there. "I know this already" counts it as covered with no cards or time.
+- **Quiz me** asks 10 cards from any deck, the shakiest first, due or not. A right answer leaves the card's schedule alone (a quiz is extra practice); a miss sends it back to box 1, due tomorrow. Study and quiz rounds log their minutes and score.
+- **No streaks** (decision 046 still holds). Progress shows days with some learning in the last 30, minutes this week and month, skills learned, cards you know well (box 4 and up) and how far through each area of the track you are. Any other learning (a chapter, a course, a lab) can be logged by hand.
+- **The local model drafts cards, it doesn't save them.** On the Cards tab, with Ask's Ollama model set up, notes or today's lesson can be turned into up to 5 draft cards. The prompt says to use only facts in the text. Nothing is saved until you tick the ones to keep. Without a model the section isn't shown.
+- **Today** lists today's skill under "Also today" until it's answered. The Week page will show learning minutes once it is in.
+- **Export** carries learning topics, daily skills and the learning log.

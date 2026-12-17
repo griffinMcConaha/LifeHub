@@ -223,3 +223,42 @@ internal sealed class StudyCardConfiguration : IEntityTypeConfiguration<StudyCar
         b.HasIndex(x => new { x.Deck, x.DueOn });
     }
 }
+
+// Learning (decision 062).
+
+internal sealed class LearningTopicConfiguration : IEntityTypeConfiguration<LearningTopic>
+{
+    public void Configure(EntityTypeBuilder<LearningTopic> b)
+    {
+        b.ToTable("lo_learning_topics");
+        b.Property(x => x.Title).HasMaxLength(300).IsRequired();
+        b.Property(x => x.Area).HasMaxLength(100);
+        b.Property(x => x.Notes).HasMaxLength(4000);
+    }
+}
+
+internal sealed class DailySkillConfiguration : IEntityTypeConfiguration<DailySkill>
+{
+    public void Configure(EntityTypeBuilder<DailySkill> b)
+    {
+        b.ToTable("lo_daily_skills");
+        b.Property(x => x.SkillKey).HasMaxLength(80);
+        b.Property(x => x.Title).HasMaxLength(300).IsRequired();
+        b.Property(x => x.Area).HasMaxLength(100);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.HasIndex(x => x.Date);
+    }
+}
+
+internal sealed class LearningSessionConfiguration : IEntityTypeConfiguration<LearningSession>
+{
+    public void Configure(EntityTypeBuilder<LearningSession> b)
+    {
+        b.ToTable("lo_learning_sessions");
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Topic).HasMaxLength(300).IsRequired();
+        b.Property(x => x.Area).HasMaxLength(100);
+        b.Property(x => x.Note).HasMaxLength(4000);
+        b.HasIndex(x => x.Date);
+    }
+}

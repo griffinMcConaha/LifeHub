@@ -49,6 +49,9 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             Decisions = await db.Decisions.AsNoTracking().ToListAsync(ct),
             Wins = await db.WorkWins.AsNoTracking().ToListAsync(ct),
             StudyCards = await db.StudyCards.AsNoTracking().ToListAsync(ct),
+            LearningTopics = await db.LearningTopics.AsNoTracking().ToListAsync(ct),
+            DailySkills = await db.DailySkills.AsNoTracking().ToListAsync(ct),
+            LearningSessions = await db.LearningSessions.AsNoTracking().ToListAsync(ct),
             Routine = await db.RoutineBlocks.AsNoTracking().ToListAsync(ct),
         };
     }
