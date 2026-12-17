@@ -201,7 +201,17 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
 
         // Learning (decision 062): a few days into the embedded track, plus one topic of your own.
         var track = EmbeddedTrack.Lessons;
-        db.LearningTopics.Add(new LearningTopic { Title = "Rust on a microcontroller", Area = "Languages", Notes = "Start with the Embedded Rust book's first chapters.", CreatedAt = now.AddDays(-1) });
+        // The topic was yesterday's skill, so today's is the next lesson in the track, with its questions first (decision 069).
+        var rust = new LearningTopic { Title = "Rust on a microcontroller", Area = "Languages", Notes = "Start with the Embedded Rust book's first chapters.", CreatedAt = now.AddDays(-2) };
+        db.LearningTopics.Add(rust);
+        await db.SaveChangesAsync(ct);
+        db.DailySkills.Add(new DailySkill
+        {
+            Date = today.AddDays(-1), TopicId = rust.Id, Title = rust.Title, Area = rust.Area, Status = DailySkillStatus.Learned,
+            ReadAt = now.AddDays(-1), AnsweredAt = now.AddDays(-1),
+            Explanation = "Embedded Rust runs without the standard library, and a HAL crate wraps the chip's registers in safe types.",
+        });
+        db.LearningSessions.Add(new LearningSession { Date = today.AddDays(-1), Kind = LearningKind.Skill, Topic = rust.Title, Area = rust.Area, Minutes = 30, CreatedAt = now.AddDays(-1) });
         for (var i = 0; i < 4; i++)
         {
             var day = today.AddDays(i - 5);

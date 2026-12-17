@@ -246,6 +246,7 @@ internal sealed class DailySkillConfiguration : IEntityTypeConfiguration<DailySk
         b.Property(x => x.Title).HasMaxLength(300).IsRequired();
         b.Property(x => x.Area).HasMaxLength(100);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Explanation).HasMaxLength(4000);
         b.HasIndex(x => x.Date);
     }
 }
