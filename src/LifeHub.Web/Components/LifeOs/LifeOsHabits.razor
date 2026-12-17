@@ -1,10 +1,7 @@
 @page "/lifeos/habits"
 @inject LifeOsService Life
 
-<PageTitle>Habits · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="Habits" Current="NavRegistry.LifeOsHabits" Subtitle="Rolling rates, no streaks to lose. A missed day lowers the rate a little; nothing resets." />
+<PageFrame Title="Habits" Lead="Rolling rates, no streaks to lose. A missed day lowers the rate a little; nothing resets." Class="lifeos">
 
     @if (_habits is { } habits)
     {
@@ -58,7 +55,7 @@
             </form>
         </section>
     }
-</section>
+</PageFrame>
 
 <Sheet Open="_archive is not null" Title="Stop tracking this habit?" OnClose="() => _archive = null">
     @if (_archive is { } h)

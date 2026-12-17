@@ -18,14 +18,13 @@
 @inject TimeProvider Clock
 
 @* Decision 056: a short grouped list, and one page per section. *@
-<PageTitle>@(_section is null ? "Settings" : $"{_section.Title} · Settings") · LifeHub</PageTitle>
 
 @if (_section is { } section)
 {
-    <section class="page settings settings-section @(section.Key is "reminders" or "calendar" or "ask" ? null : "settings-single")">
+    <PageFrame Title="@(section.Title)" OwnHeading="true" Class="@("settings settings-section" + (section.Key is "reminders" or "calendar" or "ask" ? "" : " settings-single"))">
         <header class="settings-section-head">
             <a class="settings-back" href="/settings"><Icon Path="@Icons.Material.Rounded.ArrowBack" />All settings</a>
-            <h1>@section.Title</h1>
+            <h1>@(section.Title)</h1>
         </header>
         @switch (section.Key)
         {
@@ -51,12 +50,11 @@
                 <LifeHub.Web.Components.MediaVault.PhotoReaderSettingsCard />
                 break;
         }
-    </section>
+    </PageFrame>
 }
 else
 {
-    <section class="page settings">
-        <header class="page-header"><h1>Settings</h1></header>
+    <PageFrame Title="Settings" Class="settings">
 
         <div class="settings-groups">
             @foreach (var group in SettingsSections.All.GroupBy(s => s.Group))
@@ -98,7 +96,7 @@ else
                 <button type="submit" class="btn"><Icon Path="@Icons.Material.Rounded.Logout" />Sign out</button>
             </form>
         </footer>
-    </section>
+    </PageFrame>
 }
 
 @code {

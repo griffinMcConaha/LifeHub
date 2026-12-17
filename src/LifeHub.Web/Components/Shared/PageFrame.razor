@@ -1,0 +1,88 @@
+@* Decision 065: the one frame every signed-in page sits in. A title, one line under it, at most one main
+   button, the section's tab row, and the browser-tab title, all worked out the same way on every page.
+   Loading, empty and problem states inside it use PageLoading, EmptyState and PageProblem. *@
+@inject NavigationManager Nav
+
+<PageTitle>@PageTitles.For(BrowserTitle ?? Title, _section)</PageTitle>
+
+<section class="page page-frame @Class" @attributes="Attributes">
+    @if (!OwnHeading)
+    {
+        <header class="page-header @HeaderClass">
+            <div class="page-heading">
+                <h1 tabindex="-1" @ref="_heading">@Title</h1>
+                @if (Lead is not null)
+                {
+                    <p class="page-lead">@Lead</p>
+                }
+                @LeadContent
+            </div>
+            @if (Actions is not null)
+            {
+                <div class="row page-actions">@Actions</div>
+            }
+        </header>
+    }
+
+    @if (ShowTabs && _section is { } sec && _tabs.Count > 1)
+    {
+        <nav class="page-tabs no-print" aria-label="@(sec.Title) pages">
+            @foreach (var tab in _tabs)
+            {
+                <a href="@tab.Href" class="page-tab" aria-current="@(NavRegistry.IsChildActive(sec, tab, _path) ? "page" : null)"><Icon Path="@tab.Icon" />@tab.Title</a>
+            }
+        </nav>
+    }
+
+    @Notices
+    @ChildContent
+</section>
+
+@code {
+    /// <summary>The page's one h1.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>One plain line under the title.</summary>
+    [Parameter] public string? Lead { get; set; }
+
+    /// <summary>Under the title instead of, or after, <see cref="Lead"/>, for a line with figures or a progress bar.</summary>
+    [Parameter] public RenderFragment? LeadContent { get; set; }
+
+    /// <summary>Buttons beside the title: at most one with btn-primary.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>
+    /// For the few pages with a headline of their own (Home's date, a record, a sticker tap): no standard header,
+    /// and the page's content holds its one h1. Tabs, the browser-tab title and the rest still come from the frame.
+    /// </summary>
+    [Parameter] public bool OwnHeading { get; set; }
+
+    /// <summary>Between the tabs and the content: a PageProblem, a sample-data note.</summary>
+    [Parameter] public RenderFragment? Notices { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The browser-tab title when it should differ from <see cref="Title"/>, such as a record's name.</summary>
+    [Parameter] public string? BrowserTitle { get; set; }
+
+    [Parameter] public bool ShowTabs { get; set; } = true;
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? HeaderClass { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private ElementReference _heading;
+    private string _path = "";
+
+    /// <summary>Moves focus to the page's title, for pages that change step without changing address.</summary>
+    public ValueTask FocusHeadingAsync() => OwnHeading ? ValueTask.CompletedTask : _heading.FocusAsync(preventScroll: false);
+
+    private NavItem? _section;
+    private IReadOnlyList<NavItem> _tabs = [];
+
+    protected override void OnParametersSet()
+    {
+        _path = Nav.ToBaseRelativePath(Nav.Uri);
+        _section = NavRegistry.SectionFor(_path);
+        _tabs = _section is null ? [] : NavRegistry.TabsFor(_section);
+    }
+}

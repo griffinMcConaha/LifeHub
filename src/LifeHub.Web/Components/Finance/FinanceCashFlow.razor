@@ -4,10 +4,7 @@
 @inject TimeProvider Clock
 @using System.Globalization
 
-<PageTitle>Cash flow · Finance</PageTitle>
-
-<section class="page finance">
-    <FinanceHeader Title="Cash flow" Current="NavRegistry.FinanceCashFlow" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+<FinanceFrame Title="Cash flow" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)">
 
     @if (_snapshot is { Failed: false } s)
     {
@@ -102,7 +99,7 @@
             </section>
         }
     }
-</section>
+</FinanceFrame>
 
 @code {
     private static readonly CultureInfo Us = CultureInfo.InvariantCulture;

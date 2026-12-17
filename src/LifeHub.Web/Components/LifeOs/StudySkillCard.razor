@@ -5,7 +5,7 @@
     <h2 class="card-title" id="skill-title"><Icon Path="@Icons.Material.Rounded.Lightbulb" />Today's skill</h2>
     @if (_today is not { } t)
     {
-        <p class="muted">Loading…</p>
+        <PageLoading />
     }
     else if (t.Current is not { } pick)
     {

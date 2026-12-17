@@ -3,10 +3,7 @@
 @inject TimeProvider Clock
 @using System.Globalization
 
-<PageTitle>Transactions · Finance</PageTitle>
-
-<section class="page finance">
-    <FinanceHeader Title="Transactions" Current="NavRegistry.FinanceTransactions" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+<FinanceFrame Title="Transactions" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)">
 
     @if (_snapshot is { Failed: false } s)
     {
@@ -113,7 +110,7 @@
             <p class="muted card-note">Read from the sheet; edit them there.</p>
         </section>
     }
-</section>
+</FinanceFrame>
 
 @code {
     [SupplyParameterFromQuery(Name = "month")] public string? Month { get; set; }

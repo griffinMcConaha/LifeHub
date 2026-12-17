@@ -4,15 +4,9 @@
 @inject ShelfSessions Sessions
 @inject DiscogsImporter Discogs
 
-<PageTitle>Bulk add · MediaVault</PageTitle>
-
-<section class="page">
-    <header class="page-header">
-        <div>
-            <h1>Bulk add</h1>
-            <p>Catalogue a lot at once. Every method shows you what it found before anything is added.</p>
-        </div>
-    </header>
+<PageFrame Title="Bulk add">
+    <LeadContent><p class="page-lead">Catalogue a lot at once. Every method shows you what it found before anything is added.</p></LeadContent>
+    <ChildContent>
 
     @if (_snapshot is null)
     {
@@ -80,7 +74,7 @@
                     @foreach (var r in _recent)
                     {
                         <li class="row-between list-row">
-                            <span><strong>@r.Shelf</strong> <span class="subtle num">@r.StartedAt.ToLocalTime().ToString("MMM d, HH:mm", System.Globalization.CultureInfo.InvariantCulture)</span></span>
+                            <span><strong>@r.Shelf</strong> <span class="subtle num">@(r.StartedAt.ToLocalTime().ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)) at @Clocks.Time(r.StartedAt.ToLocalTime())</span></span>
                             <span class="num">@r.CopyCount added@(r.IsActive ? ", in progress" : "")</span>
                         </li>
                     }
@@ -88,7 +82,8 @@
             </section>
         }
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private LibrarySnapshot? _snapshot;

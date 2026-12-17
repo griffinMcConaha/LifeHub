@@ -23,7 +23,22 @@
     <div class="shell-main">
         <TopBar />
         <main id="main" class="shell-content" tabindex="-1" data-module="@_module">
-            @Body
+            @* Decision 065: a page that breaks shows a problem in place, and the rest of LifeHub keeps working. *@
+            <ErrorBoundary @ref="_boundary">
+                <ChildContent>@Body</ChildContent>
+                <ErrorContent>
+                    <section class="page page-frame page-broken">
+                        <header class="page-header"><h1>This page couldn't be shown</h1></header>
+                        <PageProblem Title="Something went wrong while showing this page.">
+                            <p>The error was logged, and the rest of LifeHub still works.</p>
+                            <div class="row">
+                                <button type="button" class="btn btn-primary" @onclick="RetryPage">Try again</button>
+                                <a class="btn btn-ghost" href="/">Go to Home</a>
+                            </div>
+                        </PageProblem>
+                    </section>
+                </ErrorContent>
+            </ErrorBoundary>
         </main>
     </div>
 
@@ -43,6 +58,7 @@
 
 @code {
     private bool _collapsed;
+    private ErrorBoundary? _boundary;
     private string? _module;
     private IJSObjectReference? _shellJs;
     private IJSObjectReference? _hotkeys;
@@ -79,8 +95,11 @@
         if (_shellJs is not null) await _shellJs.InvokeVoidAsync("setSidebarCollapsed", _collapsed);
     }
 
+    private void RetryPage() => _boundary?.Recover();
+
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
+        InvokeAsync(() => _boundary?.Recover());
         var module = NavRegistry.ModuleFor(Nav.ToBaseRelativePath(e.Location));
         Shell.Close();
         if (module != _module)

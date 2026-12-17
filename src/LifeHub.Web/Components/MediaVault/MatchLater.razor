@@ -7,15 +7,9 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 
-<PageTitle>Match later · MediaVault</PageTitle>
-
-<section class="page">
-    <header class="page-header">
-        <div>
-            <h1>Match later</h1>
-            <p>Barcodes, photos and lines a lookup couldn't place. Search again when you have a moment; nothing is added until you pick.@(Photos.ReaderState == PhotoReaderState.Ready ? " Photos are read in the background and get suggestions." : "")</p>
-        </div>
-    </header>
+<PageFrame Title="Match later">
+    <LeadContent><p class="page-lead">Barcodes, photos and lines a lookup couldn't place. Search again when you have a moment; nothing is added until you pick.@(Photos.ReaderState == PhotoReaderState.Ready ? " Photos are read in the background and get suggestions." : "")</p></LeadContent>
+    <ChildContent>
 
     @if (_entries is null)
     {
@@ -23,11 +17,7 @@
     }
     else if (_entries.Count == 0)
     {
-        <div class="card empty-state">
-            <Icon Path="@Icons.Material.Rounded.TaskAlt" Class="empty-icon" />
-            <h2>Queue is empty</h2>
-            <p class="muted">When a scan finds nothing, choose "Save to Match later" and it waits here.</p>
-        </div>
+        <EmptyState Title="Queue is empty" Text="When a scan finds nothing, choose Save to Match later and it waits here." Icon="@Icons.Material.Rounded.TaskAlt" />
     }
     else
     {
@@ -86,7 +76,8 @@
             }
         </ul>
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private IReadOnlyList<MatchQueueEntry>? _entries;

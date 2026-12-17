@@ -61,7 +61,7 @@ public class NavRegistryTests
 
     [Theory]
     [InlineData("media/item/abc-123", "MediaVault,Library")]
-    [InlineData("media/tap/42", "MediaVault,Played this")]
+    [InlineData("media/tap/42", "MediaVault,Log a play")]
     [InlineData("settings/backups", "Settings,Backups")]
     public void Pages_with_a_parameter_lead_back_to_their_section(string path, string expected) =>
         Assert.Equal(expected.Split(','), NavRegistry.TrailFor(path).Select(t => t.Title));
@@ -79,14 +79,14 @@ public class NavRegistryTests
 
     [Theory]
     [InlineData("media/tags", "MediaVault,NFC tags")]
-    [InlineData("media/played?via=nfc", "MediaVault,Played this")]
+    [InlineData("media/played?via=nfc", "MediaVault,Log a play")]
     [InlineData("media/bulk/paste", "MediaVault,Bulk add,Paste a list")]
     [InlineData("media/bulk/discogs", "MediaVault,Bulk add,Import from Discogs")]
     [InlineData("media", "MediaVault")]
     [InlineData("lifeos", "LifeOS")]
     [InlineData("insights/year", "Insights,Year in review")]
     [InlineData("calendar", "Calendar")]
-    [InlineData("", "Overview")]
+    [InlineData("", "Home")]
     public void Breadcrumbs_follow_the_page_down_every_level(string path, string expected) =>
         Assert.Equal(expected.Split(','), NavRegistry.TrailFor(path).Select(t => t.Title));
 
@@ -96,7 +96,7 @@ public class NavRegistryTests
     [InlineData("media/item/abc", "Library")]
     [InlineData("media/stats", "Stats")]
     [InlineData("media/bulk/shelf", "Bulk add")]
-    [InlineData("media/tap/3", "Played this")]
+    [InlineData("media/tap/3", "Log a play")]
     [InlineData("lifeos", "Today")]
     [InlineData("lifeos/board", "Board")]
     [InlineData("finance", "Dashboard")]
