@@ -72,6 +72,9 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .home-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--space-8); align-items: start; }
 @media (max-width: 1100px) { .home-layout { grid-template-columns: minmax(0, 1fr); } }
 .home-h { margin: 0; font-size: var(--font-size-lg); font-weight: 650; color: var(--text-primary); }
+/* Section headers: the link's text lines up with the heading and with the right edge of the content below. */
+.home .row-between { align-items: baseline; }
+.home .row-between > .btn-ghost:last-child { margin-right: calc(-1 * var(--space-3)); }
 .home-main { display: flex; flex-direction: column; gap: var(--space-3); }
 .home-main p { margin: 0; }
 .home-main .lo-over svg { width: 18px; height: 18px; vertical-align: -3px; fill: currentColor; }

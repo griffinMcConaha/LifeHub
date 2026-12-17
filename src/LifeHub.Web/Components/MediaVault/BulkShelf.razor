@@ -4,16 +4,9 @@
 @inject LibraryQueries Queries
 @inject NavigationManager Nav
 
-<PageTitle>Shelf session · MediaVault</PageTitle>
-
-<section class="page">
-    <header class="page-header">
-        <div>
-            <h1>Shelf session</h1>
-            <p>Set these once, then scan along the shelf. Tap the right edition and it's added; the camera opens again for the next one.</p>
-        </div>
-        <a class="btn btn-ghost" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Bulk add</a>
-    </header>
+<PageFrame Title="Shelf session">
+    <LeadContent><p class="page-lead">Set these once, then scan along the shelf. Tap the right edition and it's added; the camera opens again for the next one.</p></LeadContent>
+    <ChildContent>
 
     <form class="card stack session-form" @onsubmit="StartAsync" @onsubmit:preventDefault>
         <div class="form-grid">
@@ -43,7 +36,8 @@
             <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_shelf)"><Icon Path="@Icons.Material.Rounded.PlayArrow" />Start scanning</button>
         </div>
     </form>
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private string _shelf = "";

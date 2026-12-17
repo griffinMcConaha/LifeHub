@@ -56,7 +56,7 @@ public static class PaletteCommands
         var items = new List<PaletteItem>
         {
             new("cmd-scan", CommandsGroup, "Scan or add an album", MudBlazor.Icons.Material.Rounded.QrCodeScanner, "/media/add", "MediaVault", Keywords: "barcode add record new"),
-            new("cmd-played", CommandsGroup, "Played this…", MudBlazor.Icons.Material.Rounded.PlayCircleOutline, Subtitle: "Log what's on the turntable", Shortcut: "Alt P", Keywords: "log play spin", OpensOverlay: ShellOverlay.PlayedThis),
+            new("cmd-played", CommandsGroup, "Log a play…", MudBlazor.Icons.Material.Rounded.PlayCircleOutline, Subtitle: "Log what's on the turntable", Shortcut: "Alt P", Keywords: "log play spin", OpensOverlay: ShellOverlay.PlayedThis),
             new("cmd-quickadd", CommandsGroup, "Quick add", MudBlazor.Icons.Material.Rounded.Add, Shortcut: "Alt N", Keywords: "new create", OpensOverlay: ShellOverlay.QuickAdd),
             new("cmd-bulk", CommandsGroup, "Bulk add records", MudBlazor.Icons.Material.Rounded.LibraryAdd, "/media/bulk", "Discogs import, shelf session or pasted list", Keywords: "import discogs shelf session paste"),
             new("cmd-export", CommandsGroup, "Export your data", MudBlazor.Icons.Material.Rounded.Download, "/settings/export", "Collection, LifeOS and reminders as CSV or JSON", Keywords: "csv json download collection tasks backup"),

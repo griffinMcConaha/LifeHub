@@ -65,7 +65,7 @@ public sealed class ReminderDeliveryTests : IDisposable
         Assert.Equal(new SendResult(1, 0), await dispatcher.SendDueAsync(CancellationToken.None));
         var m = Assert.Single(good.Sent);
         Assert.Equal("Call the bank", m.Title);
-        Assert.Equal("Due at 09:00\nAsk about the fee.", m.Body);
+        Assert.Equal("Due at 9:00 AM\nAsk about the fee.", m.Body);
         Assert.Equal("https://hub.example/finance", m.Url);
 
         Assert.Equal(new SendResult(0, 0), await dispatcher.SendDueAsync(CancellationToken.None));

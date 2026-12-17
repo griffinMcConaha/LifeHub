@@ -2,14 +2,11 @@
 @inject LifeOsService Life
 @inject ShellState Shell
 
-<PageTitle>Board · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="Board" Current="NavRegistry.LifeOsBoard" Subtitle="Every open task. Move them with the buttons; plan one for today.">
+<PageFrame Title="Board" Lead="Every open task. Move them with the buttons; plan one for today." Class="lifeos">
         <Actions>
             <button type="button" class="btn btn-primary" @onclick="() => OpenEditor(null)"><Icon Path="@Icons.Material.Rounded.Add" />New task</button>
         </Actions>
-    </LifeOsHeader>
+    <ChildContent>
 
     @if (_tasks is { } all)
     {
@@ -79,7 +76,8 @@
         }
         <p class="visually-hidden" role="status">@_status</p>
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 <TaskEditor Open="_editorOpen" TaskId="_editId" Draft="_draft" OnClose="() => _editorOpen = false" OnSaved="EditorSavedAsync" />
 

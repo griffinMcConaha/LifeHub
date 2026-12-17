@@ -1,6 +1,5 @@
 /* LifeOS: today, timeline, board, habits, goals, weekly review. Accent from [data-module="lifeos"]. */
 
-.lo-tabs { margin-bottom: var(--space-2); }
 .lo-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 .lo-side { display: flex; flex-direction: column; gap: var(--space-4); }
 @media (max-width: 960px) { .lo-grid { grid-template-columns: minmax(0, 1fr); } }

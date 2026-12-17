@@ -20,19 +20,15 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Add · MediaVault</PageTitle>
-
-<section class="page add-page">
-    <header class="page-header">
-        <div>
-            <h1 tabindex="-1" @ref="_heading">@StepTitle</h1>
-            <p>@StepHint</p>
-        </div>
+<PageFrame Title="@StepTitle" Class="add-page" BrowserTitle="Add a record" @ref="_frame">
+    <LeadContent><p class="page-lead">@StepHint</p></LeadContent>
+    <Actions>
         @if (_step != AddStep.Find && _step != AddStep.Done)
         {
             <button type="button" class="btn btn-ghost" @onclick="NextRecordAsync"><Icon Path="@Icons.Material.Rounded.Close" />Start over</button>
         }
-    </header>
+    </Actions>
+    <ChildContent>
 
     @if (_session is { } session)
     {
@@ -131,7 +127,7 @@
                     }
                     @if (_snapBusy)
                     {
-                        <p class="muted" role="status">Loading the photo…</p>
+                        <PageLoading Label="Loading the photo…" />
                     }
                     @if (_snaps.Count < 2)
                     {
@@ -249,9 +245,7 @@
             }
             else if (_results.Count == 0)
             {
-                <div class="card empty-state">
-                    <h2>No match found</h2>
-                    <p class="muted">@(_anyFailed ? "A source couldn't be reached, so this may be temporary." : _snaps.Count > 0 && _photo?.Tried.Count == 0 ? "Nothing could be searched yet." : "No source knows this one.") @(_snaps.Count > 0 ? "Save it to Match later with the photos, or correct what was read above." : "Save it and match it later, or search by title.")</p>
+                <EmptyState Title="No match found" Text="@NoMatchText">
                     <div class="row">
                         <button type="button" class="btn btn-primary" @onclick="SaveToMatchLaterAsync"><Icon Path="@Icons.Material.Rounded.PendingActions" />Save to Match later</button>
                         <button type="button" class="btn" @onclick="NextRecordAsync">Search again</button>
@@ -263,7 +257,7 @@
                             <InputFile class="visually-hidden" accept="image/*" capture="environment" OnChange="PickMatchPhotoAsync" />
                         </label>
                     }
-                </div>
+                </EmptyState>
             }
             else
             {
@@ -522,7 +516,8 @@
             }
             break;
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     [SupplyParameterFromQuery(Name = "q")] public string? InitialQuery { get; set; }
@@ -629,7 +624,8 @@
     private StoredImage? _matchPhoto;
     private AddResult? _added;
     private PushOutcome _push = PushOutcome.Off;
-    private ElementReference _heading, _video;
+    private ElementReference _video;
+    private PageFrame? _frame;
     private IJSObjectReference? _module, _scanner;
     private DotNetObjectReference<AddRecord>? _self;
     private CancellationTokenSource _cts = new();
@@ -643,7 +639,7 @@
 
     private string StepTitle => _step switch
     {
-        AddStep.Find => "Add to your library",
+        AddStep.Find => "Add a record",
         AddStep.Pick => "Pick the edition",
         AddStep.Runout => "Check the runout",
         AddStep.Copy => "Your copy",
@@ -710,7 +706,7 @@
         if (_step != _focusedStep)
         {
             _focusedStep = _step;
-            await _heading.FocusAsync(preventScroll: false);
+            if (_frame is not null) await _frame.FocusHeadingAsync();
         }
     }
 
@@ -1359,4 +1355,8 @@
         catch (JSDisconnectedException) { }
         _self?.Dispose();
     }
+
+    private string NoMatchText =>
+        (_anyFailed ? "A source couldn't be reached, so this may be temporary." : _snaps.Count > 0 && _photo?.Tried.Count == 0 ? "Nothing could be searched yet." : "No source knows this one.")
+        + " " + (_snaps.Count > 0 ? "Save it to Match later with the photos, or correct what was read above." : "Save it and match it later, or search by title.");
 }

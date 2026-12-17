@@ -10,16 +10,9 @@
 @inject ShellState Shell
 @inject ISnackbar Snackbar
 
-<PageTitle>Paste a list · MediaVault</PageTitle>
-
-<section class="page">
-    <header class="page-header">
-        <div>
-            <h1>Paste a list</h1>
-            <p>One record per line as "Artist – Title". An en dash, em dash or a spaced hyphen all work.</p>
-        </div>
-        <a class="btn btn-ghost" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Bulk add</a>
-    </header>
+<PageFrame Title="Paste a list">
+    <LeadContent><p class="page-lead">One record per line as "Artist – Title". An en dash, em dash or a spaced hyphen all work.</p></LeadContent>
+    <ChildContent>
 
     @if (_rows is null)
     {
@@ -123,7 +116,8 @@
             <span class="field-hint">Only lines you tick or pick are added. Grades start as "Needs grading".</span>
         </div>
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private enum RowState { Open, Busy, Added, Queued }

@@ -2,10 +2,7 @@
 @inject LifeHub.Infrastructure.Calendar.GoogleCalendarWriter GoogleCalendar
 @inject LifeOsService Life
 
-<PageTitle>Timeline · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="Timeline" Current="NavRegistry.LifeOsTimeline" Subtitle="Your day's blocks in order, with a line for now." />
+<PageFrame Title="Timeline" Lead="Your day's blocks in order, with a line for now." Class="lifeos">
 
     <section class="card" aria-labelledby="day-title">
         <div class="row-between">
@@ -74,9 +71,9 @@
             </label>
             <button type="submit" class="btn btn-primary">Add to @_day.ToString("ddd", CultureInfo.InvariantCulture)</button>
         </form>
-        @if (_problem is not null) { <p class="fin-problem-inline" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p> }
+        @if (_problem is not null) { <p class="inline-problem" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p> }
     </section>
-</section>
+</PageFrame>
 
 @code {
     private DateOnly _day;

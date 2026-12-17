@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.Insights;
 using LifeHub.Infrastructure.Insights;
 using LifeHub.Web.Shell;
@@ -32,7 +33,7 @@ public sealed class ReminderNotificationSource(ReminderService reminders) : INot
         var today = DateOnly.FromDateTime(nowLocal);
         var date = DateOnly.FromDateTime(ReminderRules.When(r));
         var when = date == today ? "Due today" : date == today.AddDays(-1) ? "Due yesterday" : $"Due {(today.DayNumber - date.DayNumber)} days ago";
-        if (r.Time is { } t && date == today && r.SnoozedUntil is null) when = "Due at " + t.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        if (r.Time is { } t && date == today && r.SnoozedUntil is null) when = "Due at " + Clocks.Time(t);
         return when + ". Mark it done or snooze it on Reminders.";
     }
 }

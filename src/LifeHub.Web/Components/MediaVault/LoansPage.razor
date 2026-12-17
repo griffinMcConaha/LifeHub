@@ -2,19 +2,13 @@
 @inject LoanService Loans
 @inject ISnackbar Snackbar
 
-<PageTitle>Lent out · MediaVault</PageTitle>
-
-<section class="page loans-page">
-    <header class="page-header">
-        <div>
-            <h1>Lent out</h1>
-            <p>Who has your records, and since when. Lend a copy from its page, under the copy's details.</p>
-        </div>
-    </header>
+<PageFrame Title="Lent out" Class="loans-page">
+    <LeadContent><p class="page-lead">Who has your records, and since when. Lend a copy from its page, under the copy's details.</p></LeadContent>
+    <ChildContent>
 
     @if (_out is null)
     {
-        <p class="muted" role="status">Loading…</p>
+        <PageLoading />
     }
     else
     {
@@ -69,7 +63,8 @@
             </section>
         }
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private IReadOnlyList<LoanView>? _out;

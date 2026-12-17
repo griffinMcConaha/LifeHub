@@ -7,15 +7,7 @@
 @inject IOptions<LifeHubOptions> Options
 @inject ISnackbar Snackbar
 
-<PageTitle>NFC tags · MediaVault</PageTitle>
-
-<section class="page tags-page">
-    <header class="page-header">
-        <div>
-            <h1>NFC tags</h1>
-            <p>Stickers that log what you play. Any blank NFC sticker works (NTAG213 or bigger).</p>
-        </div>
-    </header>
+<PageFrame Title="NFC tags" Lead="Stickers that log what you play. Any blank NFC sticker works (NTAG213 or bigger)." Class="tags-page">
 
     <div class="tags-grid">
         <article class="card settings-card" aria-labelledby="turntable-title">
@@ -81,7 +73,7 @@
             <p class="card-note subtle">The release id follows the record picked above. iPhone automations recognise each sticker individually, so each record needs its own.</p>
         </article>
     </div>
-</section>
+</PageFrame>
 
 @code {
     /// <summary>The record to tag, when arriving from a record's page.</summary>

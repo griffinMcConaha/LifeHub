@@ -1,10 +1,6 @@
 @if (Releases.Count == 0)
 {
-    <div class="card empty-state">
-        <Icon Path="@Icons.Material.Rounded.FavoriteBorder" Class="empty-icon" />
-        <h2>Wishlist is empty</h2>
-        <p class="muted">Add a record you're hunting for from its search result. Buying it later closes the entry automatically.</p>
-    </div>
+    <EmptyState Title="Wishlist is empty" Text="Add a record you're hunting for from its search result. Buying it later closes the entry automatically." Icon="@Icons.Material.Rounded.FavoriteBorder" />
 }
 else
 {

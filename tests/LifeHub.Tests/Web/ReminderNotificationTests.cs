@@ -17,7 +17,7 @@ public sealed class ReminderNotificationTests
         var n = ReminderNotificationSource.Build(list, Now);
         Assert.Equal(6, n.Count);
         Assert.Equal("R1", n[0].Title);
-        Assert.Equal("Due at 08:01. Mark it done or snooze it on Reminders.", n[0].Detail);
+        Assert.Equal("Due at 8:01 AM. Mark it done or snooze it on Reminders.", n[0].Detail);
         Assert.Equal("2 more reminders due", n[^1].Title);
     }
 

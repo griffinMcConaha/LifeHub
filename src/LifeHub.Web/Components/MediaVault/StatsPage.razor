@@ -4,28 +4,19 @@
 @inject LibraryQueries Queries
 @inject TimeProvider Clock
 
-<PageTitle>Stats · MediaVault</PageTitle>
-
-<section class="page mv-stats">
-    <header class="page-header">
-        <div>
-            <h1>Stats</h1>
-            <p>Your collection and what you play from it, counted from the library.</p>
-        </div>
-        <a class="btn btn-ghost" href="/media/discover">Find something to play</a>
-    </header>
+<PageFrame Title="Stats" Class="mv-stats">
+    <LeadContent><p class="page-lead">Your collection and what you play from it, counted from the library.</p></LeadContent>
+    <ChildContent>
 
     @if (_stats is null)
     {
-        <p class="muted">Loading…</p>
+        <PageLoading />
     }
     else if (_stats.IsEmpty)
     {
-        <div class="card empty-state">
-            <h2>Nothing to count yet</h2>
-            <p class="muted">Statistics appear once you add records and log plays.</p>
+        <EmptyState Title="Nothing to count yet" Text="Statistics appear once you add records and log plays.">
             <a class="btn btn-primary" href="/media/add">Add a record</a>
-        </div>
+        </EmptyState>
     }
     else
     {
@@ -62,7 +53,7 @@
                 <h2 id="st-played" class="mv-stats-h">Most played</h2>
                 @if (s.MostPlayed.Count == 0)
                 {
-                    <p class="muted">No plays logged yet. Use "Played this" when a record goes on.</p>
+                    <p class="muted">No plays logged yet. Use Log a play when a record goes on.</p>
                 }
                 else
                 {
@@ -131,7 +122,8 @@
             </div>
         </section>
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");

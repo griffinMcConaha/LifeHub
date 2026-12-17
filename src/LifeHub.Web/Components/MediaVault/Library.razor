@@ -6,15 +6,11 @@
 @inject IJSRuntime JS
 @inject IOptions<LifeHubOptions> Options
 
-<PageTitle>Library · MediaVault</PageTitle>
-
-<section class="page library">
-    <header class="page-header">
-        <div>
-            <h1>Library</h1>
+<PageFrame Title="Library" Class="library">
+    <LeadContent>
             @if (_snapshot is { } s)
             {
-                <p>
+                <p class="page-lead">
                     <span class="num">@s.RecordCount</span> of <span class="num">@s.CollectionTarget</span> records catalogued@(s.NeedsGradingCount > 0 ? ", " : "")
                     @if (s.NeedsGradingCount > 0)
                     {
@@ -27,17 +23,14 @@
             }
             else
             {
-                <p><span class="skeleton skeleton-line" style="display:inline-block;width:220px"></span></p>
+                <p class="page-lead"><span class="skeleton skeleton-line" style="display:inline-block;width:220px"></span></p>
             }
-        </div>
-        <div class="row">
-            <a class="btn btn-ghost" href="/media/discover"><Icon Path="@Icons.Material.Rounded.Explore" />Discover</a>
-            <a class="btn btn-ghost" href="/media/stats"><Icon Path="@Icons.Material.Rounded.BarChart" />Stats</a>
+    </LeadContent>
+    <Actions>
             <a class="btn" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.LibraryAdd" />Bulk add</a>
-            <a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.QrCodeScanner" />Add by barcode</a>
-        </div>
-    </header>
-
+            <a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.QrCodeScanner" />Add a record</a>
+    </Actions>
+    <ChildContent>
     @if (_snapshot is null)
     {
         <div class="library-cards" aria-hidden="true">
@@ -131,7 +124,7 @@
                         </div>
                     </div>
                     <div class="row card-actions">
-                        <button type="button" class="btn btn-sm" @onclick="() => Shell.Open(ShellOverlay.PlayedThis)"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Played this</button>
+                        <button type="button" class="btn btn-sm" @onclick="() => Shell.Open(ShellOverlay.PlayedThis)"><Icon Path="@Icons.Material.Rounded.PlayCircleOutline" />Log a play</button>
                         <button type="button" class="btn btn-sm btn-ghost" @onclick="NextPick" disabled="@(snapshot.Tiles.Count < 2)">Another</button>
                     </div>
                 </article>
@@ -232,20 +225,15 @@
 
             @if (snapshot.Tiles.Count == 0)
             {
-                <div class="card empty-state">
-                    <Icon Path="@Icons.Material.Rounded.Album" Class="empty-icon" />
-                    <h2>Nothing here yet</h2>
-                    <p class="muted">Scan a barcode, import from Discogs or paste a list. You confirm the pressing before anything is added.</p>
-                    <div class="row"><a class="btn btn-primary" href="/media/add">Add by barcode</a><a class="btn" href="/media/bulk">Bulk add</a></div>
-                </div>
+                <EmptyState Title="Nothing here yet" Text="Scan a barcode, import from Discogs or paste a list. You confirm the pressing before anything is added." Icon="@Icons.Material.Rounded.Album">
+                    <div class="row"><a class="btn" href="/media/add">Add a record</a><a class="btn" href="/media/bulk">Bulk add</a></div>
+                </EmptyState>
             }
             else if (sections.Count == 0)
             {
-                <div class="card empty-state">
-                    <h2>No matches</h2>
-                    <p class="muted">Nothing in this tab matches the selected filters.</p>
+                <EmptyState Title="No matches" Text="Nothing in this tab matches the selected filters.">
                     <div class="row"><button type="button" class="btn" @onclick="ClearChips">Clear filters</button></div>
-                </div>
+                </EmptyState>
             }
 
             <div class="library-results" @ref="_results">
@@ -281,7 +269,8 @@
             }
         }
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     [SupplyParameterFromQuery(Name = "tab")] public string? TabQuery { get; set; }

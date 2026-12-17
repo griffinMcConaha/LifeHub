@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 using LifeHub.Core.Platform;
 using LifeHub.Infrastructure.MediaVault.Library;
 using LifeHub.Infrastructure.Options;
@@ -53,7 +54,7 @@ public sealed class PlatformNotificationSource(PlatformSettings settings, IOptio
     private static string When(DateTime utc, DateTime nowUtc) =>
         (nowUtc.Date - utc.Date).Days switch
         {
-            0 => "Today " + utc.ToString("HH:mm", CultureInfo.InvariantCulture) + " UTC",
+            0 => "Today " + Clocks.Time(utc) + " UTC",
             1 => "Yesterday",
             _ => utc.ToString("MMM d", CultureInfo.InvariantCulture),
         };

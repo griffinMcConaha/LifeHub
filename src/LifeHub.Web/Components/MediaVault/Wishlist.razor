@@ -5,17 +5,9 @@
 @inject ISnackbar Snackbar
 @inject LifeHub.Infrastructure.MediaVault.Streaming.StreamingQueries Streaming
 
-<PageTitle>Wishlist · MediaVault</PageTitle>
-
-<section class="page">
-    <header class="page-header">
-        <div>
-            <h1>Wishlist</h1>
-            <p>Records you're hunting for. Buying one (by any add method) closes its entry. Within each priority, the ones you stream most on Spotify come first.</p>
-        </div>
-        <a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.Search" />Find a record</a>
-    </header>
-
+<PageFrame Title="Wishlist" Lead="Records you're hunting for. Buying one (by any add method) closes its entry. Within each priority, the ones you stream most on Spotify come first.">
+    <Actions><a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.Search" />Add a record</a></Actions>
+    <ChildContent>
     @if (_entries is null)
     {
         <ul class="candidates" aria-hidden="true">
@@ -27,12 +19,9 @@
     }
     else if (_entries.Count == 0)
     {
-        <div class="card empty-state">
-            <Icon Path="@Icons.Material.Rounded.FavoriteBorder" Class="empty-icon" />
-            <h2>Nothing on the wishlist</h2>
-            <p class="muted">Search for a record and choose "Add to wishlist instead" on the Your copy step.</p>
-            <a class="btn btn-primary" href="/media/add">Find a record</a>
-        </div>
+        <EmptyState Title="Nothing on the wishlist" Text="Search for a record and choose Add to wishlist instead on the Your copy step." Icon="@Icons.Material.Rounded.FavoriteBorder">
+            <a class="btn" href="/media/add">Add a record</a>
+        </EmptyState>
     }
     else
     {
@@ -106,7 +95,8 @@
             }
         </ul>
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private List<(WishlistEntry Entry, Release Release)>? _entries;
