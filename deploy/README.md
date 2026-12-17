@@ -183,16 +183,19 @@ Once a channel works, **Settings › Reminders & digest** can also send a short 
 Insights → Ask answers questions about your own data ("how much did I spend on groceries last
 month?", "remind me to call the dentist tomorrow at 9"). It works out of the box with built-in
 rules. A small local model understands more ways of asking. It runs in a container on this
-server, so nothing goes to a hosted AI:
+server, so nothing goes to a hosted AI. The same model reads record photos (next section), so
+one model stays loaded for both:
 
 ```bash
 echo COMPOSE_PROFILES=ask >> .env      # starts the model service with everything else
 docker compose up -d
-docker compose exec ollama ollama pull llama3.2:3b
+docker compose exec ollama ollama pull qwen3.5:4b
 ```
 
 Then set `ASK_OLLAMA_URL=http://ollama:11434` in `.env` and run `docker compose up -d` again.
-The model needs about 3 GB of memory; on a small server, leave it off. The model only decides
+The model (`OLLAMA_MODEL`, Qwen3.5 4B) needs about 3.4 GB of memory and stays loaded
+(`OLLAMA_KEEP_ALIVE=-1`), so questions don't wait for it to load; on a small server, leave it off,
+or set `OLLAMA_MODEL=qwen3.5:2b` for one half the size. The model only decides
 which question you asked. LifeHub looks the numbers up itself, so the model can't get a figure
 wrong, and anything it drafts waits for you to press Save. If it's slow (over 30 s) or unsure,
 the built-in rules answer instead.
@@ -202,27 +205,48 @@ the built-in rules answer instead.
 MediaVault › Add › **From a photo** reads a record's barcode on your phone, with no setup. For
 records without a barcode (most from before the late 1980s), a small vision model on this server
 reads the label, the catalog number and the runout text, and LifeHub searches with what it read.
-It uses the same Ollama container as Ask:
+It uses the same Ollama container and the same model as Ask:
 
 ```bash
 echo COMPOSE_PROFILES=ask >> .env      # if Ask hasn't already added it
 docker compose up -d
-docker compose exec ollama ollama pull qwen3-vl:2b-instruct
+docker compose exec ollama ollama pull qwen3.5:4b   # if Ask hasn't already pulled it
 ```
 
 Then set `PHOTOS_OLLAMA_URL=http://ollama:11434` in `.env` and run `docker compose up -d` again.
 Settings › Ask & photo reader says whether it's ready, and **Try a photo** times one photo.
 
-- **Memory and speed.** `qwen3-vl:2b-instruct` needs about 2 GB; `qwen3-vl:4b-instruct` (about 3.5 GB) reads small
-  print better. On Oracle's free Arm VM, resize it to 2 OCPUs and 12 GB first (the whole free
-  allowance). Ollama keeps one model in memory at a time and is capped at `OLLAMA_MEMORY_LIMIT`
-  (6 GB), so Ask and the photo reader take turns and Postgres always has room. Expect tens of seconds per photo on 2 cores; past `PHOTOS_TIMEOUT_SECONDS` (120) the
+- **Memory and speed.** `qwen3.5:4b` needs about 3.4 GB. On Oracle's free Arm VM, resize it to
+  2 OCPUs and 12 GB first (the whole free allowance). Ollama keeps one model in memory at a time
+  and is capped at `OLLAMA_MEMORY_LIMIT` (6 GB), so Postgres always has room. Ask and the photo
+  reader share that one model; if `ASK_MODEL` or `PHOTOS_MODEL` gives one of them its own, they
+  take turns and each load costs time. Expect tens of seconds per photo on 2 cores; past `PHOTOS_TIMEOUT_SECONDS` (120) the
   photo falls back to its barcode or to Match later, where it's read again in the background.
 - **What it may do.** The model only copies text off the photo, as JSON that LifeHub checks (a
   barcode must pass its check digit). It never picks a pressing: you do, as with every other way
   of adding. Photos and what was read are never logged or sent anywhere.
 - **On a PC at home instead.** Run Ollama there, reach it over a private link (Tailscale or
   WireGuard), and set `PHOTOS_OLLAMA_URL` to its address. Don't expose Ollama to the internet.
+
+### Moving from two models to one
+
+Before December 2026 Ask used `llama3.2:3b` and the photo reader `qwen3-vl:2b-instruct`, which
+pushed each other out of memory. To move a server that was set up then:
+
+```bash
+docker compose pull ollama                          # Qwen3.5 needs a recent Ollama
+docker compose up -d ollama
+docker compose exec ollama ollama pull qwen3.5:4b
+```
+
+In `.env`, delete the `ASK_MODEL` and `PHOTOS_MODEL` lines (or they keep the old models), add
+`OLLAMA_MODEL=qwen3.5:4b`, change `OLLAMA_KEEP_ALIVE` to `-1`, then `docker compose up -d`.
+Settings › Ask & photo reader should show `qwen3.5:4b` ready for both; **Try a question** and
+**Try a photo** time each one.
+
+To go back, put `ASK_MODEL=llama3.2:3b` and `PHOTOS_MODEL=qwen3-vl:2b-instruct` back in `.env`,
+set `OLLAMA_KEEP_ALIVE=10m` and run `docker compose up -d`. The old models stay pulled until
+`docker compose exec ollama ollama rm <model>`.
 
 ### Your calendar on your phone (optional, free)
 

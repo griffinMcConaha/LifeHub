@@ -552,3 +552,12 @@ Asked and answered with the owner:
 - **The local model drafts cards, it doesn't save them.** On the Cards tab, with Ask's Ollama model set up, notes or today's lesson can be turned into up to 5 draft cards. The prompt says to use only facts in the text. Nothing is saved until you tick the ones to keep. Without a model the section isn't shown.
 - **Today** lists today's skill under "Also today" until it's answered. The Week page will show learning minutes once it is in.
 - **Export** carries learning topics, daily skills and the learning log.
+
+## 063 · One local model for Ask and photos, kept loaded
+
+- **Why:** Ask (Llama 3.2 3B) and the photo reader (Qwen3-VL 2B) shared an Ollama container that holds one model, so each use of one pushed the other out, and Ask kept its model for only 10 to 15 minutes. Most questions likely met a cold model, and a cold load on two cores can pass Ask's 30 seconds, when the rules quietly answer instead.
+- **One model, Qwen3.5 4B, for both** (`OLLAMA_MODEL`, default `qwen3.5:4b`, about 3.4 GB under the 6 GB cap). It reads images, follows a JSON schema and picked tools far more reliably than other small models in a published test. `ASK_MODEL` or `PHOTOS_MODEL` still gives one feature its own model; they then take turns as before.
+- **Kept loaded.** Requests send `keep_alive` from `OLLAMA_KEEP_ALIVE`, now `-1` (until stopped); study card drafts (decision 062) send the same. Ollama still unloads an idle model when a different one has to load, so the two-model setup keeps working.
+- **No thinking.** Qwen3.5 thinks before answering unless asked not to, which would cost hundreds of tokens and use up the photo reader's token cap. Both send `"think": false`; models that can't think accept it.
+- **Ask asks for less.** Only `tool` is required in the schema and the prompt says to leave out fields that don't apply, so a reply is the query and its two or three fields instead of ten mostly empty ones. A cap of 128 tokens stops a looping model. `ASK_TIMEOUT_SECONDS` now reaches the app.
+- **A test set for the model.** `AskModelEval` holds 44 everyday and loosely worded questions with the lookup each should map to. It asks a real model only when `LIFEHUB_ASK_EVAL_URL` is set and prints accuracy and seconds per question. Settings › Ask › Try a question still times the model on the server itself.
