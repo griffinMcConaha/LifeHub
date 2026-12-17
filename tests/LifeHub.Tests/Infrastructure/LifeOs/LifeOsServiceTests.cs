@@ -128,5 +128,12 @@ public sealed class LifeOsServiceTests : IDisposable
         Assert.Equal(4, (await _life.GoalsAsync()).Count);
         Assert.NotEmpty(await _life.BlocksAsync(today, today));
         Assert.NotEmpty(LifeOsViews.Slipped(await _life.TasksAsync(), LifeOsViews.WeekStart(today), today));
+        // The Week page has a routine and at least one repeating task to show.
+        var routine = await _life.RoutineAsync();
+        Assert.Contains(routine, r => r.Title == "Gym");
+        Assert.Contains(await _life.TasksAsync(), t => t.Repeats);
+        var week = LifeOsViews.Week(await _life.TasksAsync(), await _life.BlocksAsync(today.AddDays(-7), today.AddDays(7)), routine,
+            LifeOsViews.WeekStart(today), today, _life.Zone, _life.NowUtc);
+        Assert.All(week.Days, d => Assert.NotEmpty(d.Schedule));
     }
 }

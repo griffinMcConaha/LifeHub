@@ -20,7 +20,8 @@
             @for (var i = trail.Count > 0 && trail[0].Href == "/" ? 1 : 0; i < trail.Count; i++)
             {
                 var item = trail[i];
-                var last = i == trail.Count - 1;
+                // The last crumb is the page itself, unless the page is a record or other deep link under it.
+                var last = i == trail.Count - 1 && NavRegistry.IsActive(item, _path, exact: true);
                 <li>
                     @if (last)
                     {

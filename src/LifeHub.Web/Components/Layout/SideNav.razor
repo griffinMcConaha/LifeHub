@@ -31,7 +31,7 @@
                     <ul class="nav-sub" aria-label="@item.Title">
                         @foreach (var child in item.Children)
                         {
-                            var childActive = IsChildActive(item, child);
+                            var childActive = NavRegistry.IsChildActive(item, child, _path);
                             <li>
                                 <a href="@child.Href" class="nav-link @(childActive ? "active" : null)" aria-current="@(childActive ? "page" : null)">
                                     <Icon Path="@child.Icon" />
@@ -60,7 +60,7 @@
                     <ul class="nav-sub" aria-label="@item.Title">
                         @foreach (var child in item.Children)
                         {
-                            var childActive = IsChildActive(item, child);
+                            var childActive = NavRegistry.IsChildActive(item, child, _path);
                             <li>
                                 <a href="@child.Href" class="nav-link @(childActive ? "active" : null)" aria-current="@(childActive ? "page" : null)">
                                     <Icon Path="@child.Icon" />
@@ -103,12 +103,6 @@
         _path = Nav.ToBaseRelativePath(Nav.Uri);
         Nav.LocationChanged += OnLocationChanged;
     }
-
-    /// <summary>The library is the module root, so it is only active on an exact match.</summary>
-    private bool IsChildActive(NavItem parent, NavItem child) =>
-        child.Href == parent.Href ? NavRegistry.IsActive(child, _path, exact: true) || IsLibraryDeepLink() : NavRegistry.IsActive(child, _path);
-
-    private bool IsLibraryDeepLink() => _path.StartsWith("media/release", StringComparison.OrdinalIgnoreCase);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {

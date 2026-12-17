@@ -47,6 +47,40 @@ public sealed class LifeOsExportTests
         var lines = LifeOsExport.TasksCsv(Sample().Tasks).Split("\r\n");
         Assert.Equal(string.Join(',', LifeOsExport.TaskHeader), lines[0]);
         Assert.StartsWith("\"'=HYPERLINK(\"\"x\"\")\",Inbox,Normal,,Herb garden,2026-12-11,", lines[1], StringComparison.Ordinal);
-        Assert.EndsWith(",2026-11-01,,\"line one, \"\"two\"\"\"", lines[1], StringComparison.Ordinal);
+        Assert.EndsWith(",2026-11-01,,\"line one, \"\"two\"\"\",", lines[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Repeats_and_the_weekly_routine_are_exported()
+    {
+        var rent = new LifeTask
+        {
+            Id = 9, Title = "Pay rent", DueDate = new DateOnly(2027, 1, 1), CreatedAt = Created, GoalId = 3, RepeatedFromId = 8,
+            RepeatUnit = RepeatUnit.Month, RepeatEvery = 1, RepeatFrom = RepeatFrom.Schedule, RepeatAnchor = new DateOnly(2026, 12, 1),
+        };
+        var data = Sample() with { Tasks = [rent] };
+        data = data with
+        {
+            Routine = [new RoutineBlock { Title = "Gym", Days = RoutineDays.Monday | RoutineDays.Friday, Start = new TimeOnly(16, 0), End = new TimeOnly(17, 0), CreatedAt = Created }],
+        };
+        using var doc = JsonDocument.Parse(LifeOsExport.Json(data, Created));
+        var task = doc.RootElement.GetProperty("tasks")[0];
+        Assert.Equal("Month", task.GetProperty("repeat").GetProperty("unit").GetString());
+        Assert.Equal("2026-12-01", task.GetProperty("repeat").GetProperty("anchor").GetString());
+        Assert.Equal(8, task.GetProperty("repeatedFromId").GetInt32());
+        Assert.Equal(3, task.GetProperty("goalId").GetInt32());
+        var gym = doc.RootElement.GetProperty("routine")[0];
+        Assert.Equal("Monday, Friday", gym.GetProperty("days").GetString());
+        Assert.Equal("16:00:00", gym.GetProperty("start").GetString());
+
+        var csv = LifeOsExport.TasksCsv([rent]).Split("\r\n");
+        Assert.EndsWith(",Every month on the 1st", csv[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_one_off_task_has_no_repeat_in_the_export()
+    {
+        using var doc = JsonDocument.Parse(LifeOsExport.Json(Sample(), Created));
+        Assert.False(doc.RootElement.GetProperty("tasks")[0].TryGetProperty("repeat", out _));
     }
 }

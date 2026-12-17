@@ -19,14 +19,20 @@ public sealed class PhotoReaderOptions
     /// <summary>Your own Ollama server, e.g. http://ollama:11434 from the optional compose service (the same one Ask uses).</summary>
     public string? OllamaUrl { get; set; }
 
-    /// <summary>A small vision model that reads printed text well. Swap for qwen3-vl:4b-instruct or qwen2.5vl:7b on a bigger machine.</summary>
-    public string Model { get; set; } = "qwen3-vl:2b-instruct";
+    /// <summary>
+    /// A small vision model that reads printed text well. The same model as Ask's by default, so the
+    /// one model stays loaded (decision 063); qwen3-vl:2b-instruct was the photo-only model before.
+    /// </summary>
+    public string Model { get; set; } = OllamaRequest.DefaultModel;
 
     /// <summary>How long to wait for one photo before falling back to the barcode or Match later.</summary>
     public int TimeoutSeconds { get; set; } = 120;
 
     /// <summary>Background reading of Match later photos waits this much longer, since nobody is watching.</summary>
     public int BackgroundTimeoutSeconds { get; set; } = 600;
+
+    /// <summary>How long Ollama keeps the model after a reading; "-1" keeps it loaded (see <see cref="OllamaRequest.KeepAlive"/>).</summary>
+    public string? KeepAlive { get; set; } = OllamaRequest.DefaultKeepAlive;
 
     public Uri? OllamaUri =>
         Uri.TryCreate(OllamaUrl?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? u : null;
@@ -54,8 +60,8 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     public string Name => options.Value.Model;
 
     /// <summary>
-    /// A generate request with no prompt makes Ollama load the model and keep it for the same 15
-    /// minutes a reading would; a model already loaded just has its time renewed.
+    /// A generate request with no prompt makes Ollama load the model and keep it as long as a
+    /// reading would; a model already loaded just has its time renewed.
     /// </summary>
     public async Task WarmUpAsync(CancellationToken cancellationToken)
     {
@@ -64,7 +70,8 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             cts.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 5, 900)));
-            var body = new JsonObject { ["model"] = options.Value.Model, ["keep_alive"] = "15m" };
+            var body = new JsonObject { ["model"] = options.Value.Model };
+            if (OllamaRequest.KeepAlive(options.Value.KeepAlive) is { } keepAlive) body["keep_alive"] = keepAlive;
             using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
             using var response = await http.CreateClient(ClientName).PostAsync(new Uri(root, "/api/generate"), payload, cts.Token);
         }
@@ -89,7 +96,9 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
             {
                 ["model"] = options.Value.Model,
                 ["stream"] = false,
-                ["keep_alive"] = "15m",
+                // Qwen3.5 thinks first unless told not to, which would use up num_predict below
+                // before any JSON; models that can't think accept false.
+                ["think"] = false,
                 ["format"] = hint == PhotoSubject.Runout ? RunoutSchema() : Schema(),
                 ["options"] = new JsonObject
                 {
@@ -112,6 +121,7 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
                     },
                 },
             };
+            if (OllamaRequest.KeepAlive(options.Value.KeepAlive) is { } keepAlive) body["keep_alive"] = keepAlive;
             using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
             using var response = await http.CreateClient(ClientName).PostAsync(new Uri(root, "/api/chat"), payload, cts.Token);
             if (!response.IsSuccessStatusCode)

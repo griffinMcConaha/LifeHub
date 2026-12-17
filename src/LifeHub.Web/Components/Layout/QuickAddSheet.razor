@@ -12,8 +12,13 @@
                 <input id="qa-task" class="input" placeholder="e.g. Call the bank 15m" @bind="_taskText" @bind:event="oninput" maxlength="500" autocomplete="off" autofocus />
                 <p class="subtle">Add a duration such as 15m or 1h to set the estimate.</p>
             </div>
+            @if (_added is not null)
+            {
+                <p class="quickadd-added"><Icon Path="@Icons.Material.Rounded.CheckCircle" />Added to Today: @_added. Type another, or close.</p>
+            }
             <div class="row">
                 <button type="submit" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(_taskText)">Add task</button>
+                <button type="button" class="btn btn-ghost" @onclick="MoreOptions">More options</button>
                 <button type="button" class="btn btn-ghost" @onclick="() => _addingTask = false">Back</button>
             </div>
         </form>
@@ -50,6 +55,7 @@
     private bool _addingTask;
     private string? _taskText;
     private string? _status;
+    private string? _added;
 
     protected override void OnInitialized() => Shell.Changed += OnChanged;
 
@@ -62,7 +68,16 @@
     private void StartTask()
     {
         _status = null;
+        _added = null;
         _addingTask = true;
+    }
+
+    // The full editor on Today: days, repeat, project, notes (decision 061). Whatever was typed comes along.
+    private void MoreOptions()
+    {
+        var text = _taskText?.Trim();
+        Shell.Close();
+        Nav.NavigateTo("/lifeos?add=" + Uri.EscapeDataString(string.IsNullOrEmpty(text) ? " " : text));
     }
 
     private async Task AddTaskAsync()
@@ -70,17 +85,17 @@
         if (string.IsNullOrWhiteSpace(_taskText)) return;
         var quick = LifeHub.Core.LifeOs.LifeOsViews.ParseQuick(_taskText);
         await Life.AddTaskAsync(quick.Title, quick.Minutes, Life.Today);
+        // Stay open with a visible confirmation, so it's clear the task landed and another can follow.
         _status = $"Added to Today: {quick.Title}";
+        _added = quick.Title;
         _taskText = null;
-        _addingTask = false;
         Shell.NotifyDataChanged();
-        Shell.Close();
     }
 
     private void OnChanged()
     {
         // Reopening the sheet always starts from the four choices.
-        if (Shell.Overlay != ShellOverlay.QuickAdd) _addingTask = false;
+        if (Shell.Overlay != ShellOverlay.QuickAdd) { _addingTask = false; _added = null; }
         InvokeAsync(StateHasChanged);
     }
 

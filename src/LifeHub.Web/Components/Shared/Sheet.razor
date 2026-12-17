@@ -36,13 +36,13 @@
         {
             _js ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/lifehub.js");
             _ref ??= DotNetObjectReference.Create(this);
-            await _js.InvokeVoidAsync("trapFocus", _panel, _ref);
+            await _js.InvokeVoidAsync("trapFocus", _panel, _ref, _titleId);
             _trapped = true;
         }
         else if (!Open && _trapped)
         {
             _trapped = false;
-            if (_js is not null) await _js.InvokeVoidAsync("releaseFocus", _panel);
+            if (_js is not null) await _js.InvokeVoidAsync("releaseFocus", _titleId);
         }
     }
 

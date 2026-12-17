@@ -25,6 +25,7 @@ const viewports = [
 ];
 
 // Screens are paths, or functions that bring the page into a state (an open dialog, search results).
+// `viewport: 'phone'` (or 'desktop') checks a screen at that size only.
 const screens = [
   { name: 'Sign in', path: '/account/login', signedOut: true },
   { name: 'Home', path: '/' },
@@ -94,6 +95,10 @@ const screens = [
   { name: 'Finance bill calendar', path: '/finance/recurring', then: async p => { await p.getByRole('button', { name: 'Calendar', exact: true }).click(); await settle(p); } },
   { name: 'Mark paid dialog', path: '/finance/recurring', then: async p => { await p.getByRole('button', { name: /^Mark paid/ }).first().click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'LifeOS today', path: '/lifeos' },
+  { name: 'LifeOS week', path: '/lifeos/week' },
+  { name: 'Task editor', path: '/lifeos', then: async p => { await p.getByRole('button', { name: /^Edit / }).first().click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
+  { name: 'Task editor, repeating', path: '/lifeos/week', then: async p => { await p.getByRole('button', { name: 'New task' }).click(); await p.locator('[role=dialog]').waitFor(); await p.selectOption('#te-repeat', 'Month'); await settle(p, 400); }, scope: '[role=dialog]' },
+  { name: 'Routine editor', path: '/lifeos/week', then: async p => { await p.locator('#routine').getByRole('button', { name: /Gym/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'LifeOS timeline', path: '/lifeos/timeline' },
   { name: 'LifeOS board', path: '/lifeos/board' },
   { name: 'LifeOS habits', path: '/lifeos/habits' },
@@ -107,6 +112,9 @@ const screens = [
   { name: 'LifeOS work wins', path: '/lifeos/journal?tab=wins' },
   { name: 'LifeOS study', path: '/lifeos/study' },
   { name: 'Study card answer', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: /^Study all/ }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
+  { name: 'Study quiz', path: '/lifeos/study', then: async p => { await p.getByRole('button', { name: 'Quiz all decks' }).click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
+  { name: 'Study cards', path: '/lifeos/study?tab=cards' },
+  { name: 'Study progress', path: '/lifeos/study?tab=progress' },
   { name: 'Settings', path: '/settings' },
   // One page per section (decision 056).
   ...['appearance', 'reminders', 'lifeos', 'collection', 'finance', 'calendar', 'streaming', 'discogs', 'tokens', 'backups', 'export', 'ask']
@@ -114,6 +122,8 @@ const screens = [
   { name: 'Not found', path: '/not-found' },
   { name: 'Command palette', path: '/', then: async p => { await p.keyboard.press('Control+k'); await p.locator('[role=dialog]').waitFor(); await p.keyboard.type('a'); await settle(p, 600); }, scope: '[role=dialog]' },
   { name: 'Notifications', path: '/', then: async p => { await p.getByRole('button', { name: /notifications/i }).first().click(); await settle(p, 600); }, scope: '#notifications-panel' },
+  // Phones only: the tab bar's More sheet (decision 060), opened from a page that has no tab of its own.
+  { name: 'More sheet', path: '/calendar', viewport: 'phone', then: async p => { await p.getByRole('button', { name: /^More/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
 ];
 
 // ONLY=regex checks just the screens whose name matches, for a quick local run.
@@ -227,7 +237,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', e => fail(`${vp.name}, ${theme}`, 'page error', e.message));
     let signedIn = false;
-    for (const screen of screens.filter(s => !only || only.test(s.name))) {
+    for (const screen of screens.filter(s => (!only || only.test(s.name)) && (!s.viewport || s.viewport === vp.name))) {
       const where = `${screen.name} (${vp.name}, ${theme})`;
       try {
         if (screen.signedOut) {

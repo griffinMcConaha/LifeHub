@@ -1,10 +1,18 @@
 @page "/lifeos/study"
 @inject LifeOsLogsService Logs
+@inject LearningService Learning
+@inject CardDrafter Drafter
 
-<PageTitle>Study · LifeOS</PageTitle>
+<PageTitle>@TabTitle · Study · LifeOS</PageTitle>
 
 <section class="page lifeos">
-    <LifeOsHeader Title="Study" Current="NavRegistry.LifeOsStudy" Subtitle="Flash cards that come back when you're about to forget them: a right answer spaces a card out, a miss brings it back tomorrow." />
+    <LifeOsHeader Title="Study" Current="NavRegistry.LifeOsStudy" Subtitle="A new skill each day, flash cards that come back when you're about to forget them, and a record of what you've learned." />
+
+    <nav class="library-tabs lo-subtabs" aria-label="Study">
+        <a href="/lifeos/study" class="library-tab" aria-current="@(_tab == "learn" ? "page" : null)"><Icon Path="@Icons.Material.Rounded.School" />Learn</a>
+        <a href="/lifeos/study?tab=cards" class="library-tab" aria-current="@(_tab == "cards" ? "page" : null)"><Icon Path="@Icons.Material.Rounded.Style" />Cards</a>
+        <a href="/lifeos/study?tab=progress" class="library-tab" aria-current="@(_tab == "progress" ? "page" : null)"><Icon Path="@Icons.Material.Rounded.Insights" />Progress</a>
+    </nav>
 
     @if (_cards is { } cards)
     {
@@ -12,76 +20,142 @@
         var decks = cards.GroupBy(c => c.Deck, StringComparer.CurrentCultureIgnoreCase).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
         var dueTotal = cards.Count(c => LifeOsLogs.IsDue(c, today));
 
-        <div class="lo-grid">
-            <section class="card" aria-labelledby="session-title">
-                <h2 class="card-title" id="session-title"><Icon Path="@Icons.Material.Rounded.School" />@(_session is null ? "Ready to study" : $"Studying {_sessionDeck ?? "all decks"}")</h2>
-                @if (_session is null)
-                {
-                    @if (cards.Count == 0)
-                    {
-                        <p class="muted">No cards yet. Add a few below, a word, a formula, a command, and come back each day.</p>
-                    }
-                    else if (dueTotal == 0)
-                    {
-                        <p>Nothing due today. Next card: @Next(cards, today).</p>
-                    }
-                    else
-                    {
-                        <p class="muted">@Count(dueTotal, "card") due today.</p>
-                        <div class="row lo-decks">
-                            @if (decks.Count > 1) { <button type="button" class="btn btn-primary" @onclick="() => Start(null)">Study all (@dueTotal)</button> }
-                            @foreach (var d in decks)
+        @if (_tab == "learn")
+        {
+            <div class="lo-grid">
+                <div class="lo-side">
+                    <StudySkillCard OnChanged="ReloadAsync" />
+
+                    <section class="card" aria-labelledby="session-title">
+                        <h2 class="card-title" id="session-title"><Icon Path="@(_quiz ? Icons.Material.Rounded.Quiz : Icons.Material.Rounded.Style)" />@SessionTitle</h2>
+                        @if (_session is null)
+                        {
+                            @if (cards.Count == 0)
                             {
-                                var due = d.Count(c => LifeOsLogs.IsDue(c, today));
-                                <button type="button" class="btn @(decks.Count == 1 ? "btn-primary" : null)" @onclick="() => Start(d.Key)" disabled="@(due == 0)">@d.Key (@due)</button>
+                                <p class="muted">No cards yet. Learn today's skill, or add a few under Cards, and come back each day.</p>
                             }
-                        </div>
-                    }
-                }
-                else if (_index < _session.Count)
-                {
-                    var card = _session[_index];
-                    <p class="subtle num">Card @(_index + 1) of @_session.Count · @card.Deck</p>
-                    <div class="lo-flash">
-                        <p class="lo-flash-front">@card.Front</p>
-                        @if (_shown) { <p class="lo-flash-back">@card.Back</p> }
-                    </div>
-                    @if (!_shown)
-                    {
-                        <button type="button" class="btn btn-primary" @onclick="() => _shown = true">Show answer</button>
-                    }
-                    else
-                    {
-                        <div class="row">
-                            <button type="button" class="btn btn-primary" @onclick="() => AnswerAsync(card, true)">Got it</button>
-                            <button type="button" class="btn" @onclick="() => AnswerAsync(card, false)">Missed it</button>
-                        </div>
-                    }
-                }
-                else
-                {
-                    <p>Done: @_right of @_session.Count right. @(_right == _session.Count ? "Nice." : "The ones you missed come back tomorrow.")</p>
-                    <button type="button" class="btn" @onclick="() => _session = null">Back to decks</button>
-                }
-                <p class="visually-hidden" role="status">@_status</p>
-            </section>
+                            else
+                            {
+                                <p class="muted">@(dueTotal == 0 ? $"Nothing due today. Next card: {Next(cards, today)}." : $"{Count(dueTotal, "card")} due today.")</p>
+                                @if (dueTotal > 0)
+                                {
+                                    <div class="row lo-decks">
+                                        @if (decks.Count > 1) { <button type="button" class="btn btn-primary" @onclick="() => Start(null, false)">Study all (@dueTotal)</button> }
+                                        @foreach (var d in decks)
+                                        {
+                                            var due = d.Count(c => LifeOsLogs.IsDue(c, today));
+                                            <button type="button" class="btn @(decks.Count == 1 ? "btn-primary" : null)" @onclick="() => Start(d.Key, false)" disabled="@(due == 0)">@d.Key (@due)</button>
+                                        }
+                                    </div>
+                                }
+                                <h3 class="lo-quiz-title">Quiz me</h3>
+                                <p class="subtle">@LifeHub.Core.LifeOs.Learning.QuizSize cards, the shakiest first, due or not. A miss brings that card back tomorrow; a right answer leaves its schedule alone.</p>
+                                <div class="row lo-decks">
+                                    <button type="button" class="btn @(dueTotal == 0 ? "btn-primary" : null)" @onclick="() => Start(null, true)">Quiz all decks</button>
+                                    @foreach (var d in decks.Where(d => d.Count() > 1))
+                                    {
+                                        <button type="button" class="btn" @onclick="() => Start(d.Key, true)" aria-label="@($"Quiz {d.Key}")">@d.Key</button>
+                                    }
+                                </div>
+                            }
+                        }
+                        else if (_index < _session.Count)
+                        {
+                            var card = _session[_index];
+                            <p class="subtle num">Card @(_index + 1) of @_session.Count · @card.Deck</p>
+                            <div class="lo-flash">
+                                <p class="lo-flash-front">@card.Front</p>
+                                @if (_shown) { <p class="lo-flash-back">@card.Back</p> }
+                            </div>
+                            @if (!_shown)
+                            {
+                                <button type="button" class="btn btn-primary" @onclick="() => _shown = true">Show answer</button>
+                            }
+                            else
+                            {
+                                <div class="row">
+                                    <button type="button" class="btn btn-primary" @onclick="() => AnswerAsync(card, true)">Got it</button>
+                                    <button type="button" class="btn" @onclick="() => AnswerAsync(card, false)">Missed it</button>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <p>Done: @_right of @_session.Count right. @(_right == _session.Count ? "Nice." : "The ones you missed come back tomorrow.")</p>
+                            <button type="button" class="btn" @onclick="() => _session = null">Back to decks</button>
+                        }
+                    </section>
+                </div>
 
-            <div class="lo-side">
-                <section class="card" aria-labelledby="add-card-title">
-                    <h2 class="card-title" id="add-card-title"><Icon Path="@Icons.Material.Rounded.AddCircleOutline" />Add a card</h2>
-                    <form class="lo-stack-form" @onsubmit="AddAsync">
-                        <label class="field"><span>Deck</span><input class="input" @bind="_deck" maxlength="100" list="study-decks" required placeholder="e.g. Spanish" /></label>
-                        <datalist id="study-decks">@foreach (var d in decks) { <option value="@d.Key"></option> }</datalist>
-                        <label class="field"><span>Front</span><textarea class="input" rows="2" @bind="_front" maxlength="2000" required></textarea></label>
-                        <label class="field"><span>Back</span><textarea class="input" rows="2" @bind="_back" maxlength="4000" required></textarea></label>
-                        <button type="submit" class="btn btn-primary">Add card</button>
-                    </form>
-                </section>
+                <div class="lo-side">
+                    @if (_progress is { } p)
+                    {
+                        <section class="card" aria-labelledby="week-title">
+                            <h2 class="card-title" id="week-title"><Icon Path="@Icons.Material.Rounded.DateRange" />This week</h2>
+                            <StudyWeek Progress="p" Today="today" />
+                            <p class="subtle">@Count(p.DaysLearnedLast30, "day") with some learning in the last 30. <a href="/lifeos/study?tab=progress">See progress</a></p>
+                        </section>
+                    }
+                </div>
+            </div>
+        }
+        else if (_tab == "cards")
+        {
+            <div class="lo-grid">
+                <div class="lo-side">
+                    @if (Drafter.IsConfigured)
+                    {
+                        <section class="card" aria-labelledby="draft-title">
+                            <h2 class="card-title" id="draft-title"><Icon Path="@Icons.Material.Rounded.AutoAwesome" />Make cards with your model</h2>
+                            <p class="subtle">Your local model drafts up to @CardDrafter.MaxCards cards from these notes. Nothing is saved until you keep them, so check each answer first.</p>
+                            <form class="lo-stack-form" @onsubmit="DraftAsync">
+                                <label class="field"><span>Topic</span><input class="input" @bind="_draftTopic" maxlength="300" required /></label>
+                                <label class="field"><span>Notes</span><textarea class="input" rows="5" @bind="_draftSource" maxlength="@CardDrafter.MaxSourceLength" required></textarea></label>
+                                <div class="row lo-decks">
+                                    <button type="submit" class="btn btn-primary" disabled="@_drafting">@(_drafting ? "Writing cards…" : "Draft cards")</button>
+                                    <button type="button" class="btn btn-ghost" @onclick="UseTodayAsync" disabled="@_drafting">Use today's skill</button>
+                                </div>
+                            </form>
+                            @if (_draftProblem is { } problem) { <p class="lo-near">@problem</p> }
+                            @if (_drafts.Count > 0)
+                            {
+                                <ul class="lo-drafts">
+                                    @for (var i = 0; i < _drafts.Count; i++)
+                                    {
+                                        var d = _drafts[i];
+                                        var n = i + 1;
+                                        <li>
+                                            <label class="lo-draft-keep"><input type="checkbox" @bind="d.Keep" /> Keep card @n</label>
+                                            <label class="field"><span>Front</span><textarea class="input" rows="2" @bind="d.Front" maxlength="2000"></textarea></label>
+                                            <label class="field"><span>Back</span><textarea class="input" rows="2" @bind="d.Back" maxlength="4000"></textarea></label>
+                                        </li>
+                                    }
+                                </ul>
+                                <label class="field"><span>Deck</span><input class="input" @bind="_draftDeck" maxlength="100" list="study-decks" /></label>
+                                <div class="row lo-decks">
+                                    <button type="button" class="btn btn-primary" @onclick="KeepDraftsAsync" disabled="@(!_drafts.Any(d => d.Keep))">Save @Count(_drafts.Count(d => d.Keep), "card")</button>
+                                    <button type="button" class="btn btn-ghost" @onclick="() => _drafts.Clear()">Drop them</button>
+                                </div>
+                            }
+                        </section>
+                    }
 
-                @if (cards.Count > 0)
-                {
+                    <section class="card" aria-labelledby="add-card-title">
+                        <h2 class="card-title" id="add-card-title"><Icon Path="@Icons.Material.Rounded.AddCircleOutline" />Add a card</h2>
+                        <form class="lo-stack-form" @onsubmit="AddAsync">
+                            <label class="field"><span>Deck</span><input class="input" @bind="_deck" maxlength="100" list="study-decks" required placeholder="e.g. FreeRTOS" /></label>
+                            <label class="field"><span>Front</span><textarea class="input" rows="2" @bind="_front" maxlength="2000" required></textarea></label>
+                            <label class="field"><span>Back</span><textarea class="input" rows="2" @bind="_back" maxlength="4000" required></textarea></label>
+                            <button type="submit" class="btn btn-primary">Add card</button>
+                        </form>
+                    </section>
+                    <datalist id="study-decks">@foreach (var d in decks) { <option value="@d.Key"></option> }</datalist>
+                </div>
+
+                <div class="lo-side">
                     <section class="card" aria-labelledby="cards-title">
                         <h2 class="card-title" id="cards-title"><Icon Path="@Icons.Material.Rounded.Style" />Your cards</h2>
+                        @if (cards.Count == 0) { <p class="muted">No cards yet.</p> }
                         @foreach (var d in decks)
                         {
                             <details class="lo-steps">
@@ -101,10 +175,15 @@
                             </details>
                         }
                     </section>
-                }
+                </div>
             </div>
-        </div>
+        }
+        else
+        {
+            <StudyProgress Progress="_progress" Today="today" OnChanged="ReloadAsync" />
+        }
     }
+    <p class="visually-hidden" role="status">@_status</p>
 </section>
 
 <Sheet Open="_delete is not null" Title="Delete this card?" OnClose="() => _delete = null">
@@ -119,17 +198,46 @@
 </Sheet>
 
 @code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    private sealed class Draft(LessonCard card)
+    {
+        public bool Keep { get; set; } = true;
+        public string? Front { get; set; } = card.Front;
+        public string? Back { get; set; } = card.Back;
+    }
+
+    private string _tab = "learn";
     private List<StudyCard>? _cards;
+    private LearningProgress? _progress;
     private List<StudyCard>? _session;
     private string? _sessionDeck;
+    private bool _quiz;
+    private long _startedAt;
     private int _index, _right;
     private bool _shown;
     private StudyCard? _delete;
     private string? _deck, _front, _back, _status;
+    private string? _draftTopic, _draftSource, _draftProblem;
+    private string? _draftDeck = LifeHub.Core.LifeOs.Learning.TrackDeck;
+    private bool _drafting;
+    private readonly List<Draft> _drafts = [];
 
-    protected override async Task OnInitializedAsync() => _cards = await Logs.CardsAsync();
+    private string TabTitle => _tab switch { "cards" => "Cards", "progress" => "Progress", _ => "Learn" };
+    private string SessionTitle => _session is null ? "Cards" : $"{(_quiz ? "Quiz" : "Studying")}: {_sessionDeck ?? "all decks"}";
 
-    private static string Count(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
+    protected override void OnParametersSet() =>
+        _tab = Tab?.ToLowerInvariant() switch { "cards" => "cards", "progress" => "progress", _ => "learn" };
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        _cards = await Logs.CardsAsync();
+        _progress = await Learning.ProgressAsync();
+    }
+
+    private static string Count(int n, string word) => LifeHub.Core.LifeOs.Learning.Plural(n, word);
 
     private static string Next(List<StudyCard> cards, DateOnly today)
     {
@@ -138,23 +246,45 @@
         return days == 1 ? "tomorrow" : $"in {days} days ({next.ToString("MMM d", CultureInfo.InvariantCulture)})";
     }
 
-    private void Start(string? deck)
+    private void Start(string? deck, bool quiz)
     {
         var today = Logs.Today;
+        var cards = _cards ?? [];
         _sessionDeck = deck;
-        _session = [.. (_cards ?? []).Where(c => LifeOsLogs.IsDue(c, today) && (deck is null || string.Equals(c.Deck, deck, StringComparison.CurrentCultureIgnoreCase)))
-            .OrderBy(c => c.Box).ThenBy(c => c.DueOn).ThenBy(c => c.Id)];
+        _quiz = quiz;
+        _session = quiz
+            ? [.. LifeHub.Core.LifeOs.Learning.QuizCards(cards, deck)]
+            : [.. cards.Where(c => LifeOsLogs.IsDue(c, today) && (deck is null || string.Equals(c.Deck, deck, StringComparison.CurrentCultureIgnoreCase)))
+                .OrderBy(c => c.Box).ThenBy(c => c.DueOn).ThenBy(c => c.Id)];
         _index = _right = 0;
         _shown = false;
+        _startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
     }
 
     private async Task AnswerAsync(StudyCard card, bool gotIt)
     {
-        var after = await Logs.AnswerAsync(card.Id, gotIt);
+        if (_quiz)
+        {
+            await Learning.QuizAnswerAsync(card.Id, gotIt);
+            _status = gotIt ? "Got it." : "Missed. It comes back tomorrow.";
+        }
+        else
+        {
+            var after = await Logs.AnswerAsync(card.Id, gotIt);
+            _status = gotIt ? $"Got it. Back in {Count(LifeOsLogs.BoxDays[after.Box - 1], "day")}." : "Missed. It comes back tomorrow.";
+        }
         if (gotIt) _right++;
-        _status = gotIt ? $"Got it. Back in {Count(LifeOsLogs.BoxDays[after.Box - 1], "day")}." : "Missed. It comes back tomorrow.";
         _index++;
         _shown = false;
+        if (_session is { } s && _index == s.Count)
+        {
+            // A finished round counts toward the learning log, timed from the first card.
+            var minutes = (int)Math.Ceiling(System.Diagnostics.Stopwatch.GetElapsedTime(_startedAt).TotalMinutes);
+            await Learning.LogAsync(_quiz ? LearningKind.Quiz : LearningKind.Study, _quiz ? "Quiz" : "Flash cards", _sessionDeck,
+                Math.Clamp(minutes, 1, 120), null, _right, s.Count);
+            _status = $"Done: {_right} of {s.Count} right.";
+            _progress = await Learning.ProgressAsync();
+        }
         _cards = await Logs.CardsAsync();
     }
 
@@ -164,7 +294,7 @@
         var c = await Logs.AddCardAsync(_deck, _front, _back);
         _status = $"Added a card to {c.Deck}. It's due today.";
         _front = _back = null;
-        _cards = await Logs.CardsAsync();
+        await ReloadAsync();
     }
 
     private async Task DeleteAsync()
@@ -173,6 +303,51 @@
         await Logs.DeleteCardAsync(c.Id);
         _status = "Card deleted.";
         _delete = null;
-        _cards = await Logs.CardsAsync();
+        await ReloadAsync();
+    }
+
+    private async Task UseTodayAsync()
+    {
+        var t = await Learning.TodayAsync();
+        if (t.Current is not { } pick)
+        {
+            _draftProblem = "There's no skill picked for today.";
+            return;
+        }
+        _draftTopic = pick.Title;
+        _draftSource = t.Lesson is { } l ? $"{l.Summary}\n\n{l.TryIt}" : t.Topic?.Notes ?? "";
+        _draftDeck = t.Lesson is not null ? LifeHub.Core.LifeOs.Learning.TrackDeck : pick.Area ?? pick.Title;
+        _draftProblem = string.IsNullOrWhiteSpace(_draftSource) ? "Your topic has no notes yet. Paste some, and the model works from those." : null;
+    }
+
+    private async Task DraftAsync()
+    {
+        if (_drafting || string.IsNullOrWhiteSpace(_draftTopic) || string.IsNullOrWhiteSpace(_draftSource)) return;
+        _drafting = true;
+        _draftProblem = null;
+        _status = "Writing cards…";
+        try
+        {
+            var result = await Drafter.DraftAsync(_draftTopic, _draftSource);
+            _drafts.Clear();
+            _drafts.AddRange(result.Cards.Select(c => new Draft(c)));
+            _draftProblem = result.Problem;
+            _status = result.Problem ?? $"{Count(_drafts.Count, "draft card")} ready to check.";
+        }
+        finally
+        {
+            _drafting = false;
+        }
+    }
+
+    private async Task KeepDraftsAsync()
+    {
+        var deck = string.IsNullOrWhiteSpace(_draftDeck) ? LifeHub.Core.LifeOs.Learning.TrackDeck : _draftDeck;
+        var kept = _drafts.Where(d => d.Keep && !string.IsNullOrWhiteSpace(d.Front) && !string.IsNullOrWhiteSpace(d.Back))
+            .Select(d => new LessonCard(d.Front!, d.Back!)).ToList();
+        var added = await Learning.AddCardsAsync(deck, kept);
+        _status = added == kept.Count ? $"Saved {Count(added, "card")} to {deck}." : $"Saved {Count(added, "card")} to {deck}; the rest were already there.";
+        _drafts.Clear();
+        await ReloadAsync();
     }
 }
