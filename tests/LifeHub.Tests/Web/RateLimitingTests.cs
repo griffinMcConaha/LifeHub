@@ -56,6 +56,7 @@ public sealed class RateLimitingTests
     [InlineData("/Account/LOGIN/", true)]
     [InlineData("/setup/", true)]
     [InlineData("/account/loginx", false)]
+    [InlineData("/account/password", true)]
     [InlineData("/account/logout", false)]
     public void Sign_in_paths_match_however_they_are_written(string path, bool expected) =>
         Assert.Equal(expected, RateLimiting.IsSignInPath(new PathString(path)));

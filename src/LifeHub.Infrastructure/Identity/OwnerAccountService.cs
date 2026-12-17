@@ -47,7 +47,7 @@ public sealed partial class OwnerAccountService(IDbContextFactory<LifeHubDbConte
     public async Task<IdentityResult> CreateOwnerAsync(UserManager<IdentityUser> users, string email, string password)
     {
         if (await OwnerExistsAsync()) return IdentityResult.Failed(new IdentityError { Description = "The owner account already exists." });
-        var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true, LockoutEnabled = true };
+        var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true, LockoutEnabled = false };
         var result = await users.CreateAsync(user, password);
         if (result.Succeeded)
         {

@@ -27,7 +27,7 @@ public class SettingsSectionsTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("#")]
-    [InlineData("#account")]
+    [InlineData("#nothing-here")]
     public void Anything_else_stays_on_the_list(string? anchor) =>
         Assert.Null(SettingsSections.ForAnchor(anchor));
 
