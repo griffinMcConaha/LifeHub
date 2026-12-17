@@ -1,0 +1,34 @@
+@* Decision 068: the one "nothing here yet" card. An icon, a heading, a sentence, and at most one button. *@
+<div class="card empty-state @Class">
+    @if (Icon is not null)
+    {
+        <LifeHub.Web.Components.Shared.Icon Path="@Icon" Class="empty-icon" />
+    }
+    @if (HeadingLevel == 1)
+    {
+        <h1>@Title</h1>
+    }
+    else
+    {
+        <h2>@Title</h2>
+    }
+    @if (Text is not null)
+    {
+        <p class="muted">@Text</p>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>1 only when the empty card is the whole page and has no other title.</summary>
+    [Parameter] public int HeadingLevel { get; set; } = 2;
+
+    /// <summary>The one action, usually a single button or link.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

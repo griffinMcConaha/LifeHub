@@ -80,13 +80,13 @@
         var today = DateOnly.FromDateTime(Now);
         var day = Reminder.Date == today ? "Today" : Reminder.Date == today.AddDays(1) ? "Tomorrow" : Reminder.Date == today.AddDays(-1) ? "Yesterday"
             : Reminder.Date.ToString(Reminder.Date.Year == today.Year ? "ddd MMM d" : "MMM d, yyyy", CultureInfo.InvariantCulture);
-        return Reminder.Time is { } t ? $"{day} {t.ToString("HH:mm", CultureInfo.InvariantCulture)}" : day;
+        return Reminder.Time is { } t ? $"{day} at {Clocks.Time(t)}" : day;
     }
 
     private string Format(DateTime local) =>
         DateOnly.FromDateTime(local) == DateOnly.FromDateTime(Now)
-            ? local.ToString("HH:mm", CultureInfo.InvariantCulture)
-            : local.ToString("ddd HH:mm", CultureInfo.InvariantCulture);
+            ? Clocks.Time(local)
+            : local.ToString("ddd", CultureInfo.InvariantCulture) + " " + Clocks.Time(local);
 
     private static string StatusText(ReminderStatus s) => s switch
     {

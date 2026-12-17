@@ -1,0 +1,15 @@
+@* Decision 068: the one way a page says something went wrong. A heading that says what can't be shown,
+   then the details. It replaces figures that couldn't be read; it never sits beside made-up zeros. *@
+<div class="page-problem @Class" role="alert">
+    <Icon Path="@Icons.Material.Rounded.ErrorOutline" />
+    <div class="page-problem-text">
+        <strong>@Title</strong>
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

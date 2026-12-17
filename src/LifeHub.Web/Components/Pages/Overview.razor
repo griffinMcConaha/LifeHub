@@ -26,9 +26,7 @@
 @inject TimeProvider Clock
 @inject NavigationManager Nav
 
-<PageTitle>Overview · LifeHub</PageTitle>
-
-<section class="page home">
+<PageFrame Title="Home" OwnHeading="true" Class="home">
     <header class="home-head">
         <h1 class="home-date">@(_now.ToString("dddd, MMMM", Us) + "\u00A0" + _now.Day.ToString(Us))</h1>
         <p class="home-day">@DaySentence()</p>
@@ -44,7 +42,7 @@
 
     @if (_tasks is null)
     {
-        <div class="card"><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:120px;margin-top:12px"></div></div>
+        <PageLoading Label="Loading your day…"><div class="card"><div class="skeleton skeleton-line" style="width:40%"></div><div class="skeleton" style="height:120px;margin-top:12px"></div></div></PageLoading>
     }
     else
     {
@@ -170,7 +168,7 @@
             </div>
         </div>
     }
-</section>
+</PageFrame>
 
 @code {
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");

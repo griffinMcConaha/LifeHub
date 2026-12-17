@@ -111,7 +111,7 @@ public sealed partial class GoogleFailureTests
             if (page.StartsWith("/finance", StringComparison.Ordinal))
             {
                 var html = await response.Content.ReadAsStringAsync();
-                Assert.Contains("fin-problem", html, StringComparison.Ordinal);
+                Assert.Contains("page-problem", html, StringComparison.Ordinal);
                 Assert.DoesNotContain("$0", html, StringComparison.Ordinal);
                 Assert.DoesNotContain("Inbox zero", html, StringComparison.Ordinal);
             }

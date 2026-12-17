@@ -3,10 +3,7 @@
 @inject LearningService Learning
 @inject CardDrafter Drafter
 
-<PageTitle>@TabTitle · Study · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="Study" Current="NavRegistry.LifeOsStudy" Subtitle="A new skill each day, flash cards that come back when you're about to forget them, and a record of what you've learned." />
+<PageFrame Title="Study" Lead="A new skill each day, flash cards that come back when you're about to forget them, and a record of what you've learned." Class="lifeos" BrowserTitle="@($"{TabTitle} · Study")">
 
     <nav class="library-tabs lo-subtabs" aria-label="Study">
         <a href="/lifeos/study" class="library-tab" aria-current="@(_tab == "learn" ? "page" : null)"><Icon Path="@Icons.Material.Rounded.School" />Learn</a>
@@ -184,7 +181,7 @@
         }
     }
     <p class="visually-hidden" role="status">@_status</p>
-</section>
+</PageFrame>
 
 <Sheet Open="_delete is not null" Title="Delete this card?" OnClose="() => _delete = null">
     @if (_delete is { } c)

@@ -3,10 +3,7 @@
 @inject LifeOsLogsService Logs
 @inject LifeHub.Infrastructure.MediaVault.Library.LoanService Loans
 
-<PageTitle>People · LifeOS</PageTitle>
-
-<section class="page lifeos">
-    <LifeOsHeader Title="People" Current="NavRegistry.LifeOsPeople" Subtitle="What you're waiting on from others, and who you meant to keep in touch with." />
+<PageFrame Title="People" Lead="What you're waiting on from others, and who you meant to keep in touch with." Class="lifeos">
 
     @if (_people is { } people && _waiting is { } waitingTasks)
     {
@@ -97,7 +94,7 @@
         </div>
         <p class="visually-hidden" role="status">@_status</p>
     }
-</section>
+</PageFrame>
 
 <Sheet Open="_archive is not null" Title="Remove from Keep in touch?" OnClose="() => _archive = null">
     @if (_archive is { } a)

@@ -198,6 +198,41 @@ input.input::-webkit-date-and-time-value { text-align: left; }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .page-header p { color: var(--text-muted); margin-top: var(--space-1); }
 
+/* ---------- The page frame (decision 068) ---------- */
+.page-heading { min-width: 0; }
+.page-actions { justify-content: flex-end; }
+/* A section's pages: links with aria-current. Selected is text colour, weight and underline, not colour alone. */
+.page-tabs {
+  display: flex; gap: var(--space-1); overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid var(--border-decorative);
+  margin-top: calc(-1 * var(--space-3));
+}
+.page-tab {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: var(--control-height); padding: 0 var(--space-3);
+  color: var(--text-muted); text-decoration: none; font-weight: 600; white-space: nowrap;
+  border-bottom: 3px solid transparent; margin-bottom: -1px;
+  border-radius: var(--control-radius) var(--control-radius) 0 0;
+}
+.page-tab:hover { color: var(--text-primary); }
+.page-tab[aria-current="page"] { color: var(--text-primary); font-weight: 750; border-bottom-color: var(--accent); }
+.page-tab svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.page-loading { display: flex; flex-direction: column; gap: var(--space-1); }
+.empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.empty-icon { width: 40px; height: 40px; fill: var(--accent-text); }
+.page-problem {
+  display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--status-danger); border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--status-danger) 8%, transparent);
+}
+.page-problem > svg { color: var(--status-danger); width: 20px; height: 20px; fill: currentColor; flex: none; margin-top: 2px; }
+.page-problem-text { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.page-problem-text ul { margin: 0; padding-left: var(--space-5); }
+.page-problem-text p { margin: 0; }
+/* A short problem beside a form or a card, such as a save that failed. */
+.inline-problem { color: var(--status-danger); margin: var(--space-2) 0 0; }
+.inline-problem svg { width: 16px; height: 16px; fill: currentColor; flex: none; vertical-align: -3px; margin-right: 4px; }
+
 @media (max-width: 859.98px) {
   .page { padding: var(--space-4); gap: var(--space-4); }
 }

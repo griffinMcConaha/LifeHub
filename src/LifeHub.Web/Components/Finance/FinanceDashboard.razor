@@ -2,10 +2,7 @@
 @inject FinanceStore Store
 @inject TimeProvider Clock
 
-<PageTitle>Finance · LifeHub</PageTitle>
-
-<section class="page finance">
-    <FinanceHeader Title="Finance" Current="NavRegistry.FinanceDashboard" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)" />
+<FinanceFrame Title="Finance" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)">
 
     @if (_snapshot is null)
     {
@@ -209,7 +206,7 @@
             </section>
         }
     }
-</section>
+</FinanceFrame>
 
 @code {
     private FinanceSnapshot? _snapshot;

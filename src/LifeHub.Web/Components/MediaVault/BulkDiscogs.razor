@@ -4,25 +4,15 @@
 @inject DiscogsImporter Importer
 @inject ShellState Shell
 
-<PageTitle>Import from Discogs · MediaVault</PageTitle>
-
-<section class="page">
-    <header class="page-header">
-        <div>
-            <h1>Import from Discogs</h1>
-            <p>@(Importer.Username is { } u ? $"Collection of {u}." : "Your Discogs collection.") Grades and the date you added each record come along.</p>
-        </div>
-        <a class="btn btn-ghost" href="/media/bulk"><Icon Path="@Icons.Material.Rounded.ArrowBack" />Bulk add</a>
-    </header>
+<PageFrame Title="Import from Discogs">
+    <LeadContent><p class="page-lead">@(Importer.Username is { } u ? $"Collection of {u}." : "Your Discogs collection.") Grades and the date you added each record come along.</p></LeadContent>
+    <ChildContent>
 
     @if (!Importer.CanImport)
     {
-        <div class="card empty-state">
-            <Icon Path="@Icons.Material.Rounded.Key" Class="empty-icon" />
-            <h2>Connect Discogs first</h2>
-            <p class="muted">Importing needs your free personal Discogs token and your username. The token stays on the server and is never sent to the browser.</p>
+        <EmptyState Title="Connect Discogs first" Text="Importing needs your free personal Discogs token and your username. The token stays on the server and is never sent to the browser." Icon="@Icons.Material.Rounded.Key">
             <a class="btn btn-primary" href="/settings/discogs">Open Discogs settings</a>
-        </div>
+        </EmptyState>
     }
     else if (_summary is { } done)
     {
@@ -107,7 +97,8 @@
             </button>
         </div>
     }
-</section>
+    </ChildContent>
+</PageFrame>
 
 @code {
     private IReadOnlyList<ImportItem>? _items;

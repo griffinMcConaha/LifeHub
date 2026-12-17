@@ -1,7 +1,7 @@
 @page "/not-found"
 @attribute [AllowAnonymous]
-<PageTitle>Not found · LifeHub</PageTitle>
-<section class="page">
-    <h1>Page not found</h1>
-    <p class="muted">That page doesn't exist. <a href="/">Go to Overview</a> or press Ctrl/⌘ K to search.</p>
-</section>
+<PageFrame Title="Page not found" BrowserTitle="Not found" ShowTabs="false">
+    <EmptyState Title="That page doesn't exist" Text="It may have moved. Press Ctrl or ⌘ K to search for it." Icon="@Icons.Material.Rounded.SearchOff">
+        <a class="btn btn-primary" href="/">Go to Home</a>
+    </EmptyState>
+</PageFrame>
