@@ -552,3 +552,10 @@ Asked and answered with the owner:
 - **The local model drafts cards, it doesn't save them.** On the Cards tab, with Ask's Ollama model set up, notes or today's lesson can be turned into up to 5 draft cards. The prompt says to use only facts in the text. Nothing is saved until you tick the ones to keep. Without a model the section isn't shown.
 - **Today** lists today's skill under "Also today" until it's answered. The Week page will show learning minutes once it is in.
 - **Export** carries learning topics, daily skills and the learning log.
+
+## 065 · Tonight's pick changes every day
+
+- **Why it got stuck.** The daily shuffle added the same amount to every record's hash each day, so records whose keys differ only in the last digits (most albums are `discogs-master:` followed by a number) stayed in the same order and the same one won nearly every day. The pool was also at most three records within 60 points, which a single five-star record you hadn't played filled on its own.
+- **Now the best seven take turns.** Records rated 3 stars or more (or not rated) that haven't been played in the last 14 days are scored as before (rating first, then how long since a play), and the top seven share the pick. Each gets one day per round, and every round is shuffled with a well-mixed hash of the album and the round. A new round never opens with the record that closed the last one, so the pick is never the same two days running when there's more than one record to suggest. With only recently played or low-rated music left, the pick falls back to all music.
+- **It still holds for the whole day** on Home, the Library, the "What's on the turntable?" list and the Shortcuts `GET /pick`, which all call the same code. "Another pick" on the Library still steps past the ones you've skipped.
+- **The day turns over at midnight in the server's time zone** (the `TZ` setting in `deploy/.env`). With `TZ=UTC` that's 7 PM in New York in winter.
