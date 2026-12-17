@@ -145,6 +145,8 @@
     margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4);
   }
   .library-cards .card { flex: 0 0 min(86%, 360px); scroll-snap-align: start; }
+  /* A lone card is not a strip: it spans the page like the Collection value card above it. */
+  .library-cards .card:only-child { flex: 1 1 100%; }
   .pick-cover { width: 64px; }
   /* Cap the column width here, not by redefining --tile-size: a property that refers to itself is
      invalid, which dropped the grid to one full-width column. */
