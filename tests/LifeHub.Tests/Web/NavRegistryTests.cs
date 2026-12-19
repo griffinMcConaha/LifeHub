@@ -126,7 +126,7 @@ public class NavRegistryTests
             .Concat(NavRegistry.MoreGroups.SelectMany(g => g.Children))
             .Select(n => n.Href)
             .ToHashSet();
-        // Settings' own sections are listed on the Settings page, a tap from More and from the gear.
+        // Settings' own sections are listed on the Settings page, a tap from the More sheet.
         var expected = NavRegistry.Modules.Concat(NavRegistry.Tools)
             .SelectMany(top => top == NavRegistry.Settings ? [top] : top.Children.Prepend(top));
         Assert.All(expected, n => Assert.Contains(n.Href, reachable));
@@ -143,10 +143,17 @@ public class NavRegistryTests
     [Fact]
     public void The_tab_bar_fits_a_small_phone_with_room_for_a_44px_tap()
     {
-        // Tabs, Quick add and More share the width of a 320 px phone, less 16 px of padding.
-        var slots = NavRegistry.PhoneTabs.Count + 2;
+        // Tabs and Quick add share the width of a 320 px phone, less 16 px of padding.
+        var slots = NavRegistry.PhoneTabs.Count + 1;
         Assert.True((320 - 16) / slots >= 44, $"{slots} slots leave less than 44 px each");
         Assert.InRange(NavRegistry.PhoneTabsBeforeQuickAdd, 0, NavRegistry.PhoneTabs.Count);
+    }
+
+    [Fact]
+    public void Quick_add_is_in_the_middle_of_the_tab_bar()
+    {
+        // Decision 071: as many tabs on each side of Quick add.
+        Assert.Equal(NavRegistry.PhoneTabsBeforeQuickAdd, NavRegistry.PhoneTabs.Count - NavRegistry.PhoneTabsBeforeQuickAdd);
     }
 
     [Theory]

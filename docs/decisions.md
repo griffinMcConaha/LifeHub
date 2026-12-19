@@ -632,6 +632,12 @@ Asked and answered with the owner:
 - **A send that finds nothing changes nothing.** An empty night (a locked phone can't read Health) and no exercise minutes is a 400, never a blank. A date can be today or up to 7 days back.
 - **You can take it all back.** Settings › Daily plan › Apple Health counts the check-ins with Health numbers and removes them after asking once, keeping your ratings and typed numbers. A check-in left empty is deleted.
 
+## 071 · Quick add sits in the middle of the phone's tab bar
+
+- **Why:** with More as a sixth slot (decision 060), the + sat third of six, off center.
+- **The tab bar is Home, LifeOS, Quick add, Media, Finance**, five equal columns, so + is in the middle. A test checks there are as many tabs on each side of it.
+- **More moved to the top bar** on phones, in the gear's place, as a grid button. It opens the same sheet, and it's highlighted on any page without a tab of its own. Settings is the sheet's third big button, so it's still two taps away; nothing else moved.
+- **Desktop is unchanged.**
 ## 072 · Home fills an empty day and leads with color
 
 - **Why:** on a day with nothing planned, Home was mostly blank (a "0 min planned" card and a long empty column) and every section was plain text.
