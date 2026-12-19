@@ -98,10 +98,13 @@
             }
         </div>
 
-        @* Phones only: the sidebar, where Settings lives on a computer, is hidden there. *@
-        <a class="btn btn-ghost btn-icon btn-settings" href="/settings" aria-label="Settings" aria-current="@(_path.StartsWith("settings", StringComparison.OrdinalIgnoreCase) ? "page" : null)">
-            <Icon Path="@Icons.Material.Rounded.Settings" />
-        </a>
+        @* Phones only (decision 071): every section without a tab, Settings included, is in the More sheet. *@
+        @{ var moreActive = NavRegistry.IsMoreActive(_path); }
+        <button type="button" class="btn btn-ghost btn-icon btn-more @(moreActive ? "current" : null)" @onclick="ToggleMore"
+                aria-haspopup="dialog" aria-expanded="@(Shell.Overlay == ShellOverlay.More ? "true" : "false")"
+                aria-label="@(moreActive && CurrentTitle() is { } here ? $"More, {here} is open" : "More")">
+            <Icon Path="@Icons.Material.Rounded.GridView" />
+        </button>
     </div>
 </header>
 
@@ -176,6 +179,15 @@
         if (Shell.Overlay == ShellOverlay.Notifications) Shell.Close();
         else Shell.Open(ShellOverlay.Notifications);
     }
+
+    private void ToggleMore()
+    {
+        if (Shell.Overlay == ShellOverlay.More) Shell.Close();
+        else Shell.Open(ShellOverlay.More);
+    }
+
+    /// <summary>The section the page is in, for More's accessible name when no tab is current.</summary>
+    private string? CurrentTitle() => NavRegistry.TrailFor(_path) is { Count: > 0 } trail ? trail[0].Title : null;
 
     private void OnShellChanged() => InvokeAsync(StateHasChanged);
 

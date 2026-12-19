@@ -94,7 +94,7 @@ public static class NavRegistry
 
     /// <summary>
     /// The phone's tab bar, left to right. Quick add sits after the first <see cref="PhoneTabsBeforeQuickAdd"/>,
-    /// and More comes last.
+    /// in the middle (decision 071). More is a button in the top bar.
     /// </summary>
     public static IReadOnlyList<PhoneTab> PhoneTabs { get; } =
     [
@@ -112,7 +112,7 @@ public static class NavRegistry
 
     /// <summary>
     /// The lists in the More sheet: every section with sub-pages, tools first. Settings is left out because its
-    /// own page is the list of its sections, a tap from the gear in the top bar.
+    /// own page is the list of its sections, a tap from its big button at the top of the sheet.
     /// </summary>
     public static IReadOnlyList<NavItem> MoreGroups { get; } =
         [.. Tools.Concat(Modules).Where(top => top.Children.Count > 0 && top != Settings)];
