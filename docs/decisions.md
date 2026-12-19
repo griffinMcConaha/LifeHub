@@ -638,3 +638,13 @@ Asked and answered with the owner:
 - **The tab bar is Home, LifeOS, Quick add, Media, Finance**, five equal columns, so + is in the middle. A test checks there are as many tabs on each side of it.
 - **More moved to the top bar** on phones, in the gear's place, as a grid button. It opens the same sheet, and it's highlighted on any page without a tab of its own. Settings is the sheet's third big button, so it's still two taps away; nothing else moved.
 - **Desktop is unchanged.**
+
+## 072 · Home fills an empty day and leads with color
+
+- **Why:** on a day with nothing planned, Home was mostly blank (a "0 min planned" card and a long empty column) and every section was plain text.
+- **At a glance.** Three tiles under the Ask box, one per module in its color: today's tasks done (LifeOS), spent this month and bills this week (Finance), plays this month (MediaVault). Each opens its module. On a phone they scroll sideways.
+- **An empty day suggests something.** With nothing on today's list, Home shows up to three open tasks worth pulling in (soonest due first, then priority, then what's under way; Someday and Waiting are left out), each with **Do today**. With no such tasks, it says it's a free day.
+- **Habits on Home.** Today's habits sit under the list as chips you tap to tick.
+- **Coming up.** The next 7 days in one list grouped by day, with a colored dot per module: unpaid bills (past due ones under Today), reminders on a later day and tasks due or planned after today. It replaces the bills list in the old Money section. Today's reminders show above it only when there are some.
+- **Tonight's pick leads with the cover**, large, on a purple-tinted card, with Log a play beside it.
+- `HomeViews.PullInIdeas` and `HomeViews.ComingUp` are in Core with tests.

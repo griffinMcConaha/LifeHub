@@ -50,114 +50,185 @@
         var list = LifeOsViews.Today(_tasks, today, Life.Zone);
         var capacity = LifeOsViews.Capacity(list, _capacity, _checkIn);
         var shown = list.Take(MaxTasks).ToList();
+        var doneCount = list.Count(t => !t.IsOpen);
+        IReadOnlyList<UpcomingBill> bills = _money is null ? [] : FinanceViews.BillsDue(_money, today, 7);
+        var month = _money is null ? null : FinanceViews.Month(_money, today);
+        var dueReminders = (_reminders ?? []).Where(r => ReminderRules.IsDue(r, _now) || (ReminderRules.Status(r, _now) == ReminderStatus.Upcoming && r.Date == today)).OrderBy(ReminderRules.When).ToList();
+        var coming = HomeViews.ComingUp(bills, _reminders ?? [], _tasks, today);
+
+        @* ---------- At a glance: one number per module, each a way in ---------- *@
+        <ul class="home-glance" aria-label="At a glance">
+            <li>
+                <a class="glance" data-module="lifeos" href="/lifeos">
+                    <span class="glance-label">Today</span>
+                    <span class="glance-value num">@(list.Count == 0 ? "Free" : $"{doneCount} of {list.Count}")</span>
+                    <span class="glance-sub">@(list.Count == 0 ? "Nothing planned yet" : doneCount == list.Count ? "All done" : "tasks done")</span>
+                </a>
+            </li>
+            <li>
+                <a class="glance" data-module="finance" href="/finance">
+                    <span class="glance-label">Spent in @_now.ToString("MMMM", Us)</span>
+                    <span class="glance-value num">@(month is null ? "—" : Usd(month.Spent))</span>
+                    <span class="glance-sub">@(month is null ? "Budget sheet not connected" : bills.Count == 0 ? "No bills this week" : bills.Count == 1 ? "1 bill this week" : $"{bills.Count} bills this week")</span>
+                </a>
+            </li>
+            <li>
+                <a class="glance" data-module="media" href="/media/played">
+                    <span class="glance-label">Plays in @_now.ToString("MMMM", Us)</span>
+                    <span class="glance-value num">@_playsThisMonth</span>
+                    <span class="glance-sub">@(_lastPlayedTitle is { } lt ? $"Last: {lt}" : "Log one tonight")</span>
+                </a>
+            </li>
+        </ul>
 
         <div class="home-layout">
-            @* ---------- The day's list: the one main panel ---------- *@
-            <section class="card home-main" aria-labelledby="home-today">
-                <div class="row-between home-main-head">
-                    <h2 class="home-h" id="home-today">Today's list</h2>
-                    <a class="btn btn-sm btn-ghost" href="/lifeos">Open Today</a>
-                </div>
-                <p class="@(capacity.Over ? "lo-over" : "subtle")">
-                    @if (capacity.Over) { <Icon Path="@Icons.Material.Rounded.ErrorOutline" /> }
-                    @LifeOsViews.Duration(capacity.PlannedMinutes) planned of the @LifeOsViews.Duration(capacity.CapacityMinutes) you have@(capacity.Over ? ", which is over capacity." : ".")
-                </p>
-                @if (list.Count == 0)
-                {
-                    <p class="muted">Nothing planned for today. <a href="/lifeos/board">Pull something in from the board.</a></p>
-                }
-                else
-                {
-                    <ul class="lo-tasks">
-                        @foreach (var t in shown) { <TaskRow @key="t.Id" Task="t" Today="today" OnToggle="ToggleAsync" /> }
-                    </ul>
-                    @if (list.Count > shown.Count) { <a class="btn btn-sm btn-ghost home-more" href="/lifeos">See all @list.Count on Today</a> }
-                }
-            </section>
-
-            @* ---------- A quiet column for everything else ---------- *@
-            <div class="home-rail">
-                <section aria-labelledby="home-rem">
-                    <div class="row-between">
-                        <h2 class="home-h" id="home-rem">Reminders</h2>
-                        <a class="btn btn-sm btn-ghost" href="/insights/reminders">All reminders</a>
+            <div class="home-col">
+                @* ---------- The day's list ---------- *@
+                <section class="card home-main" data-module="lifeos" aria-labelledby="home-today">
+                    <div class="row-between home-main-head">
+                        <h2 class="home-h" id="home-today">Today's list</h2>
+                        <a class="btn btn-sm btn-ghost" href="/lifeos">Open Today</a>
                     </div>
-                    @{
-                        var due = (_reminders ?? []).Where(r => ReminderRules.IsDue(r, _now)).OrderBy(ReminderRules.When).ToList();
-                        var later = (_reminders ?? []).Where(r => ReminderRules.Status(r, _now) == ReminderStatus.Upcoming && r.Date == today).OrderBy(ReminderRules.When).ToList();
-                    }
-                    @if (due.Count + later.Count == 0)
+                    @if (list.Count > 0)
                     {
-                        <p class="muted">Nothing due today.</p>
+                        <div class="home-progress" role="img" aria-label="@($"{doneCount} of {list.Count} done")">
+                            <span style="width:@((doneCount * 100 / list.Count).ToString(Us))%"></span>
+                        </div>
                     }
-                    else
+                    <p class="@(capacity.Over ? "lo-over" : "subtle")">
+                        @if (capacity.Over) { <Icon Path="@Icons.Material.Rounded.ErrorOutline" /> }
+                        @LifeOsViews.Duration(capacity.PlannedMinutes) planned of the @LifeOsViews.Duration(capacity.CapacityMinutes) you have@(capacity.Over ? ", which is over capacity." : ".")
+                    </p>
+                    @if (list.Count == 0)
                     {
-                        <ul class="rem-list">
-                            @foreach (var r in due.Concat(later).Take(MaxReminders)) { <ReminderRow @key="r.Id" Reminder="r" Now="_now" OnChanged="ReloadRemindersAsync" /> }
-                        </ul>
-                    }
-                </section>
-
-                <section aria-labelledby="home-money">
-                    <div class="row-between">
-                        <h2 class="home-h" id="home-money">Money</h2>
-                        <a class="btn btn-sm btn-ghost" href="/finance">Open Finance</a>
-                    </div>
-                    @if (_money is null)
-                    {
-                        <p class="muted">Connect your budget sheet in <a href="/settings/finance">Settings</a> to see bills and spending here.</p>
-                    }
-                    else
-                    {
-                        var month = FinanceViews.Month(_money, today);
-                        var bills = FinanceViews.BillsDue(_money, today, 7);
-                        <p>You've spent <strong class="num">@Usd(month.Spent)</strong> so far in @_now.ToString("MMMM", Us).</p>
-                        @if (bills.Count == 0)
+                        var ideas = HomeViews.PullInIdeas(_tasks, today);
+                        @if (ideas.Count == 0)
                         {
-                            <p class="muted">No unpaid bills due this week.</p>
+                            <div class="home-empty">
+                                <Icon Path="@Icons.Material.Rounded.WbSunny" />
+                                <p>A free day. Add something with <strong>+</strong>, or enjoy it.</p>
+                            </div>
                         }
                         else
                         {
-                            <ul class="home-list" aria-label="Bills due this week">
-                                @foreach (var b in bills.Take(4))
+                            <p class="home-empty-lead">A free day so far. Want to pull one of these in?</p>
+                            <ul class="home-ideas">
+                                @foreach (var t in ideas)
                                 {
-                                    var late = b.DueDate < today;
-                                    <li>
-                                        <span>@b.Name</span>
-                                        <span class="num @(late ? "lo-over" : "subtle")">@(b.Amount is { } a ? Usd(a) + ", " : "")@(late ? "past due since " : "due ")@b.DueDate!.Value.ToString("ddd MMM d", Us)</span>
+                                    <li @key="t.Id">
+                                        <span class="home-idea-text">
+                                            <span class="home-idea-title">@t.Title</span>
+                                            @if (IdeaDetail(t, today) is { } detail) { <span class="subtle">@detail</span> }
+                                        </span>
+                                        <button type="button" class="btn btn-sm" @onclick="() => PlanTodayAsync(t)" aria-label="@($"Do today: {t.Title}")">Do today</button>
                                     </li>
                                 }
                             </ul>
+                            <a class="btn btn-sm btn-ghost home-more" href="/lifeos/board">Open the board</a>
                         }
+                    }
+                    else
+                    {
+                        <ul class="lo-tasks">
+                            @foreach (var t in shown) { <TaskRow @key="t.Id" Task="t" Today="today" OnToggle="ToggleAsync" /> }
+                        </ul>
+                        @if (list.Count > shown.Count) { <a class="btn btn-sm btn-ghost home-more" href="/lifeos">See all @list.Count on Today</a> }
+                    }
+
+                    @if (_habits is { Count: > 0 })
+                    {
+                        <div class="home-habits" role="group" aria-label="Today's habits">
+                            @foreach (var h in _habits)
+                            {
+                                var done = LifeOsViews.Habit(h, today).DoneToday;
+                                <button type="button" class="habit-chip @(done ? "done" : null)" aria-pressed="@(done ? "true" : "false")" @onclick="() => ToggleHabitAsync(h)">
+                                    <Icon Path="@(done ? Icons.Material.Rounded.CheckCircle : Icons.Material.Rounded.RadioButtonUnchecked)" />
+                                    <span>@h.Name</span>
+                                </button>
+                            }
+                        </div>
                     }
                 </section>
 
-                <section aria-labelledby="home-music">
+                @if (dueReminders.Count > 0)
+                {
+                    <section class="home-section" aria-labelledby="home-rem">
+                        <div class="row-between">
+                            <h2 class="home-h" id="home-rem">Reminders today</h2>
+                            <a class="btn btn-sm btn-ghost" href="/insights/reminders">All reminders</a>
+                        </div>
+                        <ul class="rem-list">
+                            @foreach (var r in dueReminders.Take(MaxReminders)) { <ReminderRow @key="r.Id" Reminder="r" Now="_now" OnChanged="ReloadRemindersAsync" /> }
+                        </ul>
+                    </section>
+                }
+
+                @* ---------- The week ahead, every module on one line ---------- *@
+                <section class="home-section" aria-labelledby="home-coming">
                     <div class="row-between">
-                        <h2 class="home-h" id="home-music">Tonight's pick</h2>
-                        <a class="btn btn-sm btn-ghost" href="/media/played">Log a play</a>
+                        <h2 class="home-h" id="home-coming">Coming up</h2>
+                        <a class="btn btn-sm btn-ghost" href="/calendar">Calendar</a>
                     </div>
+                    @if (coming.Count == 0)
+                    {
+                        <p class="muted">Nothing on the calendar for the next 7 days.</p>
+                    }
+                    else
+                    {
+                        <ol class="home-coming">
+                            @foreach (var day in coming.GroupBy(i => i.Day).Take(MaxComingDays))
+                            {
+                                <li>
+                                    <h3 class="home-coming-day">@DayLabel(day.Key, today)</h3>
+                                    <ul>
+                                        @foreach (var item in day.Take(4))
+                                        {
+                                            <li>
+                                                <a href="@item.Href" class="home-coming-row">
+                                                    <span class="home-dot" data-kind="@item.Module" aria-hidden="true"></span>
+                                                    <span class="home-coming-title">@item.Title</span>
+                                                    @if (item.Detail is { } d) { <span class="num @(item.Late ? "lo-over" : "subtle")">@d</span> }
+                                                </a>
+                                            </li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+                        </ol>
+                    }
+                </section>
+            </div>
+
+            @* ---------- Artwork and patterns ---------- *@
+            <div class="home-rail">
+                <section class="home-pick-card" data-module="media" aria-labelledby="home-music">
+                    <h2 class="home-h" id="home-music">Tonight's pick</h2>
                     @if (_pick is { } pick)
                     {
-                        <a class="home-pick" href="/media/item/@Uri.EscapeDataString(pick.Tile.GroupKey)">
-                            <CoverArt Release="pick.Tile.Primary" Decorative="true" Class="home-cover" />
+                        var href = "/media/item/" + Uri.EscapeDataString(pick.Tile.GroupKey);
+                        <a class="home-pick" href="@href">
+                            <CoverArt Release="pick.Tile.Primary" Thumbnail="false" Decorative="true" Class="home-cover" />
                             <span class="home-pick-text">
                                 <span class="home-pick-title">@pick.Tile.Primary.Title</span>
                                 <span>@pick.Tile.Primary.ArtistDisplay</span>
                                 <span class="subtle">@pick.Reason</span>
                             </span>
                         </a>
+                        <div class="row">
+                            <a class="btn btn-sm" href="/media/played">Log a play</a>
+                            <a class="btn btn-sm btn-ghost" href="/media">Library</a>
+                        </div>
                     }
                     else
                     {
                         <p class="muted">Add music to MediaVault to get a suggestion here.</p>
+                        <a class="btn btn-sm" href="/media/add">Add a record</a>
                     }
-                    <p class="subtle">@(_playsThisMonth == 1 ? "One play" : $"{_playsThisMonth} plays") logged this month@(_lastPlayed is { } lp ? $", most recently {lp}" : "").</p>
                 </section>
 
                 @if (_insight is { } card)
                 {
-                    <section aria-labelledby="home-ins" class="home-insight">
+                    <section aria-labelledby="home-ins" class="home-section home-insight">
                         <div class="row-between">
                             <h2 class="home-h" id="home-ins">Worth knowing</h2>
                             @if (_moreInsights > 0) { <a class="btn btn-sm btn-ghost" href="/insights">@(_moreInsights == 1 ? "1 more pattern" : $"{_moreInsights} more patterns")</a> }
@@ -174,6 +245,7 @@
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
     private const int MaxTasks = 6;
     private const int MaxReminders = 4;
+    private const int MaxComingDays = 5;
 
     private List<LifeTask>? _tasks;
     private int _capacity;
@@ -183,7 +255,8 @@
     private FinanceSnapshot? _money;
     private PickSuggestion? _pick;
     private int _playsThisMonth;
-    private string? _lastPlayed;
+    private string? _lastPlayedTitle;
+    private List<Habit>? _habits;
     private InsightCard? _insight;
     private int _moreInsights;
     private DateTime _now;
@@ -213,13 +286,14 @@
         var routine = await Life.RoutineAsync();
         _next = LifeOsViews.Timeline(blocks, routine, today, Life.Zone, Clock.GetUtcNow().UtcDateTime).FirstOrDefault(i => i.EndLocal > _now);
         _reminders = await Reminders.OpenAsync();
+        _habits = await Life.HabitsAsync();
         _money = await Finance.OwnAsync(Options.Value.Demo, default);
 
         var tiles = (await Library.LoadAsync()).Tiles;
         _pick = TonightsPick.Choose(tiles, _now);
         var plays = tiles.SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p => (Tile: t, Local: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.PlayedAt, DateTimeKind.Utc), Life.Zone)))).ToList();
         _playsThisMonth = plays.Count(p => p.Local.Year == _now.Year && p.Local.Month == _now.Month);
-        if (plays.Count > 0) { var last = plays.MaxBy(p => p.Local); _lastPlayed = $"{last.Tile.Primary.Title} by {last.Tile.Primary.ArtistDisplay}"; }
+        if (plays.Count > 0) { var last = plays.MaxBy(p => p.Local); _lastPlayedTitle = last.Tile.Primary.Title; }
 
         await LoadInsightsAsync();
         Summarise();
@@ -273,6 +347,34 @@
         _tasks = await Life.TasksAsync(1);
         Summarise();
     }
+
+    private async Task PlanTodayAsync(LifeTask task)
+    {
+        await Life.PlanTaskAsync(task.Id, Life.Today);
+        _status = $"Added to today: {task.Title}";
+        _tasks = await Life.TasksAsync(1);
+        Summarise();
+    }
+
+    private async Task ToggleHabitAsync(Habit habit)
+    {
+        var done = await Life.ToggleHabitAsync(habit.Id, Life.Today);
+        _status = done ? $"Done today: {habit.Name}" : $"Not done today: {habit.Name}";
+        _habits = await Life.HabitsAsync();
+    }
+
+    /// <summary>Why a suggested task is worth doing: when it's due, or how long it takes.</summary>
+    private static string? IdeaDetail(LifeTask t, DateOnly today)
+    {
+        var parts = new List<string>();
+        if (t.DueDate is { } d) parts.Add(d == today.AddDays(1) ? "Due tomorrow" : "Due " + d.ToString("ddd MMM d", Us));
+        if (t.Priority == TaskPriority.Top3) parts.Add("Top 3");
+        if (t.EstimateMinutes is { } m) parts.Add(LifeOsViews.Duration(m));
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    private static string DayLabel(DateOnly day, DateOnly today) =>
+        day == today ? "Today" : day == today.AddDays(1) ? "Tomorrow" : day.ToString("dddd, MMM d", Us);
 
     private async Task ReloadRemindersAsync(string message)
     {
