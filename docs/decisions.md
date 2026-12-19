@@ -631,3 +631,13 @@ Asked and answered with the owner:
 - **Your own numbers win.** Each check-in remembers whether its sleep and movement came from Health (`SleepFromHealth`, `MovementFromHealth`, `HealthUpdatedAt`). Health fills a number only when it's empty or Health filled it before; changing one yourself makes it yours. The card says "from Health" next to Health's numbers.
 - **A send that finds nothing changes nothing.** An empty night (a locked phone can't read Health) and no exercise minutes is a 400, never a blank. A date can be today or up to 7 days back.
 - **You can take it all back.** Settings › Daily plan › Apple Health counts the check-ins with Health numbers and removes them after asking once, keeping your ratings and typed numbers. A check-in left empty is deleted.
+
+## 072 · Home fills an empty day and leads with color
+
+- **Why:** on a day with nothing planned, Home was mostly blank (a "0 min planned" card and a long empty column) and every section was plain text.
+- **At a glance.** Three tiles under the Ask box, one per module in its color: today's tasks done (LifeOS), spent this month and bills this week (Finance), plays this month (MediaVault). Each opens its module. On a phone they scroll sideways.
+- **An empty day suggests something.** With nothing on today's list, Home shows up to three open tasks worth pulling in (soonest due first, then priority, then what's under way; Someday and Waiting are left out), each with **Do today**. With no such tasks, it says it's a free day.
+- **Habits on Home.** Today's habits sit under the list as chips you tap to tick.
+- **Coming up.** The next 7 days in one list grouped by day, with a colored dot per module: unpaid bills (past due ones under Today), reminders on a later day and tasks due or planned after today. It replaces the bills list in the old Money section. Today's reminders show above it only when there are some.
+- **Tonight's pick leads with the cover**, large, on a purple-tinted card, with Log a play beside it.
+- `HomeViews.PullInIdeas` and `HomeViews.ComingUp` are in Core with tests.

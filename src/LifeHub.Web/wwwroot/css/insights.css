@@ -63,32 +63,94 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .ask-draft .ins-tone { margin: 0; }
 .ask-saved { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: 0; }
 
-/* Home (Overview): the date is the one bold thing; the rest stays quiet. */
+/* Home (decision 072): a big date, one number per module, the day's list, the week ahead and an album. */
 .home-head { display: flex; flex-direction: column; gap: var(--space-2); max-width: 62ch; }
 .home-date { margin: 0; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1.05; letter-spacing: -.01em; color: var(--text-primary); }
 .home-day { margin: 0; font-size: var(--font-size-lg); line-height: 1.5; color: var(--text-muted); }
 .home-ask { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; max-width: 46rem; }
 .home-ask .input { flex: 1 1 16rem; }
-.home-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--space-8); align-items: start; }
-@media (max-width: 1100px) { .home-layout { grid-template-columns: minmax(0, 1fr); } }
 .home-h { margin: 0; font-size: var(--font-size-lg); font-weight: 650; color: var(--text-primary); }
 /* Section headers: the link's text lines up with the heading and with the right edge of the content below. */
 .home .row-between { align-items: baseline; }
 .home .row-between > .btn-ghost:last-child { margin-right: calc(-1 * var(--space-3)); }
-.home-main { display: flex; flex-direction: column; gap: var(--space-3); }
+
+/* At a glance: three tiles, each in its module's colour. On a phone they scroll sideways. */
+.home-glance { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.glance {
+  display: flex; flex-direction: column; gap: 2px; height: 100%; min-height: 44px;
+  padding: var(--space-4) var(--space-5); border-radius: var(--card-radius);
+  background: color-mix(in srgb, var(--accent) 12%, var(--card-bg)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--card-border));
+  color: var(--text-primary); text-decoration: none; position: relative; overflow: hidden;
+}
+.glance::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent); }
+.glance:hover { border-color: var(--accent); }
+.glance-label { font-size: var(--font-size-sm); font-weight: 650; color: var(--accent-text); }
+.glance-value { font-size: var(--font-size-2xl); font-weight: 750; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; }
+.glance-sub { font-size: var(--font-size-sm); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 859px) {
+  .home-glance { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(-1 * var(--space-4)); padding-inline: var(--space-4); scrollbar-width: none; }
+  .home-glance::-webkit-scrollbar { display: none; }
+  .home-glance > li { flex: 0 0 min(72%, 15rem); scroll-snap-align: start; }
+}
+
+.home-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--space-8); align-items: start; }
+@media (max-width: 1100px) { .home-layout { grid-template-columns: minmax(0, 1fr); } }
+.home-col, .home-rail { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.home-section, .home-rail > section { display: flex; flex-direction: column; gap: var(--space-2); }
+.home-section p, .home-rail p { margin: 0; line-height: 1.5; }
+
+/* The day's list */
+.home-main { display: flex; flex-direction: column; gap: var(--space-3); border-top: 3px solid var(--accent); }
 .home-main p { margin: 0; }
 .home-main .lo-over svg { width: 18px; height: 18px; vertical-align: -3px; fill: currentColor; }
-.home-rail { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
-.home-rail > section { display: flex; flex-direction: column; gap: var(--space-2); }
-.home-rail p { margin: 0; line-height: 1.5; }
-.home-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.home-list li { display: flex; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.home-pick { display: flex; gap: var(--space-3); align-items: center; color: inherit; text-decoration: none; min-height: 44px; border-radius: var(--radius-md); }
-.home-pick:hover .home-pick-title { text-decoration: underline; }
-.home-cover { width: 64px; flex: none; }
-.home-pick-text { display: flex; flex-direction: column; min-width: 0; }
-.home-pick-title { font-weight: 650; color: var(--text-primary); overflow-wrap: anywhere; }
+.home-progress { height: 8px; border-radius: var(--radius-pill); background: var(--surface-raised); overflow: hidden; }
+.home-progress > span { display: block; height: 100%; min-width: 8px; border-radius: inherit; background: var(--accent); transition: width .3s ease; }
+@media (prefers-reduced-motion: reduce) { .home-progress > span { transition: none; } }
+.home-empty { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-raised); }
+.home-empty svg { width: 28px; height: 28px; flex: none; fill: var(--status-warning); }
+.home-empty-lead { color: var(--text-muted); }
+.home-ideas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.home-ideas li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-raised); }
+.home-idea-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.home-idea-title { font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.home-idea-text .subtle { font-size: var(--font-size-sm); }
 .home-more { align-self: flex-start; }
+.home-habits { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-decorative); }
+.habit-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--space-4);
+  border-radius: var(--radius-pill); border: 1px solid var(--border-interactive); background: none;
+  color: var(--text-primary); font: inherit; font-size: var(--font-size-sm); font-weight: 600; cursor: pointer;
+}
+.habit-chip svg { width: 20px; height: 20px; fill: var(--text-muted); }
+.habit-chip.done { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
+.habit-chip.done svg { fill: var(--accent); }
+
+/* Coming up: grouped by day, a coloured dot for the module. */
+.home-coming, .home-coming ul { list-style: none; margin: 0; padding: 0; }
+.home-coming { display: flex; flex-direction: column; gap: var(--space-4); }
+.home-coming-day { margin: 0 0 var(--space-1); font-size: var(--font-size-sm); font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.home-coming-row { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: 0 var(--space-2); margin-inline: calc(-1 * var(--space-2)); border-radius: var(--radius-sm); color: var(--text-primary); text-decoration: none; }
+.home-coming-row:hover { background: var(--surface-raised); }
+.home-coming-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-coming-row > .num { flex: none; text-align: right; }
+.home-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--text-subtle); }
+.home-dot[data-kind="finance"] { background: var(--module-finance); }
+.home-dot[data-kind="lifeos"] { background: var(--module-lifeos); }
+.home-dot[data-kind="insights"] { background: var(--status-warning); }
+
+/* Tonight's pick: the cover is the point. */
+.home-pick-card {
+  padding: var(--card-padding); border-radius: var(--card-radius); gap: var(--space-4) !important;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 28%, var(--surface-base)), var(--surface-base) 75%);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--card-border));
+}
+.home-pick-card .home-h { color: var(--accent-text); font-size: var(--font-size-sm); text-transform: uppercase; letter-spacing: .06em; }
+.home-pick { display: flex; gap: var(--space-4); align-items: center; color: inherit; text-decoration: none; min-height: 44px; border-radius: var(--radius-md); }
+.home-pick:hover .home-pick-title { text-decoration: underline; }
+.home-cover { width: 132px; flex: none; border-radius: var(--radius-sm); box-shadow: 0 10px 28px rgb(0 0 0 / .45); }
+.home-pick-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.home-pick-title { font-size: var(--font-size-xl); font-weight: 700; line-height: 1.2; color: var(--text-primary); overflow-wrap: anywhere; }
+@media (max-width: 420px) { .home-cover { width: 104px; } }
 /* The insight sits in the column as text, not as one more card. */
 .ins-plain { list-style: none; margin: 0; padding: 0; }
 .ins-plain .ins-card { background: none; border: 0; padding: 0; border-radius: 0; }
@@ -140,7 +202,4 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .ask-compose { display: flex; gap: var(--space-2); align-items: center; padding-top: var(--space-2); border-top: 1px solid var(--border-decorative); }
 .ask-compose .input { flex: 1; min-width: 0; font-size: max(16px, 1rem); } /* 16px stops iOS zooming on focus */
 .ask-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--font-size-sm); }
-/* Home lists on narrow phones: the name gets the line, the amount and date sit right, never wrapping mid-pair. */
-.home-list li > span:first-child { flex: 1 1 8rem; min-width: 0; }
-.home-list li > span:last-child { margin-left: auto; text-align: right; }
 .digest-pick { display: inline-flex; align-items: center; gap: var(--space-2); }
