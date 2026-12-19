@@ -153,7 +153,7 @@ public class NavRegistryTests
     public void Quick_add_is_in_the_middle_of_the_tab_bar()
     {
         // Decision 071: as many tabs on each side of Quick add.
-        Assert.Equal(NavRegistry.PhoneTabs.Count - NavRegistry.PhoneTabsBeforeQuickAdd, NavRegistry.PhoneTabsBeforeQuickAdd);
+        Assert.Equal(NavRegistry.PhoneTabsBeforeQuickAdd, NavRegistry.PhoneTabs.Count - NavRegistry.PhoneTabsBeforeQuickAdd);
     }
 
     [Theory]
