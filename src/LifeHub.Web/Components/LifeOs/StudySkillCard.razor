@@ -157,7 +157,7 @@
                     <section class="lo-lesson-section">
                         <h4>@section.Heading</h4>
                         <p>@section.Text</p>
-                        @if (section.Code is { } code) { <pre class="lo-lesson-code"><code>@code</code></pre> }
+                        @if (section.Code is { } example) { <pre class="lo-lesson-code"><code>@example</code></pre> }
                     </section>
                 }
                 <div class="lo-lesson-build"><strong>Build it:</strong> @lesson.TryIt</div>
