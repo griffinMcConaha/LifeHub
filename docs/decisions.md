@@ -638,6 +638,7 @@ Asked and answered with the owner:
 - **The tab bar is Home, LifeOS, Quick add, Media, Finance**, five equal columns, so + is in the middle. A test checks there are as many tabs on each side of it.
 - **More moved to the top bar** on phones, in the gear's place, as a grid button. It opens the same sheet, and it's highlighted on any page without a tab of its own. Settings is the sheet's third big button, so it's still two taps away; nothing else moved.
 - **Desktop is unchanged.**
+
 ## 072 · Home fills an empty day and leads with color
 
 - **Why:** on a day with nothing planned, Home was mostly blank (a "0 min planned" card and a long empty column) and every section was plain text.
