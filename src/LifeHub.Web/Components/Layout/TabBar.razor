@@ -1,4 +1,5 @@
-@* The phone's tab bar (decision 060). Built from NavRegistry.PhoneTabs; More opens a sheet with everything else. *@
+@* The phone's tab bar (decisions 060 and 071). Built from NavRegistry.PhoneTabs, with Quick add in the middle.
+   More lives in the top bar. *@
 @implements IDisposable
 @inject NavigationManager Nav
 @inject ShellState Shell
@@ -18,12 +19,6 @@
             <Icon Path="@tab.Icon" /><span>@tab.Label</span>
         </a>
     }
-    @{ var moreActive = NavRegistry.IsMoreActive(_path); }
-    <button type="button" class="tab-link tab-more @(moreActive ? "active" : null)" @onclick="ToggleMore"
-            aria-haspopup="dialog" aria-expanded="@(Shell.Overlay == ShellOverlay.More ? "true" : "false")"
-            aria-label="@(moreActive && CurrentTitle() is { } here ? $"More, {here} is open" : "More")">
-        <Icon Path="@Icons.Material.Rounded.GridView" /><span aria-hidden="true">More</span>
-    </button>
 </nav>
 
 @code {
@@ -35,15 +30,6 @@
         Nav.LocationChanged += OnLocationChanged;
         Shell.Changed += OnShellChanged;
     }
-
-    private void ToggleMore()
-    {
-        if (Shell.Overlay == ShellOverlay.More) Shell.Close();
-        else Shell.Open(ShellOverlay.More);
-    }
-
-    /// <summary>The section the page is in, for More's accessible name when More is the current tab.</summary>
-    private string? CurrentTitle() => NavRegistry.TrailFor(_path) is { Count: > 0 } trail ? trail[0].Title : null;
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {

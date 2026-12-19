@@ -94,7 +94,7 @@
 }
 .topbar .btn { color: var(--shell-text); }
 .topbar .btn-quickadd { border-color: var(--border-interactive); color: var(--shell-text); }
-.topbar .btn-settings { display: none; }
+.topbar .btn-more { display: none; }
 .notif-dot { position: absolute; top: 8px; right: 8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--status-warning-fill); color: var(--text-on-accent); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
 
 /* ---------- Popover panels (quick-add on desktop, notifications) ---------- */
@@ -198,9 +198,9 @@
   .search-button .search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .search-button .kbd { display: none; }
   .topbar .btn-quickadd { display: none; }
-  .topbar .btn-settings { display: inline-flex; }
-  .topbar .btn-settings[aria-current] { background: var(--shell-active-bg); }
-  .topbar .btn-settings[aria-current] svg { fill: var(--shell-accent); }
+  .topbar .btn-more { display: inline-flex; }
+  .topbar .btn-more.current { background: var(--shell-active-bg); }
+  .topbar .btn-more.current svg { fill: var(--shell-accent); }
   .topbar { gap: var(--space-2); }
   .topbar-actions { gap: 2px; flex: none; }
   .breadcrumbs { min-width: 0; }
@@ -213,7 +213,8 @@
   .shell-content { padding-bottom: calc(var(--shell-tabbar-height) + env(safe-area-inset-bottom)); }
 
   .tabbar {
-    /* One column per tab, Quick add and More, however many tabs NavRegistry.PhoneTabs has (decision 060). */
+    /* One column per tab plus Quick add, however many tabs NavRegistry.PhoneTabs has (decisions 060 and 071).
+       With two tabs either side, Quick add sits in the middle. */
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 800;
     height: calc(var(--shell-tabbar-height) + env(safe-area-inset-bottom));
@@ -226,7 +227,6 @@
     border-radius: var(--control-radius);
   }
   .tab-link svg { width: 24px; height: 24px; fill: currentColor; }
-  button.tab-link { background: none; border: none; font-family: inherit; cursor: pointer; padding: 0; }
   .tab-link.active { color: var(--shell-text); font-weight: 750; }
   .tab-link.active svg { fill: var(--shell-accent); }
   .tab-link.active span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }

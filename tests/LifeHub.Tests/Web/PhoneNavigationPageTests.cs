@@ -1,10 +1,10 @@
 namespace LifeHub.Tests.Web;
 
-/// <summary>The phone tab bar, More and the breadcrumbs as the server renders them (decision 060).</summary>
+/// <summary>The phone tab bar, More and the breadcrumbs as the server renders them (decisions 060 and 071).</summary>
 public sealed partial class WebSecurityTests
 {
     [Fact]
-    public async Task The_phone_tab_bar_has_more_and_more_is_current_on_pages_without_a_tab()
+    public async Task More_is_in_the_top_bar_and_is_current_on_pages_without_a_tab()
     {
         var client = await SignedInClientAsync();
 

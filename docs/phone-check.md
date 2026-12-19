@@ -11,7 +11,8 @@ Tick each box as you go. If something doesn't match, note what you saw and which
 - [ ] **Open from the icon.** It opens without the browser's address bar, the status bar is dark, and you're still signed in (or sign in once).
 - [ ] **Shortcuts.** Long-press the icon. On Android it offers Ask, Reminders, Calendar and Log a play, and each opens the right page. iPhone doesn't show these; that's expected.
 - [ ] **Rotate and scroll.** The tab bar stays at the bottom, nothing hides under the notch or home bar, and tables in Finance scroll sideways inside their card.
-- [ ] **More.** Tap **More** at the right of the tab bar. Calendar, Insights and Settings are at the top, then every page of Insights, Finance, LifeOS and MediaVault. The page you're on is highlighted, a tap goes there and closes the sheet, and swiping down or the × closes it with nothing else changed. On Calendar, Insights or Settings, More itself shows as the current tab.
+- [ ] **Tab bar.** Home, LifeOS, **+**, Media, Finance, with **+** in the middle.
+- [ ] **More.** Tap the **More** grid at the right of the top bar. Calendar, Insights and Settings are at the top, then every page of Insights, Finance, LifeOS and MediaVault. The page you're on is highlighted, a tap goes there and closes the sheet, and swiping down or the × closes it with nothing else changed. On Calendar, Insights or Settings, the More button is highlighted.
 - [ ] **Text size.** Set the phone's text size one or two steps larger (iPhone: Settings › Display & Brightness › Text Size). LifeHub's text grows and nothing overlaps.
 
 ## 2. Calendar feed
