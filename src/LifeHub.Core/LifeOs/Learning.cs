@@ -67,8 +67,21 @@ public class LearningSession
     public DateTime CreatedAt { get; set; }
 }
 
-/// <summary>A built-in lesson: what it is, a small thing to try, and cards that join Study when you learn it.</summary>
-public sealed record SkillLesson(string Key, string Area, string Title, string Summary, string TryIt, IReadOnlyList<LessonCard> Cards);
+/// <summary>
+/// A built-in lesson: what it is, a small thing to try, and cards that join Study when you learn it.
+/// Path lessons (decision 073) add longer sections, often with code, and take longer.
+/// </summary>
+public sealed record SkillLesson(string Key, string Area, string Title, string Summary, string TryIt, IReadOnlyList<LessonCard> Cards,
+    IReadOnlyList<LessonSection>? Sections = null, int Minutes = Learning.DefaultSkillMinutes)
+{
+    /// <summary>The whole lesson as text: the summary, then each section, for checking an explanation against.</summary>
+    public string FullText => Sections is not { Count: > 0 } sections
+        ? Summary
+        : Summary + "\n\n" + string.Join("\n\n", sections.Select(s => s.Heading + ": " + s.Text + (s.Code is { } c ? "\n" + c : "")));
+}
+
+/// <summary>One part of a longer lesson: a heading, a paragraph and an optional code example.</summary>
+public sealed record LessonSection(string Heading, string Text, string? Code = null);
 
 public sealed record LessonCard(string Front, string Back);
 
