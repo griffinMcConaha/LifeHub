@@ -46,7 +46,7 @@
                 <label class="field"><span>Note (optional)</span><textarea class="input" rows="2" @bind="_note" maxlength="4000"></textarea></label>
                 <button type="submit" class="btn btn-primary">Log it</button>
             </form>
-            <datalist id="learn-areas">@foreach (var a in EmbeddedTrack.Lessons.Select(l => l.Area).Distinct()) { <option value="@a"></option> }</datalist>
+            <datalist id="learn-areas">@foreach (var a in LearningTracks.Default.Select(l => l.Area).Distinct()) { <option value="@a"></option> }</datalist>
         </section>
 
         <section class="card" aria-labelledby="topics-title">

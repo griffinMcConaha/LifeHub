@@ -648,3 +648,11 @@ Asked and answered with the owner:
 - **Coming up.** The next 7 days in one list grouped by day, with a colored dot per module: unpaid bills (past due ones under Today), reminders on a later day and tasks due or planned after today. It replaces the bills list in the old Money section. Today's reminders show above it only when there are some.
 - **Tonight's pick leads with the cover**, large, on a purple-tinted card, with Log a play beside it.
 - `HomeViews.PullInIdeas` and `HomeViews.ComingUp` are in Core with tests.
+
+## 073 · Learning: one focused FreeRTOS path first
+
+- **Why:** the daily skill walked through 47 short lessons in 10 areas, so it jumped from volatile to bootloaders to power in a couple of weeks. You wanted fewer, deeper lessons, starting with RTOS.
+- **FreeRTOS in depth.** Eight longer lessons, in order: tasks and the scheduler; ticks, delays and timers; queues; from an interrupt to a task; sharing resources; event groups; memory and stacks; seeing what the system is doing. Each has headed sections with code, the usual bug, five cards and about 30 minutes logged.
+- **One project runs through it.** Each lesson's "Build it" is the next step of a sensor logger on your ESP32 (an STM32 works too), from two tasks to a stats task with the watchdog, so every day adds to the same thing.
+- **The path comes first.** The daily skill picks from it until it's done, then carries on with the broad survey, minus its six short RTOS lessons, which the path replaces. Your own topics still come first, as before. History and cards from survey lessons you've already learned are kept.
+- **Explain it back** checks against the whole lesson, sections included. The lesson shows "lesson 3 of 8" instead of how many are left in the track.

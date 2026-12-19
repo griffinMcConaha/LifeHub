@@ -142,7 +142,7 @@
         _revealed = _checked = false;
         _explanation = null;
         _feedback = null;
-        _minutes = LifeHub.Core.LifeOs.Learning.DefaultSkillMinutes;
+        _minutes = today.Lesson?.Minutes ?? LifeHub.Core.LifeOs.Learning.DefaultSkillMinutes;
     }
 
     private static RenderFragment LessonText(TodaySkill t) => __builder =>
@@ -150,7 +150,22 @@
         if (t.Lesson is { } lesson)
         {
             <p>@lesson.Summary</p>
-            <p><strong>Try it:</strong> @lesson.TryIt</p>
+            @if (lesson.Sections is { Count: > 0 } sections)
+            {
+                @foreach (var section in sections)
+                {
+                    <section class="lo-lesson-section">
+                        <h4>@section.Heading</h4>
+                        <p>@section.Text</p>
+                        @if (section.Code is { } example) { <pre class="lo-lesson-code"><code>@example</code></pre> }
+                    </section>
+                }
+                <div class="lo-lesson-build"><strong>Build it:</strong> @lesson.TryIt</div>
+            }
+            else
+            {
+                <p><strong>Try it:</strong> @lesson.TryIt</p>
+            }
         }
         else if (!string.IsNullOrWhiteSpace(t.Topic?.Notes))
         {
@@ -169,7 +184,10 @@
 
     private static string Plural(int n, string word) => LifeHub.Core.LifeOs.Learning.Plural(n, word);
 
-    private static string Remaining(TodaySkill t) => t.LeftInTrack == 0 ? "track done" : $"{Plural(t.LeftInTrack, "lesson")} left in the track";
+    private static string Remaining(TodaySkill t) =>
+        t.Lesson is { Area: FreeRtosPath.Area } lesson && FreeRtosPath.Lessons.ToList().FindIndex(l => l.Key == lesson.Key) is var i and >= 0
+            ? $"lesson {i + 1} of {FreeRtosPath.Lessons.Count}, about {lesson.Minutes} min"
+            : t.LeftInTrack == 0 ? "track done" : $"{Plural(t.LeftInTrack, "lesson")} left in the track";
 
     /// <summary>The lesson to check against: the track lesson, or your topic's notes when it has some.</summary>
     private static SkillLesson? CheckAgainst(TodaySkill t) =>
