@@ -1,6 +1,7 @@
 /* Base styles. Uses semantic and component tokens only (see tokens.css). */
 
-/* Body: Atkinson Hyperlegible Next. Headlines: Fraunces (no fixed-width digits, so never for amounts or tables). Both OFL, see fonts/. */
+/* Body and headlines: Atkinson Hyperlegible Next; headlines at heavy weight (decision 079).
+   Fraunces stays loaded only for any page that still asks for it by name. Both OFL, see fonts/. */
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   font-style: normal;
@@ -51,16 +52,16 @@ html, body {
 
 ::selection { background: var(--selection-bg); }
 
-h1, h2, h3, h4 { margin: 0; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; }
-h1 { font-size: var(--font-size-2xl); }
+h1, h2, h3, h4 { margin: 0; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+h1 { font-size: var(--font-size-3xl); line-height: 1.1; }
 
-/* Page titles and the few headline sentences get the display face. */
+/* Page titles and the few headline sentences: big, heavy and tight, like Apple Health's "Your Rings Look Good". */
 h1, .home-date, .year-title, .fin-lead-worth, .lo-review-lead, .mv-stats-lead {
   font-family: var(--font-family-display);
-  font-weight: 600;
-  font-variation-settings: "SOFT" 50, "WONK" 1, "opsz" 96;
+  font-weight: 800;
+  letter-spacing: -.025em;
 }
-h2 { font-size: var(--font-size-xl); }
+h2 { font-size: var(--font-size-xl); letter-spacing: -.015em; }
 h3 { font-size: var(--font-size-lg); }
 p { margin: 0; }
 
@@ -95,27 +96,27 @@ a:hover { text-decoration-thickness: 2px; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: var(--control-height); min-width: var(--control-height);
-  padding: 0 var(--space-4);
-  border-radius: var(--control-radius);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
   border: 1px solid var(--control-border);
-  background: transparent; color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-primary);
   font: inherit; font-weight: 600; font-size: var(--font-size-sm);
   cursor: pointer; text-decoration: none; white-space: nowrap;
   transition: background-color var(--duration-fast), border-color var(--duration-fast);
 }
-.btn:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }
+.btn:hover { background: color-mix(in srgb, var(--text-primary) 12%, transparent); }
 .btn:disabled, .btn[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
 .btn svg { width: 20px; height: 20px; flex: none; fill: currentColor; }
 .btn-primary { background: var(--button-primary-bg); border-color: var(--button-primary-bg); color: var(--button-primary-text); }
 .btn-primary:hover { background: color-mix(in srgb, var(--button-primary-bg) 88%, white); }
-.btn-ghost { border-color: transparent; }
+.btn-ghost { border-color: transparent; background: transparent; }
 .btn-ghost:hover { border-color: var(--control-border); }
 .btn-icon { padding: 0; width: var(--control-height); }
-.btn-sm { min-height: 36px; padding: 0 var(--space-3); }
+.btn-sm { min-height: 36px; padding: 0 var(--space-4); }
 /* Small buttons still get a 44px hit area. */
 .btn-sm { position: relative; }
 .btn-sm::after { content: ""; position: absolute; inset: -4px; }
-.btn-danger { color: var(--status-danger); border-color: var(--status-danger); }
+.btn-danger { color: var(--status-danger); border-color: var(--status-danger); background: transparent; }
 .btn-block { width: 100%; }
 
 .link-button {
@@ -124,16 +125,44 @@ a:hover { text-decoration-thickness: 2px; }
 }
 
 /* ---------- Cards ---------- */
+/* Apple Health style (decision 079): dark rounded cards that float on the black page, with a gray
+   title on top ("Fitness ›") and the figures big and bold under it. */
 .card {
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
   padding: var(--card-padding);
+  box-shadow: var(--card-shadow);
 }
 .card-raised { background: var(--surface-raised); }
 .card h2, .card h3 { margin-bottom: var(--space-2); }
-.card-title { font-size: var(--font-size-md); font-weight: 650; margin-bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-2); }
+.card-title { font-size: var(--font-size-md); font-weight: 700; color: var(--text-muted); margin-bottom: var(--space-3); display: flex; align-items: center; gap: var(--space-2); }
 .card-title svg { width: 20px; height: 20px; fill: var(--accent-text); }
+/* Inside a card, rows split by hairlines, like the Steps | Cardio Fitness block. */
+.card-divider { border: 0; border-top: 1px solid var(--border-decorative); margin: var(--space-4) 0; }
+
+/* A figure: a small gray label, the number big and bold, and an optional gray line under it ("Avg: 5,520"). */
+.stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stat-label { font-size: var(--font-size-sm); font-weight: 650; color: var(--text-muted); }
+.stat-value { font-size: var(--font-size-2xl); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; color: var(--text-primary); font-variant-numeric: lining-nums tabular-nums; }
+.stat-value small { font-size: .55em; font-weight: 750; color: var(--text-muted); letter-spacing: 0; }
+.stat-note { font-size: var(--font-size-sm); color: var(--text-muted); }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--space-4); }
+
+/* Ring: a progress ring like Health's activity rings (Shared/Ring.razor). Its value is always written beside it. */
+.ring { display: block; flex: none; transform: rotate(-90deg); }
+.ring-track { stroke: color-mix(in srgb, var(--ring-color, var(--accent)) 22%, transparent); }
+.ring-fill { stroke: var(--ring-color, var(--accent)); transition: stroke-dashoffset var(--duration-slow) var(--ease-standard); }
+
+/* Summary chips: the row of rounded tiles at the top of a page (Sleep, Readiness). Scroll sideways on a phone. */
+.chip-row { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--space-3); overflow-x: auto; scrollbar-width: none; }
+.chip-row::-webkit-scrollbar { display: none; }
+.summary-chip {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 64px;
+  padding: var(--space-3) var(--space-4); border-radius: var(--chip-radius);
+  background: var(--card-bg); border: 1px solid var(--card-border); box-shadow: var(--card-shadow);
+  color: var(--text-primary); text-decoration: none; white-space: nowrap;
+}
 
 /* ---------- Status (colour is never the only signal: always icon + text) ---------- */
 .status { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--font-size-sm); font-weight: 600; }
@@ -194,39 +223,47 @@ input.input::-webkit-date-and-time-value { text-align: left; }
 .row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 .row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .grid-cards { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.page { padding: var(--space-6); max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-6); }
+.page { padding: var(--space-8) var(--space-6) var(--space-6); max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-6); }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
 .page-header p { color: var(--text-muted); margin-top: var(--space-1); }
 
 /* ---------- The page frame (decision 068) ---------- */
 .page-heading { min-width: 0; }
+/* The headline's subhead: larger and lighter, like "Your Move and Stand rings are both tracking ahead." */
+.page-header .page-lead { font-size: var(--font-size-xl); line-height: 1.35; font-weight: 500; color: var(--text-muted); margin-top: var(--space-2); max-width: 48ch; }
 .page-actions { justify-content: flex-end; }
-/* A section's pages: links with aria-current. Selected is text colour, weight and underline, not colour alone. */
+/* A section's pages, as a row of pills. Selected is a filled pill and heavier text, not colour alone. */
 .page-tabs {
-  display: flex; gap: var(--space-1); overflow-x: auto; scrollbar-width: none;
-  border-bottom: 1px solid var(--border-decorative);
-  margin-top: calc(-1 * var(--space-3));
+  display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none;
+  margin-top: calc(-1 * var(--space-2)); padding: 2px;
 }
+.page-tabs::-webkit-scrollbar { display: none; }
 .page-tab {
   display: inline-flex; align-items: center; gap: var(--space-2);
-  min-height: var(--control-height); padding: 0 var(--space-3);
+  min-height: var(--control-height); padding: 0 var(--space-4);
   color: var(--text-muted); text-decoration: none; font-weight: 600; white-space: nowrap;
-  border-bottom: 3px solid transparent; margin-bottom: -1px;
-  border-radius: var(--control-radius) var(--control-radius) 0 0;
+  background: var(--card-bg); border: 1px solid var(--card-border);
+  border-radius: var(--radius-pill);
 }
-.page-tab:hover { color: var(--text-primary); }
-.page-tab[aria-current="page"] { color: var(--text-primary); font-weight: 750; border-bottom-color: var(--accent); }
+.page-tab:hover { color: var(--text-primary); background: var(--surface-raised); }
+.page-tab[aria-current="page"] { color: var(--surface-card); background: var(--text-primary); border-color: var(--text-primary); font-weight: 800; }
 .page-tab svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .page-loading { display: flex; flex-direction: column; gap: var(--space-1); }
 .empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.empty-state h2 { font-size: var(--font-size-xl); font-weight: 800; letter-spacing: -.02em; }
 .empty-icon { width: 40px; height: 40px; fill: var(--accent-text); }
+/* Like Health's alert card: a filled strip with the icon and heading, then the details on the card below. */
 .page-problem {
-  display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--status-danger); border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--status-danger) 8%, transparent);
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--card-radius); background: var(--card-bg);
+  border: 1px solid var(--card-border); box-shadow: var(--card-shadow);
 }
-.page-problem > svg { color: var(--status-danger); width: 20px; height: 20px; fill: currentColor; flex: none; margin-top: 2px; }
-.page-problem-text { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.page-problem-head {
+  display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4);
+  background: var(--status-danger-fill); color: var(--status-danger-on); font-weight: 750;
+}
+.page-problem-head svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
+.page-problem-text { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-4) var(--space-4); }
 .page-problem-text ul { margin: 0; padding-left: var(--space-5); }
 .page-problem-text p { margin: 0; }
 /* A short problem beside a form or a card, such as a save that failed. */
@@ -234,7 +271,9 @@ input.input::-webkit-date-and-time-value { text-align: left; }
 .inline-problem svg { width: 16px; height: 16px; fill: currentColor; flex: none; vertical-align: -3px; margin-right: 4px; }
 
 @media (max-width: 859.98px) {
-  .page { padding: var(--space-4); gap: var(--space-4); }
+  .page { padding: var(--space-5) var(--space-4) var(--space-4); gap: var(--space-5); }
+  h1 { font-size: 2rem; }
+  .page-header .page-lead { font-size: var(--font-size-lg); }
 }
 
 /* Blazor error UI */
@@ -246,6 +285,7 @@ input.input::-webkit-date-and-time-value { text-align: left; }
 #blazor-error-ui .dismiss { float: right; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
+  .ring-fill { transition: none; }
   *, *::before, *::after {
     animation-duration: .001ms !important;
     animation-iteration-count: 1 !important;
@@ -284,7 +324,7 @@ input.input::-webkit-date-and-time-value { text-align: left; }
 /* The Settings list (decision 056): grouped rows, each opening its own page. */
 .settings-groups { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; }
 .settings-group-title { font-size: var(--font-size-sm); color: var(--text-muted); margin: 0 0 var(--space-2) var(--space-1); }
-.settings-rows { list-style: none; margin: 0; padding: 0; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--card-radius); overflow: hidden; }
+.settings-rows { list-style: none; margin: 0; padding: 0; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--card-radius); box-shadow: var(--card-shadow); overflow: hidden; }
 .settings-rows li + li { border-top: 1px solid var(--border-decorative); }
 .settings-row { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-3) var(--space-4); color: var(--text-primary); text-decoration: none; }
 .settings-row:hover { background: color-mix(in srgb, var(--text-primary) 6%, transparent); }

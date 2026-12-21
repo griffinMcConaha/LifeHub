@@ -678,3 +678,15 @@ Asked and answered with the owner:
 - **Without a Shortcut, nothing changes:** the boxes stay, as before.
 - **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
 - **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
+
+## 079 · LifeHub looks like Apple Health
+
+- **Why:** you like the new Apple Health app's look and wanted LifeHub to match it. The change is in the shared tokens, the page frame and the shell, so every page picks it up without page-by-page edits.
+- **True black, floating cards.** The dark theme's page is black (`#000000`), cards are `#1C1C1E` and sheets, dialogs and popovers `#2C2C2E`, Apple's own grays. Cards have 22px corners, a faint hairline instead of a border, and a soft shadow. Text is white, with `#AEAEB2` and `#98989F` grays; every pair still clears 4.5:1 (the contrast test lists them). MediaVault keeps its slightly purple black.
+- **Bold headlines.** Page titles and the headline sentences use Atkinson Hyperlegible Next at weight 800 with tight spacing, in place of Fraunces (decision 036), because Health's titles are a heavy sans. The lead line under a title is larger and gray, like Health's subhead. Fraunces stays in `wwwroot/fonts` so this is a one-line change back (`--font-family-display`).
+- **Colours kept.** The blue accent and each module's colour (Finance blue, LifeOS teal, MediaVault purple) are unchanged. A faint glow in the module's colour sits behind the top of each page, like Health's tinted backdrop.
+- **Pills.** Buttons, the search button and a section's tab row are pill shaped. The selected tab is a filled white pill with heavier text, not colour alone.
+- **The phone's tab bar floats.** It's a frosted capsule 12px in from the screen's edges, with the selected tab in a darker capsule, its icon in LifeHub's blue and its label heavier. Quick add is a round button in the middle (decision 071 unchanged). Pages, snackbars and MediaVault's sticky buttons leave room above it.
+- **Alerts like Health's.** `PageProblem` is a card with a filled red strip holding the icon and heading, and the details on the card below.
+- **Rings and summary chips.** `Ring` draws a progress ring like Health's activity rings; it's a picture only, so the figure is always written beside it. Home's three "at a glance" tiles are summary chips: today's tasks show a ring, Finance and MediaVault an icon in their colour. `.stat`, `.stat-row`, `.chip-row` and `.summary-chip` are ready for pages that want Health's big-number layout.
+- **Light theme** follows the same shapes on Apple's light gray (`#F2F2F7`) with white cards.
