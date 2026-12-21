@@ -1,0 +1,90 @@
+@* What the last mail check added to the sheet (decision 080), and a way to check now. Amounts are
+   shown from memory only; LifeHub stores the tags of the mail it handled, never the amounts. *@
+@inject FinanceMailSync Mail
+@inject TimeProvider Clock
+
+<section class="card fin-mail" aria-labelledby="mail-title" id="from-mail">
+    <div class="row-between">
+        <h2 class="card-title" id="mail-title"><Icon Path="@Icons.Material.Rounded.MarkEmailRead" />From your mail</h2>
+        @if (Mail.IsOn)
+        {
+            <button type="button" class="btn btn-sm" @onclick="CheckAsync" disabled="@_busy">
+                <Icon Path="@Icons.Material.Rounded.Refresh" />@(_busy ? "Checking…" : "Check now")
+            </button>
+        }
+    </div>
+    @if (!Mail.IsOn)
+    {
+        <p class="muted">Not set up yet. Once LifeHub can read your Gmail, receipts, refunds and card payments go into the sheet by themselves, and bills show up under Coming up. Settings › Finance has the steps.</p>
+    }
+    else if (Mail.Last is not { } run)
+    {
+        <p class="muted">@(_lastAt is { } at ? $"Last checked {When(at)}." : "Not checked yet.") LifeHub reads your mail every @Hours, and adds new charges to the sheet unticked under Cleared?.</p>
+    }
+    else if (run.Problem is { } problem)
+    {
+        <p class="status status-danger"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@problem</p>
+    }
+    else
+    {
+        <p class="subtle">Checked @When(run.At), @run.Read @(run.Read == 1 ? "email" : "emails") read.</p>
+        @if (run.WriteProblem is { } wp)
+        {
+            <p class="status status-danger"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />Nothing was added: @wp</p>
+        }
+        @if (run.Added.Count == 0)
+        {
+            <p class="muted">Nothing new to add. @(run.AlreadyInSheet > 0 ? $"{run.AlreadyInSheet} from your mail {(run.AlreadyInSheet == 1 ? "was" : "were")} already in the sheet." : "")</p>
+        }
+        else
+        {
+            <p>Added @(run.Added.Count == 1 ? "1 row" : $"{run.Added.Count} rows") to the sheet:</p>
+            <ul class="fin-list">
+                @foreach (var r in run.Added.Take(_showAll ? 50 : 5))
+                {
+                    <li>
+                        <span class="fin-when num">@Cash.Date(r.Date, Cash.Today(Clock))</span>
+                        <span class="fin-grow"><span class="fin-strong">@r.Description</span><span class="subtle">@(r.Category ?? (r.Type == "Transfer" ? "Card payment" : "To sort"))</span></span>
+                        <span class="num">@Cash.Signed(r.Amount, r.Type == "Refund")</span>
+                    </li>
+                }
+            </ul>
+            @if (run.Added.Count > 5 && !_showAll)
+            {
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _showAll = true">Show all @run.Added.Count</button>
+            }
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public EventCallback OnChecked { get; set; }
+
+    private bool _busy;
+    private bool _showAll;
+    private DateTimeOffset? _lastAt;
+
+    private string Hours => Mail.Every.TotalHours >= 1 ? $"{Mail.Every.TotalHours:0.#} hours" : $"{Mail.Every.TotalMinutes:0} minutes";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Mail.IsOn) _lastAt = await Mail.LastRunAtAsync(CancellationToken.None);
+    }
+
+    private async Task CheckAsync()
+    {
+        _busy = true;
+        try
+        {
+            await Mail.RunAsync(CancellationToken.None);
+            await OnChecked.InvokeAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private string When(DateTimeOffset at)
+    {
+        var local = TimeZoneInfo.ConvertTime(at, Clock.LocalTimeZone);
+        return DateOnly.FromDateTime(local.DateTime) == Cash.Today(Clock) ? "at " + Clocks.Time(local) : local.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture) + " at " + Clocks.Time(local);
+    }
+}

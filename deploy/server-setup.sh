@@ -103,7 +103,7 @@ if [[ ! -s secrets/postgres_password ]]; then
   openssl rand -base64 32 | tr -d '/+=\n' > secrets/postgres_password
   echo "made a new Postgres password"
 fi
-for name in discogs_token tmdb_token finance_key ntfy_token smtp_password spotify_client_secret steam_api_key itad_api_key ebay_client_secret; do
+for name in discogs_token tmdb_token finance_key ntfy_token smtp_password spotify_client_secret steam_api_key mail_app_password itad_api_key ebay_client_secret; do
   [[ -e "secrets/$name" ]] || : > "secrets/$name"
 done
 chmod 600 secrets/*

@@ -17,17 +17,17 @@ compose=(docker compose ${COMPOSE_FILES:-})
 log() { printf '%s update: %s\n' "$(date '+%F %T')" "$*"; }
 
 [[ -f .env ]] || { echo "deploy/.env is missing: copy .env.example and fill it in first" >&2; exit 2; }
-# Optional secrets added after the server was set up start empty (that feature stays off), so a
-# newer docker-compose.yml never stops on a missing file. The Postgres password is never made here.
-if [[ -d secrets ]]; then
-  for name in itad_api_key ebay_client_secret; do
-    [[ -e "secrets/$name" ]] || { : > "secrets/$name"; chmod 600 "secrets/$name"; }
-  done
-fi
-
 # Only one update at a time (the timer and a manual run could overlap).
 exec 9>"${TMPDIR:-/tmp}/lifehub-update.lock"
 flock -n 9 || { log "another update is running"; exit 0; }
+
+# An optional secret added in a newer docker-compose.yml starts empty (that feature off), so
+# compose doesn't refuse to start over a file that isn't there yet. Existing files are never touched.
+if [[ -d secrets ]]; then
+  for name in discogs_token tmdb_token finance_key ntfy_token smtp_password spotify_client_secret steam_api_key mail_app_password itad_api_key ebay_client_secret; do
+    [[ -e "secrets/$name" ]] || { : > "secrets/$name"; chmod 600 "secrets/$name"; }
+  done
+fi
 
 mapfile -t images < <("${compose[@]}" config --images | sort -u)
 image_id() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }

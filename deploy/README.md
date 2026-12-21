@@ -131,6 +131,25 @@ rows, so adding rows or moving a table on a tab is fine. LifeHub writes only thr
 cell, and only when you press Confirm: a transaction's Category and Need / Want, and a bill's
 Paid box. It refuses if the row moved since you looked or the cell holds a formula.
 
+### Fill the budget in from your mail (optional, free)
+
+LifeHub can read receipts, refunds, card payments, Venmo, bills and pay statements from your
+Gmail every 2 hours and add the charges to the Transactions tab by itself (decision 080). Rows go
+under the last one with Cleared? unticked, Source "Email • LifeHub • date" and a short tag in the
+notes, so they're easy to find, match to a statement or delete. Bills and pay statements are
+shown on the Finance page only. Mail is read on your server, read-only, and never stored.
+
+1. Turn on [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification)
+   for the Google account, if it isn't already.
+2. Make an [app password](https://myaccount.google.com/apppasswords) named "LifeHub". Google
+   shows 16 letters once.
+3. Put them in `deploy/secrets/mail_app_password` (`chmod 600`; spaces don't matter).
+4. Set `MAIL_IMAP_USER` in `.env` to that Gmail address, then `docker compose up -d`.
+
+The Finance page's "From your mail" card shows each check and has **Check now**. To see what it
+would add without writing, set `FINANCE_MAIL_ADD_TO_SHEET=false`. To stop, empty the secret file
+and revoke the app password in your Google account.
+
 ### Import your Command Center (optional, one time)
 
 LifeOS keeps its own data. To start from your Airtable Personal Command Center, use its Google
