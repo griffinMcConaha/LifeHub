@@ -294,6 +294,10 @@ input.input::-webkit-date-and-time-value { text-align: left; }
   }
 }
 
+/* Cards and chips carry a shadow of their own, which would hide the focus ring; keep both. */
+.card:focus-visible, .summary-chip:focus-visible, .glance:focus-visible { box-shadow: var(--focus-ring), var(--card-shadow); border-radius: var(--card-radius); }
+.summary-chip:focus-visible, .glance:focus-visible { border-radius: var(--chip-radius); }
+
 /* Headings receive programmatic focus after navigation (for screen readers); no ring needed there. */
 [tabindex="-1"]:focus, h1:focus { box-shadow: none; }
 
