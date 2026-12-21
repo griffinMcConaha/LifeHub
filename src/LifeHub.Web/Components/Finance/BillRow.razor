@@ -1,0 +1,21 @@
+@* One bill under Coming up: the day, the name, how soon, the amount. A bill found only in mail says so. *@
+<li>
+    <span class="fin-when num">@Cash.Date(Due, Today)</span>
+    <span class="fin-grow"><span class="fin-strong">@Name</span>
+        <span class="@(Late ? "fin-late" : Soon ? "fin-soon" : "subtle")">
+            @if (Late || Soon) { <Icon Path="@Icons.Material.Rounded.Schedule" /> }@Cash.DueIn(Due, Today)@(FromMail ? ", from your mail" : "")
+        </span>
+    </span>
+    <span class="num">@(Amount is { } amt ? Cash.Amount(amt) : "—")</span>
+</li>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public decimal? Amount { get; set; }
+    [Parameter] public DateOnly Due { get; set; }
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public bool FromMail { get; set; }
+
+    private bool Late => Due < Today;
+    private bool Soon => !Late && Due.DayNumber - Today.DayNumber <= 3;
+}

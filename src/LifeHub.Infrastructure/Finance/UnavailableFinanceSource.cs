@@ -38,4 +38,7 @@ public sealed partial class UnavailableFinanceSource : IFinanceSource
     // The message names the setting, never the key's contents.
     [LoggerMessage(Level = LogLevel.Warning, Message = "Finance is off until the Google key is fixed: {Problem}")]
     private static partial void LogKeyUnusable(ILogger logger, string problem);
+
+    public Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken) =>
+        Task.FromResult(new WriteResult(WriteOutcome.ReadOnly, "Finance isn't connected."));
 }
