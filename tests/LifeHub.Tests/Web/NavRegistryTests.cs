@@ -86,6 +86,7 @@ public class NavRegistryTests
     [InlineData("lifeos", "LifeOS")]
     [InlineData("insights/year", "Insights,Year in review")]
     [InlineData("calendar", "Calendar")]
+    [InlineData("cavs", "Cavs")]
     [InlineData("", "Home")]
     public void Breadcrumbs_follow_the_page_down_every_level(string path, string expected) =>
         Assert.Equal(expected.Split(','), NavRegistry.TrailFor(path).Select(t => t.Title));
@@ -133,9 +134,9 @@ public class NavRegistryTests
     }
 
     [Fact]
-    public void Calendar_insights_and_settings_are_one_tap_into_More()
+    public void Calendar_cavs_insights_and_settings_are_one_tap_into_More()
     {
-        Assert.Equal(["Calendar", "Insights", "Settings"], NavRegistry.MoreShortcuts.Select(n => n.Title));
+        Assert.Equal(["Calendar", "Cavs", "Insights", "Settings"], NavRegistry.MoreShortcuts.Select(n => n.Title));
         Assert.Contains(NavRegistry.Insights, NavRegistry.MoreGroups);
         Assert.DoesNotContain(NavRegistry.Settings, NavRegistry.MoreGroups);
     }

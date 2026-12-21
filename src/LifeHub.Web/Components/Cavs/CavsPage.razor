@@ -1,0 +1,316 @@
+@page "/cavs"
+@inject CavsService Cavs
+@inject IOptions<CavsOptions> Options
+
+@* Decision 076: the Cavs hub. Home games come from the NBA's public schedule; the owner ticks the ones in their
+   plan once and says what they'll do with each. Plan games still to decide come first, with when the ticket
+   exchange stops taking them. *@
+<PageFrame Title="Cavs" Class="cavs">
+    <LeadContent>
+        @if (_hub is { HasPlan: true } h)
+        {
+            <p class="page-lead num">@SeasonLine(h.Season)</p>
+        }
+        else
+        {
+            <p class="page-lead">Your season-ticket home games, member events and the ticket exchange in one place.</p>
+        }
+    </LeadContent>
+    <Actions>
+        <a class="btn btn-primary" href="@Options.Value.ExchangeUrl" target="_blank" rel="noopener noreferrer">
+            <Icon Path="@Icons.Material.Rounded.SwapHoriz" />Open the ticket exchange
+        </a>
+    </Actions>
+    <Notices>
+        @if (_hub is { Upcoming.Count: 0 } && _status is { } st && !st.StartsWith("Read ", StringComparison.Ordinal))
+        {
+            <PageProblem Title="No home games to show yet">@st You can add a game by hand below.</PageProblem>
+        }
+    </Notices>
+    <ChildContent>
+        @if (_hub is not { } hub)
+        {
+            <PageLoading Label="Loading the Cavs schedule…" />
+        }
+        else
+        {
+            @if (!hub.HasPlan && hub.Upcoming.Count > 0)
+            {
+                <section class="card cv-start" aria-labelledby="cv-start-title">
+                    <h2 class="card-title" id="cv-start-title"><Icon Path="@Icons.Material.Rounded.SportsBasketball" />Which games are in your plan?</h2>
+                    <p>Tick <strong>In my plan</strong> on each game your season tickets cover, under Home games. Your SeatGeek account lists them. You only do this once; after that, LifeHub keeps the dates and times up to date.</p>
+                </section>
+            }
+
+            @if (hub.NextPlanGame is { } next)
+            {
+                <section class="card cv-next" aria-labelledby="cv-next-title">
+                    <h2 class="card-title" id="cv-next-title"><Icon Path="@Icons.Material.Rounded.Event" />Your next game</h2>
+                    <p class="cv-next-matchup">@CavsViews.Matchup(next.Game)@if (next.Game.Label is { } l) { <span class="badge">@l</span> }</p>
+                    <p class="num">@CavsViews.When(next.TipOffLocal, next.Game.TimeTbd) · <span class="cv-plan cv-plan-@next.Game.Plan.ToString().ToLowerInvariant()">@CavsViews.PlanLabel(next.Game.Plan)</span></p>
+                </section>
+            }
+
+            @if (hub.ToDecide.Count > 0)
+            {
+                <section class="card" aria-labelledby="cv-decide-title">
+                    <h2 class="card-title" id="cv-decide-title"><Icon Path="@Icons.Material.Rounded.SwapHoriz" />Plan games to decide</h2>
+                    <p class="muted">The exchange stops taking a game 48 business hours before tip-off, so a Monday game closes the Thursday before. Holidays can make it earlier.</p>
+                    <ul class="cv-list">
+                        @foreach (var v in hub.ToDecide)
+                        {
+                            <li class="cv-game @(v.Exchange == ExchangeState.ClosingSoon ? "cv-soon" : null)">
+                                <div class="cv-game-text">
+                                    <span class="cv-matchup">@CavsViews.Matchup(v.Game)</span>
+                                    <span class="subtle num">@CavsViews.When(v.TipOffLocal, v.Game.TimeTbd)</span>
+                                    <span class="@(v.Exchange == ExchangeState.ClosingSoon ? "status status-warning" : "subtle")">
+                                        @if (v.Exchange == ExchangeState.ClosingSoon) { <Icon Path="@Icons.Material.Rounded.Schedule" /> }
+                                        @CavsViews.ExchangeLine(v)
+                                    </span>
+                                </div>
+                                <div class="row">
+                                    <PlanPicker Game="v.Game" OnPick="p => PickAsync(v.Game, p)" />
+                                    @if (v.Exchange is ExchangeState.Open or ExchangeState.ClosingSoon)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemindAsync(v.Game)">
+                                            <Icon Path="@Icons.Material.Rounded.NotificationsActive" />Remind me<span class="visually-hidden"> about @CavsViews.Matchup(v.Game)</span>
+                                        </button>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <section class="card" aria-labelledby="cv-events-title">
+                <h2 class="card-title" id="cv-events-title"><Icon Path="@Icons.Material.Rounded.Groups" />Member events</h2>
+                @if (hub.Events.Count == 0)
+                {
+                    <p class="muted">No member events coming up. Add one when a Cavs United invite comes in.</p>
+                }
+                else
+                {
+                    <ul class="cv-list">
+                        @foreach (var e in hub.Events)
+                        {
+                            <li class="cv-game">
+                                <div class="cv-game-text">
+                                    <span class="cv-matchup">@e.Event.Title</span>
+                                    <span class="subtle num">@EventWhen(e)</span>
+                                    @if (e.Event.Place is { } place) { <span class="subtle">@place</span> }
+                                    @if (e.Event.Notes is { } notes) { <span class="subtle cv-notes">@notes</span> }
+                                </div>
+                                <div class="row">
+                                    <label class="checkbox"><input type="checkbox" checked="@e.Event.Going" @onchange="ev => GoingAsync(e.Event, ev)" />Going<span class="visually-hidden"> to @e.Event.Title</span></label>
+                                    <button type="button" class="btn btn-sm btn-ghost" aria-label="@($"Remove {e.Event.Title}")" @onclick="() => _removeEvent = e.Event">Remove</button>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+                <details class="cv-add">
+                    <summary class="btn btn-sm">Add an event</summary>
+                    <form class="cv-form" @onsubmit="AddEventAsync">
+                        <label class="field cv-grow"><span>Event</span><input class="input" @bind="_eventTitle" maxlength="200" placeholder="e.g. Chalk Talk" required /></label>
+                        <label class="field"><span>Date</span><input class="input" type="date" @bind="_eventDate" required /></label>
+                        <label class="field"><span>Starts</span><input class="input" type="time" @bind="_eventStart" required /></label>
+                        <label class="field"><span>Ends</span><input class="input" type="time" @bind="_eventEnd" /></label>
+                        <label class="field cv-grow"><span>Where</span><input class="input" @bind="_eventPlace" maxlength="300" /></label>
+                        <label class="field cv-grow"><span>Notes</span><input class="input" @bind="_eventNotes" maxlength="2000" /></label>
+                        <button type="submit" class="btn btn-primary">Add event</button>
+                    </form>
+                </details>
+            </section>
+
+            <section class="card" aria-labelledby="cv-games-title">
+                <div class="row-between">
+                    <h2 class="card-title" id="cv-games-title"><Icon Path="@Icons.Material.Rounded.SportsBasketball" />Home games</h2>
+                    <div class="cv-seg" role="group" aria-label="Which home games">
+                        <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(!_planOnly ? "true" : "false")" @onclick="() => _planOnly = false">All</button>
+                        <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(_planOnly ? "true" : "false")" @onclick="() => _planOnly = true">My plan</button>
+                    </div>
+                </div>
+                @{ var shown = hub.Upcoming.Select(m => m with { Games = [.. m.Games.Where(g => !_planOnly || g.Game.InPlan)] }).Where(m => m.Games.Count > 0).ToList(); }
+                @if (shown.Count == 0)
+                {
+                    <p class="muted">@(_planOnly ? "No plan games left this season. Switch to All to swap into one." : "No home games on the schedule yet.")</p>
+                }
+                @foreach (var month in shown)
+                {
+                    <h3 class="cv-month">@month.Title</h3>
+                    <ul class="cv-list">
+                        @foreach (var v in month.Games)
+                        {
+                            <li class="cv-game @(v.Game.InPlan ? "cv-mine" : null)">
+                                <div class="cv-game-text">
+                                    <span class="cv-matchup">@CavsViews.Matchup(v.Game)@if (v.Game.Label is { } l) { <span class="badge">@l</span> }</span>
+                                    <span class="subtle num">@CavsViews.When(v.TipOffLocal, v.Game.TimeTbd)</span>
+                                </div>
+                                <div class="row">
+                                    <label class="checkbox"><input type="checkbox" checked="@v.Game.InPlan" @onchange="ev => InPlanAsync(v.Game, ev)" />In my plan<span class="visually-hidden">: @CavsViews.Matchup(v.Game), @CavsViews.When(v.TipOffLocal, v.Game.TimeTbd)</span></label>
+                                    @if (v.Game.InPlan) { <PlanPicker Game="v.Game" OnPick="p => PickAsync(v.Game, p)" /> }
+                                    @if (v.Game.NbaGameId is null)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-ghost" aria-label="@($"Remove {CavsViews.Matchup(v.Game)}")" @onclick="() => DeleteGameAsync(v.Game)">Remove</button>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+                <details class="cv-add">
+                    <summary class="btn btn-sm">Add a game the schedule doesn't have</summary>
+                    <form class="cv-form" @onsubmit="AddGameAsync">
+                        <label class="field cv-grow"><span>Opponent</span><input class="input" @bind="_gameOpponent" maxlength="60" placeholder="e.g. Magic" required /></label>
+                        <label class="field"><span>Date</span><input class="input" type="date" @bind="_gameDate" required /></label>
+                        <label class="field"><span>Tip-off</span><input class="input" type="time" @bind="_gameTime" required /></label>
+                        <button type="submit" class="btn btn-primary">Add game</button>
+                    </form>
+                </details>
+            </section>
+
+            <p class="subtle cv-sync">
+                @SyncLine()
+                <button type="button" class="link-button" disabled="@_syncing" @onclick="SyncAsync">@(_syncing ? "Checking…" : "Check the schedule now")</button>
+            </p>
+        }
+        <p class="visually-hidden" role="status">@_said</p>
+    </ChildContent>
+</PageFrame>
+
+<Sheet Open="_removeEvent is not null" Title="Remove this event?" OnClose="() => _removeEvent = null">
+    @if (_removeEvent is { } ev)
+    {
+        <p><strong>@ev.Title</strong> leaves the hub.</p>
+        <div class="row">
+            <button type="button" class="btn btn-danger" @onclick="DeleteEventAsync">Remove</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _removeEvent = null">Keep it</button>
+        </div>
+    }
+</Sheet>
+
+@code {
+    private CavsHub? _hub;
+    private DateTime? _lastSync;
+    private string? _status;
+    private bool _planOnly;
+    private bool _syncing;
+    private string? _said;
+    private CavsEvent? _removeEvent;
+
+    private string? _eventTitle, _eventPlace, _eventNotes, _gameOpponent;
+    private DateOnly? _eventDate, _gameDate;
+    private TimeOnly? _eventStart = new(18, 0), _eventEnd, _gameTime = new(19, 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        // A fresh install hasn't read the schedule yet: read it now rather than waiting for the background job.
+        if (_lastSync is null) await SyncAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _hub = await Cavs.HubAsync();
+        (_lastSync, _status) = await Cavs.LastSyncAsync();
+    }
+
+    private async Task SyncAsync()
+    {
+        _syncing = true;
+        var result = await Cavs.SyncAsync();
+        _syncing = false;
+        _said = result.Ok ? "The schedule is up to date." : result.Status;
+        await LoadAsync();
+    }
+
+    private async Task PickAsync(CavsGame game, GamePlan plan)
+    {
+        await Cavs.SetPlanAsync(game.Id, plan);
+        _said = $"{CavsViews.Matchup(game)}: {CavsViews.PlanLabel(plan)}.";
+        await LoadAsync();
+    }
+
+    private async Task InPlanAsync(CavsGame game, ChangeEventArgs e)
+    {
+        var on = e.Value is true || (e.Value is string s && bool.TryParse(s, out var b) && b);
+        await Cavs.SetInPlanAsync(game.Id, on);
+        _said = on ? $"Added {CavsViews.Matchup(game)} to your plan." : $"Took {CavsViews.Matchup(game)} out of your plan.";
+        await LoadAsync();
+    }
+
+    private async Task RemindAsync(CavsGame game)
+    {
+        var r = await Cavs.RemindAsync(game.Id);
+        _said = r is null ? "The exchange has closed for that game, so no reminder was set."
+            : $"Reminder set for {r.Date.ToString("ddd MMM d", CultureInfo.InvariantCulture)}{(r.Time is { } t ? " at " + Clocks.Time(t) : "")}. It's in Insights › Reminders.";
+    }
+
+    private async Task GoingAsync(CavsEvent ev, ChangeEventArgs e)
+    {
+        var on = e.Value is true || (e.Value is string s && bool.TryParse(s, out var b) && b);
+        await Cavs.SetEventGoingAsync(ev.Id, on);
+        await LoadAsync();
+    }
+
+    private async Task AddEventAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_eventTitle) || _eventDate is not { } d || _eventStart is not { } start) return;
+        var ev = await Cavs.AddEventAsync(new CavsEventInput(_eventTitle, d.ToDateTime(start),
+            _eventEnd is { } end ? d.ToDateTime(end) : null, _eventPlace, _eventNotes));
+        _said = $"Added {ev.Title}.";
+        _eventTitle = _eventPlace = _eventNotes = null;
+        _eventDate = null;
+        _eventEnd = null;
+        await LoadAsync();
+    }
+
+    private async Task DeleteEventAsync()
+    {
+        if (_removeEvent is not { } ev) return;
+        await Cavs.DeleteEventAsync(ev.Id);
+        _said = $"Removed {ev.Title}.";
+        _removeEvent = null;
+        await LoadAsync();
+    }
+
+    private async Task AddGameAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_gameOpponent) || _gameDate is not { } d || _gameTime is not { } t) return;
+        var g = await Cavs.AddGameAsync(d.ToDateTime(t), _gameOpponent);
+        _said = $"Added {CavsViews.Matchup(g)} to your plan.";
+        _gameOpponent = null;
+        _gameDate = null;
+        await LoadAsync();
+    }
+
+    private async Task DeleteGameAsync(CavsGame game)
+    {
+        await Cavs.DeleteGameAsync(game.Id);
+        _said = $"Removed {CavsViews.Matchup(game)}.";
+        await LoadAsync();
+    }
+
+    private static string SeasonLine(CavsSeason s)
+    {
+        var parts = new List<string> { $"{s.Going} going" };
+        if (s.Swapped > 0) parts.Add($"{s.Swapped} swapped");
+        if (s.PassedOn > 0) parts.Add($"{s.PassedOn} passed on");
+        if (s.Undecided > 0) parts.Add($"{s.Undecided} to decide");
+        return $"{s.PlanGames} {(s.PlanGames == 1 ? "game" : "games")} in your plan: {string.Join(", ", parts)}.";
+    }
+
+    private static string EventWhen(EventView e) =>
+        e.StartsLocal.ToString("ddd MMM d", CultureInfo.InvariantCulture) + ", "
+        + (e.EndsLocal is { } end && end.Date == e.StartsLocal.Date
+            ? Clocks.Range(TimeOnly.FromDateTime(e.StartsLocal), TimeOnly.FromDateTime(end))
+            : Clocks.Time(e.StartsLocal));
+
+    private string SyncLine()
+    {
+        if (_lastSync is not { } at) return "The NBA schedule hasn't been read yet.";
+        var local = CavsViews.ToLocal(at, Cavs.Zone);
+        return $"Schedule from the NBA, read {local.ToString("MMM d", CultureInfo.InvariantCulture)} at {Clocks.Time(local)}. {_status}";
+    }
+}
