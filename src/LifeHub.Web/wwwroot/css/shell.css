@@ -7,7 +7,11 @@
 }
 .shell[data-collapsed="true"] { grid-template-columns: var(--shell-sidebar-collapsed-width) 1fr; }
 .shell-main { min-width: 0; display: flex; flex-direction: column; }
-.shell-content { flex: 1; min-width: 0; background: var(--surface-base); }
+/* A faint glow in the module's colour behind the top of the page, over the black (decision 079). */
+.shell-content {
+  flex: 1; min-width: 0;
+  background: radial-gradient(120% 420px at 50% -120px, var(--page-glow), transparent 70%) no-repeat, var(--surface-base);
+}
 .shell-content:focus { outline: none; }
 
 /* ---------- Sidebar ---------- */
@@ -68,9 +72,10 @@
   height: var(--shell-topbar-height);
   display: flex; align-items: center; gap: var(--space-3);
   padding: 0 var(--space-6);
-  background: color-mix(in srgb, var(--shell-surface) 92%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--shell-border);
+  background: color-mix(in srgb, var(--surface-base) 78%, transparent);
+  backdrop-filter: var(--shell-glass-blur);
+  -webkit-backdrop-filter: var(--shell-glass-blur);
+  border-bottom: 1px solid var(--shell-glass-border);
   color: var(--shell-text);
 }
 .breadcrumbs ol { list-style: none; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: 0; font-size: var(--font-size-sm); }
@@ -82,8 +87,8 @@
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
 .search-button {
   display: inline-flex; align-items: center; gap: var(--space-2);
-  min-height: var(--control-height); min-width: 240px; padding: 0 var(--space-3);
-  border-radius: var(--control-radius); border: 1px solid var(--border-interactive);
+  min-height: var(--control-height); min-width: 240px; padding: 0 var(--space-4);
+  border-radius: var(--radius-pill); border: 1px solid var(--border-interactive);
   background: var(--shell-surface-raised); color: var(--shell-text-muted); font: inherit; font-size: var(--font-size-sm); cursor: pointer;
 }
 .search-button svg { width: 20px; height: 20px; fill: currentColor; }
@@ -210,29 +215,38 @@
   .breadcrumbs li > a { min-width: 44px; flex: none; }
   .breadcrumbs li:not(:last-child) { display: none; }
   .breadcrumbs li + li::before { content: none; }
-  .shell-content { padding-bottom: calc(var(--shell-tabbar-height) + env(safe-area-inset-bottom)); }
+  /* Room for the floating tab bar, its gap to the screen's edge, and a little air above it. */
+  .shell-content { padding-bottom: calc(var(--shell-tabbar-height) + var(--shell-tabbar-inset) + var(--space-4) + env(safe-area-inset-bottom)); }
 
   .tabbar {
     /* One column per tab plus Quick add, however many tabs NavRegistry.PhoneTabs has (decisions 060 and 071).
-       With two tabs either side, Quick add sits in the middle. */
+       With two tabs either side, Quick add sits in the middle.
+       Decision 079: a frosted capsule floating above the page, like Apple Health's tab bar. */
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center;
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 800;
-    height: calc(var(--shell-tabbar-height) + env(safe-area-inset-bottom));
-    padding: 0 var(--space-2) env(safe-area-inset-bottom);
-    background: var(--shell-surface); border-top: 1px solid var(--shell-border);
+    position: fixed; z-index: 800;
+    left: var(--shell-tabbar-inset); right: var(--shell-tabbar-inset);
+    bottom: calc(var(--shell-tabbar-inset) + env(safe-area-inset-bottom));
+    height: var(--shell-tabbar-height);
+    padding: 0 var(--space-1);
+    background: var(--shell-glass);
+    backdrop-filter: var(--shell-glass-blur);
+    -webkit-backdrop-filter: var(--shell-glass-blur);
+    border: 1px solid var(--shell-glass-border); border-radius: var(--radius-pill);
+    box-shadow: 0 12px 32px rgb(0 0 0 / .35);
   }
   .tab-link {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    min-height: 52px; color: var(--shell-text-muted); text-decoration: none; font-size: 11px; font-weight: 600;
-    border-radius: var(--control-radius);
+    min-height: 52px; margin: 0 2px; color: var(--shell-text); text-decoration: none; font-size: 11px; font-weight: 600;
+    border-radius: var(--radius-pill);
   }
   .tab-link svg { width: 24px; height: 24px; fill: currentColor; }
-  .tab-link.active { color: var(--shell-text); font-weight: 750; }
-  .tab-link.active svg { fill: var(--shell-accent); }
-  .tab-link.active span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+  /* Selected: a darker capsule behind the tab and heavier text, as in Health, not colour alone. */
+  .tab-link.active { font-weight: 800; background: color-mix(in srgb, var(--shell-text) 12%, transparent); }
+  .tab-link.active svg { fill: var(--shell-tab-active); }
+  .tab-link:focus-visible { border-radius: var(--radius-pill); }
   /* Sits inside the bar, centered on the same line as the other tabs (icon plus label). */
   .tab-add {
-    justify-self: center; align-self: center; width: 48px; height: 48px; border-radius: 14px; margin: 0;
+    justify-self: center; align-self: center; width: 48px; height: 48px; border-radius: 50%; margin: 0;
     display: grid; place-items: center; border: none;
     background: var(--shell-accent); color: var(--shell-accent-on); cursor: pointer;
   }

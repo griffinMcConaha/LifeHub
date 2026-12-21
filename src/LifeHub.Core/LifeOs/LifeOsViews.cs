@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using LifeHub.Core.Calendar;
 
 namespace LifeHub.Core.LifeOs;
 
@@ -17,14 +18,21 @@ public sealed record GoalProgress(decimal Current, decimal Target, string Summar
     public double Ratio => Target <= 0 ? 0 : Math.Clamp((double)(Current / Target), 0, 1);
 }
 
-public sealed record TimelineItem(DateTime StartLocal, DateTime EndLocal, string Title, string Kind, string? Detail, bool Past, int? BlockId, int? RoutineId = null);
+public sealed record TimelineItem(DateTime StartLocal, DateTime EndLocal, string Title, string Kind, string? Detail, bool Past, int? BlockId, int? RoutineId = null, string? Calendar = null)
+{
+    /// <summary>Read from a linked calendar (decision 085): shown, never edited in LifeHub.</summary>
+    public bool Linked => Calendar is not null;
+}
 
 /// <summary>A repeat that falls on a day but has no row yet: the copy is made when the current one is done.</summary>
 public sealed record ProjectedTask(LifeTask Source, DateOnly Date);
 
 /// <summary>One day of the Week page.</summary>
-public sealed record WeekDay(DateOnly Date, IReadOnlyList<LifeTask> Tasks, IReadOnlyList<ProjectedTask> Repeats, IReadOnlyList<TimelineItem> Schedule)
+public sealed record WeekDay(DateOnly Date, IReadOnlyList<LifeTask> Tasks, IReadOnlyList<ProjectedTask> Repeats, IReadOnlyList<TimelineItem> Schedule, IReadOnlyList<LinkedEvent>? AllDay = null)
 {
+    /// <summary>All-day events from linked calendars (decision 085), like a birthday or a day off.</summary>
+    public IReadOnlyList<LinkedEvent> AllDayEvents => AllDay ?? [];
+
     /// <summary>Open tasks' minutes, a guess of 30 for those with no estimate, as on Today.</summary>
     public int PlannedMinutes => Tasks.Where(t => t.IsOpen).Sum(t => t.EstimateMinutes ?? LifeOsViews.DefaultEstimate);
 }
@@ -165,8 +173,12 @@ public static partial class LifeOsViews
     public static IReadOnlyList<TimelineItem> Timeline(IEnumerable<ScheduleBlock> blocks, DateOnly day, TimeZoneInfo zone, DateTime nowUtc) =>
         Timeline(blocks, [], day, zone, nowUtc);
 
-    /// <summary>A day in order: that day's blocks and the weekly routine's blocks for its weekday.</summary>
-    public static IReadOnlyList<TimelineItem> Timeline(IEnumerable<ScheduleBlock> blocks, IEnumerable<RoutineBlock> routine, DateOnly day, TimeZoneInfo zone, DateTime nowUtc)
+    /// <summary>
+    /// A day in order: that day's blocks, the weekly routine's blocks for its weekday, and timed events from linked
+    /// calendars that start that day (decision 085).
+    /// </summary>
+    public static IReadOnlyList<TimelineItem> Timeline(IEnumerable<ScheduleBlock> blocks, IEnumerable<RoutineBlock> routine, DateOnly day, TimeZoneInfo zone, DateTime nowUtc,
+        IEnumerable<LinkedEvent>? linked = null)
     {
         ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(routine);
@@ -180,7 +192,13 @@ public static partial class LifeOsViews
             .Where(r => !r.Archived && r.OnDay(day.DayOfWeek))
             .Select(r => (Routine: r, Start: day.ToDateTime(r.Start), End: r.End > r.Start ? day.ToDateTime(r.End) : day.AddDays(1).ToDateTime(r.End)))
             .Select(x => new TimelineItem(x.Start, x.End, x.Routine.Title, "Routine", x.Routine.Notes, x.End <= nowLocal, null, x.Routine.Id));
-        return dayBlocks.Concat(routineItems).OrderBy(i => i.StartLocal).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase).ToList();
+        var linkedItems = (linked ?? [])
+            .Where(e => !e.AllDay && e.StartDate == day)
+            .Select(e => new TimelineItem(
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.StartUtc, DateTimeKind.Utc), zone),
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.EndUtc, DateTimeKind.Utc), zone),
+                e.Title, "Calendar", null, e.EndUtc <= nowUtc, null, null, e.Calendar?.Name ?? "Calendar"));
+        return dayBlocks.Concat(routineItems).Concat(linkedItems).OrderBy(i => i.StartLocal).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>
@@ -190,12 +208,13 @@ public static partial class LifeOsViews
     /// it today would skip any date already reached. Open tasks with no day and no due date go in the tray.
     /// </summary>
     public static WeekPlan Week(IEnumerable<LifeTask> tasks, IEnumerable<ScheduleBlock> blocks, IEnumerable<RoutineBlock> routine,
-        DateOnly weekStart, DateOnly today, TimeZoneInfo zone, DateTime nowUtc)
+        DateOnly weekStart, DateOnly today, TimeZoneInfo zone, DateTime nowUtc, IEnumerable<LinkedEvent>? linked = null)
     {
         ArgumentNullException.ThrowIfNull(tasks);
         var all = tasks.ToList();
         var blockList = blocks.ToList();
         var routineList = routine.ToList();
+        var linkedList = (linked ?? []).ToList();
         var weekEnd = weekStart.AddDays(6);
         var thisWeek = today >= weekStart && today <= weekEnd;
 
@@ -218,7 +237,8 @@ public static partial class LifeOsViews
                 .OrderBy(t => t.IsOpen ? 0 : 1).ThenBy(t => t.Priority).ThenBy(t => t.DueDate ?? DateOnly.MaxValue).ThenBy(t => t.Id).ToList();
             var repeats = all.SelectMany(t => TaskRepeats.Upcoming(t, day, day).Select(d => new ProjectedTask(t, d)))
                 .Where(r => r.Date > today).OrderBy(r => r.Source.Title, StringComparer.OrdinalIgnoreCase).ToList();
-            return new WeekDay(day, dayTasks, repeats, Timeline(blockList, routineList, day, zone, nowUtc));
+            var allDay = linkedList.Where(e => e.AllDay && e.OnDay(day)).OrderBy(e => e.Title, StringComparer.OrdinalIgnoreCase).ToList();
+            return new WeekDay(day, dayTasks, repeats, Timeline(blockList, routineList, day, zone, nowUtc, linkedList), allDay);
         }).ToList();
 
         var unplanned = all.Where(t => t.IsOpen && t.State is not (TaskState.Someday or TaskState.Waiting) && t.PlannedFor is null && t.DueDate is null)
