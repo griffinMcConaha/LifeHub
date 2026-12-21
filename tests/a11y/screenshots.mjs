@@ -29,25 +29,38 @@ const shots = [
 async function settle(page, ms = 1200) { await page.waitForLoadState('load'); await page.waitForTimeout(ms); }
 
 // The full browser (not the headless shell), so backdrop blur is drawn as on a phone.
+// The full browser (not the headless shell), so backdrop blur is drawn as on a phone where it can be.
 const browser = await chromium.launch({ channel: 'chromium' });
+const contexts = new Map();
+async function pageFor(s) {
+  const key = `${s.ctx === phone ? 'phone' : 'desktop'}-${s.theme}`;
+  if (!contexts.has(key)) {
+    const context = await browser.newContext({ ...s.ctx, colorScheme: s.theme, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await page.goto(BASE + '/account/login');
+    await page.fill('#email', EMAIL);
+    await page.fill('#password', PASSWORD);
+    await page.click('button[type=submit]');
+    await page.waitForURL(u => !u.pathname.startsWith('/account/login'), { timeout: 20000 });
+    contexts.set(key, page);
+  }
+  return contexts.get(key);
+}
 for (const s of shots) try {
-  const context = await browser.newContext({ ...s.ctx, colorScheme: s.theme, reducedMotion: 'reduce' });
-  const page = await context.newPage();
-  await page.goto(BASE + '/account/login');
-  await page.fill('#email', EMAIL);
-  await page.fill('#password', PASSWORD);
-  await page.click('button[type=submit]');
-  await page.waitForURL(u => !u.pathname.startsWith('/account/login'), { timeout: 20000 });
-  // Settings → Appearance defaults to "Match this device", which follows colorScheme.
+  const page = await pageFor(s);
+  await page.keyboard.press('Escape').catch(() => {});
   await page.goto(BASE + s.path);
   await settle(page);
   if (s.then) await s.then(page);
-  if (s.scroll) { await page.mouse.wheel(0, s.scroll); await page.evaluate(y => window.scrollTo(0, y), s.scroll); await settle(page, 600); }
+  if (s.scroll) { await page.evaluate(y => window.scrollTo(0, y), s.scroll); await settle(page, 600); }
+  const glass = await page.evaluate(() => {
+    const bar = document.querySelector('.tabbar') ?? document.querySelector('.topbar');
+    return { supports: CSS.supports('backdrop-filter', 'blur(2px)'), applied: bar ? getComputedStyle(bar).backdropFilter : null };
+  });
   const buf = await page.screenshot({ type: 'jpeg', quality: 78 });
   const b64 = buf.toString('base64');
   const parts = Math.ceil(b64.length / CHUNK);
   for (let i = 0; i < parts; i++) console.log(`SHOT ${s.name} ${i + 1}/${parts} ${b64.slice(i * CHUNK, (i + 1) * CHUNK)}`);
-  console.error(`${s.name}: ${buf.length} bytes`);
-  await context.close();
+  console.error(`${s.name}: ${buf.length} bytes, backdrop ${JSON.stringify(glass)}`);
 } catch (e) { console.error(s.name, 'failed:', e.message.split('\n')[0]); }
 await browser.close();

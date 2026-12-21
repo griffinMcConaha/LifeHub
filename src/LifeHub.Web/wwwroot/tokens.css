@@ -168,7 +168,7 @@
       --glass-lens        the brighter capsule under a selected tab
     Reduce transparency and Increase contrast swap these for solid fills (end of this file).
   */
-  --glass-fill: rgb(44 44 48 / .58);
+  --glass-fill: rgb(44 44 48 / .66);
   --glass-fill-thick: rgb(36 36 40 / .86);
   --glass-blur: blur(22px) saturate(190%);
   --glass-rim: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -1px 0 rgb(255 255 255 / .05), inset 0 0 0 1px rgb(255 255 255 / .09);
@@ -203,6 +203,7 @@
   --control-height: 44px;     /* minimum touch target */
   --control-radius: var(--radius-md);
   --control-border: var(--border-interactive);
+  --input-bg: var(--gray-800);  /* a gray well, as iOS draws a text field */
 
 
   --tile-radius: var(--radius-md);
@@ -259,7 +260,7 @@
   --shell-active-bg: var(--paper-150);
   --shell-avatar-bg: var(--paper-150);
   --shell-theme-color: #F2F2F7;
-  --glass-fill: rgb(255 255 255 / .62);
+  --glass-fill: rgb(255 255 255 / .72);
   --glass-fill-thick: rgb(255 255 255 / .88);
   --glass-rim: inset 0 1px 0 rgb(255 255 255 / .95), inset 0 0 0 1px rgb(0 0 0 / .07);
   --glass-shadow: 0 10px 30px rgb(0 0 0 / .12), 0 2px 6px rgb(0 0 0 / .06);
@@ -273,6 +274,7 @@
   --card-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 24px rgb(0 0 0 / .06);
   --rating-star: var(--amber-800);
 
+  --input-bg: var(--paper-50);
   --skeleton-base: var(--paper-150);
   --skeleton-shine: var(--paper-100);
 }
@@ -282,6 +284,11 @@
                                                --surface-base: var(--paper-75); --surface-raised: var(--paper-25); }
 
 /* ---------- Glass and the device's accessibility settings (decision 087) ---------- */
+/* A browser that can't blur what's behind gets the thicker glass, so text on a bar never sits on sharp content. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-fill: rgb(36 36 40 / .94); --glass-fill-thick: rgb(36 36 40 / .96); }
+  [data-theme="light"] { --glass-fill: rgb(255 255 255 / .94); --glass-fill-thick: rgb(255 255 255 / .96); }
+}
 /* Reduce transparency: glass turns frosted-solid, nothing shows through. */
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass-fill: var(--gray-800); --glass-fill-thick: var(--gray-800); --glass-blur: none; --glass-sheen: none; --scroll-edge: var(--black); --glass-tint: var(--blue-500); --glass-tint-on: #0F1217; }
