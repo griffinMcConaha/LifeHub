@@ -58,6 +58,7 @@
         else if (_stage == Stage.Lesson)
         {
             @LessonText(t)
+            @Videos(t)
             <div class="row lo-decks">
                 <button type="button" class="btn btn-primary" @onclick="() => _stage = Stage.Explain">Explain it back</button>
                 <button type="button" class="btn btn-ghost" @onclick="SkipAsync">Not today</button>
@@ -171,6 +172,25 @@
         {
             <p class="lo-skill-notes">@t.Topic.Notes</p>
         }
+    };
+
+    /// <summary>Hand-picked videos for the lesson, then a YouTube search (decision 077). Links open in a new tab.</summary>
+    private static RenderFragment Videos(TodaySkill t) => __builder =>
+    {
+        var title = t.Lesson?.Title ?? t.Topic?.Title ?? t.Current?.Title;
+        if (string.IsNullOrWhiteSpace(title)) return;
+        var picked = LessonVideos.For(t.Lesson?.Key);
+        var search = LessonVideos.SearchUrl(title, t.Lesson?.Area ?? t.Topic?.Area, builtIn: t.Lesson is not null);
+        <div class="lo-videos">
+            <h4>Watch</h4>
+            <ul>
+                @foreach (var v in picked)
+                {
+                    <li><a href="@v.Url" target="_blank" rel="noopener noreferrer">@v.Title</a> <span class="subtle">@v.Channel, on YouTube</span></li>
+                }
+                <li><a href="@search" target="_blank" rel="noopener noreferrer">@(picked.Count == 0 ? "Find a video on YouTube" : "Find more on YouTube")</a></li>
+            </ul>
+        </div>
     };
 
     private static RenderFragment Points(string title, IReadOnlyList<string> items) => __builder =>
