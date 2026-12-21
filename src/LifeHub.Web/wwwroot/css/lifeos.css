@@ -226,6 +226,13 @@
 .lo-skill-title { margin: 0 0 var(--space-2); font-size: var(--font-size-lg); }
 .lo-skill p { overflow-wrap: anywhere; }
 .lo-skill-notes { white-space: pre-wrap; }
+/* Path lessons (decision 073): headed sections, code that scrolls sideways, and the project step set apart. */
+.lo-lesson-section { margin-top: var(--space-4); }
+.lo-lesson-section h4 { margin: 0 0 var(--space-1); font-size: var(--font-size-md); color: var(--text-primary); }
+.lo-lesson-section p { margin: 0; line-height: 1.6; }
+.lo-lesson-code { margin: var(--space-2) 0 0; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-raised); border: 1px solid var(--border-decorative); overflow-x: auto; font-size: var(--font-size-sm); line-height: 1.5; }
+.lo-lesson-code code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+.lo-lesson-build { margin: var(--space-4) 0 var(--space-2); padding: var(--space-3) var(--space-4); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: color-mix(in srgb, var(--accent) 10%, transparent); line-height: 1.6; }
 .lo-skill-form { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; margin-bottom: var(--space-3); }
 .lo-skill-form .field, .lo-learn-numbers + .lo-week { margin: 0; }
 .lo-skill-minutes { flex: 0 0 7rem; }
