@@ -1,0 +1,179 @@
+@page "/insights/week"
+@* The Sunday review (decision 083): the week at a glance, then the week ahead. Worked out on every visit. *@
+@using System.Globalization
+@inject SundayReviewService Weeks
+
+<PageFrame Title="Sunday review" Lead="Your week across LifeHub, and what's coming up. It fills itself in from what you log." Class="insights"
+           BrowserTitle="@(_review is { } br ? $"Week of {br.WeekOf.ToString("MMM d", Us)}" : "Sunday review")">
+    <Actions>
+        @if (_review is { } r)
+        {
+            <a class="btn btn-sm btn-ghost" href="@Href(r.WeekOf.AddDays(-7))">Week before</a>
+            @if (r.WeekOf < Weeks.DefaultWeek)
+            {
+                <a class="btn btn-sm btn-ghost" href="@Href(r.WeekOf.AddDays(7))">Week after</a>
+            }
+        }
+    </Actions>
+    <ChildContent>
+    @if (_review is null)
+    {
+        <PageLoading />
+    }
+    else
+    {
+        var r = _review;
+        <header class="year-head">
+            <h2 class="year-title">@SundayReviews.Span(r.WeekOf)@(r.SoFar ? ", so far" : "")</h2>
+            <p class="year-summary">@r.Headline</p>
+        </header>
+
+        <ul class="sun-glance" aria-label="The week at a glance">
+            @foreach (var t in r.Tiles)
+            {
+                <li>
+                    <a class="glance" data-module="@Module(t.Href)" href="@t.Href">
+                        <span class="glance-label">@t.Label</span>
+                        <span class="glance-value num">@t.Value</span>
+                        <span class="sun-sub">@t.Detail</span>
+                    </a>
+                </li>
+            }
+        </ul>
+
+        <div class="sun-layout">
+            <section class="card sun-days" data-module="lifeos" aria-labelledby="sun-days-title">
+                <h3 id="sun-days-title">Day by day</h3>
+                <p class="subtle">Sleep from your check-ins (Apple Health fills them). A day is active with @SundayReviews.ActiveMinutes minutes moving, or an exercise habit or task done.</p>
+                <ol class="sun-strip">
+                    @foreach (var d in r.Days)
+                    {
+                        <li class="@(d.Future ? "sun-future" : null)">
+                            <span class="sun-day">@d.Date.ToString("ddd", Us)</span>
+                            <span class="sun-bar" aria-hidden="true"><i style="height:@BarHeight(d.Sleep)%"></i></span>
+                            <span class="sun-val num">@(d.Future ? "Ahead" : d.Sleep is { } s ? SundayReviews.Hours(s) : "none")</span>
+                            <span class="sun-val num subtle">@(d.Future ? "" : d.Moving is { } m ? $"{m} min" : "")</span>
+                            <span class="sun-active @(d.Active ? "on" : null)">@(d.Future ? "" : d.Active ? "Active" : "Rest")</span>
+                        </li>
+                    }
+                </ol>
+
+                <h3 id="sun-trend-title">Last @SundayReviews.TrendWeeks weeks</h3>
+                <div class="fin-scroll" tabindex="0" role="region" aria-labelledby="sun-trend-title">
+                    <table class="fin-table sun-trend">
+                        <thead>
+                            <tr><th scope="col">Week of</th><th scope="col" class="n">Sleep a night</th><th scope="col" class="n">Active days</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var w in r.Trend)
+                            {
+                                <tr>
+                                    <th scope="row">@w.WeekOf.ToString("MMM d", Us)</th>
+                                    <td class="n num">@(w.Sleep is { } ws ? SundayReviews.Hours(ws) : "none logged")</td>
+                                    <td class="n num">@w.ActiveDays</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card sun-ahead" data-module="lifeos" aria-labelledby="sun-ahead-title">
+                <h3 id="sun-ahead-title">@(r.Ahead.Count > 0 ? $"The week ahead, {SundayReviews.Span(r.WeekOf.AddDays(7))}" : "The week ahead")</h3>
+                @if (r.Ahead.Count == 0)
+                {
+                    <p class="muted">The week ahead shows on the latest review. <a href="/insights/week">Open it</a></p>
+                }
+                else
+                {
+                    <ul class="sun-ahead-days">
+                        @foreach (var d in r.Ahead)
+                        {
+                            <li>
+                                <span class="sun-day">@d.Date.ToString("ddd MMM d", Us)</span>
+                                @if (d.Items.Count == 0 && d.More == 0) { <span class="subtle">Nothing planned</span> }
+                                else
+                                {
+                                    <span>@string.Join(" · ", d.Items)@if (d.More > 0) { <span class="subtle">@(d.Items.Count > 0 ? " · " : "")@d.More more</span> }</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    @foreach (var n in r.AheadNotes) { <p class="subtle">@n</p> }
+                    <a href="@($"/lifeos/week?week={r.WeekOf.AddDays(7).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}")">Open the Week page</a>
+                }
+
+                @if (r.TopThree.Count > 0)
+                {
+                    <h3>Your top three</h3>
+                    <ol class="lo-top3">@foreach (var p in r.TopThree) { <li>@p</li> }</ol>
+                }
+                else if (!r.GuidedDone && r.WeekOf == Weeks.DefaultWeek)
+                {
+                    <p class="subtle">Five minutes on what slipped and next week's top three.</p>
+                    <a class="btn btn-primary" href="/lifeos/review">Start the weekly review</a>
+                }
+            </section>
+        </div>
+
+        @if (r.IsEmpty)
+        {
+            <p class="muted">This page counts check-ins, habits, finished tasks, lessons, study and what you add to the collection.</p>
+        }
+        else
+        {
+            <div class="year-sections">
+                @foreach (var s in r.Sections)
+                {
+                    var id = "sun-" + s.Module.ToLowerInvariant().Replace(' ', '-');
+                    <section class="year-section" aria-labelledby="@id">
+                        <h3 id="@id">@s.Module</h3>
+                        @foreach (var line in s.Lines) { <p>@line</p> }
+                        <a href="@s.Href">Open @s.LinkText</a>
+                    </section>
+                }
+            </div>
+
+            @if (r.Habits.Count > 0)
+            {
+                <section class="card sun-habits" data-module="lifeos" aria-labelledby="sun-habits-title">
+                    <h3 id="sun-habits-title">Habits</h3>
+                    <ul class="sun-habit-list">
+                        @foreach (var h in r.Habits)
+                        {
+                            <li>
+                                <span class="lo-grow">@h.Name</span>
+                                <span class="num subtle">@h.Days of @(h.Target < 7 ? $"{h.Target} aimed" : "7")</span>
+                                <span class="sun-meter" aria-hidden="true"><i style="width:@Percent(h.Days, h.Target)%"></i></span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
+    }
+    </ChildContent>
+</PageFrame>
+
+@code {
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    [SupplyParameterFromQuery(Name = "week")] public string? WeekQuery { get; set; }
+
+    private SundayReview? _review;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        DateOnly? week = DateOnly.TryParseExact(WeekQuery, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        _review = await Weeks.BuildAsync(week);
+    }
+
+    private string Href(DateOnly week) => week >= Weeks.DefaultWeek ? "/insights/week" : "/insights/week?week=" + week.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Module(string href) => href.StartsWith("/media", StringComparison.Ordinal) ? "media" : "lifeos";
+
+    // 10 hours fills the bar; anything logged shows at least a sliver.
+    private static string BarHeight(decimal? hours) => hours is not { } h ? "0" : Math.Clamp(h * 10m, 4m, 100m).ToString("0", CultureInfo.InvariantCulture);
+
+    private static string Percent(int days, int target) => Math.Clamp(days * 100 / Math.Max(1, target), 0, 100).ToString(CultureInfo.InvariantCulture);
+}
