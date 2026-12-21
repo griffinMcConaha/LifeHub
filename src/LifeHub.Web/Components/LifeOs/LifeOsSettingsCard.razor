@@ -12,7 +12,7 @@
             <input id="capacity" class="input num" type="number" inputmode="decimal" min="0.5" max="16" step="0.5" @bind="_hours" aria-describedby="capacity-help" />
             <button type="submit" class="btn btn-sm">Save</button>
         </div>
-        <span id="capacity-help" class="subtle">Between 0.5 and 16. A low-energy check-in plans about two thirds of this.</span>
+        <span id="capacity-help" class="subtle">Between 0.5 and 16. A low-energy check-in plans about two thirds of this, and so does a night under 6 hours when you haven't rated energy.</span>
         <span class="subtle" role="status">@_capacityStatus</span>
     </form>
 
