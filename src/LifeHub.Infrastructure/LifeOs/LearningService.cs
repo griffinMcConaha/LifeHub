@@ -13,6 +13,9 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
     /// <summary>The built-in lessons. A property so tests can swap in a short track.</summary>
     public IReadOnlyList<SkillLesson> Track { get; init; } = LearningTracks.Default;
 
+    /// <summary>Every built-in lesson that may have been learned, for reviews: the track can drop lessons you learned before.</summary>
+    public IReadOnlyList<SkillLesson> AllLessons { get; init; } = [.. FreeRtosPath.Lessons, .. EmbeddedTrack.Lessons];
+
     private static string Text(string value, int max) { var t = value.Trim(); return t.Length <= max ? t : t[..max]; }
     private static string? Optional(string? value, int max) => string.IsNullOrWhiteSpace(value) ? null : Text(value, max);
 
@@ -203,6 +206,58 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.DailySkills.AsNoTracking().Where(d => !d.FromCheck).OrderByDescending(d => d.Date).ThenByDescending(d => d.Id).ToListAsync(ct);
+    }
+
+    // ---------- Explain it again (decision 085) ----------
+
+    /// <summary>Learned lessons due to be explained again, oldest due first.</summary>
+    public async Task<IReadOnlyList<ReviewDue>> ReviewsDueAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var history = await db.DailySkills.AsNoTracking().ToListAsync(ct);
+        var sessions = await db.LearningSessions.AsNoTracking().Where(s => s.Kind == LearningKind.Review).ToListAsync(ct);
+        return LessonReviews.Due(history, sessions, AllLessons, Today);
+    }
+
+    /// <summary>
+    /// Logs a review: your explanation, and whether you remembered it well. A shaky one brings the
+    /// lesson's cards back tomorrow. Returns how many cards were brought back.
+    /// </summary>
+    public async Task<int> ReviewedAsync(string skillKey, string? explanation, bool good, int? minutes = null, CancellationToken ct = default)
+    {
+        var lesson = AllLessons.FirstOrDefault(l => l.Key == skillKey) ?? throw new InvalidOperationException($"No lesson {skillKey}.");
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        db.LearningSessions.Add(new LearningSession
+        {
+            Date = Today, Kind = LearningKind.Review, SkillKey = lesson.Key, Topic = Text(lesson.Title, 300), Area = Optional(lesson.Area, 100),
+            Minutes = Math.Clamp(minutes ?? LessonReviews.DefaultMinutes, 1, 600), Note = Optional(explanation, 4000),
+            Right = good ? 1 : 0, Total = 1, CreatedAt = NowUtc,
+        });
+        var back = 0;
+        if (!good)
+        {
+            var fronts = lesson.Cards.Select(c => c.Front).ToHashSet(StringComparer.Ordinal);
+            var cards = await db.StudyCards.Where(c => c.Deck == Learning.TrackDeck).ToListAsync(ct);
+            foreach (var c in cards.Where(c => fronts.Contains(c.Front)))
+            {
+                c.Box = 1;
+                c.DueOn = Today.AddDays(1);
+                back++;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        return back;
+    }
+
+    /// <summary>What to study next, from your history, cards and reviews (decision 085).</summary>
+    public async Task<IReadOnlyList<StudyTip>> TipsAsync(bool studySessionsOn, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var history = await db.DailySkills.AsNoTracking().ToListAsync(ct);
+        var sessions = await db.LearningSessions.AsNoTracking().ToListAsync(ct);
+        var cards = await db.StudyCards.AsNoTracking().Where(c => c.Deck == Learning.TrackDeck).ToListAsync(ct);
+        var due = LessonReviews.Due(history, sessions, AllLessons, Today);
+        return StudyAdvice.For(history, sessions, cards, Track, due, studySessionsOn, Today);
     }
 
     // ---------- Your own topics ----------

@@ -26,6 +26,15 @@ public static class InsightsServices
         // The public demo never sends anything anywhere.
         if (!demo) services.AddHostedService<ReminderDispatchService>();
 
+        // The hobby roundup (decision 086): feeds read on this server, never in the demo.
+        services.AddHttpClient(RoundupService.ClientName, http =>
+        {
+            http.Timeout = TimeSpan.FromSeconds(20);
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("LifeHub/1.0 (self-hosted feed reader)");
+        });
+        services.AddSingleton<RoundupService>();
+        if (!demo) services.AddHostedService<RoundupRefreshService>();
+
         // Ask: built-in rules always; a local Ollama model only when Ask:OllamaUrl is set.
         services.Configure<AskOptions>(configuration.GetSection(AskOptions.SectionName));
         services.AddHttpClient(OllamaInterpreter.ClientName, http => http.Timeout = TimeSpan.FromMinutes(5));

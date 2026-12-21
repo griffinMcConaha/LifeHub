@@ -1,0 +1,28 @@
+@inject LearningService Learning
+@inject StudySessionPlanner Sessions
+
+@* What to study next (decision 085): a few tips worked out from your own history, each with why. *@
+@if (_tips is { Count: > 0 } tips)
+{
+    <section class="card" aria-labelledby="advice-title">
+        <h2 class="card-title" id="advice-title"><Icon Path="@Icons.Material.Rounded.TipsAndUpdates" />Up next for you</h2>
+        <ul class="lo-advice">
+            @foreach (var t in tips)
+            {
+                <li><span>@t.Text</span> <a href="@t.Href">@t.Action</a></li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<StudyTip>? _tips;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    public async Task ReloadAsync()
+    {
+        _tips = await Learning.TipsAsync((await Sessions.PrefsAsync()).Enabled);
+        StateHasChanged();
+    }
+}

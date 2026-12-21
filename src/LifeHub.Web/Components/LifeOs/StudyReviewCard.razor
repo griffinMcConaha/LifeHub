@@ -1,0 +1,131 @@
+@inject LearningService Learning
+@inject ExplanationChecker Checker
+
+@* Explain it again (decision 085): a learned lesson, explained from memory a week, a month and three
+   months later. You say how it went; a shaky one starts over and brings its cards back. *@
+@if (_due is { Count: > 0 } due && _index < due.Count)
+{
+    var r = due[_index];
+    <section class="card" aria-labelledby="review-title">
+        <h2 class="card-title" id="review-title"><Icon Path="@Icons.Material.Rounded.Replay" />Explain it again</h2>
+        <p class="subtle num">@(due.Count == 1 ? "1 lesson is" : $"{due.Count} lessons are") ready for another go. You learned this one @Ago(r.LearnedOn).</p>
+        <h3 class="lo-review-lesson">@r.Lesson.Title</h3>
+        <label class="field">
+            <span>Explain it from memory, without looking</span>
+            <textarea class="input" rows="5" maxlength="4000" @bind="_explanation" @bind:event="oninput" readonly="@_checked"></textarea>
+        </label>
+        @if (!_checked)
+        {
+            <div class="row lo-decks">
+                <button type="button" class="btn btn-primary" @onclick="() => CheckAsync(r)" disabled="@(!LifeHub.Core.LifeOs.Learning.Explained(_explanation) || _checking)">@(_checking ? "Checking…" : Checker.IsConfigured ? "Check it" : "Compare with the lesson")</button>
+                <button type="button" class="btn btn-ghost" @onclick="Later">Later</button>
+            </div>
+        }
+        else
+        {
+            @if (_feedback is { Problem: null } f)
+            {
+                <div class="lo-feedback">
+                    @Points("You covered", f.Covered)
+                    @Points("You left out", f.Missing)
+                    @Points("The lesson says otherwise", f.Wrong)
+                    <p class="subtle">Your model can misjudge, so it's your call.</p>
+                </div>
+            }
+            else if (_feedback?.Problem is { } problem)
+            {
+                <p class="lo-near">@problem Compare yours with the lesson below instead.</p>
+            }
+            <details class="lo-review-compare" open="@(_feedback is not { Problem: null })">
+                <summary>The lesson@(r.LastExplanation is null ? "" : ", and what you wrote last time")</summary>
+                @if (r.LastExplanation is { } last)
+                {
+                    <p class="lo-skill-notes"><strong>Last time:</strong> @last</p>
+                }
+                <StudyLessonBody Lesson="r.Lesson" />
+            </details>
+            <p>How did it go?</p>
+            <div class="row lo-decks">
+                <button type="button" class="btn btn-primary" @onclick="() => DoneAsync(r, true)">I remembered it well</button>
+                <button type="button" class="btn" @onclick="() => DoneAsync(r, false)">It was shaky</button>
+                <button type="button" class="btn btn-ghost" @onclick="() => _checked = false">Change my explanation</button>
+            </div>
+            <p class="subtle">@(r.NextGapIfGood is { } gap ? $"Remembered well, it comes back in {gap} days." : "Remembered well, that's its last review.") Shaky, it comes back in a week and its cards come back tomorrow.</p>
+        }
+        <p class="visually-hidden" role="status">@_status</p>
+    </section>
+}
+else if (_status is not null)
+{
+    <section class="card" aria-labelledby="review-title">
+        <h2 class="card-title" id="review-title"><Icon Path="@Icons.Material.Rounded.Replay" />Explain it again</h2>
+        <p role="status">@_status</p>
+    </section>
+}
+
+@code {
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private IReadOnlyList<ReviewDue>? _due;
+    private int _index;
+    private string? _explanation;
+    private bool _checked;
+    private bool _checking;
+    private ExplanationFeedback? _feedback;
+    private string? _status;
+
+    protected override async Task OnInitializedAsync() => _due = await Learning.ReviewsDueAsync();
+
+    private string Ago(DateOnly day)
+    {
+        var days = Learning.Today.DayNumber - day.DayNumber;
+        return days switch { 0 => "today", 1 => "yesterday", < 14 => $"{days} days ago", _ => $"on {day.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}" };
+    }
+
+    private async Task CheckAsync(ReviewDue r)
+    {
+        _checking = true;
+        _feedback = null;
+        try
+        {
+            if (Checker.IsConfigured) _feedback = await Checker.CheckAsync(r.Lesson, _explanation!);
+        }
+        finally { _checking = false; }
+        _checked = true;
+        _status = _feedback is { Problem: null } ? "Your explanation was checked against the lesson." : "The lesson is shown below to compare with.";
+    }
+
+    private void Later()
+    {
+        _index++;
+        Reset();
+    }
+
+    private async Task DoneAsync(ReviewDue r, bool good)
+    {
+        var back = await Learning.ReviewedAsync(r.Lesson.Key, _explanation, good);
+        _status = good
+            ? (r.NextGapIfGood is { } gap ? $"Logged. {r.Lesson.Title} comes back in {gap} days." : $"Logged. That was the last review for {r.Lesson.Title}.")
+            : $"Logged. {r.Lesson.Title} comes back in a week{(back > 0 ? $", and {LifeHub.Core.LifeOs.Learning.Plural(back, "card")} come back tomorrow" : "")}.";
+        _due = await Learning.ReviewsDueAsync();
+        _index = 0;
+        Reset();
+        await OnChanged.InvokeAsync();
+    }
+
+    private void Reset()
+    {
+        _explanation = null;
+        _checked = false;
+        _feedback = null;
+    }
+
+    private static RenderFragment Points(string title, IReadOnlyList<string> items) => __builder =>
+    {
+        if (items.Count > 0)
+        {
+            <h4 class="lo-feedback-title">@title</h4>
+            <ul>@foreach (var item in items) { <li>@item</li> }</ul>
+        }
+    };
+}

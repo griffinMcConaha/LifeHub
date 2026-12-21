@@ -278,3 +278,10 @@
 .lo-session-list li { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
 .lo-session-fields { gap: var(--space-3); flex-wrap: wrap; }
 .lo-session-fields .field { margin: 0; min-width: 9rem; }
+
+/* Explain it again and what to study next (decision 085) */
+.lo-review-lesson { margin: var(--space-2) 0; font-size: var(--font-size-lg, 1.125rem); }
+.lo-review-compare { margin: var(--space-3) 0; }
+.lo-review-compare summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.lo-advice { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); overflow-wrap: anywhere; }
+.lo-advice a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }

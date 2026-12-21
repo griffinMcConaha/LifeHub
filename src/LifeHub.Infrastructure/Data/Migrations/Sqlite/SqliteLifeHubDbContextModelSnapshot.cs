@@ -175,6 +175,55 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.ToTable("in_reminders", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.Insights.RoundupItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Dismissed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Feed")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Hobby")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(301)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(301)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FetchedAt");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.ToTable("in_roundup_items", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.LifeOs.CheckIn", b =>
                 {
                     b.Property<int>("Id")
@@ -529,6 +578,10 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
 
                     b.Property<int?>("Right")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("SkillKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Topic")
                         .IsRequired()

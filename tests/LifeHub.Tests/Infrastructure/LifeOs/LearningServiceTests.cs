@@ -458,3 +458,58 @@ public sealed class ExplanationCheckerTests
     private static ExplanationChecker Build(HttpMessageHandler model, string? url) =>
         new(new CardDrafterTests.Factory(model), Options.Create(new AskOptions { OllamaUrl = url, Model = "test-model" }), NullLogger<ExplanationChecker>.Instance);
 }
+
+public sealed class LessonReviewServiceTests : IDisposable
+{
+    private readonly TestDb _db = new();
+    private readonly FixedClock _clock = new(new DateTime(2026, 12, 1, 15, 0, 0, DateTimeKind.Utc));
+    private readonly LearningService _learn;
+
+    private static readonly IReadOnlyList<SkillLesson> ShortTrack =
+    [
+        new("one", "Area A", "Lesson one", "S1", "T1", [new("Front one", "Back one"), new("Front one b", "Back one b")]),
+        new("two", "Area A", "Lesson two", "S2", "T2", [new("Front two", "Back two")]),
+    ];
+
+    public LessonReviewServiceTests() => _learn = new LearningService(_db, _clock) { Track = ShortTrack, AllLessons = ShortTrack };
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task A_learned_lesson_comes_back_a_week_later_and_a_shaky_review_brings_its_cards_back()
+    {
+        var today = await _learn.TodayAsync();
+        await _learn.LearnedAsync(today.Current!.Id, 20, "Lesson one is about the first thing.");
+        Assert.Empty(await _learn.ReviewsDueAsync());
+
+        _clock.Now = _clock.Now.AddDays(7);
+        var due = Assert.Single(await _learn.ReviewsDueAsync());
+        Assert.Equal(("one", "Lesson one is about the first thing."), (due.Lesson.Key, due.LastExplanation));
+
+        await using (var db = _db.CreateDbContext())
+        {
+            foreach (var c in db.StudyCards) { c.Box = 4; c.DueOn = DateOnly.FromDateTime(_clock.Now).AddDays(20); }
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(2, await _learn.ReviewedAsync("one", "It was about something.", good: false));
+        Assert.Empty(await _learn.ReviewsDueAsync());
+
+        await using (var db = _db.CreateDbContext())
+        {
+            Assert.All(db.StudyCards, c => Assert.Equal((1, _learn.Today.AddDays(1)), (c.Box, c.DueOn)));
+            var review = db.LearningSessions.Single(s => s.Kind == LearningKind.Review);
+            Assert.Equal(("one", "Lesson one", 0, LessonReviews.DefaultMinutes), (review.SkillKey, review.Topic, review.Right, review.Minutes));
+        }
+
+        _clock.Now = _clock.Now.AddDays(7);
+        Assert.Equal("It was about something.", Assert.Single(await _learn.ReviewsDueAsync()).LastExplanation);
+        Assert.Equal(0, await _learn.ReviewedAsync("one", "Better this time.", good: true));
+        Assert.Empty(await _learn.ReviewsDueAsync());
+    }
+
+    [Fact]
+    public async Task Reviewing_an_unknown_lesson_is_refused()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _learn.ReviewedAsync("nope", "x", true));
+    }
+}
