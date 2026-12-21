@@ -12,11 +12,12 @@ public static class InsightsServices
         services.AddSingleton<ReminderService>();
         services.AddSingleton<InsightService>();
         services.AddSingleton<YearReviewService>();
+        services.AddSingleton<SundayReviewService>();
         services.AddSingleton<Calendar.CalendarFeedService>();
         services.Configure<Calendar.GoogleCalendarOptions>(configuration.GetSection(Calendar.GoogleCalendarOptions.SectionName));
         services.AddSingleton<Calendar.GoogleCalendarWriter>();
         if (!demo) services.AddHostedService<Calendar.GoogleCalendarSyncService>();
-        // Reading Google and Apple calendars through their private links (decision 083).
+        // Reading Google and Apple calendars through their private links (decision 085).
         services.AddHttpClient(Calendar.LinkedCalendarService.ClientName, http =>
         {
             http.Timeout = TimeSpan.FromSeconds(30);

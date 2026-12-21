@@ -32,7 +32,7 @@ public static class CalendarViews
     public const string LifeOs = "lifeos";
     public const string Finance = "finance";
     public const string Insights = "insights";
-    /// <summary>Events read from a linked Google or Apple calendar (decision 083). Never written back out.</summary>
+    /// <summary>Events read from a linked Google or Apple calendar (decision 085). Never written back out.</summary>
     public const string Linked = "linked";
 
     /// <summary>The days a month view shows: whole Monday-to-Sunday weeks covering the month.</summary>

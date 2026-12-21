@@ -699,7 +699,17 @@ Asked and answered with the owner:
 - **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
 - **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
 
-## 083 · LifeHub reads your Google and Apple calendars, and the routine has common blocks
+## 083 · A Sunday review that fills itself in
+
+- **Why:** you wanted one page each Sunday with your sleep and gym trend, what you learned, new records and the week ahead, as automated as possible. The weekly digest is a few lines for push or email, and the guided weekly review asks you to work through it; neither shows the week at a glance.
+- **Insights › Sunday review** (`/insights/week`). Five tiles (sleep, exercise, learned, collection, tasks), the seven days as a strip (sleep bar, minutes moving, active or rest), a four-week trend table, the week ahead beside it, then a few plain sentences per part and your habits against their aim. Earlier weeks are one tap back.
+- **Nothing to press, nothing stored.** Like Year in review (decision 034), it's worked out on every visit from the rows you already log: check-ins (Apple Health fills sleep and movement, decision 070), habits, finished tasks, the day's skill and study sessions, Study cards, copies added, plays and work wins. It opens on the same week as the guided review: from Saturday the current week, otherwise the week just finished.
+- **An active day** is 20 or more minutes moving, an exercise habit ticked or an exercise task done, using the Week page's exercise words (decision 066). The exercise tile reads against the Week page's exercise days setting.
+- **The week ahead** comes from the Week page for the next week: one-off blocks and exercise from your routine with their times, then tasks and repeats, four a day and a count of the rest (other routine blocks repeat daily and would crowd it). Bills due show by name only. It shows only on the latest week, since an older week's "next week" is history. Your top three from the guided review show under it; until you've done the review there's a button to start it.
+- **It finds you.** The Saturday-to-Monday bell nudge now opens the Sunday review, which leads into the five-minute guided review, so there's still one nudge. The weekly digest's push or email link opens it too.
+- **Lessons you marked known in an area check don't count as learned**, and a lesson picked twice counts once.
+
+## 085 · LifeHub reads your Google and Apple calendars, and the routine has common blocks
 
 - **Why:** you asked for your Google and Apple calendars to link to LifeHub on their own, and for the usual week (work 8 to 5 and the like) to be there, so the Week page knows when you're busy. Until now LifeHub only sent its calendar out (decisions 030 and 047) and read nothing back.
 - **One way in for both: the calendar's private link.** Google Calendar's "Secret address in iCal format" and an iCloud calendar's public link are both plain iCalendar feeds, so one reader covers both. Google's other route (OAuth, or sharing your main calendar with the service account) needs a Google Cloud sign-in flow or exposes the calendar to the service account's key; Apple has no web API at all, and a Shortcut would have to run on the phone every day. A link is pasted once in **Settings › Calendar › Calendars LifeHub reads** and read every 30 minutes on the server. Steps are in [`linked-calendars.md`](linked-calendars.md).

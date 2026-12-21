@@ -4,7 +4,7 @@ namespace LifeHub.Core.LifeOs;
 public sealed record RoutinePreset(string Key, string Title, RoutineDays Days, TimeOnly Start, TimeOnly End, BlockKind Kind);
 
 /// <summary>
-/// Common blocks for the weekly routine (decision 083), so a usual week is a few taps rather than one block at
+/// Common blocks for the weekly routine (decision 085), so a usual week is a few taps rather than one block at
 /// a time. The times are ordinary defaults, not anyone's own: each one can be changed before it's added, and
 /// edited afterwards like any routine block.
 /// </summary>
