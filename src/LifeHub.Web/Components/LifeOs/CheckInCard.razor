@@ -1,5 +1,6 @@
 @* The morning check-in: four quick answers that set today's capacity. For planning, not diagnosis.
-   Once Apple Health sends sleep and movement, those two fill themselves and are only typed to correct one (decision 078). *@
+   Once Apple Health sends sleep and movement, those two fill themselves and are only typed to correct one (decision 078).
+   Health also sets sleep quality and estimates energy (decision 082); picking another number corrects either for that day. *@
 @inject LifeOsService Life
 
 <section class="card lo-checkin" aria-labelledby="checkin-title" id="check-in">
@@ -13,19 +14,23 @@
     @if (CheckIn is { } c && !_editing)
     {
         <dl class="lo-checkin-summary">
-            <div><dt>Energy</dt><dd class="num">@Show(c.Energy)</dd></div>
+            <div><dt>Energy@(FromHealth(c.EnergyFromHealth))</dt><dd class="num">@Show(c.Energy)</dd></div>
             <div><dt>Mood</dt><dd class="num">@Show(c.Mood)</dd></div>
-            <div><dt>Sleep@(FromHealth(c.SleepFromHealth))</dt><dd class="num">@(c.SleepHours is { } h ? h.ToString("0.#", CultureInfo.InvariantCulture) + "h" : "—")@(c.SleepQuality is { } q ? $", {q} of 5" : "")</dd></div>
+            <div><dt>Sleep@(FromHealth(c.SleepFromHealth || c.SleepQualityFromHealth))</dt><dd class="num">@(c.SleepHours is { } h ? h.ToString("0.#", CultureInfo.InvariantCulture) + "h" : "—")@(c.SleepQuality is { } q ? $", {q} of 5" : "")</dd></div>
             <div><dt>Movement@(FromHealth(c.MovementFromHealth))</dt><dd class="num">@(c.MovementMinutes is { } m ? m + " min" : "—")</dd></div>
         </dl>
-        @if (c.Energy is null && c.Mood is null && c.SleepQuality is null && c.AnyFromHealth)
+        @if (c.Mood is null && c.AnyFromHealth)
         {
-            <p class="subtle">Apple Health filled in the numbers. <button type="button" class="btn btn-sm btn-ghost" @onclick="Edit">Rate energy and mood</button></p>
+            <p class="subtle">Apple Health filled in the rest. <button type="button" class="btn btn-sm btn-ghost" @onclick="Edit">@(c.Energy is null ? "Rate energy and mood" : "Rate your mood")</button></p>
         }
     }
     else
     {
         <p class="subtle">Rate each from 1 to 5. Energy sets today's capacity.</p>
+        @if (CheckIn is { } h && (h.EnergyFromHealth || h.SleepQualityFromHealth))
+        {
+            <p class="subtle">@HealthRatingsLine(h) Pick another number to correct it for today.</p>
+        }
         @foreach (var (label, key) in Scales)
         {
             <fieldset class="lo-scale">
@@ -89,7 +94,7 @@
         if (!_editing)
         {
             // Health's numbers ride along, so saving a rating never drops or takes over sleep and movement.
-            _draft = new CheckIn { Date = Day, SleepHours = CheckIn?.SleepHours, MovementMinutes = CheckIn?.MovementMinutes };
+            _draft = new CheckIn { Date = Day, SleepHours = CheckIn?.SleepHours, MovementMinutes = CheckIn?.MovementMinutes, Energy = CheckIn?.Energy, SleepQuality = CheckIn?.SleepQuality };
             _correcting = false;
         }
     }
@@ -132,6 +137,13 @@
     }
 
     private static string FromHealth(bool health) => health ? " · from Health" : "";
+
+    private static string HealthRatingsLine(CheckIn c) => (c.EnergyFromHealth, c.SleepQualityFromHealth) switch
+    {
+        (true, true) => "Apple Health set energy and sleep quality.",
+        (true, false) => "Apple Health set energy.",
+        _ => "Apple Health set sleep quality.",
+    };
 
     private static string Show(int? v) => v is null ? "—" : $"{v} of 5";
 

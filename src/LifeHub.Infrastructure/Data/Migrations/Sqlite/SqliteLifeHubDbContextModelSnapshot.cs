@@ -275,8 +275,14 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Property<int?>("Energy")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("EnergyFromHealth")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("HealthUpdatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("HeartRateVariability")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("ImportKey")
                         .HasMaxLength(40)
@@ -295,6 +301,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("RestingHeartRate")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("SleepFromHealth")
                         .HasColumnType("INTEGER");
 
@@ -303,6 +312,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("SleepQuality")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("SleepQualityFromHealth")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");

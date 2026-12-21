@@ -69,7 +69,9 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
         var body = (await response.Content.ReadFromJsonAsync<ApiEndpoints.HealthResponse>())!;
         Assert.Equal(morning, body.Date);
         Assert.Equal(1, body.Skipped);
-        Assert.Equal(["sleep", "movement"], body.Saved);
+        // The stages also give sleep quality (decision 082): 7.5 hours with no wake is 5.
+        Assert.Equal(["sleep", "movement", "sleep quality"], body.Saved);
+        Assert.Equal(5, body.SleepQuality);
 
         var c = (await life.CheckInAsync(date))!;
         Assert.True(c.SleepFromHealth && c.MovementFromHealth);
@@ -91,6 +93,27 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
         Assert.Equal(20, body.MovementMinutes);
     }
 
+    [Fact]
+    public async Task Health_sets_sleep_quality_from_stages_and_keeps_heart_readings()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var life = _factory.Services.GetRequiredService<LifeOsService>();
+        var date = life.Today.AddDays(-4);
+        var night = date.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var morning = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var lines = $"{night}T23:00:00Z|{morning}T07:00:00Z|Core";
+
+        var response = await client.PostAsJsonAsync("/api/v1/health", new { date = morning, sleepText = lines, restingHeartRate = 54.4, hrv = 61.7 });
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var body = (await response.Content.ReadFromJsonAsync<ApiEndpoints.HealthResponse>())!;
+        Assert.Equal(5, body.SleepQuality);
+        Assert.Contains("sleep quality", body.Saved);
+
+        var c = (await life.CheckInAsync(date))!;
+        Assert.True(c.SleepQualityFromHealth);
+        Assert.Equal((54, 62), (c.RestingHeartRate!.Value, c.HeartRateVariability!.Value));
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("{\"sleepText\":\"\"}")]
@@ -100,6 +123,9 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
     [InlineData("{\"date\":\"12/31/2026\",\"exerciseMinutes\":10}")]
     [InlineData("{\"date\":\"2099-01-01\",\"exerciseMinutes\":10}")]
     [InlineData("{\"date\":\"2020-01-01\",\"exerciseMinutes\":10}")]
+    [InlineData("{\"restingHeartRate\":5}")]
+    [InlineData("{\"hrv\":0}")]
+    [InlineData("{\"hrv\":900}")]
     public async Task Bad_or_empty_health_sends_are_refused_and_change_nothing(string json)
     {
         var client = Client(await _factory.CreateTokenAsync());
