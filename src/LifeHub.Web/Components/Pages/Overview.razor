@@ -16,6 +16,7 @@
 @using LifeHub.Web.Components.MediaVault
 @using Microsoft.Extensions.Options
 @inject LifeOsService Life
+@inject LifeHub.Infrastructure.Calendar.LinkedCalendarService Linked
 @inject ShellState Shell
 @inject LifeHub.Web.Insights.AskChat Chat
 @inject ReminderService Reminders
@@ -293,7 +294,8 @@
         _checkIn = await Life.CheckInAsync(today);
         var blocks = await Life.BlocksAsync(today, today);
         var routine = await Life.RoutineAsync();
-        _next = LifeOsViews.Timeline(blocks, routine, today, Life.Zone, Clock.GetUtcNow().UtcDateTime).FirstOrDefault(i => i.EndLocal > _now);
+        var linked = await Linked.EventsAsync(today, today);
+        _next = LifeOsViews.Timeline(blocks, routine, today, Life.Zone, Clock.GetUtcNow().UtcDateTime, linked).FirstOrDefault(i => i.EndLocal > _now);
         _reminders = await Reminders.OpenAsync();
         _habits = await Life.HabitsAsync();
         _money = await Finance.OwnAsync(Options.Value.Demo, default);

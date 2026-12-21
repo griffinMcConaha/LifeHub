@@ -278,3 +278,15 @@
 .lo-session-list li { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
 .lo-session-fields { gap: var(--space-3); flex-wrap: wrap; }
 .lo-session-fields .field { margin: 0; min-width: 9rem; }
+
+/* ---------- Linked calendars and common blocks (decision 085) ---------- */
+.lo-day-allday { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-size-sm); }
+.lo-day-allday li { display: flex; align-items: center; gap: var(--space-1); }
+.lo-linked-item .lo-time { opacity: 0.85; }
+.lo-presets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.lo-preset { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--border-decorative); padding-top: var(--space-2); }
+.lo-preset:first-child { border-top: 0; padding-top: 0; }
+.lo-preset .lo-check-row { flex: 1 1 200px; }
+.lo-preset-done { opacity: 0.7; }
+.lo-preset-times { display: flex; align-items: center; gap: var(--space-2); }
+.lo-preset-times .input { width: 8.5rem; }
