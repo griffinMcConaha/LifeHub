@@ -648,3 +648,9 @@ Asked and answered with the owner:
 - **Coming up.** The next 7 days in one list grouped by day, with a colored dot per module: unpaid bills (past due ones under Today), reminders on a later day and tasks due or planned after today. It replaces the bills list in the old Money section. Today's reminders show above it only when there are some.
 - **Tonight's pick leads with the cover**, large, on a purple-tinted card, with Log a play beside it.
 - `HomeViews.PullInIdeas` and `HomeViews.ComingUp` are in Core with tests.
+
+## 074 · Dependencies and CI, Dec 21
+
+- **MudBlazor 9.14.0 → 9.16.0** and **Playwright 1.63.0 → 1.66.1** for the accessibility audit. Nothing has a known vulnerability. The 11.0 packages need .NET 11, so they wait for a move off .NET 10 of their own.
+- **GitHub Actions on Node 24.** checkout, setup-dotnet and setup-node move to v5 and upload-artifact to v6, so CI stops warning that Node 20 is deprecated before GitHub turns it off.
+- **Workstation GC.** LifeHub serves one person on a small server beside a model that now stays loaded (`OLLAMA_KEEP_ALIVE=-1`). Server GC keeps a heap per core and held 7 GB after the Dec 16 stress test; workstation GC keeps the app near what it uses.
