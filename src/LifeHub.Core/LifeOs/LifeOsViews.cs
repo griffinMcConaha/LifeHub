@@ -74,14 +74,23 @@ public static partial class LifeOsViews
             .ToList();
     }
 
+    /// <summary>Under this much sleep, a day with no energy rating plans like a low-energy one (decision 078).</summary>
+    public const decimal ShortNightHours = 6m;
+
     /// <summary>
     /// Planned minutes against the day's capacity. Capacity starts from the owner's setting and follows
-    /// the morning check-in: low energy (1–2) takes a third off, high energy (5) adds an hour.
+    /// the morning check-in: low energy (1–2) takes a third off, high energy (5) adds an hour. With no
+    /// energy rating, a short night (under <see cref="ShortNightHours"/>, from Health or typed) takes the
+    /// same third off, so the day adjusts without a check-in (decision 078). A rating always wins.
     /// </summary>
     public static CapacityView Capacity(IEnumerable<LifeTask> todayTasks, int baseMinutes, CheckIn? checkIn)
     {
         ArgumentNullException.ThrowIfNull(todayTasks);
         var planned = todayTasks.Where(t => t.IsOpen).Sum(t => t.EstimateMinutes ?? DefaultEstimate);
+        if (checkIn?.Energy is null && checkIn?.SleepHours is { } sleep and > 0 && sleep < ShortNightHours)
+        {
+            return new(planned, baseMinutes * 2 / 3, $"{sleep.ToString("0.#", CultureInfo.InvariantCulture)} hours of sleep last night, so a lighter day");
+        }
         return checkIn?.Energy switch
         {
             <= 2 and > 0 => new(planned, baseMinutes * 2 / 3, $"Energy {checkIn.Energy} of 5 this morning, so a lighter day"),

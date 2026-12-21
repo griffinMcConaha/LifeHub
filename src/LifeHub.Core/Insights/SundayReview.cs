@@ -5,7 +5,7 @@ using LifeHub.Core.MediaVault;
 
 namespace LifeHub.Core.Insights;
 
-// The Sunday review (decision 075): one page each week, worked out on every visit from stored rows,
+// The Sunday review (decision 083): one page each week, worked out on every visit from stored rows,
 // like Year in review. Nothing about it is saved and nothing in it is estimated.
 
 /// <summary>A copy added to the collection, flattened for the week.</summary>

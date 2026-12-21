@@ -36,7 +36,7 @@ public sealed class LifeOsNotificationSource(LifeOsService life) : INotification
         var reviewDays = today.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday or DayOfWeek.Monday;
         if (reviewDays && review is null && tasks.Count > 0)
         {
-            // It opens the Sunday review (decision 075), which leads into the five-minute review.
+            // It opens the Sunday review (decision 083), which leads into the five-minute review.
             list.Add(new("Your Sunday review is ready", "Sleep, exercise, what you learned, new adds and the week ahead, then next week's top three.",
                 Icons.Material.Rounded.EventRepeat, "/insights/week"));
         }

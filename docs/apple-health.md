@@ -5,7 +5,9 @@ A web app can't read Apple Health, so an iPhone Shortcut reads it and sends two 
 - **Sleep hours:** the time Health counts as asleep between noon yesterday and noon today. When your Apple Watch and iPhone both record the night, the overlap counts once. A nap after noon counts toward the next night. If Health has only "In Bed" time (an iPhone without a watch), that's used instead.
 - **Movement minutes:** today's exercise minutes (the green ring).
 
-Energy, mood and sleep quality stay yours to rate. A number you type yourself is never replaced: Health fills only empty numbers or ones it filled before, and the check-in card shows "from Health" next to the ones it filled.
+Energy, mood and sleep quality stay yours to rate. Once Health has sent in the last two weeks, the check-in stops asking you to type sleep and movement: it shows Health's numbers and has **Correct sleep or movement** for a wrong one. A number you type is kept for that day only, and Health fills the next day as usual. The card shows "from Health" next to the numbers it filled.
+
+With no energy rating, a night under 6 hours plans today like a low-energy check-in, about two thirds of your usual hours (decision 078), so the day adjusts even if you skip the check-in. A rating always wins.
 
 LifeHub keeps only those two totals, never the samples, and doesn't log them. **Settings › Daily plan › Apple Health** shows how many check-ins have Health numbers and removes them all after asking once.
 

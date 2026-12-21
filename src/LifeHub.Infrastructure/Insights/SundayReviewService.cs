@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace LifeHub.Infrastructure.Insights;
 
-/// <summary>Loads one week's rows for <see cref="SundayReviews"/> (decision 075). Nothing is stored.</summary>
+/// <summary>Loads one week's rows for <see cref="SundayReviews"/> (decision 083). Nothing is stored.</summary>
 public sealed class SundayReviewService(
     IDbContextFactory<LifeHubDbContext> dbFactory,
     LifeOsService life,

@@ -663,7 +663,23 @@ Asked and answered with the owner:
 - **GitHub Actions on Node 24.** checkout, setup-dotnet and setup-node move to v5 and upload-artifact to v6, so CI stops warning that Node 20 is deprecated before GitHub turns it off.
 - **Workstation GC.** LifeHub serves one person on a small server beside a model that now stays loaded (`OLLAMA_KEEP_ALIVE=-1`). Server GC keeps a heap per core and held 7 GB after the Dec 16 stress test; workstation GC keeps the app near what it uses.
 
-## 075 · A Sunday review that fills itself in
+## 075 · Shortcuts can add a task and mark a habit done
+
+- **Why:** you asked for more Shortcuts beyond Apple Health. Adding a task and ticking a habit were the two things you do every day in LifeHub that had no Shortcut.
+- **Add a task.** `POST /api/v1/tasks` puts a task in the Inbox, or on Today's list with `today`. It takes a due date, minutes, notes and a link, so a Share Sheet Shortcut can save the page you're reading as a task. Only `http` and `https` links are kept, since the task page shows them as links.
+- **Mark a habit done.** `POST /api/v1/habits/done` takes a habit's name or the start of it. Unlike the chip on Home, it only ever marks done, so an automation that runs twice (arriving at the gym, a workout ending) can't untick it. A name that fits two habits changes nothing, as with People.
+- **Running by themselves.** docs/shortcuts.md now lists automations that suit LifeHub: arriving at the gym, a workout ending, the morning and evening Health sends, and hearing the day in the morning.
+- **Not added yet:** more Apple Health numbers (steps, resting heart rate, weight). Each is more health data kept, so it waits for your say.
+
+## 078 · Sleep and movement fill themselves, and a short night lightens the day
+
+- **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
+- **Health's numbers, not boxes.** Once Health has sent in the last two weeks, the check-in shows "From Apple Health: 7.2h of sleep and 35 min of movement" in place of the two number boxes. **Correct sleep or movement** brings the boxes back for a wrong number. A number you type stays for that day only; Health fills the next day as usual. Saving a rating keeps Health's numbers as Health's.
+- **Without a Shortcut, nothing changes:** the boxes stay, as before.
+- **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
+- **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
+
+## 083 · A Sunday review that fills itself in
 
 - **Why:** you wanted one page each Sunday with your sleep and gym trend, what you learned, new records and the week ahead, as automated as possible. The weekly digest is a few lines for push or email, and the guided weekly review asks you to work through it; neither shows the week at a glance.
 - **Insights › Sunday review** (`/insights/week`). Five tiles (sleep, exercise, learned, collection, tasks), the seven days as a strip (sleep bar, minutes moving, active or rest), a four-week trend table, the week ahead beside it, then a few plain sentences per part and your habits against their aim. Earlier weeks are one tap back.
