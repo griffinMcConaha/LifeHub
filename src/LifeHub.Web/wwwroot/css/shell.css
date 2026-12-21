@@ -100,7 +100,8 @@
 .topbar .btn { color: var(--shell-text); }
 .topbar .btn-quickadd { border-color: var(--border-interactive); color: var(--shell-text); }
 .topbar .btn-more { display: none; }
-.notif-dot { position: absolute; top: 8px; right: 8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--status-warning-fill); color: var(--text-on-accent); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+/* The count sits on the bell's top corner, as on an app icon, so the bell itself still shows. */
+.notif-dot { position: absolute; top: 1px; right: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; box-shadow: 0 0 0 2px var(--surface-base); background: var(--status-warning-fill); color: var(--text-on-accent); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
 
 /* ---------- Popover panels (quick-add on desktop, notifications) ---------- */
 .popover-anchor { position: relative; }
