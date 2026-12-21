@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace LifeHub.Tests.Infrastructure.Calendar;
 
-/// <summary>Linking, reading and removing Google and Apple calendars (decision 075).</summary>
+/// <summary>Linking, reading and removing Google and Apple calendars (decision 076).</summary>
 public sealed class LinkedCalendarServiceTests : IDisposable
 {
     private const string GoogleLink = "https://calendar.google.com/calendar/ical/me%40gmail.com/private-abc123/basic.ics";

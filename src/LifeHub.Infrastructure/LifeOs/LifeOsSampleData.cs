@@ -229,7 +229,7 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
             new LearningSession { Date = today.AddDays(-2), Kind = LearningKind.Quiz, Topic = "Quiz", Minutes = 6, Right = 7, Total = 10, CreatedAt = now.AddDays(-2) },
             new LearningSession { Date = today.AddDays(-1), Kind = LearningKind.Other, Topic = "Read the FreeRTOS queue docs", Area = EmbeddedTrack.Rtos, Minutes = 25, Note = "FromISR variants and portYIELD_FROM_ISR.", CreatedAt = now.AddDays(-1) });
 
-        // A linked calendar (decision 075), so the Week page shows what one looks like. The demo never reads a real link.
+        // A linked calendar (decision 076), so the Week page shows what one looks like. The demo never reads a real link.
         var calendar = new LinkedCalendar { Name = "Sample calendar", Host = "calendar.example.com", CreatedAt = now, ReadAt = now, CheckedAt = now };
         LinkedEvent Timed(string title, DateOnly day, int hour, int minute, int minutes) => new()
         {

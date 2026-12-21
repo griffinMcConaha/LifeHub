@@ -663,7 +663,15 @@ Asked and answered with the owner:
 - **GitHub Actions on Node 24.** checkout, setup-dotnet and setup-node move to v5 and upload-artifact to v6, so CI stops warning that Node 20 is deprecated before GitHub turns it off.
 - **Workstation GC.** LifeHub serves one person on a small server beside a model that now stays loaded (`OLLAMA_KEEP_ALIVE=-1`). Server GC keeps a heap per core and held 7 GB after the Dec 16 stress test; workstation GC keeps the app near what it uses.
 
-## 075 · LifeHub reads your Google and Apple calendars, and the routine has common blocks
+## 075 · Shortcuts can add a task and mark a habit done
+
+- **Why:** you asked for more Shortcuts beyond Apple Health. Adding a task and ticking a habit were the two things you do every day in LifeHub that had no Shortcut.
+- **Add a task.** `POST /api/v1/tasks` puts a task in the Inbox, or on Today's list with `today`. It takes a due date, minutes, notes and a link, so a Share Sheet Shortcut can save the page you're reading as a task. Only `http` and `https` links are kept, since the task page shows them as links.
+- **Mark a habit done.** `POST /api/v1/habits/done` takes a habit's name or the start of it. Unlike the chip on Home, it only ever marks done, so an automation that runs twice (arriving at the gym, a workout ending) can't untick it. A name that fits two habits changes nothing, as with People.
+- **Running by themselves.** docs/shortcuts.md now lists automations that suit LifeHub: arriving at the gym, a workout ending, the morning and evening Health sends, and hearing the day in the morning.
+- **Not added yet:** more Apple Health numbers (steps, resting heart rate, weight). Each is more health data kept, so it waits for your say.
+
+## 076 · LifeHub reads your Google and Apple calendars, and the routine has common blocks
 
 - **Why:** you asked for your Google and Apple calendars to link to LifeHub on their own, and for the usual week (work 8 to 5 and the like) to be there, so the Week page knows when you're busy. Until now LifeHub only sent its calendar out (decisions 030 and 047) and read nothing back.
 - **One way in for both: the calendar's private link.** Google Calendar's "Secret address in iCal format" and an iCloud calendar's public link are both plain iCalendar feeds, so one reader covers both. Google's other route (OAuth, or sharing your main calendar with the service account) needs a Google Cloud sign-in flow or exposes the calendar to the service account's key; Apple has no web API at all, and a Shortcut would have to run on the phone every day. A link is pasted once in **Settings › Calendar › Calendars LifeHub reads** and read every 30 minutes on the server. Steps are in [`linked-calendars.md`](linked-calendars.md).

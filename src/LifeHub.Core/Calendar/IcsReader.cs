@@ -7,7 +7,7 @@ namespace LifeHub.Core.Calendar;
 public sealed record IcsOccurrence(string Uid, string Title, DateTime StartUtc, DateTime EndUtc, bool AllDay, DateOnly StartDate, DateOnly EndDate, bool Busy);
 
 /// <summary>
-/// Reads an iCalendar (RFC 5545) feed into occurrences within a window (decision 075). Covers what Google
+/// Reads an iCalendar (RFC 5545) feed into occurrences within a window (decision 076). Covers what Google
 /// Calendar and iCloud write: timed and all-day events, time zones by name, DURATION, repeats (RRULE with
 /// FREQ, INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY and BYMONTH), EXDATE, moved or cancelled copies
 /// (RECURRENCE-ID) and cancelled events. Only titles and times are read.

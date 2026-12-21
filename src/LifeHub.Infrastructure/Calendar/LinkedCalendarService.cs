@@ -15,7 +15,7 @@ namespace LifeHub.Infrastructure.Calendar;
 public sealed record LinkedCalendarView(int Id, string Name, string Host, DateTime CreatedAt, DateTime? CheckedAt, DateTime? ReadAt, string? Problem, int EventCount);
 
 /// <summary>
-/// Reads Google Calendar and Apple Calendar into LifeHub through each calendar's private link (decision 075). The
+/// Reads Google Calendar and Apple Calendar into LifeHub through each calendar's private link (decision 076). The
 /// events are a copy, replaced on every read, so LifeHub never writes to those calendars and nothing typed in
 /// LifeHub is lost. Other parts of LifeHub (the Week page, suggestions, study sessions) ask
 /// <see cref="EventsAsync"/> when the owner is busy.

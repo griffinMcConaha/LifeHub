@@ -88,7 +88,7 @@
   .cal-month { margin-inline: calc(-1 * var(--space-1)); }
 }
 
-/* ---------- Calendars LifeHub reads (decision 075) ---------- */
+/* ---------- Calendars LifeHub reads (decision 076) ---------- */
 .linked-form { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .linked-form label { font-weight: 600; font-size: var(--font-size-sm); }
 #linked-help summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

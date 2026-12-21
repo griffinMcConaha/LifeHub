@@ -62,11 +62,13 @@ Do this once the photo reader is set up (Settings › Ask & photo reader says it
 
 ## 6. Shortcuts for People, Journal and Today
 
-Build the four Shortcuts first, as [Shortcuts for People, Journal and Today](shortcuts.md) describes.
+Build the Shortcuts first, as [iPhone Shortcuts](shortcuts.md) describes.
 
 - [ ] **Log a win.** A Shortcut that asks for text and posts `{"title": …}` to `/api/v1/wins`. Run it by Siri. The win shows on Journal › Work wins with today's date.
 - [ ] **Log a decision.** The same with `/api/v1/decisions`. It shows on Journal › Decisions with a look-back day 90 days out.
 - [ ] **Talked to someone.** Post `{"name": …}` to `/api/v1/people/talked` with a first name from People. That person's "last talked" becomes today. With a first name two people share, the Shortcut gets an error and nothing changes.
+- [ ] **Add a task.** Post `{"title": …}` to `/api/v1/tasks`. It shows in the Inbox; with `"today": true` it shows on Today's list. Share a Safari page to the Share Sheet version: the task has the page's link.
+- [ ] **Mark a habit done.** Post `{"name": …}` to `/api/v1/habits/done` with the start of a habit's name. Its chip on Home is ticked for today. Run it again: it stays ticked.
 - [ ] **What's on today.** GET `/api/v1/today`, then **Get Dictionary Value** `summary` and **Speak Text**. Siri reads the same things as Today's Also today card, or "Nothing else today."
 
 ## 7. Collection stickers

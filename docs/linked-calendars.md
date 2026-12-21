@@ -1,6 +1,6 @@
 # Linking Google and Apple calendars
 
-LifeHub can read your Google Calendar and Apple (iCloud) calendars and show their events on the Week page, the Timeline, Home and the Calendar page, so suggestions plan around them (decision 075). It only reads: nothing in LifeHub is written back to those calendars, and their events never go out through LifeHub's own feed or Google sync.
+LifeHub can read your Google Calendar and Apple (iCloud) calendars and show their events on the Week page, the Timeline, Home and the Calendar page, so suggestions plan around them (decision 076). It only reads: nothing in LifeHub is written back to those calendars, and their events never go out through LifeHub's own feed or Google sync.
 
 Each calendar has a private link. You copy it once and paste it into **Settings › Calendar › Calendars LifeHub reads**. LifeHub then reads it every 30 minutes. It keeps titles and times only, from a week back to four months ahead.
 
