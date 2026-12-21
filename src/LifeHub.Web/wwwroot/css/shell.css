@@ -411,3 +411,13 @@
     padding-bottom: var(--space-6);
   }
 }
+
+/* Glass controls carry their own rim and shadow, which would hide the focus ring: draw both. */
+.search-button:focus-visible, .nav-link.active:focus-visible, .page-tab[aria-current="page"]:focus-visible,
+.tab-link.active:focus-visible, .tab-add:focus-visible, .palette-option[aria-selected="true"]:focus-visible,
+.sheet-big-button:focus-visible {
+  box-shadow: var(--focus-ring), var(--glass-rim);
+}
+/* The ring follows a pill's or a circle's own shape, not the default rounded square. */
+.btn:focus-visible, .page-tab:focus-visible, .tab-link:focus-visible, .search-button:focus-visible { border-radius: var(--radius-pill); }
+.tab-add:focus-visible { border-radius: 50%; }
