@@ -46,6 +46,9 @@ services:
       Finance__AllowWrites: ${FINANCE_ALLOW_WRITES:-true}
       # LifeOS one-time import from the Command Center backup sheet. Empty = import off.
       LifeOs__ImportSpreadsheetId: ${LIFEOS_IMPORT_SPREADSHEET_ID:-}
+      # Finance fills itself in from your Gmail (decision 080). Empty = off. The app password is a secret below.
+      Mail__Imap__User: ${MAIL_IMAP_USER:-}
+      Finance__Mail__AddToSheet: ${FINANCE_MAIL_ADD_TO_SHEET:-true}
       # Google Calendar writes (same service account). Empty = off.
       GoogleCalendar__CalendarId: ${GOOGLE_CALENDAR_ID:-}
       # Reminders beyond the app. Each channel is off until its values are set.
@@ -88,6 +91,8 @@ services:
         target: Spotify__ClientSecret
       - source: steam_api_key
         target: Steam__ApiKey
+      - source: mail_app_password
+        target: Mail__Imap__AppPassword
     volumes:
       - app_data:/data
     depends_on:
@@ -174,6 +179,9 @@ secrets:
     file: ./secrets/spotify_client_secret
   steam_api_key:
     file: ./secrets/steam_api_key
+  # A Gmail app password for reading mail (decision 080). Empty = off.
+  mail_app_password:
+    file: ./secrets/mail_app_password
 
 volumes:
   caddy_data:

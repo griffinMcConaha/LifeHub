@@ -1,12 +1,15 @@
 @page "/finance"
 @inject FinanceStore Store
+@inject FinanceMailSync Mail
 @inject TimeProvider Clock
 
+@* Decision 081: the page answers three questions in order. How much is left this month and is that on
+   pace; what needs me; and then where everything stands, with the detail folded until it's asked for. *@
 <FinanceFrame Title="Finance" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)">
 
     @if (_snapshot is null)
     {
-        <div class="fin-lead" aria-hidden="true">
+        <div class="fin-hero" aria-hidden="true">
             <div class="skeleton" style="height:44px;width:60%"></div>
             <div class="skeleton skeleton-line" style="width:80%;margin-top:12px"></div>
         </div>
@@ -15,84 +18,197 @@
     {
         var s = _snapshot;
         var today = Cash.Today(Clock);
-        var net = FinanceViews.NetWorth(s);
-        var month = FinanceViews.Month(s, today);
+        var head = MonthHeadline.For(s, today);
+        var monthName = head.Month.ToString("MMMM", Us);
         var bills = FinanceViews.BillsDue(s, today, 30);
+        var mailBills = (Mail.Last?.Bills ?? []).Where(b => b.DueDate is null || b.DueDate <= today.AddDays(30)).ToList();
+        var soon = bills.Where(b => b.DueDate <= today.AddDays(7)).ToList();
+        var toSort = s.Transactions.Count(t => t.NeedsCategory);
+        var late = bills.Where(b => b.DueDate < today).ToList();
         var review = FinanceViews.OpenReviewItems(s);
-
+        var stale = MonthHeadline.StaleBalancesSince(s, today);
+        var net = FinanceViews.NetWorth(s);
         var cash = FinanceViews.CashOnHand(s);
-        var due = bills.Sum(b => b.Amount ?? 0);
-        <header class="fin-lead">
-            <p class="fin-lead-worth">
-                Net worth <span class="num">@Cash.Whole(net.NetWorth)</span>@if (net.ChangeSinceLastSnapshot is { } change && change != 0)
-                {
-                    <text>, @(change > 0 ? "up" : "down") <span class="num">@Cash.Whole(Math.Abs(change))</span> since @net.LastSnapshotMonth!.Value.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture)</text>
-                }.
-            </p>
-            <p class="fin-lead-rest">
-                <span class="num">@Cash.Whole(cash)</span> is in checking, savings and cash.
-                You've spent <span class="num">@Cash.Whole(month.Spent)</span> in @month.Month.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture) and brought in <span class="num fin-in">@Cash.Whole(month.MoneyIn)</span>.
-                @if (bills.Count == 0)
-                {
-                    <text>No bills are due in the next 30 days.</text>
-                }
-                else
-                {
-                    <text>@(bills.Count == 1 ? "1 bill comes" : $"{bills.Count} bills come") due in the next 30 days, <span class="num">@Cash.Whole(due)</span> in all.</text>
-                }
-            </p>
-            @{
-                var unusual = MoneyPatterns.UnusualCharges(s, today);
-                var forecast = MoneyPatterns.Forecast(s, today);
-                var changed = MoneyPatterns.RepeatingCharges(s, today).Where(r => r.PriceChanged || r.Untracked).ToList();
-            }
-            @if (unusual.Count > 0 || forecast.GetsThin || changed.Count > 0)
+
+        <header class="fin-hero" aria-labelledby="hero-title">
+            <p class="fin-hero-kicker">@monthName so far</p>
+            @if (head.LeftToSpend is { } left)
             {
-                <ul class="fin-notes" aria-label="Worth a look">
-                    @if (forecast.HasChecking && forecast.GetsThin)
+                <h2 class="fin-hero-line" id="hero-title">
+                    @if (left >= 0)
                     {
-                        <li>
-                            <span>Checking could @(forecast.GoesNegative ? "go below zero" : "get thin"), about <span class="num">@Cash.Whole(forecast.Lowest)</span> on @forecast.LowestOn.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture).</span>
-                            <a class="btn btn-sm btn-ghost" href="/finance/cashflow">See cash flow</a>
-                        </li>
+                        <span class="num">@Cash.Whole(left)</span> <text>left to spend</text>
                     }
-                    @if (unusual.Count > 0)
+                    else
                     {
-                        <li>
-                            <span>@(unusual.Count == 1 ? "One charge stands" : $"{unusual.Count} charges stand") out against your usual, the largest @unusual.MaxBy(u => u.Transaction.Amount)!.Transaction.Description.</span>
-                            <a class="btn btn-sm btn-ghost" href="/finance/spending#unusual">See @(unusual.Count == 1 ? "it" : "them")</a>
-                        </li>
+                        <span class="num">@Cash.Whole(-left)</span> <text>over this month's plan</text>
                     }
-                    @foreach (var r in changed.Take(2))
+                </h2>
+                <p class="fin-hero-sub">
+                    @if (head.PerDay is { } perDay)
                     {
-                        <li>
-                            <span>@r.Name @(r.PriceChanged ? $"went from {Cash.Amount(r.PreviousAmount!.Value)} to {Cash.Amount(r.Amount)}" : $"repeats {r.Cadence.ToString().ToLowerInvariant()}, {Cash.Whole(r.YearlyCost)} a year")@(r.Untracked ? ", and isn't on your recurring table" : "").</span>
-                            <a class="btn btn-sm btn-ghost" href="/finance/recurring#found-title">See repeating charges</a>
-                        </li>
+                        <text>About <span class="num">@Cash.Whole(perDay)</span> a day for the @head.DaysLeft @(head.DaysLeft == 1 ? "day" : "days") left. </text>
                     }
-                </ul>
+                    You've spent <span class="num">@Cash.Whole(head.Spent)</span>@if (head.Plan is { } plan) { <text> of your <span class="num">@Cash.Whole(plan)</span> plan</text> }.
+                </p>
+            }
+            else
+            {
+                <h2 class="fin-hero-line" id="hero-title"><span class="num">@Cash.Whole(head.Spent)</span> spent in @monthName</h2>
+            }
+
+            @if (head.Plan is { } p && p > 0)
+            {
+                var spentPct = Pct(head.Spent, p);
+                var pacePct = Pct(head.EvenPace ?? 0, p);
+                <div class="fin-pace" role="img" aria-label="@PaceLabel(head)">
+                    <span class="fin-pace-fill fin-pace-@head.Status.ToString().ToLowerInvariant()" style="width:@spentPct%"></span>
+                    <span class="fin-pace-mark" style="left:@pacePct%" title="Where an even pace would be today"></span>
+                </div>
+                <p class="fin-pace-key">
+                    <span class="fin-status fin-status-@head.Status.ToString().ToLowerInvariant()">
+                        <Icon Path="@(head.Status switch { PaceStatus.OnTrack => Icons.Material.Rounded.CheckCircle, PaceStatus.Ahead => Icons.Material.Rounded.Schedule, _ => Icons.Material.Rounded.ErrorOutline })" />@StatusWord(head.Status)
+                    </span>
+                    <span class="subtle">The line marks where an even pace would put you today.</span>
+                </p>
             }
         </header>
 
+        <section class="card fin-needs-card" aria-labelledby="needs-title">
+            <h2 class="card-title" id="needs-title"><Icon Path="@Icons.Material.Rounded.PendingActions" />Needs you</h2>
+            @{
+                var items = 0;
+            }
+            <ul class="fin-todo">
+                @if (toSort > 0)
+                {
+                    items++;
+                    <li><span>@(toSort == 1 ? "1 transaction is" : $"{toSort} transactions are") waiting for a category.</span><a class="btn btn-sm" href="/finance#to-review">Sort @(toSort == 1 ? "it" : "them")</a></li>
+                }
+                @foreach (var b in late.Take(2))
+                {
+                    items++;
+                    <li><span>@b.Name was due @Cash.Date(b.DueDate!.Value, today) and isn't marked paid.</span><a class="btn btn-sm" href="/finance/recurring">Open bills</a></li>
+                }
+                @foreach (var b in mailBills.Take(2))
+                {
+                    items++;
+                    <li><span>Your mail has a @b.Merchant bill for <span class="num">@Cash.Amount(b.Amount ?? 0)</span>@(b.DueDate is { } d ? $", due {Cash.Date(d, today)}" : ""), and it isn't in the sheet.</span><a class="btn btn-sm" href="/finance#from-mail">See mail</a></li>
+                }
+                @foreach (var pay in (Mail.Last?.PayWithoutDeposit ?? []).Take(1))
+                {
+                    items++;
+                    <li><span>@pay.Merchant's pay statement came @Cash.Date(pay.Date, today), and the deposit isn't in the sheet yet.</span></li>
+                }
+                @if (stale is { } since)
+                {
+                    items++;
+                    <li><span>Some balances are from @Cash.Date(since, today), so totals may be behind.</span><a class="btn btn-sm" href="/finance#acc-title">See accounts</a></li>
+                }
+                @if (review.Count > 0)
+                {
+                    items++;
+                    <li><span>@(review.Count == 1 ? "1 item" : $"{review.Count} items") in the sheet's Review Inbox.</span><a class="btn btn-sm" href="/finance#inbox-title">Read @(review.Count == 1 ? "it" : "them")</a></li>
+                }
+            </ul>
+            @if (items == 0)
+            {
+                <p class="fin-allclear"><Icon Path="@Icons.Material.Rounded.TaskAlt" />Nothing needs you right now.</p>
+            }
+            @{
+                var unusual = MoneyPatterns.UnusualCharges(s, today);
+                var changed = MoneyPatterns.RepeatingCharges(s, today).Where(r => r.PriceChanged || r.Untracked).ToList();
+            }
+            @if (unusual.Count > 0 || changed.Count > 0)
+            {
+                <details class="fin-details fin-worth">
+                    <summary>@((unusual.Count > 0 ? 1 : 0) + Math.Min(2, changed.Count)) more worth a look</summary>
+                    <ul class="fin-notes" aria-label="Worth a look">
+                        @if (unusual.Count > 0)
+                        {
+                            <li>
+                                <span>@(unusual.Count == 1 ? "One charge stands" : $"{unusual.Count} charges stand") out against your usual, the largest @unusual.MaxBy(u => u.Transaction.Amount)!.Transaction.Description.</span>
+                                <a class="btn btn-sm btn-ghost" href="/finance/spending#unusual">See @(unusual.Count == 1 ? "it" : "them")</a>
+                            </li>
+                        }
+                        @foreach (var r in changed.Take(2))
+                        {
+                            <li>
+                                <span>@r.Name @(r.PriceChanged ? $"went from {Cash.Amount(r.PreviousAmount!.Value)} to {Cash.Amount(r.Amount)}" : $"repeats {r.Cadence.ToString().ToLowerInvariant()}, {Cash.Whole(r.YearlyCost)} a year")@(r.Untracked ? ", and isn't on your recurring table" : "").</span>
+                                <a class="btn btn-sm btn-ghost" href="/finance/recurring#found-title">See repeating charges</a>
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+
         <div class="fin-grid">
-            <NetWorthChart Snapshot="s" Current="net.NetWorth" />
+            <section class="card" aria-labelledby="due-title">
+                <div class="row-between">
+                    <h2 class="card-title" id="due-title"><Icon Path="@Icons.Material.Rounded.Event" />Coming up</h2>
+                    <a class="btn btn-sm btn-ghost" href="/finance/recurring">All bills</a>
+                </div>
+                @if (bills.Count == 0 && mailBills.Count == 0)
+                {
+                    <p class="muted">Nothing due in the next 30 days.</p>
+                }
+                else
+                {
+                    <p class="subtle">
+                        @if (soon.Count == 0) { <text>Nothing due this week. </text> }
+                        else { <text>@(soon.Count == 1 ? "1 bill" : $"{soon.Count} bills") this week, <span class="num">@Cash.Whole(soon.Sum(b => b.Amount ?? 0))</span>. </text> }
+                        <span class="num">@Cash.Whole(bills.Sum(b => b.Amount ?? 0))</span> in the next 30 days@(head.CheckingAfterBills is { } leftOver ? $", leaving {Cash.Whole(leftOver)} in checking" : "").
+                    </p>
+                    var due = bills.Select(b => (Name: b.Name, b.Amount, Due: b.DueDate!.Value, FromMail: false))
+                        .Concat(mailBills.Select(m => (Name: m.Merchant, m.Amount, Due: m.DueDate ?? today, FromMail: true)))
+                        .OrderBy(x => x.Due).ToList();
+                    <ul class="fin-list">
+                        @foreach (var b in due.Where(x => x.Due <= today.AddDays(7)))
+                        {
+                            <BillRow Name="@b.Name" Amount="b.Amount" Due="b.Due" Today="today" FromMail="b.FromMail" />
+                        }
+                    </ul>
+                    var after = due.Where(x => x.Due > today.AddDays(7)).ToList();
+                    @if (after.Count > 0)
+                    {
+                        <details class="fin-details">
+                            <summary>@after.Count more in the next 30 days</summary>
+                            <ul class="fin-list">
+                                @foreach (var b in after)
+                                {
+                                    <BillRow Name="@b.Name" Amount="b.Amount" Due="b.Due" Today="today" FromMail="b.FromMail" />
+                                }
+                            </ul>
+                        </details>
+                    }
+                }
+            </section>
+
             <section class="card" aria-labelledby="acc-title">
-                <h2 class="card-title" id="acc-title"><Icon Path="@Icons.Material.Rounded.AccountBalance" />Accounts</h2>
+                <h2 class="card-title" id="acc-title"><Icon Path="@Icons.Material.Rounded.AccountBalance" />Where you stand</h2>
+                <p class="fin-stand">
+                    Net worth <span class="num fin-strong">@Cash.Whole(net.NetWorth)</span>@if (net.ChangeSinceLastSnapshot is { } change && change != 0)
+                    {
+                        <text>, @(change > 0 ? "up" : "down") <span class="num">@Cash.Whole(Math.Abs(change))</span> since @net.LastSnapshotMonth!.Value.ToString("MMMM", Us)</text>
+                    }.
+                    <span class="subtle"><span class="num">@Cash.Whole(cash)</span> in checking, savings and cash.</span>
+                </p>
                 @{ var groups = FinanceViews.AccountGroups(s, out var atZero); }
                 @foreach (var g in groups)
                 {
-                    <div class="fin-acc-group">
-                        <h3 class="fin-acc-head"><span>@g.Name@(g.Owed ? " (owed)" : "")</span><span class="num">@Cash.Amount(g.Total)</span></h3>
+                    <details class="fin-acc-group">
+                        <summary class="fin-acc-head"><span>@g.Name@(g.Owed ? " (owed)" : "")</span><span class="num">@Cash.Amount(g.Total)</span></summary>
                         <ul class="fin-acc-list">
                             @foreach (var a in g.Accounts)
                             {
                                 <li>
-                                    <span class="fin-acc-name">@a.Name@if (a.Institution is { Length: > 0 } inst && !a.Name.Contains(inst.Split(' ', '/')[0], StringComparison.OrdinalIgnoreCase)) { <span class="subtle"> · @inst</span> }</span>
+                                    <span class="fin-acc-name">@a.Name@if (a.AsOf is { } asOf && today.DayNumber - asOf.DayNumber > 7) { <span class="subtle"> · as of @Cash.Date(asOf, today)</span> }</span>
                                     <span class="num">@Cash.Amount(a.Balance)</span>
                                 </li>
                             }
                         </ul>
-                    </div>
+                    </details>
                 }
                 @if (atZero > 0)
                 {
@@ -102,81 +218,58 @@
         </div>
 
         <div class="fin-grid">
-            <ToReview Items="FinanceViews.ToCategorize(s)" Total="s.Transactions.Count(t => t.NeedsCategory)" Snapshot="s" OnWritten="() => LoadAsync(false)" />
+            <ToReview Items="FinanceViews.ToCategorize(s)" Total="toSort" Snapshot="s" OnWritten="() => LoadAsync(false)" />
+            <FinanceMailCard OnChecked="() => LoadAsync(true)" />
+        </div>
+
+        <div class="fin-grid">
             <section class="card" aria-labelledby="month-title">
-                <h2 class="card-title" id="month-title"><Icon Path="@Icons.Material.Rounded.DonutSmall" />Spending by section</h2>
-                <p class="subtle">@Cash.Month(month.Month), from the sheet's Net spending column</p>
-                @if (month.BySection.Count == 0)
+                <h2 class="card-title" id="month-title"><Icon Path="@Icons.Material.Rounded.DonutSmall" />Where it went</h2>
+                @{ var month = FinanceViews.Month(s, today); }
+                @{ var lines = month.ByCategory.Where(l => l.Amount > 0).ToList(); }
+                @if (lines.Count == 0)
                 {
                     <p class="muted">No spending yet this month.</p>
                 }
                 else
                 {
-                    var top = month.BySection.Max(l => l.Amount);
+                    var top = lines.Max(l => l.Amount);
+                    <p class="subtle">@monthName by category, biggest first</p>
                     <ul class="fin-bars">
-                        @foreach (var line in month.BySection)
+                        @foreach (var line in lines.Take(5))
                         {
                             <li>
-                                <span class="row-between"><span>@line.Name</span><span class="num">@Cash.Amount(line.Amount)</span></span>
+                                <span class="row-between"><span>@(line.Name == "Uncategorized" ? "Not sorted yet" : line.Name)</span><span class="num">@Cash.Amount(line.Amount)</span></span>
                                 <span class="fin-bar" aria-hidden="true"><span style="width:@Pct(line.Amount, top)%"></span></span>
                             </li>
                         }
                     </ul>
+                    @if (lines.Count > 5)
+                    {
+                        <p class="subtle">@(lines.Count - 5) smaller categories, <span class="num">@Cash.Amount(lines.Skip(5).Sum(l => l.Amount))</span> together.</p>
+                    }
                 }
-                <a class="btn btn-sm btn-ghost" href="/finance/transactions?month=@month.Month.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture)">See @month.TransactionCount transactions</a>
-            </section>
-        </div>
-
-        <div class="fin-grid">
-            <section class="card" aria-labelledby="due-title">
-                <div class="row-between">
-                    <h2 class="card-title" id="due-title"><Icon Path="@Icons.Material.Rounded.Event" />Coming up</h2>
-                    <a class="btn btn-sm btn-ghost" href="/finance/recurring">Recurring</a>
-                </div>
-                @if (bills.Count == 0)
-                {
-                    <p class="muted">Nothing due in the next 30 days.</p>
-                }
-                else
-                {
-                    <ul class="fin-list">
-                        @foreach (var b in bills.Take(8))
-                        {
-                            var late = b.DueDate < today;
-                            <li>
-                                <span class="fin-when num">@Cash.Date(b.DueDate!.Value, today)</span>
-                                <span class="fin-grow"><span class="fin-strong">@b.Name</span>
-                                    <span class="@(late ? "fin-late" : b.DueDate!.Value.DayNumber - today.DayNumber <= 3 ? "fin-soon" : "subtle")">
-                                        @if (late || b.DueDate!.Value.DayNumber - today.DayNumber <= 3) { <Icon Path="@Icons.Material.Rounded.Schedule" /> }@Cash.DueIn(b.DueDate!.Value, today)
-                                    </span>
-                                </span>
-                                <span class="num">@(b.Amount is { } amt ? Cash.Amount(amt) : "—")</span>
-                            </li>
-                        }
-                    </ul>
-                }
+                <a class="btn btn-sm btn-ghost" href="/finance/transactions?month=@month.Month.ToString("yyyy-MM", Us)">See @month.TransactionCount transactions</a>
             </section>
             <section class="card" aria-labelledby="goals-title">
-                <h2 class="card-title" id="goals-title"><Icon Path="@Icons.Material.Rounded.Flag" />Goals and sinking funds</h2>
+                <h2 class="card-title" id="goals-title"><Icon Path="@Icons.Material.Rounded.Flag" />Goals</h2>
                 @if (s.Goals.Count == 0)
                 {
                     <p class="muted">No goals in the sheet yet.</p>
                 }
                 <ul class="fin-bars">
-                    @foreach (var g in s.Goals)
+                    @foreach (var g in s.Goals.OrderBy(g => g.Progress >= 1).ThenByDescending(g => g.Progress))
                     {
                         <li>
-                            <span class="row-between"><span class="fin-strong">@g.Name</span><span class="num">@Cash.Whole(g.Allocated) of @Cash.Whole(g.Target)</span></span>
+                            <span class="row-between"><span class="fin-strong">@g.Name</span><span class="num">@(g.Progress >= 1 ? "Funded" : $"{Cash.Whole(g.Allocated)} of {Cash.Whole(g.Target)}")</span></span>
                             <span class="fin-bar" role="progressbar" aria-label="@g.Name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Math.Round(g.Progress * 100)"><span style="width:@Pct(g.Progress, 1)%"></span></span>
-                            @if (g.MonthlyPlan is { } plan && plan > 0)
-                            {
-                                <span class="subtle num">@Cash.Whole(plan) a month planned@(g.Status is null ? "" : ", " + g.Status)</span>
-                            }
                         </li>
                     }
                 </ul>
             </section>
         </div>
+
+        <NetWorthChart Snapshot="s" Current="net.NetWorth" />
 
         @if (review.Count > 0)
         {
@@ -186,19 +279,11 @@
                     @foreach (var r in review)
                     {
                         <li>
-                            <span class="fin-inbox-top"><span class="fin-strong">@r.Item</span>@if (!string.IsNullOrWhiteSpace(r.Status)) { <span class="badge">@r.Status</span> }</span>
-                            @if (!string.IsNullOrWhiteSpace(r.Amount)) { <span class="subtle fin-inbox-amount">@r.Amount</span> }
-                            @if (r.NextAction is { Length: > 140 } longText)
-                            {
-                                <details class="fin-inbox-more">
-                                    <summary><span class="fin-clamp">@longText</span><span class="fin-more-label">More</span></summary>
-                                    <p>@longText</p>
-                                </details>
-                            }
-                            else if (!string.IsNullOrWhiteSpace(r.NextAction))
-                            {
-                                <span class="subtle">@r.NextAction</span>
-                            }
+                            <details class="fin-inbox-item">
+                                <summary><span class="fin-strong">@r.Item</span>@if (!string.IsNullOrWhiteSpace(r.Status)) { <span class="badge">@r.Status</span> }</summary>
+                                @if (!string.IsNullOrWhiteSpace(r.Amount)) { <p class="subtle">@r.Amount</p> }
+                                @if (!string.IsNullOrWhiteSpace(r.NextAction)) { <p>@r.NextAction</p> }
+                            </details>
                         </li>
                     }
                 </ul>
@@ -209,6 +294,7 @@
 </FinanceFrame>
 
 @code {
+    private static readonly System.Globalization.CultureInfo Us = System.Globalization.CultureInfo.InvariantCulture;
     private FinanceSnapshot? _snapshot;
     private bool _busy;
 
@@ -221,6 +307,17 @@
         finally { _busy = false; }
     }
 
+    private static string StatusWord(PaceStatus status) => status switch
+    {
+        PaceStatus.OnTrack => "On track",
+        PaceStatus.Ahead => "Running ahead of plan",
+        PaceStatus.Over => "Over plan",
+        _ => "",
+    };
+
+    private static string PaceLabel(MonthHeadline h) =>
+        $"{Cash.Whole(h.Spent)} spent of a {Cash.Whole(h.Plan ?? 0)} plan. An even pace would be {Cash.Whole(h.EvenPace ?? 0)} by today. {StatusWord(h.Status)}.";
+
     private static string Pct(decimal value, decimal max) =>
-        (max <= 0 ? 0 : Math.Clamp(value / max * 100, 0, 100)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        (max <= 0 ? 0 : Math.Clamp(value / max * 100, 0, 100)).ToString("0.#", Us);
 }

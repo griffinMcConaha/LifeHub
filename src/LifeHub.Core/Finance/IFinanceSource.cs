@@ -35,4 +35,11 @@ public interface IFinanceSource
 
     /// <summary>Ticks the bill's Paid box.</summary>
     Task<WriteResult> MarkBillPaidAsync(UpcomingBill bill, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds rows under the last transaction (decision 080: rows found in the owner's mail). Only
+    /// empty rows are written, the sheet's per-row formulas are carried down, and nothing above is touched.
+    /// </summary>
+    Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken) =>
+        Task.FromResult(new WriteResult(WriteOutcome.ReadOnly, "This source can't add rows."));
 }

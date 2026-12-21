@@ -23,9 +23,10 @@ public sealed class SampleFinanceSource(TimeProvider clock) : IFinanceSource
         {
             _transactions ??= Transactions(today);
             _bills ??= Bills(today);
-            return Task.FromResult(new FinanceSnapshot(
+            var snapshot = new FinanceSnapshot(
                 [.. _transactions], Accounts(today), Recurring(today), Goals(), [.. _bills], NetWorth(today), Review(), Rules(),
-                clock.GetUtcNow(), Name, []));
+                clock.GetUtcNow(), Name, []);
+            return Task.FromResult(snapshot with { Figures = Figures(snapshot, today) });
         }
     }
 
@@ -52,6 +53,43 @@ public sealed class SampleFinanceSource(TimeProvider clock) : IFinanceSource
             _bills![i] = _bills[i] with { Paid = true };
         }
         return Task.FromResult(new WriteResult(WriteOutcome.Written, $"{bill.Name} marked paid"));
+    }
+
+    public Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        lock (_gate)
+        {
+            _transactions ??= Transactions(DateOnly.FromDateTime(clock.GetLocalNow().DateTime));
+            var next = _transactions.Count == 0 ? 5 : _transactions.Max(t => t.SheetRow) + 1;
+            foreach (var r in rows)
+            {
+                var month = new DateOnly(r.Date.Year, r.Date.Month, 1);
+                decimal? net = r.Type switch { "Expense" => r.Amount, "Refund" => -r.Amount, _ => 0 };
+                _transactions.Add(new FinanceTransaction(next++, r.Date, r.Description, r.Amount, r.Type, r.Category, r.Account, r.NeedWant,
+                    false, false, month, net, r.BudgetSection ?? (r.Category is null ? null : "Essentials"), r.Notes));
+            }
+        }
+        return Task.FromResult(new WriteResult(WriteOutcome.Written, rows.Count == 1 ? "1 row added" : $"{rows.Count} rows added"));
+    }
+
+    /// <summary>Dashboard tiles worked out the way the owner's sheet does, against a $2,400 monthly plan.</summary>
+    private static List<SheetFigure> Figures(FinanceSnapshot s, DateOnly today)
+    {
+        const decimal plan = 2_400m;
+        var spent = FinanceViews.Month(s, today).Spent;
+        var daysLeft = DateTime.DaysInMonth(today.Year, today.Month) - today.Day + 1;
+        var left = plan - spent;
+        var bills = FinanceViews.BillsDue(s, today, 30).Sum(b => b.Amount ?? 0);
+        var checking = s.Accounts.Where(a => string.Equals(a.AccountType, "Checking", StringComparison.OrdinalIgnoreCase)).Sum(a => a.Balance);
+        static string W(decimal v) => (v < 0 ? "-$" : "$") + Math.Abs(Math.Round(v)).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        return
+        [
+            new("Left to spend", W(left), left > 0 ? $"{W(left / daysLeft)}/day for the {daysLeft} days left" : "Over plan"),
+            new("Spent so far", W(spent), spent <= plan ? $"{W(plan - spent)} under plan" : $"{W(spent - plan)} over plan"),
+            new("Bills due", W(bills), "Next 30 days"),
+            new("Checking after bills", W(checking - bills), checking >= bills ? "Covers the bills due" : "Short of the bills due"),
+        ];
     }
 
     private static List<FinanceTransaction> Transactions(DateOnly today)

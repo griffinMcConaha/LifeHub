@@ -16,6 +16,7 @@
     <!-- Pin: MudBlazor brings Components.Forms 10.0.1, whose Validation 10.0.1 has GHSA-rqwp-67g9-2w53. -->
     <PackageVersion Include="Microsoft.Extensions.Validation" Version="$(EfVersion)" />
     <PackageVersion Include="MudBlazor" Version="9.16.0" />
+    <PackageVersion Include="MailKit" Version="5.1.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
