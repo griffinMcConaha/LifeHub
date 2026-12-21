@@ -1,0 +1,66 @@
+{
+  "meta": { "version": 1, "request": "staticData/scheduleLeagueV2.json", "time": "2026-12-21T10:00:00.000Z" },
+  "leagueSchedule": {
+    "seasonYear": "2026-27",
+    "leagueId": "00",
+    "gameDates": [
+      {
+        "gameDate": "10/08/2026 00:00:00",
+        "games": [
+          { "gameId": "0012600004", "gameStatus": 3, "gameStatusText": "Final", "gameDateEst": "2026-10-08T00:00:00Z", "gameDateTimeUTC": "2026-10-08T23:00:00Z",
+            "gameLabel": "Preseason", "arenaName": "Rocket Arena", "arenaCity": "Cleveland", "isNeutral": false,
+            "homeTeam": { "teamId": 1610612739, "teamName": "Cavaliers", "teamCity": "Cleveland", "teamTricode": "CLE" },
+            "awayTeam": { "teamId": 1610612738, "teamName": "Celtics", "teamCity": "Boston", "teamTricode": "BOS" } }
+        ]
+      },
+      {
+        "gameDate": "12/21/2026 00:00:00",
+        "games": [
+          { "gameId": "0022600441", "gameStatus": 1, "gameStatusText": "7:00 pm ET", "gameDateEst": "2026-12-21T00:00:00Z", "gameDateTimeUTC": "2026-12-22T00:00:00Z",
+            "gameLabel": "", "arenaName": "Rocket Arena", "arenaCity": "Cleveland", "isNeutral": false,
+            "homeTeam": { "teamId": 1610612739, "teamName": "Cavaliers", "teamCity": "Cleveland", "teamTricode": "CLE" },
+            "awayTeam": { "teamId": 1610612752, "teamName": "Knicks", "teamCity": "New York", "teamTricode": "NYK" } },
+          { "gameId": "0022600442", "gameStatus": 1, "gameStatusText": "7:30 pm ET", "gameDateEst": "2026-12-21T00:00:00Z", "gameDateTimeUTC": "2026-12-22T00:30:00Z",
+            "gameLabel": "", "arenaName": "TD Garden", "arenaCity": "Boston", "isNeutral": false,
+            "homeTeam": { "teamId": 1610612738, "teamName": "Celtics", "teamCity": "Boston", "teamTricode": "BOS" },
+            "awayTeam": { "teamId": 1610612753, "teamName": "Magic", "teamCity": "Orlando", "teamTricode": "ORL" } }
+        ]
+      },
+      {
+        "gameDate": "12/26/2026 00:00:00",
+        "games": [
+          { "gameId": "0022600470", "gameStatus": 1, "gameStatusText": "8:00 pm ET", "gameDateEst": "2026-12-26T00:00:00Z", "gameDateTimeUTC": "2026-12-27T01:00:00Z",
+            "gameLabel": "", "arenaName": "Little Caesars Arena", "arenaCity": "Detroit", "isNeutral": false,
+            "homeTeam": { "teamId": 1610612765, "teamName": "Pistons", "teamCity": "Detroit", "teamTricode": "DET" },
+            "awayTeam": { "teamId": 1610612739, "teamName": "Cavaliers", "teamCity": "Cleveland", "teamTricode": "CLE" } }
+        ]
+      },
+      {
+        "gameDate": "01/05/2027 00:00:00",
+        "games": [
+          { "gameId": "0022600530", "gameStatus": 1, "gameStatusText": "7:00 pm ET", "gameDateEst": "2027-01-05T00:00:00Z", "gameDateTimeUTC": "2027-01-06T00:00:00Z",
+            "gameLabel": "Emirates NBA Cup", "arenaName": "Rocket Arena", "arenaCity": "Cleveland", "isNeutral": false,
+            "homeTeam": { "teamId": 1610612739, "teamName": "Cavaliers", "teamCity": "Cleveland", "teamTricode": "CLE" },
+            "awayTeam": { "teamId": 1610612761, "teamName": "Raptors", "teamCity": "Toronto", "teamTricode": "TOR" } },
+          { "gameId": "0022600530", "gameStatus": 1, "gameStatusText": "7:00 pm ET", "gameDateEst": "2027-01-05T00:00:00Z", "gameDateTimeUTC": "2027-01-06T00:00:00Z",
+            "gameLabel": "Emirates NBA Cup", "arenaName": "Rocket Arena", "arenaCity": "Cleveland", "isNeutral": false,
+            "homeTeam": { "teamId": 1610612739, "teamName": "Cavaliers", "teamCity": "Cleveland", "teamTricode": "CLE" },
+            "awayTeam": { "teamId": 1610612761, "teamName": "Raptors", "teamCity": "Toronto", "teamTricode": "TOR" } }
+        ]
+      },
+      {
+        "gameDate": "01/16/2027 00:00:00",
+        "games": [
+          { "gameId": "0022600610", "gameStatus": 1, "gameStatusText": "TBD", "gameDateEst": "2027-01-16T00:00:00Z", "gameDateTimeUTC": "2027-01-16T05:00:00Z",
+            "gameLabel": "", "arenaName": "Rocket Arena", "arenaCity": "Cleveland", "isNeutral": false,
+            "homeTeam": { "teamId": 1610612739, "teamName": "Cavaliers", "teamCity": "Cleveland", "teamTricode": "CLE" },
+            "awayTeam": { "teamId": 1610612743, "teamName": "Nuggets", "teamCity": "Denver", "teamTricode": "DEN" } },
+          { "gameId": "0022600611", "gameStatus": 1, "gameStatusText": "3:00 pm ET", "gameDateEst": "2027-01-16T00:00:00Z", "gameDateTimeUTC": "2027-01-16T20:00:00Z",
+            "gameLabel": "NBA Global Games", "arenaName": "Accor Arena", "arenaCity": "Paris", "isNeutral": true,
+            "homeTeam": { "teamId": 1610612739, "teamName": "Cavaliers", "teamCity": "Cleveland", "teamTricode": "CLE" },
+            "awayTeam": { "teamId": 1610612748, "teamName": "Heat", "teamCity": "Miami", "teamTricode": "MIA" } }
+        ]
+      }
+    ]
+  }
+}

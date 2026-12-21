@@ -670,3 +670,15 @@ Asked and answered with the owner:
 - **Mark a habit done.** `POST /api/v1/habits/done` takes a habit's name or the start of it. Unlike the chip on Home, it only ever marks done, so an automation that runs twice (arriving at the gym, a workout ending) can't untick it. A name that fits two habits changes nothing, as with People.
 - **Running by themselves.** docs/shortcuts.md now lists automations that suit LifeHub: arriving at the gym, a workout ending, the morning and evening Health sends, and hearing the day in the morning.
 - **Not added yet:** more Apple Health numbers (steps, resting heart rate, weight). Each is more health data kept, so it waits for your say.
+
+## 076 · A Cavs hub for season-ticket games
+
+- **Why:** Griffin has a Cavs season plan with a ticket exchange, and wanted one page that shows his home games and member events and nudges him to swap the games he can't make, as automatically as possible.
+- **The schedule reads itself.** Home games come from the NBA's public season schedule (`Cavs:ScheduleUrl`, no key), read a minute after start-up when due and then every 12 hours. Only games at Rocket Arena count; a "home" game played abroad isn't covered by the plan. A game the league hasn't timed yet sits at 7 PM on its date and says "time to be set". Development, the tests and the demo use an offline season around today.
+- **Which games are his is one pass of ticks.** The plan's games are only listed in his SeatGeek account, and the team's game-day mails arrive a day or two before each game, too late to swap. So each home game has **In my plan**, ticked once. After that the sync moves dates and times and never touches his ticks, choices or notes. A future game that drops out of the schedule is marked gone, not deleted, so a choice on it comes back with it.
+- **Each plan game has a plan:** Going, Can't make it, Swapped or Passed on, starting at Not sure.
+- **The exchange window.** The exchange stops taking a game 48 business hours before tip-off. LifeHub counts that as weekday hours only, so a Monday 7 PM game closes the Thursday before at 7 PM; holidays aren't known, so the page says "about". Plan games still Not sure or Can't make it are listed first, soonest closing first; in the last 7 days they ring the bell; **Remind me** makes an ordinary reminder for 9 AM the day before (so ntfy, email or Shortcuts send it if they're set up). After the window closes the game says transfer or resale still works.
+- **Member events are added by hand** (title, date, times, place, notes, going). LifeHub has no mail reader, and the invites come by mail. Events that are on a calendar LifeHub reads can be brought in later.
+- **Kept out:** the hub doesn't sign in to SeatGeek or touch tickets; the button only opens the site. It isn't on the shared Calendar yet, so changes to calendar code stay in their own work.
+- Tables `cv_games` and `cv_events`, with migrations for SQLite and Postgres. Cavs is a tool beside Calendar and Insights, so the phone's More sheet has four big buttons.
+
