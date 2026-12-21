@@ -1,4 +1,5 @@
 using LifeHub.Infrastructure.Cavs;
+using LifeHub.Infrastructure.Mail;
 using LifeHub.Infrastructure.Insights;
 using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Finance;
@@ -70,6 +71,7 @@ public static class DependencyInjection
             services.AddHostedService<Platform.DemoResetService>();
         }
         services.AddMediaVault(configuration, options);
+        services.AddMail(configuration, options);
         services.AddFinance(configuration, options);
         services.AddLifeOs(configuration);
         services.AddInsights(configuration, options.Demo);

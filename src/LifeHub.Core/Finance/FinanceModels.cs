@@ -76,6 +76,17 @@ public sealed record FinanceSnapshot(
     string SourceName,
     IReadOnlyList<string> Problems)
 {
+    /// <summary>
+    /// The headline figures from the sheet's own Dashboard tab ("Left to spend", "Spent so far"…),
+    /// exactly as the sheet works them out, so LifeHub leads with the same numbers the owner sees there.
+    /// Empty when the sheet has no Dashboard tab.
+    /// </summary>
+    public IReadOnlyList<SheetFigure> Figures { get; init; } = [];
+
+    /// <summary>A Dashboard figure by its label, ignoring case ("Left to spend").</summary>
+    public SheetFigure? Figure(string label) =>
+        Figures.FirstOrDefault(f => f.Label.StartsWith(label, StringComparison.OrdinalIgnoreCase));
+
     public static FinanceSnapshot Empty(string source, DateTimeOffset at, params string[] problems) =>
         new([], [], [], [], [], [], [], [], at, source, problems);
 
@@ -84,4 +95,10 @@ public sealed record FinanceSnapshot(
     /// figures, because a $0 total would read as real.
     /// </summary>
     public bool Failed => Transactions.Count == 0 && Accounts.Count == 0 && Problems.Count > 0;
+}
+
+/// <summary>One tile of the sheet's Dashboard: its label, the value as the sheet shows it, and the line under it.</summary>
+public sealed record SheetFigure(string Label, string Value, string? Note)
+{
+    public decimal? Money => SheetValues.Money(Value);
 }

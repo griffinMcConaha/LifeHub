@@ -44,6 +44,8 @@ public sealed class SheetsFinanceSourceTests
                 var ranges = request.RequestUri.Query.TrimStart('?').Split('&')
                     .Where(p => p.StartsWith("ranges=", StringComparison.Ordinal))
                     .Select(p => Uri.UnescapeDataString(p["ranges=".Length..]));
+                // Like Google: a range on a tab that doesn't exist fails the whole batch.
+                if (ranges.Any(r => !Tabs.ContainsKey(Tab(r)))) return new HttpResponseMessage(HttpStatusCode.BadRequest);
                 return Json(new { valueRanges = ranges.Select(r => new { range = r, values = Tabs[Tab(r)] }) });
             }
             var range = url.Split("/values/")[1].Split('?')[0];
@@ -104,7 +106,9 @@ public sealed class SheetsFinanceSourceTests
         Assert.Equal(7, snapshot.Transactions.Count);
         Assert.Equal(5, snapshot.Accounts.Count);
         Assert.Empty(snapshot.Problems);
-        Assert.Single(google.Calls, c => c.Url.Contains("batchGet", StringComparison.Ordinal));
+        // The budget tabs in one call; the optional Dashboard tab (decision 080) in a second, so a sheet without one still loads.
+        Assert.Single(google.Calls, c => c.Url.Contains("batchGet", StringComparison.Ordinal) && c.Url.Contains("Transactions", StringComparison.Ordinal));
+        Assert.Single(google.Calls, c => c.Url.Contains("batchGet", StringComparison.Ordinal) && c.Url.Contains("Dashboard", StringComparison.Ordinal));
 
         await source.ReadAsync(default);
         Assert.Equal(1, google.TokenRequests);

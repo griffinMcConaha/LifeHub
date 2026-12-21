@@ -68,4 +68,11 @@ public sealed class FinanceStore(IFinanceSource source, FinanceOptions options, 
         _current = null;
         return result;
     }
+
+    public async Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken)
+    {
+        var result = await source.AppendTransactionsAsync(rows, cancellationToken);
+        _current = null;
+        return result;
+    }
 }

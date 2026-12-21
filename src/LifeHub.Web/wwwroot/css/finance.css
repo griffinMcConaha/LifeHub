@@ -79,6 +79,8 @@
 .fin-filter-body { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; width: 100%; }
 .fin-filter-body .field { flex: 1 1 10rem; min-width: 0; }
 .fin-note-more summary { list-style: none; cursor: pointer; }
+/* A folded note is something to press, so it gets a full 44px target (the note itself stays one line). */
+.fin-note-more > summary.fin-note { box-sizing: border-box; min-height: 44px; padding: 13px 0; line-height: 18px; }
 .fin-note-more summary::-webkit-details-marker { display: none; }
 .fin-note-more[open] summary { display: none; }
 .fin-clamp1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
@@ -187,3 +189,46 @@
   .fin-review-chips .chip { flex: none; white-space: nowrap; }
   .fin-review-chips .fin-select { flex: none; min-width: 7.5rem; max-width: 10rem; }
 }
+
+/* Decision 081: the dashboard leads with what's left this month, then what needs you, then the rest folded. */
+.fin-hero { max-width: 64ch; margin: var(--space-2) 0 var(--space-5); }
+.fin-hero-kicker { margin: 0 0 var(--space-1); color: var(--text-muted); font-weight: 600; }
+.fin-hero-line { margin: 0; font-family: var(--font-family-display); font-weight: 600; font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.75rem); line-height: 1.1; letter-spacing: -.01em; text-wrap: balance; }
+.fin-hero-sub { margin: var(--space-2) 0 0; font-size: var(--font-size-lg); line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
+.fin-hero-sub .num { color: var(--text-primary); font-weight: 600; }
+.fin-pace { position: relative; height: 12px; margin: var(--space-4) 0 var(--space-2); border-radius: 6px; background: var(--surface-raised); border: 1px solid var(--border-interactive); max-width: 40rem; }
+.fin-pace-fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--accent); }
+.fin-pace-ahead { background: var(--status-warning); }
+.fin-pace-over { background: var(--status-danger); }
+.fin-pace-mark { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--text-primary); }
+.fin-pace-key { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; margin: 0; font-size: var(--font-size-sm); }
+.fin-status { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.fin-status svg { width: 18px; height: 18px; fill: currentColor; }
+.fin-status-ontrack { color: var(--status-success); }
+.fin-status-ahead { color: var(--status-warning); }
+.fin-status-over { color: var(--status-danger); }
+
+.fin-needs-card { margin-bottom: var(--space-4); }
+.fin-todo { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.fin-todo li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-decorative); }
+.fin-todo li:first-child { border-top: 0; }
+.fin-todo li > span { flex: 1 1 22rem; min-width: 0; }
+.fin-todo .btn { margin-left: auto; }
+.fin-allclear { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0 0; color: var(--text-muted); }
+.fin-allclear svg { width: 20px; height: 20px; fill: var(--status-success); }
+.fin-worth .fin-notes { margin-top: var(--space-2); }
+
+.fin-stand { margin: var(--space-2) 0 var(--space-3); display: flex; flex-direction: column; gap: 2px; }
+details.fin-acc-group { border-top: 1px solid var(--border-decorative); }
+details.fin-acc-group + details.fin-acc-group { margin-top: 0; }
+details.fin-acc-group > summary.fin-acc-head { min-height: 44px; align-items: center; margin: 0; cursor: pointer; list-style: none; }
+details.fin-acc-group > summary.fin-acc-head::-webkit-details-marker { display: none; }
+details.fin-acc-group > summary.fin-acc-head > span:first-child::before { content: "▸"; display: inline-block; width: 1.1em; transition: transform .15s; }
+details.fin-acc-group[open] > summary.fin-acc-head > span:first-child::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { details.fin-acc-group > summary.fin-acc-head > span:first-child::before { transition: none; } }
+details.fin-acc-group .fin-acc-list { padding-bottom: var(--space-2); }
+
+.fin-inbox-item > summary { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); cursor: pointer; }
+.fin-inbox-item > summary .fin-strong { min-width: 0; overflow-wrap: anywhere; }
+.fin-inbox-item p { margin: var(--space-1) 0 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.fin-mail .status { display: flex; gap: var(--space-2); align-items: flex-start; }
