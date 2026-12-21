@@ -12,6 +12,12 @@ public static class BudgetSheet
     public const string NetWorthTab = "Net Worth History";
     public const string ReviewTab = "Review Inbox";
     public const string RulesTab = "Categorization Rules";
+    /// <summary>The sheet's own summary tab. Optional: only its headline tiles are read.</summary>
+    public const string DashboardTab = "Dashboard";
+
+    /// <summary>The Dashboard tiles LifeHub leads with, by the label the sheet gives them.</summary>
+    public static IReadOnlyList<string> FigureLabels { get; } =
+        ["Left to spend", "Spent so far", "Bills due", "Checking after bills", "Take-home", "Net worth", "Emergency runway", "Savings rate"];
 
     /// <summary>The ranges fetched in one batch. Wide enough for the tables' current size with room to grow.</summary>
     public static IReadOnlyList<string> Ranges { get; } =
@@ -23,6 +29,9 @@ public static class BudgetSheet
         $"'{ReviewTab}'!A1:H400",
         $"'{RulesTab}'!A1:N500",
     ];
+
+    /// <summary>Read on its own, after the main batch, so a sheet without a Dashboard tab still loads.</summary>
+    public static string DashboardRange => $"'{DashboardTab}'!A1:N20";
 
     /// <summary>Columns LifeHub may write on a transaction row (after the owner confirms).</summary>
     public const string CategoryColumn = "Category";
@@ -102,7 +111,36 @@ public static class BudgetSheet
                 r["Budget section"], r["Confidence"], r["Notes"]))
             .ToList();
 
-        return new FinanceSnapshot(transactions, accounts, recurring, goals, bills, netWorth, review, rules, readAt, sourceName, problems);
+        return new FinanceSnapshot(transactions, accounts, recurring, goals, bills, netWorth, review, rules, readAt, sourceName, problems)
+        {
+            Figures = tabs.TryGetValue(DashboardTab, out var dashboard) ? Figures(dashboard) : [],
+        };
+    }
+
+    /// <summary>
+    /// The Dashboard's tiles: a cell whose text starts with one of <see cref="FigureLabels"/>, with
+    /// the value in the cell below it and the note below that. A tile that isn't there is left out.
+    /// </summary>
+    public static IReadOnlyList<SheetFigure> Figures(IReadOnlyList<IReadOnlyList<string>> grid)
+    {
+        var figures = new List<SheetFigure>();
+        string? Cell(int r, int c) => r < grid.Count && c < grid[r].Count ? SheetValues.Text(grid[r][c]) : null;
+        foreach (var label in FigureLabels)
+        {
+            for (var r = 0; r < grid.Count && figures.All(f => f.Label != label); r++)
+            {
+                for (var c = 0; c < grid[r].Count; c++)
+                {
+                    var text = SheetValues.Text(grid[r][c]);
+                    // The tile's own label is short; a sentence that only mentions it ("Left to spend is…") isn't one.
+                    if (text is null || text.Length > 40 || !text.StartsWith(label, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (Cell(r + 1, c) is not { Length: <= 16 } value) continue;
+                    figures.Add(new SheetFigure(label, value, Cell(r + 2, c)));
+                    break;
+                }
+            }
+        }
+        return figures;
     }
 
     /// <summary>
