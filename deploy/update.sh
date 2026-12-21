@@ -17,6 +17,13 @@ compose=(docker compose ${COMPOSE_FILES:-})
 log() { printf '%s update: %s\n' "$(date '+%F %T')" "$*"; }
 
 [[ -f .env ]] || { echo "deploy/.env is missing: copy .env.example and fill it in first" >&2; exit 2; }
+# Optional secrets added after the server was set up start empty (that feature stays off), so a
+# newer docker-compose.yml never stops on a missing file. The Postgres password is never made here.
+if [[ -d secrets ]]; then
+  for name in itad_api_key ebay_client_secret; do
+    [[ -e "secrets/$name" ]] || { : > "secrets/$name"; chmod 600 "secrets/$name"; }
+  done
+fi
 
 # Only one update at a time (the timer and a manual run could overlap).
 exec 9>"${TMPDIR:-/tmp}/lifehub-update.lock"

@@ -1,0 +1,244 @@
+@page "/media/price-watch"
+@using LifeHub.Infrastructure.MediaVault.PriceWatch
+@inject PriceWatchService Watch
+@inject ShellState Shell
+@inject ISnackbar Snackbar
+
+@* Decision 075: records, LEGO sets and games with the most you'd pay. Checked every 6 hours; an alert
+   goes out when one first drops to the target. Links open the listing for you to look at: nothing is bought. *@
+<PageFrame Title="Price watch" Class="price-watch-page" Lead="Set the most you'd pay for a record, a LEGO set or a game. LifeHub checks every 6 hours and tells you when one drops to your price. It never buys anything.">
+    <Actions><button type="button" class="btn" disabled="@_checking" @onclick="CheckNowAsync"><Icon Path="@Icons.Material.Rounded.Refresh" />@(_checking ? "Checking…" : "Check now")</button></Actions>
+    <ChildContent>
+    @if (_watches is null)
+    {
+        <PageLoading />
+    }
+    else
+    {
+        @if (!Watch.CanPush)
+        {
+            <p class="subtle" role="note"><Icon Path="@Icons.Material.Rounded.NotificationsOff" /> Price drops show in the notifications panel. To get them on your phone too, set up ntfy or email in <a href="/settings/reminders">Settings › Reminders</a>.</p>
+        }
+
+        <section class="card" aria-labelledby="watched-h">
+            <h2 class="card-title" id="watched-h">Watching <span class="subtle num">@_watches.Count</span></h2>
+            @if (_watches.Count == 0)
+            {
+                <p class="muted">Nothing yet. Add a record from your wishlist, a LEGO set or a game below.</p>
+            }
+            else
+            {
+                <ul class="candidates">
+                    @foreach (var w in _watches)
+                    {
+                        <li class="candidate candidate-static wish-row">
+                            <span class="candidate-text">
+                                <span class="candidate-title">@w.Name</span>
+                                <span class="muted">@KindLabel(w.Kind)</span>
+                                <span class="status candidate-meta @(w.IsUnderTarget ? "status-success" : "")">
+                                    <Icon Path="@(w.IsUnderTarget ? Icons.Material.Rounded.TrendingDown : Icons.Material.Rounded.PriceCheck)" />
+                                    <span>@PriceWatchRules.Status(w)</span>
+                                </span>
+                                @if (w.PriceDetail is { } detail)
+                                {
+                                    <span class="subtle candidate-meta">@detail</span>
+                                }
+                                @if (w.CheckedAt is { } at)
+                                {
+                                    <span class="subtle candidate-meta">Checked @Clocks.Time(at) UTC, @at.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
+                                }
+                            </span>
+                            <span class="wish-actions">
+                                <form class="row" @onsubmit="() => SaveTargetAsync(w)">
+                                    <label class="visually-hidden" for="target-@w.Id">Most you'd pay for @w.Name</label>
+                                    <input id="target-@w.Id" class="input num" style="width:7rem" type="number" inputmode="decimal" min="0.01" step="0.01" @bind="_targets[w.Id]" />
+                                    <button type="submit" class="btn btn-sm" aria-label="Save the target for @w.Name">Save</button>
+                                </form>
+                                @if (w.PriceUrl is { } url)
+                                {
+                                    <a class="btn btn-sm" href="@url" target="_blank" rel="noopener noreferrer" aria-label="See the listing for @w.Name on @w.PriceSource"><Icon Path="@Icons.Material.Rounded.OpenInNew" />See it</a>
+                                }
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemoveAsync(w)" aria-label="Stop watching @w.Name"><Icon Path="@Icons.Material.Rounded.DeleteOutline" />Stop</button>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="card" aria-labelledby="add-h">
+            <h2 class="card-title" id="add-h">Watch something</h2>
+            <form class="stack" @onsubmit="AddAsync">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="pw-kind">What is it?</label>
+                        <select id="pw-kind" class="input" @bind="_kind">
+                            <option value="@PriceWatchKind.Record">A record or CD on the wishlist</option>
+                            <option value="@PriceWatchKind.Lego">A LEGO set</option>
+                            <option value="@PriceWatchKind.ConsoleGame">A Switch 2 or other console game</option>
+                            <option value="@PriceWatchKind.SteamGame">A Steam game</option>
+                        </select>
+                        <span class="field-hint">@SourceHint(_kind)</span>
+                    </div>
+                    @switch (_kind)
+                    {
+                        case PriceWatchKind.Record:
+                            <div class="field">
+                                <label for="pw-record">Record</label>
+                                <select id="pw-record" class="input" @bind="_releaseId">
+                                    <option value="">Pick one</option>
+                                    @foreach (var r in _records)
+                                    {
+                                        <option value="@r.ReleaseId">@r.Title@(r.Artist.Length > 0 ? " · " + r.Artist : "")@(r.Lowest is { } low ? " (from " + Money.Format(low, r.Currency) + ")" : "")</option>
+                                    }
+                                </select>
+                                @if (_records.Count == 0)
+                                {
+                                    <span class="field-hint">Every wishlist record with a Discogs pressing is watched already. <a href="/media/add">Add a record</a> to the wishlist first.</span>
+                                }
+                            </div>
+                            break;
+                        case PriceWatchKind.SteamGame:
+                            <div class="field">
+                                <label for="pw-name">Name</label>
+                                <input id="pw-name" class="input" maxlength="120" @bind="_name" placeholder="Hades II" />
+                            </div>
+                            <div class="field">
+                                <label for="pw-steam">Steam store link</label>
+                                <input id="pw-steam" class="input" inputmode="url" @bind="_steam" placeholder="store.steampowered.com/app/…" />
+                            </div>
+                            break;
+                        default:
+                            <div class="field">
+                                <label for="pw-words">@(_kind == PriceWatchKind.Lego ? "Set number" : "Game and platform")</label>
+                                <input id="pw-words" class="input" maxlength="120" @bind="_words" placeholder="@(_kind == PriceWatchKind.Lego ? "10333" : "Mario Kart World Switch 2")" />
+                                <span class="field-hint">A listing counts only when its title has every one of these words.</span>
+                            </div>
+                            <div class="field">
+                                <label for="pw-name">Name <span class="subtle">(optional)</span></label>
+                                <input id="pw-name" class="input" maxlength="120" @bind="_name" placeholder="@(_kind == PriceWatchKind.Lego ? "The Lord of the Rings: Barad-dûr" : "Mario Kart World")" />
+                            </div>
+                            break;
+                    }
+                    <div class="field">
+                        <label for="pw-target">Most you'd pay (USD)</label>
+                        <input id="pw-target" class="input num" type="number" inputmode="decimal" min="0.01" step="0.01" @bind="_target" />
+                    </div>
+                </div>
+                @if (_problem is { } problem)
+                {
+                    <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@problem</p>
+                }
+                <div class="row"><button type="submit" class="btn btn-primary" disabled="@_adding"><Icon Path="@Icons.Material.Rounded.Add" />Watch it</button></div>
+            </form>
+        </section>
+
+        @if (_lastRun is { } last)
+        {
+            <p class="subtle">Last full check @Clocks.Time(last) UTC, @last.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture). The next is within 6 hours.</p>
+        }
+    }
+    </ChildContent>
+</PageFrame>
+
+@code {
+    private IReadOnlyList<PriceWatch>? _watches;
+    private IReadOnlyList<WatchableRecord> _records = [];
+    private readonly Dictionary<int, decimal?> _targets = [];
+    private DateTime? _lastRun;
+    private PriceWatchKind _kind = PriceWatchKind.Record;
+    private int? _releaseId;
+    private string? _name, _steam, _words, _problem;
+    private decimal? _target;
+    private bool _adding, _checking;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _watches = await Watch.ListAsync();
+        _records = await Watch.WatchableRecordsAsync();
+        _lastRun = await Watch.LastRunAsync();
+        _targets.Clear();
+        foreach (var w in _watches) _targets[w.Id] = w.TargetPrice;
+    }
+
+    private static string KindLabel(PriceWatchKind kind) => kind switch
+    {
+        PriceWatchKind.Record => "Record",
+        PriceWatchKind.Lego => "LEGO set",
+        PriceWatchKind.ConsoleGame => "Console game",
+        PriceWatchKind.SteamGame => "Steam game",
+        _ => kind.ToString(),
+    };
+
+    private string SourceHint(PriceWatchKind kind)
+    {
+        var hint = kind switch
+        {
+            PriceWatchKind.Record => "The lowest Discogs listing, any condition.",
+            PriceWatchKind.SteamGame => "The lowest price at Steam and the other PC stores IsThereAnyDeal follows.",
+            _ => "The cheapest new Buy It Now listing on eBay, shipping included.",
+        };
+        return Watch.SourceFor(kind) is { IsConfigured: false } source ? hint + " " + source.NotSetUp + "." : hint;
+    }
+
+    private async Task AddAsync()
+    {
+        if (_adding) return;
+        _adding = true;
+        _problem = null;
+        try
+        {
+            var (watch, problem) = await Watch.AddAsync(new PriceWatchDraft(_name ?? "", _kind, _target ?? 0, _releaseId, _steam, _words));
+            if (watch is null) { _problem = problem; return; }
+            Snackbar.Add($"Watching {watch.Name}", Severity.Success);
+            _name = _steam = _words = null;
+            _target = null;
+            _releaseId = null;
+            await LoadAsync();
+            Shell.NotifyDataChanged();
+        }
+        finally
+        {
+            _adding = false;
+        }
+    }
+
+    private async Task SaveTargetAsync(PriceWatch w)
+    {
+        if (_targets.GetValueOrDefault(w.Id) is not > 0 || !await Watch.SetTargetAsync(w.Id, _targets[w.Id]!.Value))
+        {
+            Snackbar.Add("Enter the most you'd pay", Severity.Warning);
+            return;
+        }
+        Snackbar.Add($"Saved the target for {w.Name}", Severity.Success);
+        await LoadAsync();
+        Shell.NotifyDataChanged();
+    }
+
+    private async Task RemoveAsync(PriceWatch w)
+    {
+        await Watch.RemoveAsync(w.Id);
+        Snackbar.Add($"Stopped watching {w.Name}", Severity.Info);
+        await LoadAsync();
+        Shell.NotifyDataChanged();
+    }
+
+    private async Task CheckNowAsync()
+    {
+        if (_checking) return;
+        _checking = true;
+        try
+        {
+            var run = await Watch.CheckAllAsync();
+            Snackbar.Add(run.Failed == 0 ? $"Checked {run.Checked} {(run.Checked == 1 ? "item" : "items")}" : $"Checked {run.Checked}, {run.Failed} couldn't be reached", run.Failed == 0 ? Severity.Success : Severity.Warning);
+            await LoadAsync();
+            Shell.NotifyDataChanged();
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+}

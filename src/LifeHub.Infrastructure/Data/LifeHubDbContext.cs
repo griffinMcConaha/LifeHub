@@ -38,6 +38,7 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<CopyLoan> CopyLoans => Set<CopyLoan>();
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
     public DbSet<WishlistEntry> WishlistEntries => Set<WishlistEntry>();
+    public DbSet<PriceWatch> PriceWatches => Set<PriceWatch>();
     public DbSet<Play> Plays => Set<Play>();
     public DbSet<FavoriteTrack> FavoriteTracks => Set<FavoriteTrack>();
     public DbSet<MatchQueueEntry> MatchQueue => Set<MatchQueueEntry>();
