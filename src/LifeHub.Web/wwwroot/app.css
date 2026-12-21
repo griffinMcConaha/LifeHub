@@ -49,6 +49,12 @@ html, body {
   color-scheme: dark;
 }
 [data-theme="light"], [data-theme="light"] body { color-scheme: light; }
+/* Anything scrolled into view (a clicked control, a focused field, a link to #id) stops clear of the sticky top bar
+   and, on phones, the floating tab bar, so it's never hidden under them (WCAG 2.4.11). */
+html { scroll-padding-top: calc(var(--shell-topbar-height) + var(--space-3)); }
+@media (max-width: 859.98px) {
+  html { scroll-padding-bottom: calc(var(--shell-tabbar-height) + var(--shell-tabbar-inset) + var(--space-3) + env(safe-area-inset-bottom)); }
+}
 
 ::selection { background: var(--selection-bg); }
 
