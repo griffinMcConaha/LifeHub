@@ -1,3 +1,4 @@
+using LifeHub.Core.Cavs;
 using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault.Entities;
@@ -71,6 +72,10 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     // Insights
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<DismissedInsight> DismissedInsights => Set<DismissedInsight>();
+
+    // Cavs
+    public DbSet<CavsGame> CavsGames => Set<CavsGame>();
+    public DbSet<CavsEvent> CavsEvents => Set<CavsEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

@@ -21,6 +21,11 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
 - **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and
   due tasks, goal deadlines and Finance bills, by month or week. A private, read-only feed link
   puts it in your phone's calendar too (amounts left out).
+- **Cavs** keeps your season-ticket home games in one place. The schedule comes from the NBA's public
+  schedule twice a day; you tick the games your plan covers once, then mark each one going, can't make
+  it, swapped or passed on. Plan games you haven't settled show when the ticket exchange stops taking
+  them (48 business hours before tip-off), ring the bell in the last week, and can set a reminder.
+  Member events sit beside them.
 - **Insights** holds reminders (one-off or repeating, with snooze) that show in the bell, on
   Today and on the Calendar, and can go out by ntfy push, email or iPhone Shortcuts. Insight cards
   point out patterns across modules (sleep and tasks done, spending pace, habits, records you
@@ -144,6 +149,8 @@ empty values. **Never commit real values.**
 | `Photos:Model` / `Photos:TimeoutSeconds` | The vision model, the same as Ask's by default, and how long one photo may take before falling back | `qwen3.5:4b` / `120` |
 | `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
 | `GoogleCalendar:CalendarId` | A Google calendar shared with the Finance service account (Make changes to events). LifeHub writes its calendar there every 15 minutes. Empty = off; never in the demo | — |
+| `Cavs:ScheduleUrl` | The NBA's public season schedule the Cavs hub reads every 12 hours (fakes in development and the demo) | NBA's `scheduleLeagueV2.json` |
+| `Cavs:ExchangeUrl` | Where the hub's "Open the ticket exchange" button goes | `https://seatgeek.com` |
 
 Development secrets:
 

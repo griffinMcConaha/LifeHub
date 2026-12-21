@@ -1,3 +1,4 @@
+using LifeHub.Infrastructure.Cavs;
 using LifeHub.Infrastructure.Mail;
 using LifeHub.Infrastructure.Insights;
 using LifeHub.Infrastructure.Data;
@@ -74,6 +75,7 @@ public static class DependencyInjection
         services.AddFinance(configuration, options);
         services.AddLifeOs(configuration);
         services.AddInsights(configuration, options.Demo);
+        services.AddCavs(configuration, options);
         return services;
     }
 }
