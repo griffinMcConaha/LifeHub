@@ -12,6 +12,7 @@ public static class InsightsServices
         services.AddSingleton<ReminderService>();
         services.AddSingleton<InsightService>();
         services.AddSingleton<YearReviewService>();
+        services.AddSingleton<SundayReviewService>();
         services.AddSingleton<Calendar.CalendarFeedService>();
         services.Configure<Calendar.GoogleCalendarOptions>(configuration.GetSection(Calendar.GoogleCalendarOptions.SectionName));
         services.AddSingleton<Calendar.GoogleCalendarWriter>();

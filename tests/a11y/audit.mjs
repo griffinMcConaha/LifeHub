@@ -87,6 +87,8 @@ const screens = [
   { name: 'Insights overview', path: '/insights' },
   { name: 'Reminders', path: '/insights/reminders' },
   { name: 'Ask', path: '/insights/ask' },
+  { name: 'Sunday review', path: '/insights/week' },
+  { name: 'Sunday review, week before', path: '/insights/week', then: async p => { await p.getByRole('link', { name: 'Week before', exact: true }).click(); await settle(p); } },
   { name: 'Year in review', path: '/insights/year' },
   { name: 'Ask answers and a draft', path: '/insights/ask', then: async p => {
     for (const q of ['How much did I spend on dining out this month?', 'Remind me to call the dentist tomorrow at 9am']) {
