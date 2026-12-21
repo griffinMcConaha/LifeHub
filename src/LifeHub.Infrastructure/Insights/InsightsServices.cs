@@ -16,7 +16,7 @@ public static class InsightsServices
         services.Configure<Calendar.GoogleCalendarOptions>(configuration.GetSection(Calendar.GoogleCalendarOptions.SectionName));
         services.AddSingleton<Calendar.GoogleCalendarWriter>();
         if (!demo) services.AddHostedService<Calendar.GoogleCalendarSyncService>();
-        // Reading Google and Apple calendars through their private links (decision 076).
+        // Reading Google and Apple calendars through their private links (decision 083).
         services.AddHttpClient(Calendar.LinkedCalendarService.ClientName, http =>
         {
             http.Timeout = TimeSpan.FromSeconds(30);

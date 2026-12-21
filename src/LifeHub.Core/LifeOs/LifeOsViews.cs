@@ -20,7 +20,7 @@ public sealed record GoalProgress(decimal Current, decimal Target, string Summar
 
 public sealed record TimelineItem(DateTime StartLocal, DateTime EndLocal, string Title, string Kind, string? Detail, bool Past, int? BlockId, int? RoutineId = null, string? Calendar = null)
 {
-    /// <summary>Read from a linked calendar (decision 076): shown, never edited in LifeHub.</summary>
+    /// <summary>Read from a linked calendar (decision 083): shown, never edited in LifeHub.</summary>
     public bool Linked => Calendar is not null;
 }
 
@@ -30,7 +30,7 @@ public sealed record ProjectedTask(LifeTask Source, DateOnly Date);
 /// <summary>One day of the Week page.</summary>
 public sealed record WeekDay(DateOnly Date, IReadOnlyList<LifeTask> Tasks, IReadOnlyList<ProjectedTask> Repeats, IReadOnlyList<TimelineItem> Schedule, IReadOnlyList<LinkedEvent>? AllDay = null)
 {
-    /// <summary>All-day events from linked calendars (decision 076), like a birthday or a day off.</summary>
+    /// <summary>All-day events from linked calendars (decision 083), like a birthday or a day off.</summary>
     public IReadOnlyList<LinkedEvent> AllDayEvents => AllDay ?? [];
 
     /// <summary>Open tasks' minutes, a guess of 30 for those with no estimate, as on Today.</summary>
@@ -172,7 +172,7 @@ public static partial class LifeOsViews
 
     /// <summary>
     /// A day in order: that day's blocks, the weekly routine's blocks for its weekday, and timed events from linked
-    /// calendars that start that day (decision 076).
+    /// calendars that start that day (decision 083).
     /// </summary>
     public static IReadOnlyList<TimelineItem> Timeline(IEnumerable<ScheduleBlock> blocks, IEnumerable<RoutineBlock> routine, DateOnly day, TimeZoneInfo zone, DateTime nowUtc,
         IEnumerable<LinkedEvent>? linked = null)

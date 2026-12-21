@@ -1,7 +1,7 @@
 namespace LifeHub.Core.Calendar;
 
 /// <summary>
-/// A calendar LifeHub reads from (decision 076): Google Calendar's secret address or an iCloud
+/// A calendar LifeHub reads from (decision 083): Google Calendar's secret address or an iCloud
 /// calendar's public link. The link is a secret, so it is kept encrypted and only its host is shown.
 /// </summary>
 public class LinkedCalendar

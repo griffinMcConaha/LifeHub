@@ -671,7 +671,26 @@ Asked and answered with the owner:
 - **Running by themselves.** docs/shortcuts.md now lists automations that suit LifeHub: arriving at the gym, a workout ending, the morning and evening Health sends, and hearing the day in the morning.
 - **Not added yet:** more Apple Health numbers (steps, resting heart rate, weight). Each is more health data kept, so it waits for your say.
 
-## 076 · LifeHub reads your Google and Apple calendars, and the routine has common blocks
+## 076 · A Cavs hub for season-ticket games
+
+- **Why:** Griffin has a Cavs season plan with a ticket exchange, and wanted one page that shows his home games and member events and nudges him to swap the games he can't make, as automatically as possible.
+- **The schedule reads itself.** Home games come from the NBA's public season schedule (`Cavs:ScheduleUrl`, no key), read a minute after start-up when due and then every 12 hours. Only games at Rocket Arena count; a "home" game played abroad isn't covered by the plan. A game the league hasn't timed yet sits at 7 PM on its date and says "time to be set". Development, the tests and the demo use an offline season around today.
+- **Which games are his is one pass of ticks.** The plan's games are only listed in his SeatGeek account, and the team's game-day mails arrive a day or two before each game, too late to swap. So each home game has **In my plan**, ticked once. After that the sync moves dates and times and never touches his ticks, choices or notes. A future game that drops out of the schedule is marked gone, not deleted, so a choice on it comes back with it.
+- **Each plan game has a plan:** Going, Can't make it, Swapped or Passed on, starting at Not sure.
+- **The exchange window.** The exchange stops taking a game 48 business hours before tip-off. LifeHub counts that as weekday hours only, so a Monday 7 PM game closes the Thursday before at 7 PM; holidays aren't known, so the page says "about". Plan games still Not sure or Can't make it are listed first, soonest closing first; in the last 7 days they ring the bell; **Remind me** makes an ordinary reminder for 9 AM the day before (so ntfy, email or Shortcuts send it if they're set up). After the window closes the game says transfer or resale still works.
+- **Member events are added by hand** (title, date, times, place, notes, going). LifeHub has no mail reader, and the invites come by mail. Events that are on a calendar LifeHub reads can be brought in later.
+- **Kept out:** the hub doesn't sign in to SeatGeek or touch tickets; the button only opens the site. It isn't on the shared Calendar yet, so changes to calendar code stay in their own work.
+- Tables `cv_games` and `cv_events`, with migrations for SQLite and Postgres. Cavs is a tool beside Calendar and Insights, so the phone's More sheet has four big buttons.
+
+## 078 · Sleep and movement fill themselves, and a short night lightens the day
+
+- **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
+- **Health's numbers, not boxes.** Once Health has sent in the last two weeks, the check-in shows "From Apple Health: 7.2h of sleep and 35 min of movement" in place of the two number boxes. **Correct sleep or movement** brings the boxes back for a wrong number. A number you type stays for that day only; Health fills the next day as usual. Saving a rating keeps Health's numbers as Health's.
+- **Without a Shortcut, nothing changes:** the boxes stay, as before.
+- **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
+- **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
+
+## 083 · LifeHub reads your Google and Apple calendars, and the routine has common blocks
 
 - **Why:** you asked for your Google and Apple calendars to link to LifeHub on their own, and for the usual week (work 8 to 5 and the like) to be there, so the Week page knows when you're busy. Until now LifeHub only sent its calendar out (decisions 030 and 047) and read nothing back.
 - **One way in for both: the calendar's private link.** Google Calendar's "Secret address in iCal format" and an iCloud calendar's public link are both plain iCalendar feeds, so one reader covers both. Google's other route (OAuth, or sharing your main calendar with the service account) needs a Google Cloud sign-in flow or exposes the calendar to the service account's key; Apple has no web API at all, and a Shortcut would have to run on the phone every day. A link is pasted once in **Settings › Calendar › Calendars LifeHub reads** and read every 30 minutes on the server. Steps are in [`linked-calendars.md`](linked-calendars.md).
@@ -682,11 +701,3 @@ Asked and answered with the owner:
 - **Never sent back out.** The feed (030), the Google Calendar sync (047) and Ask (057) keep using only LifeHub's own rows, so another calendar's events are never written into Google or a subscribed feed.
 - **For other features:** `LinkedCalendarService.EventsAsync` and `BusyAsync` give the events or the busy stretches for a range of days, so anything that picks a time, like study sessions, can avoid them. Study sessions saved as schedule blocks already go out to the phone through the feed and the Google sync.
 - **Common blocks for the routine.** The Week page's routine card has **Common blocks**: Work (weekdays 8 to 5), Commute, Lunch, Gym, Dinner, Read before bed and a Sunday reset, each with times to change before adding. Ones already in the routine are greyed out. The times are ordinary defaults written in code, since this repository is public; nothing personal is filled in.
-
-## 078 · Sleep and movement fill themselves, and a short night lightens the day
-
-- **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
-- **Health's numbers, not boxes.** Once Health has sent in the last two weeks, the check-in shows "From Apple Health: 7.2h of sleep and 35 min of movement" in place of the two number boxes. **Correct sleep or movement** brings the boxes back for a wrong number. A number you type stays for that day only; Health fills the next day as usual. Saving a rating keeps Health's numbers as Health's.
-- **Without a Shortcut, nothing changes:** the boxes stay, as before.
-- **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
-- **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.

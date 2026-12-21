@@ -1,0 +1,14 @@
+@* The four choices for a plan game. Each says what it means in words; the pressed one is the game's plan. *@
+<div class="cv-seg" role="group" aria-label="@($"Your plan for {CavsViews.Matchup(Game)}")">
+    @foreach (var p in Choices)
+    {
+        <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(Game.Plan == p ? "true" : "false")" @onclick="() => OnPick.InvokeAsync(p)">@CavsViews.PlanLabel(p)</button>
+    }
+</div>
+
+@code {
+    private static readonly GamePlan[] Choices = [GamePlan.Going, GamePlan.CantMake, GamePlan.Swapped, GamePlan.PassedOn];
+
+    [Parameter, EditorRequired] public CavsGame Game { get; set; } = default!;
+    [Parameter] public EventCallback<GamePlan> OnPick { get; set; }
+}

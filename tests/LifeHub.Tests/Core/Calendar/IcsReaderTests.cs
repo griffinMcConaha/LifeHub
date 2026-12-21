@@ -2,7 +2,7 @@ using LifeHub.Core.Calendar;
 
 namespace LifeHub.Tests.Core.Calendar;
 
-/// <summary>Reading Google and Apple calendar links (decision 076).</summary>
+/// <summary>Reading Google and Apple calendar links (decision 083).</summary>
 public sealed class IcsReaderTests
 {
     private static readonly TimeZoneInfo NewYork = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");

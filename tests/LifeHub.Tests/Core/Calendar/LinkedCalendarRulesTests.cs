@@ -3,7 +3,7 @@ using LifeHub.Core.LifeOs;
 
 namespace LifeHub.Tests.Core.Calendar;
 
-/// <summary>Links, names, the Week page and common blocks (decision 076).</summary>
+/// <summary>Links, names, the Week page and common blocks (decision 083).</summary>
 public sealed class LinkedCalendarRulesTests
 {
     [Theory]
