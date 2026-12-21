@@ -59,7 +59,7 @@ public sealed class DigestServiceTests : IDisposable
         var sent = Assert.Single(_channel.Sent);
         Assert.Equal("Your week ahead", sent.Title);
         Assert.Equal("Your week ahead", sent.Subject);
-        Assert.Equal("https://hub.example.test/", sent.Url);
+        Assert.Equal("https://hub.example.test/insights/week", sent.Url);   // opens the Sunday review (decision 075)
         Assert.DoesNotContain("$", sent.Body, StringComparison.Ordinal);
     }
 

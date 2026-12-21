@@ -24,7 +24,8 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
 - **Insights** holds reminders (one-off or repeating, with snooze) that show in the bell, on
   Today and on the Calendar, and can go out by ntfy push, email or iPhone Shortcuts. Insight cards
   point out patterns across modules (sleep and tasks done, spending pace, habits, records you
-  never play), each showing the numbers behind it. **Ask** answers plain questions about your data
+  never play), each showing the numbers behind it. A **Sunday review** fills itself in each week: sleep and exercise
+  by day with a four-week trend, what you learned, what you added to the collection, habits and the week ahead. **Ask** answers plain questions about your data
   and drafts tasks or reminders for you to confirm, with built-in rules or a small local model.
 
 - **Private by default.** One owner account, HTTPS everywhere, nothing personal in the image, the

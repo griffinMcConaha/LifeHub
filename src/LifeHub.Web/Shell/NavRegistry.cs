@@ -66,9 +66,10 @@ public static class NavRegistry
     public static readonly NavItem InsightsOverview = new("Overview", "/insights", Icons.Material.Rounded.AutoGraph, Keywords: "patterns trends stats");
     public static readonly NavItem InsightsReminders = new("Reminders", "/insights/reminders", Icons.Material.Rounded.NotificationsActive, Keywords: "remind alarm nudge repeat snooze");
     public static readonly NavItem InsightsAsk = new("Ask", "/insights/ask", Icons.Material.Rounded.QuestionAnswer, Keywords: "question assistant ai search chat how much");
+    public static readonly NavItem InsightsWeek = new("Sunday review", "/insights/week", Icons.Material.Rounded.EventRepeat, Keywords: "weekly week review recap summary sleep gym exercise learned records sunday");
     public static readonly NavItem InsightsYear = new("Year in review", "/insights/year", Icons.Material.Rounded.CalendarMonth, Keywords: "annual recap wrapped summary review year");
     public static readonly NavItem Insights = new("Insights", "/insights", Icons.Material.Rounded.Insights,
-        Children: [InsightsOverview, InsightsReminders, InsightsAsk, InsightsYear], Keywords: "stats reminders");
+        Children: [InsightsOverview, InsightsReminders, InsightsAsk, InsightsWeek, InsightsYear], Keywords: "stats reminders");
     public static readonly NavItem Settings = new("Settings", "/settings", Icons.Material.Rounded.Settings,
         Children: [.. SettingsSections.All.Select(s => new NavItem(s.Title, s.Href, s.Icon, Keywords: s.Keywords))], Keywords: "backup export discogs token sign out");
 
