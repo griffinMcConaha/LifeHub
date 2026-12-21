@@ -21,18 +21,19 @@
 
 /* ---------- Tier 1: primitives ---------- */
 :root {
-  --ink-950: #0B0D12;
-  --ink-900: #12151B;
-  --slate-950: #0B0E13;
-  --slate-900: #0F1217;
-  --slate-850: #161A21;
-  --slate-800: #1D222B;
-  --slate-700: #2A303B;
-  --slate-500: #6B7585;
-  --slate-400: #8B95A7;
-  --slate-300: #9AA6B8;
-  --slate-200: #C9D2DF;
-  --slate-50: #F1F5FA;
+  /* Dark theme (decision 079): true black with Apple-style grays, so cards float on the page. */
+  --black: #000000;
+  --gray-950: #0E0E10;
+  --gray-900: #1C1C1E;
+  --gray-800: #2C2C2E;
+  --gray-700: #38383A;
+  --gray-500: #7C7C84;
+  --gray-400: #98989F;
+  --gray-300: #AEAEB2;
+  --gray-200: #D1D1D6;
+  --white: #FFFFFF;
+  --ink-950: #08070C;
+  --ink-900: #17151C;
 
   --green: #3FD18B;
   --red: #F26D6D;
@@ -45,9 +46,9 @@
   /* Light theme primitives. Darker hues carry text on pale surfaces. */
   --paper-0: #FFFFFF;
   --paper-25: #FAF9FD;
-  --paper-50: #F3F5F8;
+  --paper-50: #F2F2F7;
   --paper-75: #F2F1F7;
-  --paper-100: #EAEEF3;
+  --paper-100: #E9E9EE;
   --paper-150: #DCE2EA;
   --paper-200: #D6DCE4;
   --graphite-550: #717A87;
@@ -62,7 +63,8 @@
   --purple-700: #6545CF;
 
   --font-family-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-family-display: "Fraunces", Georgia, "Times New Roman", serif;
+  /* Headlines are the body face at heavy weight, like Apple Health's bold titles (decision 079). */
+  --font-family-display: var(--font-family-sans);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -75,6 +77,7 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
 
   --duration-fast: 120ms;
@@ -85,25 +88,27 @@
 
 /* ---------- Tier 2: semantic ---------- */
 :root {
-  --surface-base: var(--slate-900);
-  --surface-raised: var(--slate-850);
-  --surface-card: var(--slate-800);
-  --surface-sidebar: var(--slate-950);
-  --surface-overlay: rgb(5 7 10 / .72);
+  --surface-base: var(--black);
+  --surface-raised: var(--gray-800);
+  --surface-card: var(--gray-900);
+  --surface-sidebar: var(--gray-950);
+  --surface-overlay: rgb(0 0 0 / .72);
 
-  --border-decorative: var(--slate-700);
-  --border-interactive: var(--slate-500);
+  --border-decorative: var(--gray-700);
+  --border-interactive: var(--gray-500);
 
-  --text-primary: var(--slate-50);
-  --text-muted: var(--slate-300);
-  --text-subtle: var(--slate-400);
+  --text-primary: var(--white);
+  --text-muted: var(--gray-300);
+  --text-subtle: var(--gray-400);
   --text-link: var(--blue-300);
   --text-on-accent: #0F1217; /* accent fills always carry dark text: white on #4388F5 fails 4.5:1 */
 
   --status-success: var(--green);   /* success / money in — always with a + or check icon */
   --status-danger: var(--red);      /* problems only — always with an icon and text */
   --status-warning: var(--amber);   /* needs attention — always with a clock icon */
-  --status-warning-fill: var(--amber); /* banners and badges filled amber; carry --text-on-accent */
+  --status-warning-fill: var(--amber); /* banners, badges and alert strips filled amber; carry --text-on-accent */
+  --status-danger-fill: var(--red);    /* the problem alert's strip (decision 079) */
+  --status-danger-on: #0F1217;         /* text and icon on that strip */
 
   /* Default accent for pages outside a module (Overview, Settings). */
   --accent: var(--blue-500);
@@ -117,6 +122,8 @@
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.375rem;
   --font-size-2xl: 1.75rem;
+  --font-size-3xl: 2.25rem;
+  --font-size-4xl: 2.75rem;
 }
 
 [data-module="finance"] { --accent: var(--blue-500);   --accent-text: var(--blue-300); }
@@ -134,11 +141,16 @@
   --shell-text: var(--text-primary);
   --shell-text-muted: var(--text-muted);
   /* Neutral chrome: the shell never takes a module's colour; modules show theirs as a dot. */
-  --shell-accent: var(--slate-200);
-  --shell-accent-on: var(--surface-base); /* text and icons on a --shell-accent fill */
-  --shell-active-bg: var(--slate-800);
-  --shell-avatar-bg: var(--slate-700);
-  --shell-theme-color: #0B0E13; /* browser toolbar; js/theme.js copies it to <meta name="theme-color"> */
+  --shell-accent: var(--gray-200);
+  --shell-accent-on: var(--black); /* text and icons on a --shell-accent fill */
+  --shell-active-bg: var(--gray-800);
+  --shell-avatar-bg: var(--gray-700);
+  --shell-theme-color: #000000; /* browser toolbar; js/theme.js copies it to <meta name="theme-color"> */
+  /* The phone's tab bar floats over the page as frosted glass, like Apple Health's. */
+  --shell-glass: rgb(44 44 46 / .72);
+  --shell-glass-border: rgb(255 255 255 / .10);
+  --shell-glass-blur: blur(24px) saturate(180%);
+  --shell-tab-active: var(--blue-300); /* the selected tab's icon: LifeHub's own blue, never a module's */
   --rating-star: var(--amber);
   --module-finance: var(--blue-500);
   --module-lifeos: var(--teal-500);
@@ -147,11 +159,14 @@
   --shell-sidebar-collapsed-width: 72px;
   --shell-topbar-height: 60px;
   --shell-tabbar-height: 64px;
+  --shell-tabbar-inset: 12px;  /* gap between the floating tab bar and the screen's edges */
 
-  --card-radius: var(--radius-lg);
+  /* Cards: big rounded corners, a hairline instead of a border, and soft depth (decision 079). */
+  --card-radius: 22px;
   --card-padding: var(--space-5);
   --card-bg: var(--surface-card);
-  --card-border: var(--border-decorative);
+  --card-border: rgb(255 255 255 / .06);
+  --card-shadow: 0 1px 0 rgb(255 255 255 / .04) inset, 0 10px 30px rgb(0 0 0 / .45);
 
   --control-height: 44px;     /* minimum touch target */
   --control-radius: var(--radius-md);
@@ -161,10 +176,11 @@
   --tile-radius: var(--radius-md);
   --tile-size: 168px;          /* overridden by the cover-size slider */
 
-  --skeleton-base: var(--slate-800);
-  --skeleton-shine: var(--slate-700);
+  --skeleton-base: var(--gray-800);
+  --skeleton-shine: var(--gray-700);
 
-  --sheet-radius: 20px;
+  --sheet-radius: var(--radius-xl);
+  --chip-radius: 20px;
 }
 
 /*
@@ -176,6 +192,8 @@
   --button-primary-bg: var(--accent);
   --button-primary-text: var(--text-on-accent);
   --selection-bg: color-mix(in srgb, var(--accent) 18%, transparent);
+  /* The faint glow at the top of a page takes the module's colour, like Health's tinted backdrop. */
+  --page-glow: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 /* ---------- Light theme: re-points tier 2 and the shell tokens that use primitives ---------- */
@@ -198,15 +216,22 @@
   --status-success: var(--green-700);
   --status-danger: var(--red-700);
   --status-warning: var(--amber-800);
+  --status-danger-fill: var(--red-700);
+  --status-danger-on: #FFFFFF;
 
   --accent-text: var(--blue-700);
   --focus-ring-color: var(--blue-700);
 
-  --shell-accent: var(--slate-800);
+  --shell-accent: var(--gray-800);
   --shell-accent-on: var(--paper-0);
   --shell-active-bg: var(--paper-150);
   --shell-avatar-bg: var(--paper-150);
-  --shell-theme-color: #EAEEF3;
+  --shell-theme-color: #F2F2F7;
+  --shell-glass: rgb(255 255 255 / .72);
+  --shell-glass-border: rgb(0 0 0 / .08);
+  --shell-tab-active: var(--blue-700);
+  --card-border: rgb(0 0 0 / .05);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 24px rgb(0 0 0 / .06);
   --rating-star: var(--amber-800);
 
   --skeleton-base: var(--paper-150);

@@ -304,6 +304,10 @@ try {
         const applied = await page.evaluate(() => document.documentElement.dataset.theme);
         if (applied !== theme) fail(where, 'theme', `expected data-theme="${theme}", got "${applied}"`);
         if (screen.then) await screen.then(page);
+        // A click can leave the page scrolled, with content under the sticky top bar. axe's target-size rule counts
+        // the bar's buttons as covering whatever is under them at that moment, so where things land decides the
+        // result. Back at the top nothing is under the bar; axe still checks the whole page, scrolled or not.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await axe(page, where, screen.scope);
         await targets(page, where, screen.scope);
         if (!screen.scope) await keyboard(page, where);

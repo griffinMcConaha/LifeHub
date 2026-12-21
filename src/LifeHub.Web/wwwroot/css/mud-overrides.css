@@ -57,11 +57,11 @@ body { --mud-palette-primary-rgb: 67,136,245; }
 .mud-snackbar .mud-icon-button { min-width: var(--control-height); }
 .mud-snackbar-location-bottom-center { bottom: calc(var(--space-4) + env(safe-area-inset-bottom)); }
 @media (max-width: 859.98px) {
-  .mud-snackbar-location-bottom-center { bottom: calc(var(--shell-tabbar-height) + var(--space-3) + env(safe-area-inset-bottom)); }
+  .mud-snackbar-location-bottom-center { bottom: calc(var(--shell-tabbar-height) + var(--shell-tabbar-inset) + var(--space-3) + env(safe-area-inset-bottom)); }
 }
 
 /* Dialogs */
-.mud-dialog { background: var(--surface-raised) !important; border: 1px solid var(--border-interactive); border-radius: var(--card-radius) !important; }
+.mud-dialog { background: var(--surface-raised) !important; border: 1px solid var(--border-interactive); border-radius: var(--sheet-radius) !important; }
 .mud-overlay-dark { background: var(--surface-overlay) !important; }
 
 /* Inputs: 44px controls, interactive border. */
