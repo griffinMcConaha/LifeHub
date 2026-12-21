@@ -33,7 +33,15 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
         deadline.CancelAfter(options.ReadTimeout);
         try
         {
-            var tabs = await client.BatchGetAsync(_id, BudgetSheet.Ranges, deadline.Token);
+            var tabs = new Dictionary<string, IReadOnlyList<IReadOnlyList<string>>>(await client.BatchGetAsync(_id, BudgetSheet.Ranges, deadline.Token), StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var (tab, figures) in await client.BatchGetAsync(_id, [BudgetSheet.DashboardRange], deadline.Token)) tabs[tab] = figures;
+            }
+            catch (SheetsException)
+            {
+                // No Dashboard tab (or it was renamed): the pages lead with LifeHub's own sentence instead.
+            }
             var snapshot = BudgetSheet.Parse(tabs, clock.GetUtcNow(), Name);
             if (tabs.TryGetValue(BudgetSheet.TransactionsTab, out var grid))
             {
@@ -140,6 +148,82 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't reach Google Sheets. Nothing was written.");
         }
     }
+
+    public async Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0) return new(WriteOutcome.Written, "Nothing to add");
+        if (!CanWrite) return new(WriteOutcome.ReadOnly, "Writing to the sheet is turned off (Finance:AllowWrites).");
+        if (rows.Count > MaxAppend) return new(WriteOutcome.Failed, $"LifeHub adds at most {MaxAppend} rows at a time.");
+        var tab = Quote(BudgetSheet.TransactionsTab);
+        try
+        {
+            // 1. Where the table is now, and its last row (the sheet may have been sorted or added to since the last read).
+            var grids = await client.BatchGetAsync(_id, [BudgetSheet.Ranges[0]], cancellationToken);
+            if (!grids.TryGetValue(BudgetSheet.TransactionsTab, out var grid)) return new(WriteOutcome.Failed, "The Transactions tab wasn't found.");
+            var header = SheetTable.HeaderRow(grid, ["Date", "Description", "Amount", "Type"]);
+            var existing = SheetTable.Read(grid, ["Date", "Description", "Amount", "Type"], "Date");
+            if (header is null || existing.Count == 0) return new(WriteOutcome.Failed, "The Transactions table wasn't found.");
+            var names = header.Value.Names;
+            var last = existing[^1].SheetRow;
+            var first = last + 1;
+            var end = first + rows.Count - 1;
+            var lastLetter = SheetTable.Letter(names.Count - 1);
+
+            // 2. The rows being written must be empty, so nothing the owner typed is ever overwritten.
+            var target = await client.GetAsync(_id, $"{tab}!A{first}:{lastLetter}{end}", formulas: false, cancellationToken);
+            if (target.Any(r => r.Any(c => !string.IsNullOrWhiteSpace(c))))
+                return new(WriteOutcome.RowChanged, "The rows under the last transaction aren't empty, so nothing was added.");
+
+            // 3. The last row's formulas (Net spending, Cash Month…) are carried down to each new row.
+            var template = (await client.GetAsync(_id, $"{tab}!A{last}:{lastLetter}{last}", formulas: true, cancellationToken)).FirstOrDefault() ?? [];
+            var values = rows.Select((r, i) => (IReadOnlyList<object>)names.Select((name, c) =>
+                Cell(name, r, c < template.Count ? template[c] : null, last, first + i)).ToList()).ToList();
+            await client.UpdateAsync(_id, $"{tab}!A{first}:{lastLetter}{end}", values, cancellationToken);
+            return new(WriteOutcome.Written, rows.Count == 1 ? "1 row added" : $"{rows.Count} rows added");
+        }
+        catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
+        {
+            LogWriteFailed(logger, "append", (e as SheetsException)?.Status ?? 0);
+            return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't reach Google Sheets. Nothing was written.");
+        }
+    }
+
+    private const int MaxAppend = 25;
+
+    /// <summary>The value for one cell of a new row: a column LifeHub fills, the template's formula moved down, or blank.</summary>
+    internal static object Cell(string column, NewTransaction row, string? templateCell, int templateRow, int newRow)
+    {
+        static string D(DateOnly d) => d.ToString("M/d/yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        object? value = column.Trim().ToUpperInvariant() switch
+        {
+            "DATE" => D(row.Date),
+            "DESCRIPTION" => row.Description,
+            "AMOUNT" => row.Amount,
+            "TYPE" => row.Type,
+            "CATEGORY" => row.Category,
+            "ACCOUNT" => row.Account,
+            "NEED / WANT" => row.NeedWant,
+            "RECURRING?" => "No",
+            "SOURCE" => row.Source,
+            "CLEARED?" => false,
+            "SPENDING MONTH" => D(new DateOnly(row.Date.Year, row.Date.Month, 1)),
+            "BUDGET SECTION" => row.BudgetSection,
+            "TRANSACTION NOTES" => row.Notes,
+            _ => null,
+        };
+        if (templateCell?.StartsWith('=') == true && value is null or "") return MoveFormula(templateCell, templateRow, newRow);
+        return value ?? "";
+    }
+
+    /// <summary>"=IF(A956="",…C956…)" for row 958: references to the template's own row move with it; absolute ones ($A$5) don't.</summary>
+    internal static string MoveFormula(string formula, int fromRow, int toRow) =>
+        RowReference().Replace(formula, m => int.Parse(m.Groups["row"].Value, System.Globalization.CultureInfo.InvariantCulture) == fromRow && m.Groups["abs"].Value.Length == 0
+            ? m.Groups["col"].Value + toRow.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : m.Value);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![A-Za-z0-9_$""])(?<col>\$?[A-Z]{1,3})(?<abs>\$?)(?<row>\d+)(?![\d(])")]
+    private static partial System.Text.RegularExpressions.Regex RowReference();
 
     /// <summary>The value of a single cell.</summary>
     private async Task<string?> CellAsync(string range, bool formulas, CancellationToken ct)

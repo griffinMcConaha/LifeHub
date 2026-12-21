@@ -71,6 +71,13 @@ public static class FinanceServices
                 sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SheetsFinanceSource>>()));
         }
         services.AddSingleton<FinanceStore>();
+
+        // Pay, bills and charges from the owner's mail (decision 078), through the one mail link.
+        var mail = new FinanceMailOptions();
+        configuration.GetSection(FinanceMailOptions.SectionName).Bind(mail);
+        services.AddSingleton(mail);
+        services.AddSingleton<FinanceMailSync>();
+        services.AddHostedService<FinanceMailSyncService>();
         return services;
     }
 

@@ -20,6 +20,21 @@ public sealed class SheetTableRow(IReadOnlyDictionary<string, int> columns, IRea
 /// </summary>
 public static class SheetTable
 {
+    /// <summary>The header row of the first table with every <paramref name="required"/> name: its index in the grid and its names from column A.</summary>
+    public static (int Index, IReadOnlyList<string> Names)? HeaderRow(IReadOnlyList<IReadOnlyList<string>> grid, IReadOnlyCollection<string> required)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(required);
+        for (var r = 0; r < grid.Count; r++)
+        {
+            if (FindStart(grid[r], required) < 0) continue;
+            var names = grid[r].ToList();
+            while (names.Count > 0 && string.IsNullOrWhiteSpace(names[^1])) names.RemoveAt(names.Count - 1);
+            return (r, names);
+        }
+        return null;
+    }
+
     /// <summary>
     /// Locates the first row whose cells include every name in <paramref name="required"/>, and reads
     /// the rows below it until <paramref name="keyColumn"/> is blank (or a non-data row starts).
