@@ -292,8 +292,14 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.Property<int?>("Energy")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("EnergyFromHealth")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("HealthUpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("HeartRateVariability")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ImportKey")
                         .HasMaxLength(40)
@@ -312,6 +318,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int?>("RestingHeartRate")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("SleepFromHealth")
                         .HasColumnType("boolean");
 
@@ -321,6 +330,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
 
                     b.Property<int?>("SleepQuality")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("SleepQualityFromHealth")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 

@@ -253,7 +253,16 @@ public class CheckIn
     /// <summary>When Health last changed this check-in.</summary>
     public DateTime? HealthUpdatedAt { get; set; }
 
-    public bool AnyFromHealth => SleepFromHealth || MovementFromHealth;
+    /// <summary>Sleep quality worked out from Health's sleep stages (decision 082). Rating it yourself turns this off.</summary>
+    public bool SleepQualityFromHealth { get; set; }
+    /// <summary>Energy estimated from heart rate variability, resting heart rate and sleep (decision 082). Rating it yourself turns this off.</summary>
+    public bool EnergyFromHealth { get; set; }
+    /// <summary>That morning's resting heart rate from Health, in beats a minute. Kept so energy can compare a day with your usual.</summary>
+    public int? RestingHeartRate { get; set; }
+    /// <summary>Heart rate variability from Health (SDNN, milliseconds), the night's average. Kept for the same reason.</summary>
+    public int? HeartRateVariability { get; set; }
+
+    public bool AnyFromHealth => SleepFromHealth || MovementFromHealth || SleepQualityFromHealth || EnergyFromHealth;
 }
 
 /// <summary>A finished (or skipped) weekly review: when, and the top three picked for the next week.</summary>

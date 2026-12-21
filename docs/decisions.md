@@ -711,16 +711,6 @@ Asked and answered with the owner:
 - **Rings and summary chips.** `Ring` draws a progress ring like Health's activity rings; it's a picture only, so the figure is always written beside it. Home's three "at a glance" tiles are summary chips: today's tasks show a ring, Finance and MediaVault an icon in their colour. `.stat`, `.stat-row`, `.chip-row` and `.summary-chip` are ready for pages that want Health's big-number layout.
 - **Light theme** follows the same shapes on Apple's light gray (`#F2F2F7`) with white cards.
 
-## 083 · A Sunday review that fills itself in
-
-- **Why:** you wanted one page each Sunday with your sleep and gym trend, what you learned, new records and the week ahead, as automated as possible. The weekly digest is a few lines for push or email, and the guided weekly review asks you to work through it; neither shows the week at a glance.
-- **Insights › Sunday review** (`/insights/week`). Five tiles (sleep, exercise, learned, collection, tasks), the seven days as a strip (sleep bar, minutes moving, active or rest), a four-week trend table, the week ahead beside it, then a few plain sentences per part and your habits against their aim. Earlier weeks are one tap back.
-- **Nothing to press, nothing stored.** Like Year in review (decision 034), it's worked out on every visit from the rows you already log: check-ins (Apple Health fills sleep and movement, decision 070), habits, finished tasks, the day's skill and study sessions, Study cards, copies added, plays and work wins. It opens on the same week as the guided review: from Saturday the current week, otherwise the week just finished.
-- **An active day** is 20 or more minutes moving, an exercise habit ticked or an exercise task done, using the Week page's exercise words (decision 066). The exercise tile reads against the Week page's exercise days setting.
-- **The week ahead** comes from the Week page for the next week: one-off blocks and exercise from your routine with their times, then tasks and repeats, four a day and a count of the rest (other routine blocks repeat daily and would crowd it). Bills due show by name only. It shows only on the latest week, since an older week's "next week" is history. Your top three from the guided review show under it; until you've done the review there's a button to start it.
-- **It finds you.** The Saturday-to-Monday bell nudge now opens the Sunday review, which leads into the five-minute guided review, so there's still one nudge. The weekly digest's push or email link opens it too.
-- **Lessons you marked known in an area check don't count as learned**, and a lesson picked twice counts once.
-
 ## 080 · Finance fills itself in from your mail, through one mail link
 
 - **Asked Dec 21, 2026:** "Finances that update themselves": read pay, bills and charges from mail so the dashboard stays current, automatically.
@@ -753,6 +743,26 @@ Asked and answered with the owner:
 - **Blur only where it's cheap:** the fixed bars, the sidebar and open sheets. The section tab row sits on the plain page, so it's glass without blur, which keeps scrolling smooth on a phone.
 - **What a web page can't copy:** real lensing (glass bending what's behind it), highlights that move with the phone's motion, glass that flips light or dark by itself from what's under it, and controls morphing into one another. Not every browser tells a web page about Reduce transparency (Safari didn't when this was written), so on iPhone that one setting may not reach LifeHub; Increase contrast and Reduce motion do.
 - **Old colour names kept.** The slate colours from before decision 079 are aliases for the new grays, so a page written against them still draws.
+
+## 082 · Health sets sleep quality and estimates energy
+
+- **Why:** you wanted sleep to come from Health's own sleep measure and the check-in to use more of what Health has, so less is left to rate by hand.
+- **Apple's scores are closed.** Apple's Sleep Score and Readiness score can't be read by Shortcuts or any other app (Apple's developer forums, Sep 2025; Readiness has no HealthKit type). The data under them can be: sleep stages, heart rate variability and resting heart rate. So LifeHub works out its own two ratings from that.
+- **Sleep quality** comes from the night's stages, following the two Sleep Score parts the samples carry: how long you slept and how long you lay awake in the middle. 7.5 hours or more is 5, down to 1 under 5 hours; 30 minutes awake takes one off, an hour two. Bedtime regularity, Apple's third part, would need past bedtimes kept, so it's left out.
+- **Energy** is estimated like a readiness score: this morning's heart rate variability and resting heart rate against the middle of your last 30 mornings, and last night's sleep, starting from 3. It waits for 7 mornings of readings. Today says "Health estimates energy" so a lighter day never reads as something you rated.
+- **More is kept.** To have a usual to compare with, each check-in now keeps that morning's resting heart rate and heart rate variability. Remove Health numbers in Settings takes them off too.
+- **Yours wins.** Pick another energy or sleep quality number and it's yours for the day; Health fills the next day as usual. Mood stays yours.
+- `HealthImport.SleepQuality` and `HealthImport.EstimateEnergy` are in Core with tests. New columns on `lo_check_ins`: `SleepQualityFromHealth`, `EnergyFromHealth`, `RestingHeartRate`, `HeartRateVariability`.
+
+## 083 · A Sunday review that fills itself in
+
+- **Why:** you wanted one page each Sunday with your sleep and gym trend, what you learned, new records and the week ahead, as automated as possible. The weekly digest is a few lines for push or email, and the guided weekly review asks you to work through it; neither shows the week at a glance.
+- **Insights › Sunday review** (`/insights/week`). Five tiles (sleep, exercise, learned, collection, tasks), the seven days as a strip (sleep bar, minutes moving, active or rest), a four-week trend table, the week ahead beside it, then a few plain sentences per part and your habits against their aim. Earlier weeks are one tap back.
+- **Nothing to press, nothing stored.** Like Year in review (decision 034), it's worked out on every visit from the rows you already log: check-ins (Apple Health fills sleep and movement, decision 070), habits, finished tasks, the day's skill and study sessions, Study cards, copies added, plays and work wins. It opens on the same week as the guided review: from Saturday the current week, otherwise the week just finished.
+- **An active day** is 20 or more minutes moving, an exercise habit ticked or an exercise task done, using the Week page's exercise words (decision 066). The exercise tile reads against the Week page's exercise days setting.
+- **The week ahead** comes from the Week page for the next week: one-off blocks and exercise from your routine with their times, then tasks and repeats, four a day and a count of the rest (other routine blocks repeat daily and would crowd it). Bills due show by name only. It shows only on the latest week, since an older week's "next week" is history. Your top three from the guided review show under it; until you've done the review there's a button to start it.
+- **It finds you.** The Saturday-to-Monday bell nudge now opens the Sunday review, which leads into the five-minute guided review, so there's still one nudge. The weekly digest's push or email link opens it too.
+- **Lessons you marked known in an area check don't count as learned**, and a lesson picked twice counts once.
 
 ## 085 · LifeHub reads your Google and Apple calendars, and the routine has common blocks
 
