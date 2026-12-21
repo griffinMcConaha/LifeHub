@@ -30,6 +30,7 @@ public static class AppInitialization
         await scope.ServiceProvider.GetRequiredService<SampleData>().EnsureSeededAsync(options.Demo);
         // LifeOS sample tasks and habits only in the demo: a real install starts empty.
         if (options.Demo) await scope.ServiceProvider.GetRequiredService<LifeHub.Infrastructure.LifeOs.LifeOsSampleData>().EnsureSeededAsync();
+        if (options.Demo) await scope.ServiceProvider.GetRequiredService<LifeHub.Infrastructure.Cavs.CavsSampleData>().EnsureSeededAsync();
     }
 
     /// <summary>
