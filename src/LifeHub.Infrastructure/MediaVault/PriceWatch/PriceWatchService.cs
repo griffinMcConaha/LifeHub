@@ -21,7 +21,7 @@ public sealed record PriceWatchRun(int Checked, int WithPrice, int Alerts, int F
 public sealed record WatchableRecord(int ReleaseId, string Title, string Artist, decimal? Lowest, string Currency);
 
 /// <summary>
-/// The wishlist price watch (decision 075): what's watched, the 6-hourly check, and the alert when a
+/// The wishlist price watch (decision 076): what's watched, the 6-hourly check, and the alert when a
 /// price drops to the target. Alerts go through the reminder channels (ntfy, email) and the
 /// notifications panel. Nothing is ever bought.
 /// </summary>

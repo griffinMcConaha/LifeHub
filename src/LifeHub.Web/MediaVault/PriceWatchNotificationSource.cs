@@ -6,7 +6,7 @@ using Watch = LifeHub.Core.MediaVault.Entities.PriceWatch;
 
 namespace LifeHub.Web.MediaVault;
 
-/// <summary>Watched items at or under their target (decision 075). Gone once the price rises again or the watch stops.</summary>
+/// <summary>Watched items at or under their target (decision 076). Gone once the price rises again or the watch stops.</summary>
 public sealed class PriceWatchNotificationSource(PriceWatchService watch) : INotificationSource
 {
     public async Task<IReadOnlyList<ShellNotification>> GetAsync(CancellationToken cancellationToken) =>

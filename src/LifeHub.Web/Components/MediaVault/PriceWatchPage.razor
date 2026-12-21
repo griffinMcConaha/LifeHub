@@ -4,7 +4,7 @@
 @inject ShellState Shell
 @inject ISnackbar Snackbar
 
-@* Decision 075: records, LEGO sets and games with the most you'd pay. Checked every 6 hours; an alert
+@* Decision 076: records, LEGO sets and games with the most you'd pay. Checked every 6 hours; an alert
    goes out when one first drops to the target. Links open the listing for you to look at: nothing is bought. *@
 <PageFrame Title="Price watch" Class="price-watch-page" Lead="Set the most you'd pay for a record, a LEGO set or a game. LifeHub checks every 6 hours and tells you when one drops to your price. It never buys anything.">
     <Actions><button type="button" class="btn" disabled="@_checking" @onclick="CheckNowAsync"><Icon Path="@Icons.Material.Rounded.Refresh" />@(_checking ? "Checking…" : "Check now")</button></Actions>
