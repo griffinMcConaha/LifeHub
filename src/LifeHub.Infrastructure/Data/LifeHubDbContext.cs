@@ -1,3 +1,4 @@
+using LifeHub.Core.Calendar;
 using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault.Entities;
@@ -71,6 +72,10 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     // Insights
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<DismissedInsight> DismissedInsights => Set<DismissedInsight>();
+
+    // Calendar (decision 075)
+    public DbSet<LinkedCalendar> LinkedCalendars => Set<LinkedCalendar>();
+    public DbSet<LinkedEvent> LinkedEvents => Set<LinkedEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

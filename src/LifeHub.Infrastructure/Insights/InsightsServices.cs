@@ -16,6 +16,14 @@ public static class InsightsServices
         services.Configure<Calendar.GoogleCalendarOptions>(configuration.GetSection(Calendar.GoogleCalendarOptions.SectionName));
         services.AddSingleton<Calendar.GoogleCalendarWriter>();
         if (!demo) services.AddHostedService<Calendar.GoogleCalendarSyncService>();
+        // Reading Google and Apple calendars through their private links (decision 075).
+        services.AddHttpClient(Calendar.LinkedCalendarService.ClientName, http =>
+        {
+            http.Timeout = TimeSpan.FromSeconds(30);
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("LifeHub-Calendar/1.0");
+        });
+        services.AddSingleton<Calendar.LinkedCalendarService>();
+        if (!demo) services.AddHostedService<Calendar.LinkedCalendarRefreshService>();
 
         services.Configure<ReminderDeliveryOptions>(configuration.GetSection(ReminderDeliveryOptions.SectionName));
         services.AddHttpClient(NtfyChannel.ClientName, http => http.Timeout = TimeSpan.FromSeconds(15));

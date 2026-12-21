@@ -5,7 +5,7 @@ using LifeHub.Core.LifeOs;
 namespace LifeHub.Core.Calendar;
 
 /// <summary>What kind of thing sits on a day. Shown as words, never by color alone.</summary>
-public enum EntryKind { Block, Planned, TaskDue, Bill, Goal, Reminder }
+public enum EntryKind { Block, Planned, TaskDue, Bill, Goal, Reminder, Linked }
 
 /// <summary>
 /// One dated thing from any module. <see cref="Start"/> and <see cref="End"/> are local times for
@@ -32,6 +32,8 @@ public static class CalendarViews
     public const string LifeOs = "lifeos";
     public const string Finance = "finance";
     public const string Insights = "insights";
+    /// <summary>Events read from a linked Google or Apple calendar (decision 075). Never written back out.</summary>
+    public const string Linked = "linked";
 
     /// <summary>The days a month view shows: whole Monday-to-Sunday weeks covering the month.</summary>
     public static IReadOnlyList<DateOnly> MonthGrid(DateOnly anyDayInMonth)
@@ -59,7 +61,8 @@ public static class CalendarViews
         TimeZoneInfo zone,
         DateOnly from,
         DateOnly to,
-        IEnumerable<Reminder>? reminders = null)
+        IEnumerable<Reminder>? reminders = null,
+        IEnumerable<LinkedEvent>? linked = null)
     {
         ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(tasks);
@@ -120,6 +123,26 @@ public static class CalendarViews
             }
         }
 
+        // Only the Calendar page passes these: the feed and the Google sync never send another calendar's events back out.
+        foreach (var e in linked ?? [])
+        {
+            for (var d = e.StartDate; d < e.EndDate; d = d.AddDays(1))
+            {
+                if (!InRange(d)) continue;
+                var week = "/lifeos/week?week=" + d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                if (e.AllDay)
+                {
+                    list.Add(new(d, null, null, e.Title, EntryKind.Linked, Linked, e.Calendar?.Name, week, false));
+                }
+                else if (d == e.StartDate)
+                {
+                    var start = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.StartUtc, DateTimeKind.Utc), zone);
+                    var end = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.EndUtc, DateTimeKind.Utc), zone);
+                    list.Add(new(d, TimeOnly.FromDateTime(start), DateOnly.FromDateTime(end) == d ? TimeOnly.FromDateTime(end) : new TimeOnly(23, 59), e.Title, EntryKind.Linked, Linked, e.Calendar?.Name, week, false));
+                }
+            }
+        }
+
         return [.. list.OrderBy(e => e.Date).ThenBy(e => e.Start is null ? 0 : 1).ThenBy(e => e.Start).ThenBy(e => e.Kind).ThenBy(e => e.Title, StringComparer.Ordinal)];
     }
 
@@ -131,6 +154,7 @@ public static class CalendarViews
         EntryKind.Bill => "Bill",
         EntryKind.Goal => "Goal",
         EntryKind.Reminder => "Reminder",
+        EntryKind.Linked => "Calendar",
         _ => kind.ToString(),
     };
 }

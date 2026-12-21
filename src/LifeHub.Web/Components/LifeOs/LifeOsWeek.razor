@@ -3,6 +3,7 @@
    make, and a tray of tasks with no day yet. The weekly routine is edited here, once for every week. *@
 @implements IDisposable
 @inject LifeOsService Life
+@inject LifeHub.Infrastructure.Calendar.LinkedCalendarService Linked
 @inject ShellState Shell
 @inject NavigationManager Nav
 
@@ -44,14 +45,23 @@
                         }
                     </div>
 
+                    @if (day.AllDayEvents.Count > 0)
+                    {
+                        <ul class="lo-day-allday" aria-label="All day">
+                            @foreach (var e in day.AllDayEvents)
+                            {
+                                <li><Icon Path="@Icons.Material.Rounded.CalendarMonth" />@e.Title<span class="subtle">, all day, @(e.Calendar?.Name ?? "calendar")</span></li>
+                            }
+                        </ul>
+                    }
                     @if (day.Schedule.Count > 0)
                     {
                         <ul class="lo-day-schedule" aria-label="Schedule">
                             @foreach (var item in day.Schedule)
                             {
-                                <li class="@(item.Past ? "lo-past" : null) @(item.RoutineId is null ? null : "lo-routine-item")">
+                                <li class="@(item.Past ? "lo-past" : null) @(item.RoutineId is null ? null : "lo-routine-item") @(item.Linked ? "lo-linked-item" : null)">
                                     <span class="num lo-time">@item.StartLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
-                                    <span>@item.Title<span class="subtle">, @(item.RoutineId is null ? item.Kind : "every week")</span></span>
+                                    <span>@item.Title<span class="subtle">, @(item.Linked ? item.Calendar : item.RoutineId is null ? item.Kind : "every week")</span></span>
                                 </li>
                             }
                         </ul>
@@ -72,7 +82,7 @@
                             }
                         </ul>
                     }
-                    @if (day.Schedule.Count == 0 && day.Tasks.Count == 0 && day.Repeats.Count == 0)
+                    @if (day.Schedule.Count == 0 && day.Tasks.Count == 0 && day.Repeats.Count == 0 && day.AllDayEvents.Count == 0)
                     {
                         <p class="muted lo-day-empty">Nothing yet.</p>
                     }
@@ -166,12 +176,15 @@
             <section class="card" id="routine" aria-labelledby="routine-title">
                 <div class="row-between">
                     <h2 class="card-title" id="routine-title"><Icon Path="@Icons.Material.Rounded.EventRepeat" />Weekly routine</h2>
-                    <button type="button" class="btn btn-sm" @onclick="() => OpenRoutine(null)"><Icon Path="@Icons.Material.Rounded.Add" />Add</button>
+                    <span class="row">
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="OpenPresets"><Icon Path="@Icons.Material.Rounded.PlaylistAdd" />Common blocks</button>
+                        <button type="button" class="btn btn-sm" @onclick="() => OpenRoutine(null)"><Icon Path="@Icons.Material.Rounded.Add" />Add</button>
+                    </span>
                 </div>
-                <p class="subtle">Blocks that repeat every week at the same time, like the gym or winding down. They show on every matching day above and on the Timeline.</p>
+                <p class="subtle">Blocks that repeat every week at the same time, like work or the gym. They show on every matching day above and on the Timeline.</p>
                 @if (_routine.Count == 0)
                 {
-                    <p class="muted">No routine yet.</p>
+                    <p class="muted">No routine yet. Common blocks adds work, meals and the like in a few taps.</p>
                 }
                 <ul class="lo-routine">
                     @foreach (var r in _routine)
@@ -226,6 +239,42 @@
             <button type="button" class="btn btn-ghost" @onclick="() => _prefsOpen = false">Cancel</button>
             <span class="lo-editor-spacer"></span>
             <button type="button" class="btn btn-ghost" @onclick="ResetSuggestionsAsync">Bring back dismissed</button>
+        </div>
+    </form>
+</Sheet>
+
+<Sheet Open="_presetsOpen" Title="Add common blocks" Class="lo-editor" OnClose="() => _presetsOpen = false">
+    <form class="lo-editor-form" @onsubmit="AddPresetsAsync">
+        <p class="subtle">Tick the ones that fit your week and change the times to yours. You can edit any of them later.</p>
+        <ul class="lo-presets">
+            @foreach (var p in _presets)
+            {
+                var id = "pr-" + p.Preset.Key;
+                <li class="lo-preset @(p.Already ? "lo-preset-done" : null)">
+                    <label class="lo-check-row" for="@id">
+                        <input id="@id" type="checkbox" class="checkbox" disabled="@p.Already" @bind="p.Picked" />
+                        <span><span class="lo-task-title">@p.Preset.Title</span> <span class="subtle">@p.Preset.Days.Label()@(p.Already ? ", already in your routine" : "")</span></span>
+                    </label>
+                    @if (!p.Already)
+                    {
+                        <span class="lo-preset-times">
+                            <label class="visually-hidden" for="@(id + "-start")">@p.Preset.Title starts</label>
+                            <input id="@(id + "-start")" type="time" class="input" @bind="p.Start" />
+                            <span aria-hidden="true">to</span>
+                            <label class="visually-hidden" for="@(id + "-end")">@p.Preset.Title ends</label>
+                            <input id="@(id + "-end")" type="time" class="input" @bind="p.End" />
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+        @if (_presetProblem is not null)
+        {
+            <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_presetProblem</p>
+        }
+        <div class="row lo-editor-actions">
+            <button type="submit" class="btn btn-primary" disabled="@(_busy || !_presets.Any(p => p.Picked && !p.Already))">Add @PickedLabel()</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _presetsOpen = false">Cancel</button>
         </div>
     </form>
 </Sheet>
@@ -330,6 +379,19 @@
     private string? _rNotes;
     private string? _routineProblem;
 
+    private bool _presetsOpen;
+    private List<PresetPick> _presets = [];
+    private string? _presetProblem;
+
+    private sealed class PresetPick(RoutinePreset preset, bool already)
+    {
+        public RoutinePreset Preset { get; } = preset;
+        public bool Already { get; } = already;
+        public bool Picked { get; set; }
+        public TimeOnly Start { get; set; } = preset.Start;
+        public TimeOnly End { get; set; } = preset.End;
+    }
+
     private IReadOnlyList<Suggestion> _suggestions = [];
     private SuggestionPrefs _prefs = new();
     private bool _busy;
@@ -345,6 +407,7 @@
     protected override async Task OnInitializedAsync()
     {
         Shell.DataChanged += OnDataChanged;
+        Linked.Changed += OnDataChanged;
         var start = DateOnly.TryParseExact(WeekQuery, "yyyy-MM-dd", Us, DateTimeStyles.None, out var d) ? d : Life.Today;
         _weekStart = LifeOsViews.WeekStart(start);
         await LoadAsync();
@@ -352,7 +415,11 @@
 
     private void OnDataChanged() => _ = InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
 
-    public void Dispose() => Shell.DataChanged -= OnDataChanged;
+    public void Dispose()
+    {
+        Shell.DataChanged -= OnDataChanged;
+        Linked.Changed -= OnDataChanged;
+    }
 
     private async Task LoadAsync()
     {
@@ -363,7 +430,8 @@
         var blocks = await Life.BlocksAsync(_weekStart.AddDays(-1), _weekStart.AddDays(7));
         _routine = await Life.RoutineAsync();
         _capacity = await Life.CapacityMinutesAsync();
-        _plan = LifeOsViews.Week(tasks, blocks, _routine, _weekStart, today, Life.Zone, Life.NowUtc);
+        var linked = await Linked.EventsAsync(_weekStart, _weekStart.AddDays(6));
+        _plan = LifeOsViews.Week(tasks, blocks, _routine, _weekStart, today, Life.Zone, Life.NowUtc, linked);
         _prefs = await Life.SuggestionPrefsAsync();
         _suggestions = await Life.SuggestionsAsync(_plan, _routine);
     }
@@ -425,6 +493,45 @@
         await Life.PlanTaskAsync(t.Id, day);
         _status = $"{t.Title} is planned for {day.ToString("dddd", Us)}.";
         Shell.NotifyDataChanged();
+    }
+
+    // ---------- Common blocks (decision 075) ----------
+
+    private void OpenPresets()
+    {
+        _presetProblem = null;
+        _presets = [.. RoutinePresets.Common.Select(p => new PresetPick(p, RoutinePresets.AlreadyIn(p, _routine)))];
+        _presetsOpen = true;
+    }
+
+    private string PickedLabel()
+    {
+        var n = _presets.Count(p => p.Picked && !p.Already);
+        return n switch { 0 => "to routine", 1 => "1 block", _ => $"{n} blocks" };
+    }
+
+    private async Task AddPresetsAsync()
+    {
+        if (_busy) return;
+        var picked = _presets.Where(p => p.Picked && !p.Already).ToList();
+        if (picked.Count == 0) return;
+        if (picked.FirstOrDefault(p => p.Start == p.End) is { } same)
+        {
+            _presetProblem = $"{same.Preset.Title} starts and ends at the same time.";
+            return;
+        }
+        _busy = true;
+        try
+        {
+            foreach (var p in picked) await Life.SaveRoutineAsync(RoutinePresets.ToBlock(p.Preset, p.Start, p.End));
+            _status = picked.Count == 1 ? $"Added {picked[0].Preset.Title} to your routine." : $"Added {picked.Count} blocks to your routine.";
+            _presetsOpen = false;
+            Shell.NotifyDataChanged();
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     // ---------- Routine ----------

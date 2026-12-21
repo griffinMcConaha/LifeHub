@@ -102,6 +102,7 @@ const screens = [
   { name: 'LifeOS week', path: '/lifeos/week' },
   { name: 'Task editor', path: '/lifeos', then: async p => { await p.getByRole('button', { name: /^Edit / }).first().click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Task editor, repeating', path: '/lifeos/week', then: async p => { await p.getByRole('button', { name: 'New task' }).click(); await p.locator('[role=dialog]').waitFor(); await p.selectOption('#te-repeat', 'Month'); await settle(p, 400); }, scope: '[role=dialog]' },
+  { name: 'Common blocks', path: '/lifeos/week', then: async p => { await p.locator('#routine').getByRole('button', { name: /Common blocks/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Suggestion settings', path: '/lifeos/week', then: async p => { await p.locator('#suggestions').getByRole('button', { name: /Settings/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Routine editor', path: '/lifeos/week', then: async p => { await p.locator('#routine').getByRole('button', { name: /Gym/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'LifeOS timeline', path: '/lifeos/timeline' },

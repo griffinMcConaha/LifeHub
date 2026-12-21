@@ -1,0 +1,160 @@
+@* Settings → Calendars LifeHub reads (decision 075): Google's secret address or an iCloud calendar's link. *@
+@using LifeHub.Core.Calendar
+@using LifeHub.Infrastructure.Calendar
+@using System.Globalization
+@implements IDisposable
+@inject LinkedCalendarService Calendars
+@inject ShellState Shell
+
+<article class="card settings-card" id="linked-calendars" aria-labelledby="linked-title">
+    <h2 class="card-title" id="linked-title"><Icon Path="@Icons.Material.Rounded.CalendarMonth" />Calendars LifeHub reads</h2>
+    <p class="card-note">Link your Google or Apple calendar and its events show on the Week page, the Timeline and the Calendar, and suggestions plan around them. LifeHub only reads them, about every 30 minutes, and keeps titles and times, never notes, places or guests.</p>
+
+    @if (!Calendars.Available)
+    {
+        <p class="subtle card-note">The demo doesn't link calendars.</p>
+    }
+    else
+    {
+        @if (_calendars.Count > 0)
+        {
+            <ul class="settings-list">
+                @foreach (var c in _calendars)
+                {
+                    <li>
+                        <span><b>@c.Name</b> <span class="subtle">@c.Host</span></span>
+                        <span class="subtle">
+                            @if (c.Problem is { } problem)
+                            {
+                                <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.Info" />@problem</span>
+                            }
+                            else
+                            {
+                                @($"{c.EventCount} {(c.EventCount == 1 ? "event" : "events")}, read {When(c.ReadAt)}")
+                            }
+                        </span>
+                        @if (_confirmRemove == c.Id)
+                        {
+                            <span class="row">
+                                <button type="button" class="btn btn-sm btn-danger" disabled="@_busy" @onclick="() => RemoveAsync(c)" aria-label="Yes, stop reading @c.Name">Yes, stop reading</button>
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmRemove = null" aria-label="Keep reading @c.Name">Keep</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="row">
+                                <button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="() => RefreshAsync(c)" aria-label="Read @c.Name now">Read now</button>
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmRemove = c.Id" aria-label="Stop reading @c.Name">Remove</button>
+                            </span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (_calendars.Count < LinkedCalendarRules.MaxLinks)
+        {
+            <form class="linked-form" @onsubmit="AddAsync" @onsubmit:preventDefault>
+                <label for="linked-url">Calendar link</label>
+                <input id="linked-url" class="input" type="url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="@LinkedCalendarRules.MaxUrlLength"
+                       placeholder="https://calendar.google.com/… or webcal://p…-caldav.icloud.com/…" @bind="_url" @bind:event="oninput" aria-describedby="linked-help" />
+                <label for="linked-name">Name <span class="subtle">(optional)</span></label>
+                <input id="linked-name" class="input" type="text" maxlength="@LinkedCalendarRules.MaxNameLength" placeholder="e.g. Google or Family" @bind="_name" @bind:event="oninput" />
+                @if (_problem is { } p)
+                {
+                    <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@p</p>
+                }
+                <div class="row">
+                    <button type="submit" class="btn btn-sm" disabled="@(_busy || string.IsNullOrWhiteSpace(_url))">@(_busy ? "Reading…" : "Link calendar")</button>
+                </div>
+            </form>
+            <details class="card-note" id="linked-help">
+                <summary>Where to find the link</summary>
+                <p><b>Google Calendar</b>, on a computer: Settings, then your calendar under "Settings for my calendars", then Integrate calendar. Copy <b>Secret address in iCal format</b>.</p>
+                <p><b>Apple Calendar</b>, on an iPhone: Calendar, Calendars, the ⓘ beside an iCloud calendar, then turn on <b>Public Calendar</b> and Share Link. Anyone with that link can see the calendar, so keep it private.</p>
+                <p>Don't link the LifeHub calendar itself, or its events would show twice.</p>
+            </details>
+        }
+    }
+    <p class="visually-hidden" role="status">@_status</p>
+</article>
+
+@code {
+    private IReadOnlyList<LinkedCalendarView> _calendars = [];
+    private string? _url;
+    private string? _name;
+    private string? _problem;
+    private string? _status;
+    private bool _busy;
+    private int? _confirmRemove;
+
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+
+    protected override async Task OnInitializedAsync()
+    {
+        Calendars.Changed += OnChanged;
+        if (Calendars.Available) _calendars = await Calendars.ListAsync();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(async () => { _calendars = await Calendars.ListAsync(); StateHasChanged(); });
+
+    public void Dispose() => Calendars.Changed -= OnChanged;
+
+    private string When(DateTime? utc)
+    {
+        if (utc is not { } u) return "not yet";
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(u, DateTimeKind.Utc), Calendars.Zone);
+        return local.ToString("MMM d, h:mm tt", Us);
+    }
+
+    private async Task AddAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _problem = null;
+        try
+        {
+            var (made, problem) = await Calendars.AddAsync(_name, _url);
+            if (made is null)
+            {
+                _problem = problem;
+                return;
+            }
+            _url = null;
+            _name = null;
+            _calendars = await Calendars.ListAsync();
+            _status = $"Linked {made.Name}: {made.EventCount} events read.";
+            Shell.NotifyDataChanged();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RefreshAsync(LinkedCalendarView c)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var problem = await Calendars.RefreshAsync(c.Id);
+            _calendars = await Calendars.ListAsync();
+            _status = problem is null ? $"Read {c.Name} again." : problem;
+            Shell.NotifyDataChanged();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveAsync(LinkedCalendarView c)
+    {
+        _confirmRemove = null;
+        await Calendars.RemoveAsync(c.Id);
+        _calendars = await Calendars.ListAsync();
+        _status = $"Stopped reading {c.Name}. Its events are gone from LifeHub.";
+        Shell.NotifyDataChanged();
+    }
+}

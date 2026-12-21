@@ -9,6 +9,7 @@
 @using LifeHub.Web.Finance
 @inject LifeHub.Infrastructure.Calendar.GoogleCalendarWriter GoogleCalendar
 @inject LifeOsService Life
+@inject LifeHub.Infrastructure.Calendar.LinkedCalendarService Linked
 @inject LifeHub.Infrastructure.Insights.ReminderService Reminders
 @inject FinanceStore Finance
 @inject IOptions<LifeHubOptions> AppOptions
@@ -154,6 +155,7 @@
         ("Goals", [EntryKind.Goal]),
         ("Bills", [EntryKind.Bill]),
         ("Reminders", [EntryKind.Reminder]),
+        ("Your calendars", [EntryKind.Linked]),
     ];
 
     private IReadOnlyList<CalendarEntry>? _entries;
@@ -195,7 +197,7 @@
             bills = snapshot.Bills;
             if (snapshot.Problems.Count > 0) _problem = "Bills may be incomplete: " + snapshot.Problems[0];
         }
-        _entries = CalendarViews.Build(blocks, tasks, goals, bills, Life.Zone, from, to, await Reminders.OpenAsync());
+        _entries = CalendarViews.Build(blocks, tasks, goals, bills, Life.Zone, from, to, await Reminders.OpenAsync(), await Linked.EventsAsync(from, to));
     }
 
     private async Task SetViewAsync(bool week)
@@ -255,6 +257,7 @@
         EntryKind.Block => "cal-k-block",
         EntryKind.Goal => "cal-k-goal",
         EntryKind.Reminder => "cal-k-reminder",
+        EntryKind.Linked => "cal-k-linked",
         _ => "cal-k-task",
     };
 

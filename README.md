@@ -13,14 +13,16 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   your usual by this day of the month, your savings rate, charges that stand out, repeating
   charges (with price rises and ones missing from the sheet) and a 30-day checking forecast.
 - **LifeOS**, a daily planner: Today with a capacity that follows your morning check-in, a
-  Week page with your weekly routine and suggestions you can add or dismiss, a timeline, a task board, tasks you can edit and that can
+  Week page with your weekly routine (common blocks like work 8 to 5 are a tap away) and suggestions you can add or dismiss, a timeline, a task board, tasks you can edit and that can
   repeat (every few days, weekly, monthly, every few months or yearly), habits, goals (including Finance goals), a guided weekly review, People (waiting on and keep in
   touch), a Journal of decisions and work wins, and Study flash cards.
   It can import your Airtable Command Center once, from its Google Sheets backup, after you
   confirm.
 - **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and
   due tasks, goal deadlines and Finance bills, by month or week. A private, read-only feed link
-  puts it in your phone's calendar too (amounts left out).
+  puts it in your phone's calendar too (amounts left out). It also reads your Google and Apple
+  calendars through their private links, so their events show on the Week page and the Calendar
+  ([steps](docs/linked-calendars.md)).
 - **Insights** holds reminders (one-off or repeating, with snooze) that show in the bell, on
   Today and on the Calendar, and can go out by ntfy push, email or iPhone Shortcuts. Insight cards
   point out patterns across modules (sleep and tasks done, spending pace, habits, records you
