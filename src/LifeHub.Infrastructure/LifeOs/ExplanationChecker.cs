@@ -53,7 +53,7 @@ public sealed class ExplanationChecker(IHttpClientFactory http, IOptions<AskOpti
     {
         ArgumentNullException.ThrowIfNull(lesson);
         var sb = new StringBuilder();
-        sb.Append("Lesson: ").AppendLine(lesson.Title).AppendLine().AppendLine(lesson.Summary).AppendLine().AppendLine("Key points:");
+        sb.Append("Lesson: ").AppendLine(lesson.Title).AppendLine().AppendLine(lesson.FullText).AppendLine().AppendLine("Key points:");
         foreach (var c in lesson.Cards) sb.Append("- ").Append(c.Front).Append(' ').AppendLine(c.Back);
         sb.AppendLine().AppendLine("Learner's explanation:").Append(explanation.Trim());
         return sb.ToString();

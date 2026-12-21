@@ -11,7 +11,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
     private DateTime NowUtc => clock.GetUtcNow().UtcDateTime;
 
     /// <summary>The built-in lessons. A property so tests can swap in a short track.</summary>
-    public IReadOnlyList<SkillLesson> Track { get; init; } = EmbeddedTrack.Lessons;
+    public IReadOnlyList<SkillLesson> Track { get; init; } = LearningTracks.Default;
 
     private static string Text(string value, int max) { var t = value.Trim(); return t.Length <= max ? t : t[..max]; }
     private static string? Optional(string? value, int max) => string.IsNullOrWhiteSpace(value) ? null : Text(value, max);
