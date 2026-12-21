@@ -679,3 +679,11 @@ Asked and answered with the owner:
 - **They're ordinary blocks.** They show on the Timeline and the Calendar, in the calendar feed, and in Google Calendar when that's set up (decision 047), so no second calendar link was built. A sync is asked for after each change.
 - **Yours to change.** Each session carries a `study:<date>` key and LifeHub only changes or removes those. A day gets one session: move or delete it and it isn't put back. A session you renamed keeps its name. Changing the days or time moves sessions that haven't started; turning it off removes them. The days already given a session are kept for two weeks (`lifeos.study.placed`), the choices in one setting (`lifeos.study.sessions`), so there's no migration.
 - **When.** A minute after start, then hourly, and each time the Learn tab opens.
+
+## 078 · Sleep and movement fill themselves, and a short night lightens the day
+
+- **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
+- **Health's numbers, not boxes.** Once Health has sent in the last two weeks, the check-in shows "From Apple Health: 7.2h of sleep and 35 min of movement" in place of the two number boxes. **Correct sleep or movement** brings the boxes back for a wrong number. A number you type stays for that day only; Health fills the next day as usual. Saving a rating keeps Health's numbers as Health's.
+- **Without a Shortcut, nothing changes:** the boxes stay, as before.
+- **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
+- **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
