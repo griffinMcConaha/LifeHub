@@ -41,6 +41,19 @@ public sealed class LifeOsViewsTests
         Assert.Contains(basis, view.Basis, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, 5.5, 240, "5.5 hours of sleep last night, so a lighter day")]
+    [InlineData(null, 7.2, 360, "Your usual day")]
+    [InlineData(null, 6.0, 360, "Your usual day")]
+    [InlineData(4, 5.0, 360, "Energy 4 of 5")]    // a rating wins over the night
+    [InlineData(5, 4.0, 420, "Energy 5 of 5")]
+    public void Without_an_energy_rating_a_short_night_makes_a_lighter_day(int? energy, double sleep, int capacity, string basis)
+    {
+        var view = LifeOsViews.Capacity([T(1, "a", minutes: 90)], 360, new CheckIn { Energy = energy, SleepHours = (decimal)sleep, SleepFromHealth = true });
+        Assert.Equal(capacity, view.CapacityMinutes);
+        Assert.Contains(basis, view.Basis, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Habit_rates_roll_and_nothing_resets()
     {
