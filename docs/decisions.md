@@ -682,6 +682,15 @@ Asked and answered with the owner:
 - **Kept out:** the hub doesn't sign in to SeatGeek or touch tickets; the button only opens the site. It isn't on the shared Calendar yet, so changes to calendar code stay in their own work.
 - Tables `cv_games` and `cv_events`, with migrations for SQLite and Postgres. Cavs is a tool beside Calendar and Insights, so the phone's More sheet has four big buttons.
 
+## 077 · Learning: videos for lessons, study sessions on the calendar
+
+- **Why:** you asked for videos on lesson topics and for study time to go on your calendar by itself.
+- **Videos.** Each lesson has a Watch list under the reading. Twelve lessons have hand-picked videos from DigiKey's Introduction to RTOS series (an ESP32 with FreeRTOS, like the path's project): tasks, timing, queues, interrupts, sharing, memory, and the matching survey lessons. Every lesson and your own topics also get a YouTube search for the title, with "embedded" or "FreeRTOS" added for built-in lessons. Videos open on YouTube in a new tab, never embedded, so the page loads nothing from Google. Picked links live in `LessonVideos`, with a test that each belongs to a real lesson.
+- **Study sessions.** Off until you turn it on in the Study sessions card on the Learn tab. Pick days, a start time and a length (15 to 90 minutes, 30 by default). LifeHub then keeps a week ahead filled: one schedule block a day on the days you picked, called "Study: <today's lesson>" for today and "Study session" for later days. If something is already there (a block, or the routine), the session moves to just after it, up to three hours later and never past 11:30 PM; otherwise that day gets none.
+- **They're ordinary blocks.** They show on the Timeline and the Calendar, in the calendar feed, and in Google Calendar when that's set up (decision 047), so no second calendar link was built. A sync is asked for after each change.
+- **Yours to change.** Each session carries a `study:<date>` key and LifeHub only changes or removes those. A day gets one session: move or delete it and it isn't put back. A session you renamed keeps its name. Changing the days or time moves sessions that haven't started; turning it off removes them. The days already given a session are kept for two weeks (`lifeos.study.placed`), the choices in one setting (`lifeos.study.sessions`), so there's no migration.
+- **When.** A minute after start, then hourly, and each time the Learn tab opens.
+
 ## 078 · Sleep and movement fill themselves, and a short night lightens the day
 
 - **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.

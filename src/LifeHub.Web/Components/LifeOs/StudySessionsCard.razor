@@ -1,0 +1,126 @@
+@inject StudySessionPlanner Planner
+
+@* Study sessions on the calendar (decision 077): off until you pick days, then kept a week ahead. *@
+<section class="card" aria-labelledby="sessions-title">
+    <h2 class="card-title" id="sessions-title"><Icon Path="@Icons.Material.Rounded.EventAvailable" />Study sessions</h2>
+    @if (_prefs is not { } prefs)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else if (prefs.Enabled && !_editing)
+    {
+        <p class="subtle">@prefs.Days.Label() at @WeekSuggestions.Clock(prefs.Start), @prefs.Minutes minutes. @WhereTheyShow</p>
+        @if (_upcoming.Count == 0)
+        {
+            <p class="muted">Nothing in the next week. A day gets one session, so one you moved or deleted isn't put back.</p>
+        }
+        else
+        {
+            <ul class="lo-session-list">
+                @foreach (var s in _upcoming)
+                {
+                    <li><span class="num">@s.Date.ToString("ddd d MMM", Culture), @WeekSuggestions.Clock(s.Start) to @WeekSuggestions.Clock(s.End)</span> <span>@s.Title</span></li>
+                }
+            </ul>
+        }
+        <div class="row lo-decks">
+            <button type="button" class="btn" @onclick="Edit">Change days or time</button>
+            <button type="button" class="btn btn-ghost" @onclick="TurnOffAsync">Stop adding sessions</button>
+        </div>
+    }
+    else
+    {
+        <p class="subtle">LifeHub can put a study session on your calendar on the days you pick, a week ahead. If something's already there, the session moves to just after it. @WhereTheyShow</p>
+        <form class="lo-editor-form" @onsubmit="SaveAsync">
+            <fieldset class="lo-days-pick">
+                <legend>Days</legend>
+                <div class="lo-day-checks">
+                    @foreach (var d in RoutineDaysExtensions.WeekOrder)
+                    {
+                        var flag = RoutineDaysExtensions.For(d);
+                        var id = "ss-day-" + d;
+                        <label class="lo-day-check" for="@id">
+                            <input id="@id" type="checkbox" class="checkbox" checked="@_days.HasFlag(flag)" @onchange="e => Toggle(flag, e.Value is true)" />
+                            <span>@d.ToString()[..3]<span class="visually-hidden">@d.ToString()[3..]</span></span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+            <div class="row lo-session-fields">
+                <div class="field">
+                    <label for="ss-start">Starts at</label>
+                    <input id="ss-start" type="time" class="input" step="300" @bind="_start" required />
+                </div>
+                <div class="field">
+                    <label for="ss-length">Length</label>
+                    <select id="ss-length" class="input" @bind="_minutes">
+                        @foreach (var m in StudySessionPrefs.Lengths) { <option value="@m">@m minutes</option> }
+                    </select>
+                </div>
+            </div>
+            @if (_error is not null) { <p class="field-error" role="alert">@_error</p> }
+            <div class="row lo-decks">
+                <button type="submit" class="btn btn-primary">@(prefs.Enabled ? "Save" : "Add them to my calendar")</button>
+                @if (_editing) { <button type="button" class="btn btn-ghost" @onclick="() => _editing = false">Cancel</button> }
+            </div>
+        </form>
+    }
+    <p class="subtle" role="status">@_status</p>
+</section>
+
+@code {
+    private static readonly System.Globalization.CultureInfo Culture = System.Globalization.CultureInfo.InvariantCulture;
+    private StudySessionPrefs? _prefs;
+    private IReadOnlyList<UpcomingStudySession> _upcoming = [];
+    private bool _editing;
+    private RoutineDays _days;
+    private TimeOnly _start;
+    private int _minutes;
+    private string? _error;
+    private string? _status;
+
+    private string WhereTheyShow => Planner.GoogleConnected
+        ? "They show on your Timeline and Calendar, and in your Google Calendar."
+        : "They show on your Timeline and Calendar, and in any calendar that reads LifeHub's.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Planner.RunAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _prefs = await Planner.PrefsAsync();
+        _upcoming = _prefs.Enabled ? await Planner.UpcomingAsync() : [];
+        _days = _prefs.Days;
+        _start = _prefs.Start;
+        _minutes = _prefs.Minutes;
+    }
+
+    private void Edit()
+    {
+        if (_prefs is { } p) { _days = p.Days; _start = p.Start; _minutes = p.Minutes; }
+        _error = null;
+        _editing = true;
+    }
+
+    private void Toggle(RoutineDays flag, bool on) => _days = on ? _days | flag : _days & ~flag;
+
+    private async Task SaveAsync()
+    {
+        if (_days == RoutineDays.None) { _error = "Pick at least one day."; return; }
+        _error = null;
+        var saved = await Planner.SaveAsync(new StudySessionPrefs { Enabled = true, Days = _days, Start = _start, Minutes = _minutes });
+        _editing = false;
+        await LoadAsync();
+        _status = $"Study sessions are on: {saved.Days.Label()} at {WeekSuggestions.Clock(saved.Start)}.";
+    }
+
+    private async Task TurnOffAsync()
+    {
+        var removed = await Planner.TurnOffAsync();
+        await LoadAsync();
+        _status = removed == 0 ? "Study sessions are off." : $"Study sessions are off, and {LifeHub.Core.LifeOs.Learning.Plural(removed, "upcoming session")} came off your calendar.";
+    }
+}

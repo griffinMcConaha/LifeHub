@@ -43,6 +43,19 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         current?.TopicId is { } id ? topics.FirstOrDefault(t => t.Id == id) : null,
         Learning.LeftInTrack(history, Track));
 
+    /// <summary>
+    /// The lesson a study session today would be for, without picking one: today's open pick, or what
+    /// would come up next. Null when nothing is left.
+    /// </summary>
+    public async Task<string?> UpcomingTitleAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var history = await db.DailySkills.AsNoTracking().ToListAsync(ct);
+        var topics = await db.LearningTopics.AsNoTracking().ToListAsync(ct);
+        if (Learning.Current(history, Today) is { Status: DailySkillStatus.Open } open) return open.Title;
+        return Learning.Next(history, topics, Track, Today)?.Title;
+    }
+
     /// <summary>You've answered the questions and opened the lesson, so a reload shows the lesson, not the questions again.</summary>
     public async Task ReadAsync(int dailySkillId, CancellationToken ct = default)
     {
