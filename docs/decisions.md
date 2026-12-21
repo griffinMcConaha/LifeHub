@@ -657,6 +657,12 @@ Asked and answered with the owner:
 - **The path comes first.** The daily skill picks from it until it's done, then carries on with the broad survey, minus its six short RTOS lessons, which the path replaces. Your own topics still come first, as before. History and cards from survey lessons you've already learned are kept.
 - **Explain it back** checks against the whole lesson, sections included. The lesson shows "lesson 3 of 8" instead of how many are left in the track.
 
+## 074 · Dependencies and CI, Dec 21
+
+- **MudBlazor 9.14.0 → 9.16.0** and **Playwright 1.63.0 → 1.66.1** for the accessibility audit. Nothing has a known vulnerability. The 11.0 packages need .NET 11, so they wait for a move off .NET 10 of their own.
+- **GitHub Actions on Node 24.** checkout, setup-dotnet and setup-node move to v5 and upload-artifact to v6, so CI stops warning that Node 20 is deprecated before GitHub turns it off.
+- **Workstation GC.** LifeHub serves one person on a small server beside a model that now stays loaded (`OLLAMA_KEEP_ALIVE=-1`). Server GC keeps a heap per core and held 7 GB after the Dec 16 stress test; workstation GC keeps the app near what it uses.
+
 ## 077 · Learning: videos for lessons, study sessions on the calendar
 
 - **Why:** you asked for videos on lesson topics and for study time to go on your calendar by itself.
