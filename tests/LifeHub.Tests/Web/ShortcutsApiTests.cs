@@ -69,7 +69,9 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
         var body = (await response.Content.ReadFromJsonAsync<ApiEndpoints.HealthResponse>())!;
         Assert.Equal(morning, body.Date);
         Assert.Equal(1, body.Skipped);
-        Assert.Equal(["sleep", "movement"], body.Saved);
+        // The stages also give sleep quality (decision 082): 7.5 hours with no wake is 5.
+        Assert.Equal(["sleep", "movement", "sleep quality"], body.Saved);
+        Assert.Equal(5, body.SleepQuality);
 
         var c = (await life.CheckInAsync(date))!;
         Assert.True(c.SleepFromHealth && c.MovementFromHealth);
