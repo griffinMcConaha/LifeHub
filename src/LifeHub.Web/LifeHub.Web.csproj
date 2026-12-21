@@ -6,6 +6,9 @@
     <!-- The SDK only restores the package that ships blazor.web.js when it sees .razor files.
          The Dockerfile restores from the .csproj alone (for layer caching), so say it explicitly. -->
     <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+    <!-- One person on a small server, next to a model that stays loaded: workstation GC keeps the
+         app's memory near what it uses instead of growing per core (decision 074). -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MudBlazor" />
