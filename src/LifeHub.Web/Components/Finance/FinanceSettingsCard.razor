@@ -2,6 +2,7 @@
 @inject FinanceStore Store
 @inject FinanceOptions FinanceConfig
 @inject IOptions<LifeHubOptions> AppOptions
+@inject FinanceMailSync Mail
 
 <article class="card settings-card" id="finance" aria-labelledby="finance-title">
     <h2 class="card-title" id="finance-title"><Icon Path="@Icons.Material.Rounded.AccountBalanceWallet" />Finance</h2>
@@ -23,7 +24,20 @@
         {
             <div><dt>Signs in as</dt><dd><code>@sheets.ServiceAccountEmail</code></dd></div>
         }
-        <div><dt>Writes</dt><dd>@(Store.Source.CanWrite ? "Category, Need / Want and Paid, after you confirm" : "Off (read-only)")</dd></div>
+        <div><dt>Writes</dt><dd>@(Store.Source.CanWrite ? (Mail.IsOn ? "Category, Need / Want and Paid after you confirm, and new rows from your mail" : "Category, Need / Want and Paid, after you confirm") : "Off (read-only)")</dd></div>
+        <div>
+            <dt>From your mail</dt>
+            <dd>
+                @if (Mail.IsOn)
+                {
+                    <span class="status status-success"><Icon Path="@Icons.Material.Rounded.CheckCircle" />@Mail.MailboxName, every @(Mail.Every.TotalHours >= 1 ? $"{Mail.Every.TotalHours:0.#} hours" : $"{Mail.Every.TotalMinutes:0} minutes")</span>
+                }
+                else
+                {
+                    <text>Off. Set <code>Mail__Imap__User</code> and a Gmail app password (<code>Mail__Imap__AppPassword</code>) on the server; the deploy guide has the steps.</text>
+                }
+            </dd>
+        </div>
         <div>
             <dt>Last read</dt>
             <dd>

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace LifeHub.Infrastructure.Finance;
 
-/// <summary>"Finance:Mail" configuration (decision 078).</summary>
+/// <summary>"Finance:Mail" configuration (decision 080).</summary>
 public sealed class FinanceMailOptions
 {
     public const string SectionName = "Finance:Mail";
@@ -42,7 +42,7 @@ public sealed record FinanceMailRun(
 
 /// <summary>
 /// Reads pay, bills and charges from the owner's mail and adds the charges to the budget sheet
-/// (decision 078). The sheet stays the master: rows are appended under the last one with Cleared
+/// (decision 080). The sheet stays the master: rows are appended under the last one with Cleared
 /// unticked and the mail's tag in the notes, so they're easy to find, match to a statement or delete.
 /// Bills and pay statements are shown in LifeHub only.
 /// </summary>

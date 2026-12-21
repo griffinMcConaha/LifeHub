@@ -59,7 +59,7 @@ public sealed record MailSyncPlan(
     IReadOnlyList<MailFinding> PayWithoutDeposit);
 
 /// <summary>
-/// Reads pay, bills and charges out of the owner's email (decision 078). Rules only, no model: a
+/// Reads pay, bills and charges out of the owner's email (decision 080). Rules only, no model: a
 /// mail counts only when it names an amount next to a word like Total, Payment amount or Amount due,
 /// so a sale or a newsletter never becomes a charge.
 /// </summary>

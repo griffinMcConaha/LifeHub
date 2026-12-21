@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LifeHub.Tests.Infrastructure.Finance;
 
-/// <summary>Decision 078: a mail check against the sample sheet and sample mail.</summary>
+/// <summary>Decision 080: a mail check against the sample sheet and sample mail.</summary>
 public sealed class FinanceMailSyncTests : IDisposable
 {
     private readonly TestDb _db = new();

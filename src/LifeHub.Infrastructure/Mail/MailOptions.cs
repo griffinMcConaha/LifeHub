@@ -1,7 +1,7 @@
 namespace LifeHub.Infrastructure.Mail;
 
 /// <summary>
-/// "Mail:Imap" configuration: the owner's Gmail over IMAP with an app password (decision 078).
+/// "Mail:Imap" configuration: the owner's Gmail over IMAP with an app password (decision 080).
 /// The password is a server secret (Docker secret Mail__Imap__AppPassword), never in the repo or the browser.
 /// </summary>
 public sealed class MailOptions

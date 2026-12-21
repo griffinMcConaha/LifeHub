@@ -106,7 +106,7 @@ public sealed class SheetsFinanceSourceTests
         Assert.Equal(7, snapshot.Transactions.Count);
         Assert.Equal(5, snapshot.Accounts.Count);
         Assert.Empty(snapshot.Problems);
-        // The budget tabs in one call; the optional Dashboard tab (decision 078) in a second, so a sheet without one still loads.
+        // The budget tabs in one call; the optional Dashboard tab (decision 080) in a second, so a sheet without one still loads.
         Assert.Single(google.Calls, c => c.Url.Contains("batchGet", StringComparison.Ordinal) && c.Url.Contains("Transactions", StringComparison.Ordinal));
         Assert.Single(google.Calls, c => c.Url.Contains("batchGet", StringComparison.Ordinal) && c.Url.Contains("Dashboard", StringComparison.Ordinal));
 

@@ -3,7 +3,7 @@ using LifeHub.Core.Mail;
 
 namespace LifeHub.Tests.Core.Finance;
 
-/// <summary>Decision 078: pay, bills and charges read from mail. All mail here is made up.</summary>
+/// <summary>Decision 080: pay, bills and charges read from mail. All mail here is made up.</summary>
 public sealed class FinanceMailTests
 {
     private static readonly TimeZoneInfo Zone = TimeZoneInfo.Utc;

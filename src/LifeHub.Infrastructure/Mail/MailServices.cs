@@ -9,7 +9,7 @@ namespace LifeHub.Infrastructure.Mail;
 public static class MailServices
 {
     /// <summary>
-    /// The one mail link (decision 078): the owner's Gmail when Mail:Imap:User and AppPassword are set,
+    /// The one mail link (decision 080): the owner's Gmail when Mail:Imap:User and AppPassword are set,
     /// sample mail in the demo, and otherwise a mailbox that says it isn't set up.
     /// </summary>
     public static IServiceCollection AddMail(this IServiceCollection services, IConfiguration configuration, LifeHubOptions app)

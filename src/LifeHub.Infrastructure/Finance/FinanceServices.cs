@@ -72,7 +72,7 @@ public static class FinanceServices
         }
         services.AddSingleton<FinanceStore>();
 
-        // Pay, bills and charges from the owner's mail (decision 078), through the one mail link.
+        // Pay, bills and charges from the owner's mail (decision 080), through the one mail link.
         var mail = new FinanceMailOptions();
         configuration.GetSection(FinanceMailOptions.SectionName).Bind(mail);
         services.AddSingleton(mail);

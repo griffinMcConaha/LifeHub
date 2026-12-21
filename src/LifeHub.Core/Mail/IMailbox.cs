@@ -15,7 +15,7 @@ public sealed record MailReadResult(IReadOnlyList<MailMessage> Messages, string?
 }
 
 /// <summary>
-/// The owner's mailbox, read only. One link for every LifeHub feature that reads mail (decision 078),
+/// The owner's mailbox, read only. One link for every LifeHub feature that reads mail (decision 080),
 /// so there is one setup step and one place that decides what is fetched.
 /// </summary>
 public interface IMailbox
