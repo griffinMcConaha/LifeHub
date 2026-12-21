@@ -27,7 +27,15 @@ public sealed class DemoResetTests : IDisposable
     }
 
     private DemoReset Reset(bool demo) =>
-        new(_db, _samples, new LifeHub.Infrastructure.LifeOs.LifeOsSampleData(_db, _clock), Options.Create(new LifeHubOptions { Demo = demo, StoragePath = _root }), NullLogger<DemoReset>.Instance);
+        new(_db, _samples, new LifeHub.Infrastructure.LifeOs.LifeOsSampleData(_db, _clock), CavsSample(), Options.Create(new LifeHubOptions { Demo = demo, StoragePath = _root }), NullLogger<DemoReset>.Instance);
+
+    private LifeHub.Infrastructure.Cavs.CavsSampleData CavsSample()
+    {
+        var settings = new PlatformSettings(_db, Options.Create(new LifeHubOptions()), _clock);
+        var cavs = new LifeHub.Infrastructure.Cavs.CavsService(_db, new LifeHub.Infrastructure.Cavs.FakeNbaSchedule(_clock), settings,
+            new LifeHub.Infrastructure.Insights.ReminderService(_db, _clock), _clock, NullLogger<LifeHub.Infrastructure.Cavs.CavsService>.Instance);
+        return new LifeHub.Infrastructure.Cavs.CavsSampleData(_db, cavs, _clock);
+    }
 
     [Fact]
     public async Task Visitors_changes_are_wiped_and_the_samples_come_back()
@@ -59,6 +67,8 @@ public sealed class DemoResetTests : IDisposable
         await using var after = _db.CreateDbContext();
         Assert.Equal(expectedReleases, await after.Releases.CountAsync());
         Assert.Equal(expectedPlays, await after.Plays.CountAsync());
+        Assert.True(await after.CavsGames.AnyAsync(g => g.InPlan));
+        Assert.Single(await after.CavsEvents.ToListAsync());
         Assert.DoesNotContain(await after.Releases.Select(r => r.Title).ToListAsync(), t => t == "Visitor's Record");
         Assert.Empty(after.ApiTokens);
         Assert.False(Directory.Exists(Path.Combine(_root, "photos")));

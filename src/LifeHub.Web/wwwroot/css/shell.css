@@ -294,7 +294,7 @@
 /* ---------- More sheet (phones, decision 060) ----------
    The sections without a tab as big buttons, then every sub-page in two columns. */
 .more-sheet ul { list-style: none; margin: 0; padding: 0; }
-.more-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-2); }
+.more-shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-2); }
 .more-shortcut { min-height: 88px; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-3) var(--space-2); text-align: center; }
 .more-group h3 { font-size: var(--font-size-sm); font-weight: 700; color: var(--shell-text-muted); margin: var(--space-4) var(--space-1) var(--space-1); }
 .more-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px var(--space-2); }
