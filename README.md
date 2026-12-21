@@ -202,7 +202,7 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 | `POST /api/v1/tasks` `{"title": "Call the landlord"}` | Add a task to the Inbox, or to Today's list with `"today": true`. Optional `due` (`2026-12-31`), `minutes` (1 to 1440), `notes` and `link` (an `http(s)` address, for the Share Sheet). |
 | `POST /api/v1/habits/done` `{"name": "Gym"}` | Mark a habit done for today. The start of a name works when it fits one habit; if it fits more, you get 409 and nothing changes. Sending it twice leaves it done. Optional `date` (up to 7 days back). |
 | `GET /api/v1/today` | What Today's Also today card shows: `summary` (one sentence for Siri) and `lines` (`title`, `detail`). |
-| `POST /api/v1/health` `{"sleepText": "start\|end\|stage…", "exerciseMinutes": 35}` | Apple Health for today's check-in: last night's sleep (noon to noon, overlaps counted once) and today's exercise minutes. Numbers you typed are kept. Optional `date` (up to 7 days back), or `sleepHours` already summed. See [`docs/apple-health.md`](docs/apple-health.md). |
+| `POST /api/v1/health` `{"sleepText": "start\|end\|stage…", "exerciseMinutes": 35}` | Apple Health for today's check-in: last night's sleep (noon to noon, overlaps counted once) and today's exercise minutes, plus optional `restingHeartRate` and `hrv`. LifeHub works out sleep quality from the stages and estimates energy from the heart readings. Numbers you set are kept. Optional `date` (up to 7 days back), or `sleepHours` already summed. See [`docs/apple-health.md`](docs/apple-health.md). |
 
 Step-by-step Shortcuts for the last four calls are in [`docs/shortcuts.md`](docs/shortcuts.md).
 

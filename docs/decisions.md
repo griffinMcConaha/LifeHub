@@ -678,3 +678,13 @@ Asked and answered with the owner:
 - **Without a Shortcut, nothing changes:** the boxes stay, as before.
 - **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
 - **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
+
+## 082 · Health sets sleep quality and estimates energy
+
+- **Why:** you wanted sleep to come from Health's own sleep measure and the check-in to use more of what Health has, so less is left to rate by hand.
+- **Apple's scores are closed.** Apple's Sleep Score and Readiness score can't be read by Shortcuts or any other app (Apple's developer forums, Sep 2025; Readiness has no HealthKit type). The data under them can be: sleep stages, heart rate variability and resting heart rate. So LifeHub works out its own two ratings from that.
+- **Sleep quality** comes from the night's stages, following the two Sleep Score parts the samples carry: how long you slept and how long you lay awake in the middle. 7.5 hours or more is 5, down to 1 under 5 hours; 30 minutes awake takes one off, an hour two. Bedtime regularity, Apple's third part, would need past bedtimes kept, so it's left out.
+- **Energy** is estimated like a readiness score: this morning's heart rate variability and resting heart rate against the middle of your last 30 mornings, and last night's sleep, starting from 3. It waits for 7 mornings of readings. Today says "Health estimates energy" so a lighter day never reads as something you rated.
+- **More is kept.** To have a usual to compare with, each check-in now keeps that morning's resting heart rate and heart rate variability. Remove Health numbers in Settings takes them off too.
+- **Yours wins.** Pick another energy or sleep quality number and it's yours for the day; Health fills the next day as usual. Mood stays yours.
+- `HealthImport.SleepQuality` and `HealthImport.EstimateEnergy` are in Core with tests. New columns on `lo_check_ins`: `SleepQualityFromHealth`, `EnergyFromHealth`, `RestingHeartRate`, `HeartRateVariability`.

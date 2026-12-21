@@ -93,11 +93,14 @@ public static partial class LifeOsViews
         }
         return checkIn?.Energy switch
         {
-            <= 2 and > 0 => new(planned, baseMinutes * 2 / 3, $"Energy {checkIn.Energy} of 5 this morning, so a lighter day"),
-            5 => new(planned, baseMinutes + 60, "Energy 5 of 5 this morning"),
-            _ => new(planned, baseMinutes, checkIn?.Energy is null ? "Your usual day" : $"Energy {checkIn.Energy} of 5 this morning"),
+            <= 2 and > 0 => new(planned, baseMinutes * 2 / 3, $"{EnergyWords(checkIn)} {checkIn.Energy} of 5 this morning, so a lighter day"),
+            5 => new(planned, baseMinutes + 60, $"{EnergyWords(checkIn)} 5 of 5 this morning"),
+            _ => new(planned, baseMinutes, checkIn?.Energy is null ? "Your usual day" : $"{EnergyWords(checkIn)} {checkIn.Energy} of 5 this morning"),
         };
     }
+
+    // Health's estimate says so, so a lighter day never reads as something you rated (decision 082).
+    private static string EnergyWords(CheckIn c) => c.EnergyFromHealth ? "Health estimates energy" : "Energy";
 
     public static HabitView Habit(Habit habit, DateOnly today)
     {
