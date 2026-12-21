@@ -662,3 +662,11 @@ Asked and answered with the owner:
 - **MudBlazor 9.14.0 → 9.16.0** and **Playwright 1.63.0 → 1.66.1** for the accessibility audit. Nothing has a known vulnerability. The 11.0 packages need .NET 11, so they wait for a move off .NET 10 of their own.
 - **GitHub Actions on Node 24.** checkout, setup-dotnet and setup-node move to v5 and upload-artifact to v6, so CI stops warning that Node 20 is deprecated before GitHub turns it off.
 - **Workstation GC.** LifeHub serves one person on a small server beside a model that now stays loaded (`OLLAMA_KEEP_ALIVE=-1`). Server GC keeps a heap per core and held 7 GB after the Dec 16 stress test; workstation GC keeps the app near what it uses.
+
+## 075 · Shortcuts can add a task and mark a habit done
+
+- **Why:** you asked for more Shortcuts beyond Apple Health. Adding a task and ticking a habit were the two things you do every day in LifeHub that had no Shortcut.
+- **Add a task.** `POST /api/v1/tasks` puts a task in the Inbox, or on Today's list with `today`. It takes a due date, minutes, notes and a link, so a Share Sheet Shortcut can save the page you're reading as a task. Only `http` and `https` links are kept, since the task page shows them as links.
+- **Mark a habit done.** `POST /api/v1/habits/done` takes a habit's name or the start of it. Unlike the chip on Home, it only ever marks done, so an automation that runs twice (arriving at the gym, a workout ending) can't untick it. A name that fits two habits changes nothing, as with People.
+- **Running by themselves.** docs/shortcuts.md now lists automations that suit LifeHub: arriving at the gym, a workout ending, the morning and evening Health sends, and hearing the day in the morning.
+- **Not added yet:** more Apple Health numbers (steps, resting heart rate, weight). Each is more health data kept, so it waits for your say.
