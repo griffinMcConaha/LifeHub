@@ -12,7 +12,7 @@ public sealed partial class WebSecurityTests
     [
         "/", "/calendar", "/settings", "/settings/reminders", "/not-found",
         "/finance", "/finance/cashflow", "/finance/recurring", "/finance/spending", "/finance/transactions",
-        "/insights", "/insights/ask", "/insights/reminders", "/insights/year",
+        "/insights", "/insights/ask", "/insights/reminders", "/insights/week", "/insights/year",
         "/lifeos", "/lifeos/board", "/lifeos/goals", "/lifeos/habits", "/lifeos/journal", "/lifeos/people",
         "/lifeos/review", "/lifeos/study", "/lifeos/timeline", "/lifeos/week",
         "/media/add", "/media/bulk", "/media/bulk/discogs", "/media/bulk/paste", "/media/bulk/shelf",

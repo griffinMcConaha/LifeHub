@@ -682,6 +682,15 @@ Asked and answered with the owner:
 - **Kept out:** the hub doesn't sign in to SeatGeek or touch tickets; the button only opens the site. It isn't on the shared Calendar yet, so changes to calendar code stay in their own work.
 - Tables `cv_games` and `cv_events`, with migrations for SQLite and Postgres. Cavs is a tool beside Calendar and Insights, so the phone's More sheet has four big buttons.
 
+## 077 · Learning: videos for lessons, study sessions on the calendar
+
+- **Why:** you asked for videos on lesson topics and for study time to go on your calendar by itself.
+- **Videos.** Each lesson has a Watch list under the reading. Twelve lessons have hand-picked videos from DigiKey's Introduction to RTOS series (an ESP32 with FreeRTOS, like the path's project): tasks, timing, queues, interrupts, sharing, memory, and the matching survey lessons. Every lesson and your own topics also get a YouTube search for the title, with "embedded" or "FreeRTOS" added for built-in lessons. Videos open on YouTube in a new tab, never embedded, so the page loads nothing from Google. Picked links live in `LessonVideos`, with a test that each belongs to a real lesson.
+- **Study sessions.** Off until you turn it on in the Study sessions card on the Learn tab. Pick days, a start time and a length (15 to 90 minutes, 30 by default). LifeHub then keeps a week ahead filled: one schedule block a day on the days you picked, called "Study: <today's lesson>" for today and "Study session" for later days. If something is already there (a block, or the routine), the session moves to just after it, up to three hours later and never past 11:30 PM; otherwise that day gets none.
+- **They're ordinary blocks.** They show on the Timeline and the Calendar, in the calendar feed, and in Google Calendar when that's set up (decision 047), so no second calendar link was built. A sync is asked for after each change.
+- **Yours to change.** Each session carries a `study:<date>` key and LifeHub only changes or removes those. A day gets one session: move or delete it and it isn't put back. A session you renamed keeps its name. Changing the days or time moves sessions that haven't started; turning it off removes them. The days already given a session are kept for two weeks (`lifeos.study.placed`), the choices in one setting (`lifeos.study.sessions`), so there's no migration.
+- **When.** A minute after start, then hourly, and each time the Learn tab opens.
+
 ## 078 · Sleep and movement fill themselves, and a short night lightens the day
 
 - **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
@@ -689,6 +698,16 @@ Asked and answered with the owner:
 - **Without a Shortcut, nothing changes:** the boxes stay, as before.
 - **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
 - **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
+
+## 083 · A Sunday review that fills itself in
+
+- **Why:** you wanted one page each Sunday with your sleep and gym trend, what you learned, new records and the week ahead, as automated as possible. The weekly digest is a few lines for push or email, and the guided weekly review asks you to work through it; neither shows the week at a glance.
+- **Insights › Sunday review** (`/insights/week`). Five tiles (sleep, exercise, learned, collection, tasks), the seven days as a strip (sleep bar, minutes moving, active or rest), a four-week trend table, the week ahead beside it, then a few plain sentences per part and your habits against their aim. Earlier weeks are one tap back.
+- **Nothing to press, nothing stored.** Like Year in review (decision 034), it's worked out on every visit from the rows you already log: check-ins (Apple Health fills sleep and movement, decision 070), habits, finished tasks, the day's skill and study sessions, Study cards, copies added, plays and work wins. It opens on the same week as the guided review: from Saturday the current week, otherwise the week just finished.
+- **An active day** is 20 or more minutes moving, an exercise habit ticked or an exercise task done, using the Week page's exercise words (decision 066). The exercise tile reads against the Week page's exercise days setting.
+- **The week ahead** comes from the Week page for the next week: one-off blocks and exercise from your routine with their times, then tasks and repeats, four a day and a count of the rest (other routine blocks repeat daily and would crowd it). Bills due show by name only. It shows only on the latest week, since an older week's "next week" is history. Your top three from the guided review show under it; until you've done the review there's a button to start it.
+- **It finds you.** The Saturday-to-Monday bell nudge now opens the Sunday review, which leads into the five-minute guided review, so there's still one nudge. The weekly digest's push or email link opens it too.
+- **Lessons you marked known in an area check don't count as learned**, and a lesson picked twice counts once.
 
 ## 084 · Price watch: the most you'd pay, and an alert when it's reached
 
