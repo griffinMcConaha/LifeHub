@@ -127,6 +127,7 @@ const screens = [
     await p.getByLabel(/^Explain it in your own words/).fill('It lines fields up to their size, so order changes the padding.');
     await p.getByRole('button', { name: /^(Compare with the lesson|Check it)$/ }).click(); await settle(p, 300);
   } },
+  { name: 'Study sessions', path: '/lifeos/study', then: async p => { const on = p.getByRole('button', { name: 'Add them to my calendar' }); if (await on.count()) { await on.click(); await settle(p, 500); } } },
   { name: 'Study area check', path: '/lifeos/study', then: async p => { await p.locator('section[aria-labelledby=check-title]').getByRole('button').first().click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Study cards', path: '/lifeos/study?tab=cards' },
   { name: 'Study progress', path: '/lifeos/study?tab=progress' },

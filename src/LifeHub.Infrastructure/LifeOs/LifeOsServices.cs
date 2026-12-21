@@ -13,6 +13,8 @@ public static class LifeOsServices
         services.AddSingleton<LearningService>();
         services.AddSingleton<CardDrafter>();
         services.AddSingleton<ExplanationChecker>();
+        services.AddSingleton<StudySessionPlanner>();
+        services.AddHostedService<StudySessionService>();
         services.AddSingleton<PccImporter>();
         services.AddSingleton<LifeOsSampleData>();
         return services;
