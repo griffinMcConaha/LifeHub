@@ -9,7 +9,7 @@ namespace LifeHub.Infrastructure.MediaVault.PriceWatch;
 
 public static class PriceWatchServices
 {
-    /// <summary>The wishlist price watch (decision 076). Its sources stay off until their keys are set.</summary>
+    /// <summary>The wishlist price watch (decision 084). Its sources stay off until their keys are set.</summary>
     public static IServiceCollection AddPriceWatch(this IServiceCollection services, IConfiguration configuration, LifeHubOptions options)
     {
         services.Configure<ItadOptions>(configuration.GetSection(ItadOptions.SectionName));

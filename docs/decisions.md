@@ -671,7 +671,26 @@ Asked and answered with the owner:
 - **Running by themselves.** docs/shortcuts.md now lists automations that suit LifeHub: arriving at the gym, a workout ending, the morning and evening Health sends, and hearing the day in the morning.
 - **Not added yet:** more Apple Health numbers (steps, resting heart rate, weight). Each is more health data kept, so it waits for your say.
 
-## 076 · Price watch: the most you'd pay, and an alert when it's reached
+## 076 · A Cavs hub for season-ticket games
+
+- **Why:** Griffin has a Cavs season plan with a ticket exchange, and wanted one page that shows his home games and member events and nudges him to swap the games he can't make, as automatically as possible.
+- **The schedule reads itself.** Home games come from the NBA's public season schedule (`Cavs:ScheduleUrl`, no key), read a minute after start-up when due and then every 12 hours. Only games at Rocket Arena count; a "home" game played abroad isn't covered by the plan. A game the league hasn't timed yet sits at 7 PM on its date and says "time to be set". Development, the tests and the demo use an offline season around today.
+- **Which games are his is one pass of ticks.** The plan's games are only listed in his SeatGeek account, and the team's game-day mails arrive a day or two before each game, too late to swap. So each home game has **In my plan**, ticked once. After that the sync moves dates and times and never touches his ticks, choices or notes. A future game that drops out of the schedule is marked gone, not deleted, so a choice on it comes back with it.
+- **Each plan game has a plan:** Going, Can't make it, Swapped or Passed on, starting at Not sure.
+- **The exchange window.** The exchange stops taking a game 48 business hours before tip-off. LifeHub counts that as weekday hours only, so a Monday 7 PM game closes the Thursday before at 7 PM; holidays aren't known, so the page says "about". Plan games still Not sure or Can't make it are listed first, soonest closing first; in the last 7 days they ring the bell; **Remind me** makes an ordinary reminder for 9 AM the day before (so ntfy, email or Shortcuts send it if they're set up). After the window closes the game says transfer or resale still works.
+- **Member events are added by hand** (title, date, times, place, notes, going). LifeHub has no mail reader, and the invites come by mail. Events that are on a calendar LifeHub reads can be brought in later.
+- **Kept out:** the hub doesn't sign in to SeatGeek or touch tickets; the button only opens the site. It isn't on the shared Calendar yet, so changes to calendar code stay in their own work.
+- Tables `cv_games` and `cv_events`, with migrations for SQLite and Postgres. Cavs is a tool beside Calendar and Insights, so the phone's More sheet has four big buttons.
+
+## 078 · Sleep and movement fill themselves, and a short night lightens the day
+
+- **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
+- **Health's numbers, not boxes.** Once Health has sent in the last two weeks, the check-in shows "From Apple Health: 7.2h of sleep and 35 min of movement" in place of the two number boxes. **Correct sleep or movement** brings the boxes back for a wrong number. A number you type stays for that day only; Health fills the next day as usual. Saving a rating keeps Health's numbers as Health's.
+- **Without a Shortcut, nothing changes:** the boxes stay, as before.
+- **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
+- **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
+
+## 084 · Price watch: the most you'd pay, and an alert when it's reached
 
 - **What:** MediaVault → Price watch (`/media/price-watch`, also a button on the Wishlist). Each item has the most you'd pay. LifeHub checks every 6 hours and, the first time an item's price is at or under that, sends one alert through the reminder channels (ntfy, email) and shows it in the notifications panel. A further drop alerts again; a rise above the target re-arms it. Its link opens the page in LifeHub, which links on to the listing. **Nothing is ever bought.**
 - **Where prices come from**, official APIs only:
@@ -681,11 +700,3 @@ Asked and answered with the owner:
 - **Not used, and why:** store pages (LEGO.com, Nintendo eShop, Amazon, Target, Walmart, Best Buy's site) aren't scraped: their terms forbid automated access. Nintendo has no public price API. Best Buy's API refuses keys for free email addresses. Amazon's needs an affiliate account with sales. BrickLink and Brickset don't give current shop prices for a sealed set.
 - **Newest price only.** Each check replaces the last; a failed check clears the price (an old one can't be shown as current) but keeps the alert state, so the same price isn't pushed twice. Watches live in `mv_price_watches`; removing a record removes its watch.
 - **Off until set up.** Each source says on the page when its key is missing. The demo and tests never call IsThereAnyDeal or eBay. Setup: [`docs/price-watch.md`](price-watch.md).
-
-## 078 · Sleep and movement fill themselves, and a short night lightens the day
-
-- **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
-- **Health's numbers, not boxes.** Once Health has sent in the last two weeks, the check-in shows "From Apple Health: 7.2h of sleep and 35 min of movement" in place of the two number boxes. **Correct sleep or movement** brings the boxes back for a wrong number. A number you type stays for that day only; Health fills the next day as usual. Saving a rating keeps Health's numbers as Health's.
-- **Without a Shortcut, nothing changes:** the boxes stay, as before.
-- **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
-- **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.

@@ -1,7 +1,7 @@
 # Price watch setup
 
 MediaVault → **Price watch** checks prices every 6 hours and tells you when something drops to
-the most you'd pay (decision 076). It never buys anything. Records work as soon as the Discogs
+the most you'd pay (decision 084). It never buys anything. Records work as soon as the Discogs
 token is set. Steam games and LEGO sets or console games each need one free key.
 
 ## Alerts on your phone

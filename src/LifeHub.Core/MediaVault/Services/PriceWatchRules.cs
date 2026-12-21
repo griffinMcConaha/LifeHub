@@ -7,7 +7,7 @@ namespace LifeHub.Core.MediaVault.Services;
 /// <summary>A price seen at one source.</summary>
 public sealed record PriceQuote(decimal Price, string Currency, string Source, string? Url, string? Detail);
 
-/// <summary>The rules behind the price watch (decision 076), kept free of I/O so they can be tested.</summary>
+/// <summary>The rules behind the price watch (decision 084), kept free of I/O so they can be tested.</summary>
 public static partial class PriceWatchRules
 {
     /// <summary>

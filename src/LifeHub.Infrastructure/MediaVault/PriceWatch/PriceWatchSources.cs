@@ -10,7 +10,7 @@ public sealed record SourceResult(PriceQuote? Quote, string? Problem)
     public static SourceResult Missing(string problem) => new(null, problem);
 }
 
-/// <summary>Where the price watch looks prices up (decision 076). Each source handles some kinds of item.</summary>
+/// <summary>Where the price watch looks prices up (decision 084). Each source handles some kinds of item.</summary>
 public interface IPriceWatchSource
 {
     string Name { get; }

@@ -1,6 +1,6 @@
 namespace LifeHub.Core.MediaVault.Entities;
 
-/// <summary>What a watched item is: it picks where its price is looked up (decision 076).</summary>
+/// <summary>What a watched item is: it picks where its price is looked up (decision 084).</summary>
 public enum PriceWatchKind
 {
     /// <summary>A record or CD on the MediaVault wishlist: the lowest Discogs listing.</summary>
