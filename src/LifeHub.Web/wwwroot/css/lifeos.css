@@ -268,3 +268,13 @@
   .lo-suggestion { flex-wrap: wrap; }
   .lo-suggestion-actions { width: 100%; justify-content: flex-start; padding-left: calc(24px + var(--space-2)); }
 }
+
+/* Videos and study sessions (decision 077) */
+.lo-videos { margin: var(--space-3) 0; }
+.lo-videos h4 { margin: 0 0 var(--space-1); }
+.lo-videos ul, .lo-session-list { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); overflow-wrap: anywhere; }
+.lo-videos a { display: inline-flex; align-items: center; min-height: 44px; }
+.lo-session-list { margin-bottom: var(--space-3); }
+.lo-session-list li { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); }
+.lo-session-fields { gap: var(--space-3); flex-wrap: wrap; }
+.lo-session-fields .field { margin: 0; min-width: 9rem; }

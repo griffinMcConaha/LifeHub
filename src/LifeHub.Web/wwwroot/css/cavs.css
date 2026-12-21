@@ -1,0 +1,30 @@
+/* Cavs hub (decision 076). Tokens only. The plan's state is always said in words; color is a second cue. */
+.cavs { --cv-wine: var(--module-finance); }
+.cv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.cv-game {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3); border: 1px solid var(--border-decorative); border-radius: var(--radius-sm);
+}
+.cv-game.cv-mine { border-left: 4px solid var(--accent); }
+.cv-game.cv-soon { border-color: var(--status-warning); }
+.cv-game-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.cv-matchup { font-weight: 650; display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.cv-notes { overflow-wrap: anywhere; }
+.cv-month { font-size: var(--font-size-sm); color: var(--text-muted); margin: var(--space-4) 0 var(--space-2); }
+.cv-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--control-border); border-radius: var(--control-radius); padding: 2px; gap: 2px; }
+.cv-seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--text-on-accent); }
+.cv-next-matchup { font-size: var(--font-size-lg); font-weight: 700; display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-1); }
+.cv-plan { font-weight: 650; }
+.cv-plan-going { color: var(--status-success); }
+.cv-plan-cantmake, .cv-plan-notsure { color: var(--status-warning); }
+.cv-add { margin-top: var(--space-3); }
+.cv-add > summary { list-style: none; display: inline-flex; }
+.cv-add > summary::-webkit-details-marker { display: none; }
+.cv-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-3); }
+.cv-grow { flex: 1 1 200px; }
+.cv-sync { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.cv-sync .link-button { min-height: 44px; }
+@media (max-width: 640px) {
+  .cv-game { align-items: stretch; flex-direction: column; }
+  .cv-seg .btn { flex: 1 1 auto; }
+}

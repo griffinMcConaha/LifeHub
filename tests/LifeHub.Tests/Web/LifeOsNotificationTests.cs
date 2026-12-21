@@ -44,7 +44,7 @@ public sealed class LifeOsNotificationTests
     {
         var today = new DateOnly(2026, 12, day);
         var list = LifeOsNotificationSource.Build([Task("Someday", null)], null, today);
-        Assert.Equal(expected, list.Any(n => n.Href == "/lifeos/review"));
+        Assert.Equal(expected, list.Any(n => n.Href == "/insights/week"));
     }
 
     [Fact]

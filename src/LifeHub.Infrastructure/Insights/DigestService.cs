@@ -82,7 +82,7 @@ public sealed partial class DigestService(
     {
         if (!CanSend) return 0;
         var text = await PreviewAsync(ct);
-        var message = new ReminderMessage(text.Title, text.Body, delivery.Value.LinkFor("/"), Subject: text.Title);
+        var message = new ReminderMessage(text.Title, text.Body, delivery.Value.LinkFor("/insights/week"), Subject: text.Title);
         var sent = 0;
         foreach (var channel in dispatcher.Channels.Where(c => c.IsConfigured))
         {

@@ -81,9 +81,14 @@ const screens = [
   { name: 'Calendar month', path: '/calendar' },
   { name: 'Calendar week', path: '/calendar', then: async p => { await p.getByRole('button', { name: 'Week', exact: true }).click(); await settle(p); } },
   { name: 'Calendar add block', path: '/calendar', then: async p => { await p.locator('.cal-add summary').click(); await settle(p, 300); } },
+  { name: 'Cavs', path: '/cavs' },
+  { name: 'Cavs, my plan', path: '/cavs', then: async p => { await p.getByRole('button', { name: 'My plan', exact: true }).click(); await settle(p); } },
+  { name: 'Cavs, add an event', path: '/cavs', then: async p => { await p.locator('.cv-add summary').first().click(); await settle(p, 300); } },
   { name: 'Insights overview', path: '/insights' },
   { name: 'Reminders', path: '/insights/reminders' },
   { name: 'Ask', path: '/insights/ask' },
+  { name: 'Sunday review', path: '/insights/week' },
+  { name: 'Sunday review, week before', path: '/insights/week', then: async p => { await p.getByRole('link', { name: 'Week before', exact: true }).click(); await settle(p); } },
   { name: 'Year in review', path: '/insights/year' },
   { name: 'Ask answers and a draft', path: '/insights/ask', then: async p => {
     for (const q of ['How much did I spend on dining out this month?', 'Remind me to call the dentist tomorrow at 9am']) {
@@ -127,6 +132,7 @@ const screens = [
     await p.getByLabel(/^Explain it in your own words/).fill('It lines fields up to their size, so order changes the padding.');
     await p.getByRole('button', { name: /^(Compare with the lesson|Check it)$/ }).click(); await settle(p, 300);
   } },
+  { name: 'Study sessions', path: '/lifeos/study', then: async p => { const on = p.getByRole('button', { name: 'Add them to my calendar' }); if (await on.count()) { await on.click(); await settle(p, 500); } } },
   { name: 'Study area check', path: '/lifeos/study', then: async p => { await p.locator('section[aria-labelledby=check-title]').getByRole('button').first().click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Study cards', path: '/lifeos/study?tab=cards' },
   { name: 'Study progress', path: '/lifeos/study?tab=progress' },
