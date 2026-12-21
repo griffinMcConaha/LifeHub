@@ -79,6 +79,8 @@
 .fin-filter-body { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; width: 100%; }
 .fin-filter-body .field { flex: 1 1 10rem; min-width: 0; }
 .fin-note-more summary { list-style: none; cursor: pointer; }
+/* A folded note is something to press, so it gets a full 44px target (the note itself stays one line). */
+.fin-note-more > summary.fin-note { box-sizing: border-box; min-height: 44px; padding: 13px 0; line-height: 18px; }
 .fin-note-more summary::-webkit-details-marker { display: none; }
 .fin-note-more[open] summary { display: none; }
 .fin-clamp1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
