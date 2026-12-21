@@ -648,3 +648,11 @@ Asked and answered with the owner:
 - **Coming up.** The next 7 days in one list grouped by day, with a colored dot per module: unpaid bills (past due ones under Today), reminders on a later day and tasks due or planned after today. It replaces the bills list in the old Money section. Today's reminders show above it only when there are some.
 - **Tonight's pick leads with the cover**, large, on a purple-tinted card, with Log a play beside it.
 - `HomeViews.PullInIdeas` and `HomeViews.ComingUp` are in Core with tests.
+
+## 075 · Shortcuts can add a task and mark a habit done
+
+- **Why:** you asked for more Shortcuts beyond Apple Health. Adding a task and ticking a habit were the two things you do every day in LifeHub that had no Shortcut.
+- **Add a task.** `POST /api/v1/tasks` puts a task in the Inbox, or on Today's list with `today`. It takes a due date, minutes, notes and a link, so a Share Sheet Shortcut can save the page you're reading as a task. Only `http` and `https` links are kept, since the task page shows them as links.
+- **Mark a habit done.** `POST /api/v1/habits/done` takes a habit's name or the start of it. Unlike the chip on Home, it only ever marks done, so an automation that runs twice (arriving at the gym, a workout ending) can't untick it. A name that fits two habits changes nothing, as with People.
+- **Running by themselves.** docs/shortcuts.md now lists automations that suit LifeHub: arriving at the gym, a workout ending, the morning and evening Health sends, and hearing the day in the morning.
+- **Not added yet:** more Apple Health numbers (steps, resting heart rate, weight). Each is more health data kept, so it waits for your say.
