@@ -740,3 +740,16 @@ Asked and answered with the owner:
 - **The first thing on the page is "$358 left to spend"**, taken from the sheet's own Dashboard tiles so LifeHub and the sheet agree, with a per-day figure, the plan, and one bar with a mark where an even pace would be today. The status is a word with an icon: On track, Running ahead of plan, Over plan. Without a Dashboard tab it falls back to what's been spent.
 - **Needs you** comes next: transactions to sort, bills past due, bills found in mail, a pay statement without a deposit, balances more than a week old and Review Inbox items, each one line with one button, or "Nothing needs you right now". Unusual charges and price changes fold under "more worth a look".
 - **Folded by default:** bills after this week, each account group (its total shows), and each Review Inbox item. "Spending by section" became "Where it went": the top five categories and the rest as one line.
+
+## 087 · Liquid Glass on the bars, menus and sheets
+
+- **Why:** you wanted LifeHub to feel more like Apple's own apps, with Liquid Glass. This follows Apple's guidance in the Human Interface Guidelines (Materials): glass is for the layer of navigation and controls that floats above the content, it's used sparingly, and content itself stays solid.
+- **What's glass.** The phone's tab bar, the top bar, the desktop sidebar (now a panel floating in from the window's edges), a section's tab row, sheets, menus, the command palette, dialogs, tooltips and snackbars. Cards, chips and lists are content and stay solid, as decision 079 drew them.
+- **How it's drawn.** A translucent fill over a blur of what's behind it, a bright rim along the top edge (Apple's specular highlight), a soft sheen and a soft shadow. Text-heavy glass (sheets, menus, the sidebar, the top bar) uses a thicker, more opaque fill, as Apple's "regular" variant does, so text stays readable over anything. The selected tab sits on a brighter lens, and Quick add is the one tinted (blue) glass button, Apple's way of marking the main action.
+- **Scroll edges.** Content fades out under the top bar and above the floating tab bar, in place of a hard line.
+- **Floating sheets on phones:** inset from the screen's edges with every corner rounded.
+- **Press feedback:** tabs and big buttons give a little when pressed.
+- **Your device's settings win.** Reduce transparency turns glass into solid fills with no blur; Increase contrast makes it solid black or white with a visible border; Reduce motion drops the press animation. All of it is in `tokens.css`, so these swaps are one place.
+- **Blur only where it's cheap:** the fixed bars, the sidebar and open sheets. The section tab row sits on the plain page, so it's glass without blur, which keeps scrolling smooth on a phone.
+- **What a web page can't copy:** real lensing (glass bending what's behind it), highlights that move with the phone's motion, glass that flips light or dark by itself from what's under it, and controls morphing into one another. Not every browser tells a web page about Reduce transparency (Safari didn't when this was written), so on iPhone that one setting may not reach LifeHub; Increase contrast and Reduce motion do.
+- **Old colour names kept.** The slate colours from before decision 079 are aliases for the new grays, so a page written against them still draws.

@@ -108,6 +108,8 @@ public partial class TokenContrastTests
     [Fact]
     public void Dark_tab_bar_add_button_and_selected_tab_are_readable()
     {
+        Assert.True(Contrast("#FFFFFF", "#4388F5") >= 3, "white plus on the blue glass Quick add button (an icon, so 3:1)");
+        Assert.True(Contrast("#FFFFFF", "#1D5BC4") >= 4.5, "white plus on the light theme's blue glass");
         Assert.True(Contrast("#000000", "#D1D1D6") >= 4.5, "black on the shell accent (the tab bar's add button)");
         Assert.True(Contrast("#75A9FF", "#2C2C2E") >= 3, "the selected tab's icon on the frosted bar");
     }

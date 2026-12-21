@@ -81,3 +81,11 @@ body { --mud-palette-primary-rgb: 67,136,245; }
 
 /* MudBlazor focus to match ours */
 .mud-button-root:focus-visible, .mud-input-slot:focus-visible { box-shadow: var(--focus-ring); }
+
+/* Liquid Glass (decision 087): dialogs, menus, tooltips and snackbars are the thicker glass, like LifeHub's own sheets. */
+.mud-dialog, .mud-popover, .mud-snackbar {
+  background: var(--glass-sheen), var(--glass-fill-thick) !important;
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border-color: transparent !important;
+  box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+}

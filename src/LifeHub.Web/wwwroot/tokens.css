@@ -35,6 +35,18 @@
   --ink-950: #08070C;
   --ink-900: #17151C;
 
+  /* Old names kept as aliases, so a page written before decision 079 still finds its colour. */
+  --slate-950: var(--gray-950);
+  --slate-900: var(--black);
+  --slate-850: var(--gray-900);
+  --slate-800: var(--gray-900);
+  --slate-700: var(--gray-700);
+  --slate-500: var(--gray-500);
+  --slate-400: var(--gray-400);
+  --slate-300: var(--gray-300);
+  --slate-200: var(--gray-200);
+  --slate-50: var(--white);
+
   --green: #3FD18B;
   --red: #F26D6D;
   --amber: #F2B45C;
@@ -146,10 +158,30 @@
   --shell-active-bg: var(--gray-800);
   --shell-avatar-bg: var(--gray-700);
   --shell-theme-color: #000000; /* browser toolbar; js/theme.js copies it to <meta name="theme-color"> */
-  /* The phone's tab bar floats over the page as frosted glass, like Apple Health's. */
-  --shell-glass: rgb(44 44 46 / .72);
+  /*
+    Liquid Glass (decision 087). Only the navigation and control layer is glass: the tab bar, top bar, sidebar,
+    a section's tab row, sheets, menus and dialogs. Content (cards, chips) stays solid, as Apple's guidance asks.
+      --glass-fill        the "regular" glass for small bars and controls
+      --glass-fill-thick  more opaque, for glass that holds a lot of text (sheets, menus, the sidebar)
+      --glass-rim         the bright top edge and hairline that catch the light (Apple's specular highlight)
+      --glass-sheen       a soft light falling across the top of the glass
+      --glass-lens        the brighter capsule under a selected tab
+    Reduce transparency and Increase contrast swap these for solid fills (end of this file).
+  */
+  --glass-fill: rgb(44 44 48 / .58);
+  --glass-fill-thick: rgb(36 36 40 / .86);
+  --glass-blur: blur(22px) saturate(190%);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -1px 0 rgb(255 255 255 / .05), inset 0 0 0 1px rgb(255 255 255 / .09);
+  --glass-shadow: 0 12px 36px rgb(0 0 0 / .45), 0 2px 8px rgb(0 0 0 / .25);
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / .10), rgb(255 255 255 / 0) 45%);
+  --glass-lens: rgb(255 255 255 / .16);
+  --glass-tint: rgb(67 136 245 / .88); /* tinted glass for the one main action, Quick add */
+  --glass-tint-on: var(--white);
+  --scroll-edge: rgb(0 0 0 / .7);       /* content fades into this under the bars */
+  /* Older names, now the glass above. */
+  --shell-glass: var(--glass-fill);
   --shell-glass-border: rgb(255 255 255 / .10);
-  --shell-glass-blur: blur(24px) saturate(180%);
+  --shell-glass-blur: var(--glass-blur);
   --shell-tab-active: var(--blue-300); /* the selected tab's icon: LifeHub's own blue, never a module's */
   --rating-star: var(--amber);
   --module-finance: var(--blue-500);
@@ -227,7 +259,14 @@
   --shell-active-bg: var(--paper-150);
   --shell-avatar-bg: var(--paper-150);
   --shell-theme-color: #F2F2F7;
-  --shell-glass: rgb(255 255 255 / .72);
+  --glass-fill: rgb(255 255 255 / .62);
+  --glass-fill-thick: rgb(255 255 255 / .88);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / .95), inset 0 0 0 1px rgb(0 0 0 / .07);
+  --glass-shadow: 0 10px 30px rgb(0 0 0 / .12), 0 2px 6px rgb(0 0 0 / .06);
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / .55), rgb(255 255 255 / 0) 50%);
+  --glass-lens: rgb(0 0 0 / .07);
+  --glass-tint: rgb(29 91 196 / .92);
+  --scroll-edge: rgb(242 242 247 / .75);
   --shell-glass-border: rgb(0 0 0 / .08);
   --shell-tab-active: var(--blue-700);
   --card-border: rgb(0 0 0 / .05);
@@ -241,3 +280,19 @@
 [data-theme="light"] [data-module="lifeos"]  { --accent-text: var(--teal-700); }
 [data-theme="light"] [data-module="media"]   { --accent-text: var(--purple-700); --focus-ring-color: var(--purple-700);
                                                --surface-base: var(--paper-75); --surface-raised: var(--paper-25); }
+
+/* ---------- Glass and the device's accessibility settings (decision 087) ---------- */
+/* Reduce transparency: glass turns frosted-solid, nothing shows through. */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-fill: var(--gray-800); --glass-fill-thick: var(--gray-800); --glass-blur: none; --glass-sheen: none; --scroll-edge: var(--black); --glass-tint: var(--blue-500); --glass-tint-on: #0F1217; }
+  [data-theme="light"] { --glass-fill: var(--paper-0); --glass-fill-thick: var(--paper-0); --scroll-edge: var(--paper-50); --glass-tint: var(--blue-700); --glass-tint-on: var(--white); }
+}
+/* Increase contrast: solid black or white, with a border you can see. */
+@media (prefers-contrast: more) {
+  :root { --glass-fill: var(--black); --glass-fill-thick: var(--black); --glass-blur: none; --glass-sheen: none;
+          --glass-rim: inset 0 0 0 1px var(--gray-300); --glass-lens: var(--gray-700); --shell-glass-border: var(--gray-300);
+          --glass-tint: var(--blue-500); --glass-tint-on: #0F1217; }
+  [data-theme="light"] { --glass-fill: var(--paper-0); --glass-fill-thick: var(--paper-0);
+          --glass-rim: inset 0 0 0 1px var(--graphite-700); --glass-lens: var(--paper-150); --shell-glass-border: var(--graphite-700);
+          --glass-tint: var(--blue-700); --glass-tint-on: var(--white); }
+}
