@@ -682,3 +682,11 @@ Asked and answered with the owner:
 - **Never sent back out.** The feed (030), the Google Calendar sync (047) and Ask (057) keep using only LifeHub's own rows, so another calendar's events are never written into Google or a subscribed feed.
 - **For other features:** `LinkedCalendarService.EventsAsync` and `BusyAsync` give the events or the busy stretches for a range of days, so anything that picks a time, like study sessions, can avoid them. Study sessions saved as schedule blocks already go out to the phone through the feed and the Google sync.
 - **Common blocks for the routine.** The Week page's routine card has **Common blocks**: Work (weekdays 8 to 5), Commute, Lunch, Gym, Dinner, Read before bed and a Sunday reset, each with times to change before adding. Ones already in the routine are greyed out. The times are ordinary defaults written in code, since this repository is public; nothing personal is filled in.
+
+## 078 · Sleep and movement fill themselves, and a short night lightens the day
+
+- **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
+- **Health's numbers, not boxes.** Once Health has sent in the last two weeks, the check-in shows "From Apple Health: 7.2h of sleep and 35 min of movement" in place of the two number boxes. **Correct sleep or movement** brings the boxes back for a wrong number. A number you type stays for that day only; Health fills the next day as usual. Saving a rating keeps Health's numbers as Health's.
+- **Without a Shortcut, nothing changes:** the boxes stay, as before.
+- **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
+- **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
