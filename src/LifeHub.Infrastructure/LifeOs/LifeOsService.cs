@@ -75,6 +75,29 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
     }
 
     /// <summary>
+    /// A task sent from an iPhone Shortcut (decision 075): into the Inbox, or on Today's list when
+    /// <paramref name="today"/> is set. A due date, notes and a link are kept as sent.
+    /// </summary>
+    public async Task<LifeTask> CaptureTaskAsync(string title, bool today, DateOnly? due, int? minutes, string? notes, string? link, CancellationToken ct = default)
+    {
+        var task = new LifeTask
+        {
+            Title = title.Trim(),
+            EstimateMinutes = minutes,
+            PlannedFor = today ? Today : null,
+            DueDate = due,
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+            Link = string.IsNullOrWhiteSpace(link) ? null : link.Trim(),
+            State = today ? TaskState.Next : TaskState.Inbox,
+            CreatedAt = NowUtc,
+        };
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        db.LifeTasks.Add(task);
+        await db.SaveChangesAsync(ct);
+        return task;
+    }
+
+    /// <summary>
     /// Moves a task to a state. Finishing a repeating task makes its next copy (decision 061), once;
     /// reopening it takes that copy away again while the copy is still open.
     /// </summary>
@@ -336,6 +359,19 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         db.HabitLogs.Add(new HabitLog { HabitId = habitId, Date = day });
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// Marks a habit done for a day and leaves it done if it already was, so a Shortcut that runs twice
+    /// never unmarks it (decision 075). Returns whether it was already done.
+    /// </summary>
+    public async Task<bool> MarkHabitDoneAsync(int habitId, DateOnly day, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (await db.HabitLogs.AnyAsync(l => l.HabitId == habitId && l.Date == day, ct)) return true;
+        db.HabitLogs.Add(new HabitLog { HabitId = habitId, Date = day });
+        await db.SaveChangesAsync(ct);
+        return false;
     }
 
     // ---------- Projects and goals ----------

@@ -203,6 +203,8 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 | `POST /api/v1/wins` `{"title": "Shipped the restore fix"}` | Log a work win for today. Optional `impact`, `tag` and `date` (`2026-12-31`, not in the future). |
 | `POST /api/v1/decisions` `{"title": "Move to the bigger VM"}` | Log a decision. Optional `why`, `expected` and `reviewInDays` (90 by default, 1 to 730). |
 | `POST /api/v1/people/talked` `{"name": "Dana"}` | Mark that you talked to someone in People today. A first name works when it fits one person; if it fits more, you get 409 with the matches and nothing changes. |
+| `POST /api/v1/tasks` `{"title": "Call the landlord"}` | Add a task to the Inbox, or to Today's list with `"today": true`. Optional `due` (`2026-12-31`), `minutes` (1 to 1440), `notes` and `link` (an `http(s)` address, for the Share Sheet). |
+| `POST /api/v1/habits/done` `{"name": "Gym"}` | Mark a habit done for today. The start of a name works when it fits one habit; if it fits more, you get 409 and nothing changes. Sending it twice leaves it done. Optional `date` (up to 7 days back). |
 | `GET /api/v1/today` | What Today's Also today card shows: `summary` (one sentence for Siri) and `lines` (`title`, `detail`). |
 | `POST /api/v1/health` `{"sleepText": "start\|end\|stage…", "exerciseMinutes": 35}` | Apple Health for today's check-in: last night's sleep (noon to noon, overlaps counted once) and today's exercise minutes. Numbers you typed are kept. Optional `date` (up to 7 days back), or `sleepHours` already summed. See [`docs/apple-health.md`](docs/apple-health.md). |
 

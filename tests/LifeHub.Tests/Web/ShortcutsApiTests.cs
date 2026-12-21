@@ -112,6 +112,88 @@ public sealed class ShortcutsApiTests : IClassFixture<ShortcutsApiTests.AppFacto
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync("/api/v1/health", new { exerciseMinutes = 10 })).StatusCode);
 
     [Fact]
+    public async Task A_task_goes_to_the_inbox_or_onto_today()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var life = _factory.Services.GetRequiredService<LifeOsService>();
+
+        var inbox = await client.PostAsJsonAsync("/api/v1/tasks", new { title = "  Call the landlord  " });
+        Assert.True(inbox.StatusCode == HttpStatusCode.OK, await inbox.Content.ReadAsStringAsync());
+        var a = (await inbox.Content.ReadFromJsonAsync<ApiEndpoints.TaskItem>())!;
+        Assert.Equal("Call the landlord", a.Title);
+        Assert.Equal("Inbox", a.State);
+        Assert.Null(a.PlannedFor);
+
+        var due = life.Today.AddDays(5).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var today = await client.PostAsJsonAsync("/api/v1/tasks", new { title = "Read the article", today = true, due, minutes = 20, link = "https://example.com/post?id=4" });
+        var b = (await today.Content.ReadFromJsonAsync<ApiEndpoints.TaskItem>())!;
+        Assert.Equal("Next", b.State);
+        Assert.Equal(life.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), b.PlannedFor);
+        Assert.Equal(due, b.Due);
+
+        var stored = (await life.TaskAsync(b.Id))!;
+        Assert.Equal(20, stored.EstimateMinutes);
+        Assert.Equal("https://example.com/post?id=4", stored.Link);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"title\":\"  \"}")]
+    [InlineData("{\"title\":\"x\",\"due\":\"12/31/2026\"}")]
+    [InlineData("{\"title\":\"x\",\"minutes\":0}")]
+    [InlineData("{\"title\":\"x\",\"link\":\"javascript:alert(1)\"}")]
+    [InlineData("{\"title\":\"x\",\"link\":\"not a link\"}")]
+    public async Task Bad_task_requests_are_refused(string json)
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var response = await client.PostAsync("/api/v1/tasks", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_habit_is_marked_done_by_the_start_of_its_name_and_stays_done()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var life = _factory.Services.GetRequiredService<LifeOsService>();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var habit = await life.AddHabitAsync($"Gym{tag} session", 3);
+
+        var first = await client.PostAsJsonAsync("/api/v1/habits/done", new { name = $"gym{tag}" });
+        Assert.True(first.StatusCode == HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
+        var a = (await first.Content.ReadFromJsonAsync<ApiEndpoints.HabitDoneResponse>())!;
+        Assert.Equal(habit.Id, a.Id);
+        Assert.False(a.AlreadyDone);
+
+        // Running the Shortcut again never unmarks it, unlike tapping the chip.
+        var again = (await (await client.PostAsJsonAsync("/api/v1/habits/done", new { name = $"Gym{tag} session" })).Content.ReadFromJsonAsync<ApiEndpoints.HabitDoneResponse>())!;
+        Assert.True(again.AlreadyDone);
+        var logs = (await life.HabitsAsync()).Single(h => h.Id == habit.Id).Logs;
+        Assert.Single(logs, l => l.Date == life.Today);
+    }
+
+    [Fact]
+    public async Task A_habit_name_that_fits_two_or_none_changes_nothing()
+    {
+        var client = Client(await _factory.CreateTokenAsync());
+        var life = _factory.Services.GetRequiredService<LifeOsService>();
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        await life.AddHabitAsync($"Read{tag} fiction", 7);
+        await life.AddHabitAsync($"Read{tag} news", 7);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/v1/habits/done", new { name = $"Read{tag}" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/v1/habits/done", new { name = $"Swim{tag}" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/v1/habits/done", new { name = $"Read{tag} news", date = "2099-01-01" })).StatusCode);
+        Assert.DoesNotContain((await life.HabitsAsync()).Where(h => h.Name.StartsWith($"Read{tag}")), h => h.Logs.Count > 0);
+    }
+
+    [Fact]
+    public async Task Tasks_and_habits_need_a_token()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync("/api/v1/tasks", new { title = "x" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync("/api/v1/habits/done", new { name = "x" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Reminders_need_a_token_too() =>
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/v1/reminders")).StatusCode);
 
