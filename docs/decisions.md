@@ -681,3 +681,11 @@ Asked and answered with the owner:
 - **Not used, and why:** store pages (LEGO.com, Nintendo eShop, Amazon, Target, Walmart, Best Buy's site) aren't scraped: their terms forbid automated access. Nintendo has no public price API. Best Buy's API refuses keys for free email addresses. Amazon's needs an affiliate account with sales. BrickLink and Brickset don't give current shop prices for a sealed set.
 - **Newest price only.** Each check replaces the last; a failed check clears the price (an old one can't be shown as current) but keeps the alert state, so the same price isn't pushed twice. Watches live in `mv_price_watches`; removing a record removes its watch.
 - **Off until set up.** Each source says on the page when its key is missing. The demo and tests never call IsThereAnyDeal or eBay. Setup: [`docs/price-watch.md`](price-watch.md).
+
+## 078 · Sleep and movement fill themselves, and a short night lightens the day
+
+- **Why:** you wanted the check-in as automated as possible. Apple Health already sends sleep and movement (decision 070), but the check-in still asked you to type both.
+- **Health's numbers, not boxes.** Once Health has sent in the last two weeks, the check-in shows "From Apple Health: 7.2h of sleep and 35 min of movement" in place of the two number boxes. **Correct sleep or movement** brings the boxes back for a wrong number. A number you type stays for that day only; Health fills the next day as usual. Saving a rating keeps Health's numbers as Health's.
+- **Without a Shortcut, nothing changes:** the boxes stay, as before.
+- **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
+- **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
