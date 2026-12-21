@@ -189,6 +189,32 @@ public sealed class LearningTests
     }
 
     [Fact]
+    public void The_freertos_path_is_short_deep_and_comes_first()
+    {
+        var path = FreeRtosPath.Lessons;
+        Assert.InRange(path.Count, 6, 10);
+        Assert.All(path, l =>
+        {
+            Assert.Matches("^frt-[a-z0-9-]+$", l.Key);
+            Assert.Equal(FreeRtosPath.Area, l.Area);
+            Assert.Equal(FreeRtosPath.LessonMinutes, l.Minutes);
+            Assert.True(l.Sections is { Count: >= 3 }, $"{l.Key} needs at least 3 sections");
+            Assert.StartsWith("Project step", l.TryIt, StringComparison.Ordinal);
+            Assert.Equal(5, l.Cards.Count);
+            Assert.Contains(l.Sections![0].Text, l.FullText, StringComparison.Ordinal);
+        });
+
+        var track = LearningTracks.Default;
+        Assert.Equal(path, track.Take(path.Count));
+        Assert.DoesNotContain(track, l => l.Area == EmbeddedTrack.Rtos);
+        Assert.Equal(track.Count, track.Select(l => l.Key).Distinct(StringComparer.Ordinal).Count());
+        // Card fronts stay unique across the path and the survey, so no lesson blocks another's cards.
+        var fronts = path.Concat(EmbeddedTrack.Lessons).SelectMany(l => l.Cards).Select(c => c.Front.ToLowerInvariant()).ToList();
+        Assert.Equal(fronts.Count, fronts.Distinct().Count());
+        Assert.Same(path[1], FreeRtosPath.Find("frt-timing"));
+    }
+
+    [Fact]
     public void Questions_first_are_the_lessons_first_cards_and_an_explanation_needs_a_sentence()
     {
         var lesson = new SkillLesson("k", "A", "T", "S", "Try", [new("1", "a"), new("2", "b"), new("3", "c"), new("4", "d")]);
