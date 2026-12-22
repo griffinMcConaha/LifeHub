@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.MediaVault;
 using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.MediaVault.Services;
@@ -117,13 +118,13 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
         var copy = await db.Copies.FirstAsync(c => c.Id == copyId, cancellationToken);
         copy.MediaCondition = edit.MediaCondition;
         copy.SleeveCondition = edit.SleeveCondition;
-        copy.GradingNotes = Trim(edit.GradingNotes);
-        copy.Shelf = Trim(edit.Shelf);
+        copy.GradingNotes = TypedText.OrNull(edit.GradingNotes);
+        copy.Shelf = TypedText.OrNull(edit.Shelf);
         copy.PricePaid = edit.PricePaid is >= 0 ? edit.PricePaid : null;
-        copy.Store = Trim(edit.Store);
+        copy.Store = TypedText.OrNull(edit.Store);
         copy.PurchaseDate = edit.PurchaseDate;
         copy.Rating = edit.Rating is >= 1 and <= 5 ? edit.Rating : null;
-        copy.Notes = Trim(edit.Notes);
+        copy.Notes = TypedText.OrNull(edit.Notes);
         copy.Acquired = edit.Acquired;
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -177,8 +178,6 @@ public sealed class LibraryEditor(IDbContextFactory<LifeHubDbContext> dbFactory,
         if (releaseGone) await storage.DeleteAsync(release.CoverPath, cancellationToken);
         return releaseGone;
     }
-
-    private static string? Trim(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public async Task SetWishlistPriorityAsync(int entryId, WishlistPriority priority, CancellationToken cancellationToken = default)
     {

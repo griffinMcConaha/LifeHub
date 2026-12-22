@@ -111,7 +111,7 @@
         if (span < TimeSpan.FromMinutes(1)) return "just now";
         if (span < TimeSpan.FromHours(1)) return $"{(int)span.TotalMinutes} min ago";
         if (span < TimeSpan.FromDays(1)) return $"{(int)span.TotalHours} h ago";
-        var local = TimeZoneInfo.ConvertTimeFromUtc(utc.Value, Clock.LocalTimeZone);
+        var local = LocalTime.From(utc.Value, Clock.LocalTimeZone);
         return "on " + local.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
     }
 }

@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LifeHub.Infrastructure.Insights.Ask;
@@ -26,29 +25,14 @@ internal static class StudyModel
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds * 3, 10, 300)));
         try
         {
-            var body = new JsonObject
-            {
-                ["model"] = options.Model,
-                ["stream"] = false,
-                ["think"] = false,
-                ["format"] = schema,
-                ["options"] = new JsonObject { ["temperature"] = 0.2 },
-                ["messages"] = new JsonArray
-                {
-                    new JsonObject { ["role"] = "system", ["content"] = system },
-                    new JsonObject { ["role"] = "user", ["content"] = user },
-                },
-            };
-            if (OllamaRequest.KeepAlive(options.KeepAlive) is { } keepAlive) body["keep_alive"] = keepAlive;
-            using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
-            using var response = await http.CreateClient(OllamaInterpreter.ClientName).PostAsync(new Uri(root, "/api/chat"), payload, timeout.Token);
+            var body = OllamaRequest.Chat(options.Model, schema, new JsonObject { ["temperature"] = 0.2 }, system, OllamaRequest.UserMessage(user));
+            using var response = await OllamaRequest.PostAsync(http.CreateClient(OllamaInterpreter.ClientName), root, "/api/chat", body, options.KeepAlive, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("{Feature}: the local model answered {Status}.", feature, (int)response.StatusCode);
                 return (null, NotAnswered);
             }
-            var reply = await response.Content.ReadFromJsonAsync<JsonObject>(timeout.Token);
-            return (reply?["message"]?["content"]?.GetValue<string>(), null);
+            return (await OllamaRequest.AnswerAsync(response, timeout.Token), null);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -69,6 +53,4 @@ internal static class StudyModel
         var t = s.Trim();
         return t.Length <= max ? t : t[..max];
     }
-
-    public static JsonObject Str() => new() { ["type"] = "string" };
 }

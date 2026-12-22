@@ -17,6 +17,8 @@ head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$TEST_SECRETS/postgres_passwor
 : > "$TEST_SECRETS/smtp_password"
 : > "$TEST_SECRETS/spotify_client_secret"
 : > "$TEST_SECRETS/steam_api_key"
+: > "$TEST_SECRETS/itad_api_key"
+: > "$TEST_SECRETS/ebay_client_secret"
 : > "$TEST_SECRETS/mail_app_password"
 cat > "$tmp/override.yml" <<YAML
 services:
@@ -45,6 +47,10 @@ secrets:
     file: $TEST_SECRETS/spotify_client_secret
   steam_api_key:
     file: $TEST_SECRETS/steam_api_key
+  itad_api_key:
+    file: $TEST_SECRETS/itad_api_key
+  ebay_client_secret:
+    file: $TEST_SECRETS/ebay_client_secret
   mail_app_password:
     file: $TEST_SECRETS/mail_app_password
 YAML

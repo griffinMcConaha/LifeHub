@@ -17,7 +17,7 @@
 
         @{
             var items = LifeOsViews.Timeline(_blocks, _routine, _day, Life.Zone, Life.NowUtc, _linked);
-            var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(Life.NowUtc, Life.Zone);
+            var nowLocal = LocalTime.From(Life.NowUtc, Life.Zone);
             var showNow = _day == Life.Today;
             var nowShown = false;
         }
@@ -31,10 +31,10 @@
                 @if (showNow && !nowShown && item.StartLocal > nowLocal)
                 {
                     nowShown = true;
-                    <li class="lo-now-line"><span class="num">@nowLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span><span>Now</span></li>
+                    <li class="lo-now-line"><span class="num">@Clocks.Time(nowLocal)</span><span>Now</span></li>
                 }
                 <li class="@(item.Past ? "lo-past" : null)">
-                    <span class="num lo-time">@item.StartLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
+                    <span class="num lo-time">@Clocks.Time(item.StartLocal)</span>
                     <div class="lo-block">
                         <span class="lo-task-title">@item.Title</span>
                         <span class="subtle">@(item.Linked ? item.Calendar : item.Kind), @LifeOsViews.Duration((int)(item.EndLocal - item.StartLocal).TotalMinutes)@(item.Past ? ", past" : "")</span>
@@ -53,7 +53,7 @@
             }
             @if (showNow && !nowShown && items.Count > 0)
             {
-                <li class="lo-now-line"><span class="num">@nowLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span><span>Now</span></li>
+                <li class="lo-now-line"><span class="num">@Clocks.Time(nowLocal)</span><span>Now</span></li>
             }
         </ol>
         <p class="visually-hidden" role="status">@_status</p>

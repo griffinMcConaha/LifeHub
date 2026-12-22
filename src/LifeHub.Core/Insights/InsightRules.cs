@@ -1,8 +1,8 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault;
-using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.MediaVault.Services;
 
 namespace LifeHub.Core.Insights;
@@ -78,7 +78,7 @@ public static class InsightRules
         if (days.Count < MinSleepDays) return null;
 
         var doneByDay = input.Tasks.Where(t => t.State == TaskState.Done && t.CompletedAt is not null)
-            .GroupBy(t => LifeOsViews.LocalDate(t.CompletedAt!.Value, input.Zone))
+            .GroupBy(t => LocalTime.DateOf(t.CompletedAt!.Value, input.Zone))
             .ToDictionary(g => g.Key, g => g.Count());
         double Avg(IEnumerable<CheckIn> set) => set.Average(c => doneByDay.GetValueOrDefault(c.Date));
 
@@ -147,7 +147,7 @@ public static class InsightRules
         var cards = new List<(int Diff, InsightCard Card)>();
         foreach (var h in input.Habits.Where(h => !h.Archived))
         {
-            if (LifeOsViews.LocalDate(h.CreatedAt, input.Zone) > input.Today.AddDays(-28)) continue;
+            if (LocalTime.DateOf(h.CreatedAt, input.Zone) > input.Today.AddDays(-28)) continue;
             int Count(int fromAgo, int toAgo) => h.Logs.Count(l => l.Date >= input.Today.AddDays(-fromAgo) && l.Date <= input.Today.AddDays(-toAgo));
             int recent = Count(14, 1), before = Count(28, 15);
             var diff = recent - before;
@@ -195,7 +195,7 @@ public static class InsightRules
             .Take(2)
             .Select(x => new InsightCard($"finance.pace.{x.Category.ToLowerInvariant()}.{today:yyyy-MM}", Finance, InsightTone.Watch,
                 $"{x.Category} is ahead of its usual pace",
-                $"{Money(x.Now)} out so far this month{(x.PaidBack > 0 ? $" after {Money(x.PaidBack)} paid back" : "")}{(x.Usual < 1 ? $", with nothing by the {Insights.ReminderRules.Ordinal(day)} in recent months." : $", against about {Money(x.Usual)} by the {Insights.ReminderRules.Ordinal(day)} in recent months.")}",
+                $"{Dollars.Whole(x.Now)} out so far this month{(x.PaidBack > 0 ? $" after {Dollars.Whole(x.PaidBack)} paid back" : "")}{(x.Usual < 1 ? $", with nothing by the {Phrases.Ordinal(day)} in recent months." : $", against about {Dollars.Whole(x.Usual)} by the {Phrases.Ordinal(day)} in recent months.")}",
                 $"Net spending in {x.Category} through day {day} (reimbursements subtracted), compared with the average of the last {past.Count} months.",
                 $"/finance/transactions?category={Uri.EscapeDataString(x.Category)}&month={today:yyyy-MM}", "Transactions"));
     }
@@ -212,8 +212,8 @@ public static class InsightRules
         if (Math.Abs(change) < 100) return null;
         var up = change > 0;
         return new($"finance.networth.{last.Month:yyyy-MM}", Finance, up ? InsightTone.Good : InsightTone.Watch,
-            $"Net worth {(up ? "up" : "down")} {Money(Math.Abs(change))} over three months",
-            $"From {Money(then.NetWorth)} at the end of {then.Month.ToString("MMMM", Us)} to {Money(last.NetWorth)} at the end of {last.Month.ToString("MMMM", Us)}.",
+            $"Net worth {(up ? "up" : "down")} {Dollars.Whole(Math.Abs(change))} over three months",
+            $"From {Dollars.Whole(then.NetWorth)} at the end of {then.Month.ToString("MMMM", Us)} to {Dollars.Whole(last.NetWorth)} at the end of {last.Month.ToString("MMMM", Us)}.",
             "Month-end snapshots in your budget sheet's Net Worth History.", "/finance", "Finance");
     }
 
@@ -229,7 +229,7 @@ public static class InsightRules
             .Take(2)
             .Select(x => new InsightCard($"finance.goal.{x.Goal.Name.ToLowerInvariant()}.{today:yyyy-MM}", Finance, InsightTone.Info,
                 $"{x.Goal.Name}: about {(x.Months == 1 ? "1 month" : $"{x.Months} months")} to go",
-                $"{Money(x.Goal.Target - x.Goal.Allocated)} left at {Money(x.Goal.MonthlyPlan!.Value)} a month reaches {Money(x.Goal.Target)} around {today.AddMonths(x.Months).ToString("MMMM yyyy", Us)}.",
+                $"{Dollars.Whole(x.Goal.Target - x.Goal.Allocated)} left at {Dollars.Whole(x.Goal.MonthlyPlan!.Value)} a month reaches {Dollars.Whole(x.Goal.Target)} around {today.AddMonths(x.Months).ToString("MMMM yyyy", Us)}.",
                 "The goal's target, amount set aside and monthly plan in your sheet.", "/finance", "Finance"));
     }
 
@@ -256,9 +256,9 @@ public static class InsightRules
     public static InsightCard? ListeningThisMonth(IReadOnlyList<LibraryTile> tiles, DateTime nowUtc, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(tiles);
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc), zone);
+        var local = LocalTime.From(nowUtc, zone);
         var plays = tiles
-            .SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p => (Tile: t, Local: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.PlayedAt, DateTimeKind.Utc), zone))))
+            .SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p => (Tile: t, Local: LocalTime.From(p.PlayedAt, zone))))
             .Where(x => x.Local.Year == local.Year && x.Local.Month == local.Month)
             .ToList();
         if (plays.Count < 5) return null;
@@ -270,5 +270,4 @@ public static class InsightRules
             $"Plays logged since {local.ToString("MMMM", Us)} 1.", "/media/played", "Played");
     }
 
-    private static string Money(decimal value) => (value < 0 ? "−$" : "$") + Math.Abs(Math.Round(value)).ToString("N0", Us);
 }

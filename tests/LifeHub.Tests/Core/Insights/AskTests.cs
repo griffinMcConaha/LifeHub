@@ -1,5 +1,4 @@
 using LifeHub.Core.Finance;
-using LifeHub.Core.Insights;
 using LifeHub.Core.Insights.Ask;
 using LifeHub.Core.LifeOs;
 using LifeHub.Infrastructure.Insights.Ask;

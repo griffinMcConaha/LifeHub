@@ -210,6 +210,10 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 | `GET /api/v1/pick` | Tonight's pick: `releaseId`, `title`, `artist`, `reason` |
 | `GET /api/v1/music?q=salt` | Search music by title or artist (25 max) |
 | `POST /api/v1/plays` `{"releaseId": 12}` or `{"title": "Salt"}` | Log a play. An ambiguous title returns 409 with the matches and logs nothing. Add `"source": "nfcTag"` from an NFC automation: a repeat tap on the same record within five minutes returns the first play with `"alreadyLogged": true` instead of adding another. For a game, add `"minutes": 45` (1 to 1440); a title search looks through games when you send `"mediaType": "game"`. |
+| `GET /api/v1/reminders` | Reminders that are due now; `?all=true` lists every open one |
+| `POST /api/v1/reminders` `{"title": "Call the dentist"}` | Add a reminder for today. Optional `date` (`2026-12-31`), `time` (`09:30`), `repeat` (`daily`, `weekdays`, `weekly`, `monthly` or `yearly`) and `notes`. |
+| `POST /api/v1/reminders/{id}/done` | Finish a reminder, or move a repeating one to its next time |
+| `POST /api/v1/reminders/{id}/snooze?until=evening` | Snooze a reminder: `hour` (the default), `evening` or `tomorrow` |
 | `POST /api/v1/wins` `{"title": "Shipped the restore fix"}` | Log a work win for today. Optional `impact`, `tag` and `date` (`2026-12-31`, not in the future). |
 | `POST /api/v1/decisions` `{"title": "Move to the bigger VM"}` | Log a decision. Optional `why`, `expected` and `reviewInDays` (90 by default, 1 to 730). |
 | `POST /api/v1/people/talked` `{"name": "Dana"}` | Mark that you talked to someone in People today. A first name works when it fits one person; if it fits more, you get 409 with the matches and nothing changes. |
@@ -221,3 +225,5 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 Step-by-step Shortcuts for the last four calls are in [`docs/shortcuts.md`](docs/shortcuts.md).
 
 NFC stickers can also work without a token: **MediaVault → a record → NFC tag** (or `/media/tags`) gives a link for a sticker by the turntable and one per record, and links for stickers that open a collection (vinyl, CDs, movies, games, books and more) with one tap. See [`docs/nfc-tags.md`](docs/nfc-tags.md).
+
+MediaVault → **Price watch** (`/media/price-watch`) alerts you when a wishlist record, a LEGO set or a Steam or console game drops to the most you'd pay, checking Discogs, IsThereAnyDeal and eBay every 6 hours. It never buys anything. See [`docs/price-watch.md`](docs/price-watch.md).

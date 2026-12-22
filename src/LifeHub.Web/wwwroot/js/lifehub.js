@@ -29,10 +29,6 @@ export function scrollToEnd(el) {
   if (el) el.scrollTop = el.scrollHeight;
 }
 
-export function isMac() {
-  return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-}
-
 export function getSidebarCollapsed() {
   return localStorage.getItem("lifehub.sidebarCollapsed") === "true";
 }
@@ -40,9 +36,6 @@ export function getSidebarCollapsed() {
 export function setSidebarCollapsed(value) {
   localStorage.setItem("lifehub.sidebarCollapsed", value ? "true" : "false");
 }
-
-export function getPreference(key) { return localStorage.getItem("lifehub." + key); }
-export function setPreference(key, value) { localStorage.setItem("lifehub." + key, value); }
 
 /**
  * Keeps Tab inside an open sheet, closes it on Escape, and remembers what had focus before.
@@ -102,15 +95,6 @@ export function attachPalette(input, dotnetRef) {
 
 export function scrollOptionIntoView(id) {
   document.getElementById(id)?.scrollIntoView({ block: "nearest" });
-}
-
-export function focusElement(selectorOrElement) {
-  const el = typeof selectorOrElement === "string" ? document.querySelector(selectorOrElement) : selectorOrElement;
-  el?.focus();
-}
-
-export function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**

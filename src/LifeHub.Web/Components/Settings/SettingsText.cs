@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Web.Components.Settings;
 
@@ -9,7 +10,7 @@ internal static class SettingsText
     {
         var local = utc.ToLocalTime();
         var today = DateTime.Now.Date;
-        var time = local.ToString("h:mm tt", CultureInfo.InvariantCulture);
+        var time = Clocks.Time(local);
         if (local.Date == today) return "today " + time;
         if (local.Date == today.AddDays(-1)) return "yesterday " + time;
         return local.ToString("MMM d", CultureInfo.InvariantCulture) + " " + time;

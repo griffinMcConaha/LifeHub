@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using LifeHub.Core.MediaVault;
 using LifeHub.Core.MediaVault.Lookup;
 using LifeHub.Core.MediaVault.Services;
 using LifeHub.Infrastructure.MediaVault.External.Fakes;

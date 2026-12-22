@@ -65,7 +65,6 @@ public sealed record SundayReview(
     IReadOnlyList<string> TopThree,
     bool GuidedDone)
 {
-    public DateOnly WeekEnd => WeekOf.AddDays(6);
     public bool IsEmpty => Sections.Count == 0 && Habits.All(h => h.Days == 0);
 }
 
@@ -96,7 +95,7 @@ public static class SundayReviews
         var soFar = input.Today < end;
         var last = soFar ? input.Today : end;
         bool InWeek(DateOnly d) => d >= weekOf && d <= last;
-        DateOnly Local(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), input.Zone));
+        DateOnly Local(DateTime utc) => LocalTime.DateOf(utc, input.Zone);
 
         var checkIns = input.CheckIns.GroupBy(c => c.Date).ToDictionary(g => g.Key, g => g.First());
         var exerciseHabitDays = input.Habits.Where(h => WeekSuggestions.LooksLikeExercise(h.Name))
@@ -156,7 +155,7 @@ public static class SundayReviews
                 "/lifeos/study"),
             new("Collection",
                 adds.Count > 0 ? $"{adds.Count} added" : "Nothing added",
-                adds.Count > 0 ? Cap(KindsLine(adds)) + "." : input.Plays > 0 ? $"{Count(input.Plays, "play")} logged." : "New records, games and books count here.",
+                adds.Count > 0 ? Phrases.Capitalize(KindsLine(adds)) + "." : input.Plays > 0 ? $"{Count(input.Plays, "play")} logged." : "New records, games and books count here.",
                 "/media"),
             new("Tasks",
                 $"{doneThisWeek.Count} done",
@@ -181,7 +180,7 @@ public static class SundayReviews
             body.Add(line);
         }
         if (activeDays.Count > 0)
-            body.Add($"You were active on {Join([.. activeDays.Select(Day)])}" + (moving > 0 ? $", {moving.ToString("N0", Us)} minutes moving in all." : "."));
+            body.Add($"You were active on {Phrases.Join([.. activeDays.Select(Day)])}" + (moving > 0 ? $", {moving.ToString("N0", Us)} minutes moving in all." : "."));
         else if (week.Nights > 0)
             body.Add("No active days logged this week.");
         if (trend.Count(t => t.Nights > 0) >= 2)
@@ -199,17 +198,17 @@ public static class SundayReviews
 
         var study = new List<string>();
         if (learned.Count > 0)
-            study.Add($"You learned {Join([.. learned.Take(5).Select(s => s.Title)])}{(learned.Count > 5 ? $" and {learned.Count - 5} more" : "")}.");
+            study.Add($"You learned {Phrases.Join([.. learned.Take(5).Select(s => s.Title)])}{(learned.Count > 5 ? $" and {learned.Count - 5} more" : "")}.");
         if (minutes > 0) study.Add($"You studied for {minutes.ToString("N0", Us)} minutes on {Count(studyDays, "day")}.");
         if (quizzes.Count > 0)
             study.Add($"Card rounds and quizzes: {quizzes.Sum(q => q.Right ?? 0)} of {quizzes.Sum(q => q.Total!.Value)} right.");
-        if (input.CardsAdded > 0) study.Add($"{Cap(Count(input.CardsAdded, "new Study card"))}.");
+        if (input.CardsAdded > 0) study.Add($"{Phrases.Capitalize(Count(input.CardsAdded, "new Study card"))}.");
         if (study.Count > 0) sections.Add(new("Learned", study, "/lifeos/study", "Study"));
 
         var media = new List<string>();
         if (adds.Count > 0)
         {
-            media.Add($"New this week: {Join([.. adds.Take(5).Select(a => string.IsNullOrWhiteSpace(a.Artist) ? $"{a.Title} ({FormatName(a)})" : $"{a.Title} by {a.Artist} ({FormatName(a)})")])}" +
+            media.Add($"New this week: {Phrases.Join([.. adds.Take(5).Select(a => string.IsNullOrWhiteSpace(a.Artist) ? $"{a.Title} ({FormatName(a)})" : $"{a.Title} by {a.Artist} ({FormatName(a)})")])}" +
                 (adds.Count > 5 ? $" and {adds.Count - 5} more." : "."));
         }
         if (input.Plays > 0) media.Add($"You logged {Count(input.Plays, "play")}.");
@@ -219,7 +218,7 @@ public static class SundayReviews
         if (doneThisWeek.Count > 0)
             tasks.Add($"You finished {Count(doneThisWeek.Count, "task")}" +
                 (doneThisWeek.OrderByDescending(t => t.Priority == TaskPriority.Top3).ThenBy(t => t.Priority).Take(3).ToList() is { Count: > 0 } top
-                    ? $", including {Join([.. top.Select(t => t.Title)])}." : "."));
+                    ? $", including {Phrases.Join([.. top.Select(t => t.Title)])}." : "."));
         if (input.Wins > 0) tasks.Add($"You logged {Count(input.Wins, "work win")} in the Journal.");
         if (tasks.Count > 0) sections.Add(new("Done", tasks, "/lifeos/review", "Weekly review"));
 
@@ -247,10 +246,10 @@ public static class SundayReviews
                 ahead.Add(new(day.Date, [.. items.Take(AheadItems)], Math.Max(0, items.Count - AheadItems) + routine));
             }
             if (plan.Unplanned.Count > 0)
-                notes.Add($"{Cap(Count(plan.Unplanned.Count, "open task"))} {(plan.Unplanned.Count == 1 ? "has" : "have")} no day yet.");
+                notes.Add($"{Phrases.Capitalize(Count(plan.Unplanned.Count, "open task"))} {(plan.Unplanned.Count == 1 ? "has" : "have")} no day yet.");
         }
         if (input.Bills is { Count: > 0 } bills)
-            notes.Insert(0, $"Bills due: {Join([.. bills.OrderBy(b => b.Due).Take(5).Select(b => $"{b.Name} ({b.Due.ToString("ddd", Us)})")])}{(bills.Count > 5 ? " and more" : "")}.");
+            notes.Insert(0, $"Bills due: {Phrases.Join([.. bills.OrderBy(b => b.Due).Take(5).Select(b => $"{b.Name} ({b.Due.ToString("ddd", Us)})")])}{(bills.Count > 5 ? " and more" : "")}.");
 
         var guided = input.Guided is { Skipped: false } g ? g : null;
         var topThree = guided is null ? [] : new[] { guided.Priority1, guided.Priority2, guided.Priority3 }.OfType<string>().Where(p => p.Length > 0).ToList();
@@ -265,7 +264,7 @@ public static class SundayReviews
         if (doneThisWeek.Count > 0) parts.Add(Count(doneThisWeek.Count, "task") + " done");
         var headline = parts.Count == 0
             ? (soFar ? "Nothing logged this week yet." : "Nothing was logged that week.")
-            : Cap(Join(parts)) + ".";
+            : Phrases.Capitalize(Phrases.Join(parts)) + ".";
 
         return new(weekOf, soFar, headline, tiles, days, trend, sections, habits, ahead, notes, topThree, input.Guided is not null);
     }
@@ -289,7 +288,7 @@ public static class SundayReviews
     }
 
     private static string KindsLine(IReadOnlyList<WeekAdd> adds) =>
-        Join([.. adds.GroupBy(a => a.Kind).OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+        Phrases.Join([.. adds.GroupBy(a => a.Kind).OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
             .Select(g => Count(g.Count(), g.Key switch { MediaType.Game => "game", MediaType.Book => "book", MediaType.Movie => "movie", _ => "record" }))]);
 
     private static string FormatName(WeekAdd a) => a.Format switch
@@ -304,12 +303,5 @@ public static class SundayReviews
 
     private static string Day(DateOnly d) => d.ToString("ddd", Us);
     private static string Short(DateOnly d) => d.ToString("MMM d", Us);
-    private static string Count(int n, string noun) => $"{n.ToString("N0", Us)} {noun}{(n == 1 ? "" : "s")}";
-    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
-    private static string Join(List<string> parts) => parts.Count switch
-    {
-        0 => "",
-        1 => parts[0],
-        _ => string.Join(", ", parts[..^1]) + " and " + parts[^1],
-    };
+    private static string Count(int n, string noun) => Phrases.Count(n, noun, grouped: true);
 }

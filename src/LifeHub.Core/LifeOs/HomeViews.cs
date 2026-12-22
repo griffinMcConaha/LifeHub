@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.Insights;
 
@@ -50,14 +51,14 @@ public static class HomeViews
             if (b.Paid || b.DueDate is not { } due || due > last) continue;
             var late = due < today;
             items.Add(new(late ? today : due, "finance", b.Name,
-                (b.Amount is { } a ? Money(a) : null) is { } amount ? (late ? $"{amount}, past due" : amount) : late ? "Past due" : null,
+                (b.Amount is { } a ? Dollars.Exact(a) : null) is { } amount ? (late ? $"{amount}, past due" : amount) : late ? "Past due" : null,
                 "/finance/recurring", late));
         }
 
         foreach (var r in reminders)
         {
             if (r.DoneAt is not null || r.Date <= today || r.Date > last) continue;
-            items.Add(new(r.Date, "insights", r.Title, r.Time is { } t ? t.ToString("h:mm tt", System.Globalization.CultureInfo.GetCultureInfo("en-US")) : null, "/insights/reminders"));
+            items.Add(new(r.Date, "insights", r.Title, r.Time is { } t ? Clocks.Time(t) : null, "/insights/reminders"));
         }
 
         foreach (var t in tasks)
@@ -76,6 +77,4 @@ public static class HomeViews
             .ToList();
     }
 
-    private static string Money(decimal v) =>
-        (v < 0 ? "−$" : "$") + Math.Abs(v).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
 }

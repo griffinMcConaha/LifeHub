@@ -1,5 +1,5 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.LifeOs;
-using LifeHub.Core.Platform;
 using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -63,7 +63,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             Title = title.Trim(),
             EstimateMinutes = minutes,
             PlannedFor = plannedFor,
-            Area = string.IsNullOrWhiteSpace(area) ? null : area.Trim(),
+            Area = TypedText.OrNull(area),
             Priority = priority,
             State = plannedFor is null ? TaskState.Inbox : TaskState.Next,
             CreatedAt = NowUtc,
@@ -86,8 +86,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             EstimateMinutes = minutes,
             PlannedFor = today ? Today : null,
             DueDate = due,
-            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
-            Link = string.IsNullOrWhiteSpace(link) ? null : link.Trim(),
+            Notes = TypedText.OrNull(notes),
+            Link = TypedText.OrNull(link),
             State = today ? TaskState.Next : TaskState.Inbox,
             CreatedAt = NowUtc,
         };
@@ -152,8 +152,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
 
         var dueChanged = task.DueDate != edit.DueDate;
         task.Title = edit.Title.Trim();
-        task.Notes = Blank(edit.Notes);
-        task.Area = Blank(edit.Area);
+        task.Notes = TypedText.OrNull(edit.Notes);
+        task.Area = TypedText.OrNull(edit.Area);
         task.Priority = edit.Priority;
         task.EstimateMinutes = edit.EstimateMinutes;
         task.DueDate = edit.DueDate;
@@ -204,8 +204,6 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
 
     private static async Task RemoveNextCopyAsync(LifeHubDbContext db, int id, CancellationToken ct) =>
         await db.LifeTasks.Where(t => t.RepeatedFromId == id && t.State != TaskState.Done && t.State != TaskState.Dropped).ExecuteDeleteAsync(ct);
-
-    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     public async Task PlanTaskAsync(int id, DateOnly? day, CancellationToken ct = default)
     {
@@ -280,7 +278,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         row.Energy = Clamp(input.Energy);
         row.Mood = Clamp(input.Mood);
         row.MovementMinutes = input.MovementMinutes;
-        row.Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim();
+        row.Notes = TypedText.OrNull(input.Notes);
         await db.SaveChangesAsync(ct);
     }
 
@@ -471,16 +469,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         return block;
     }
 
-    /// <summary>
-    /// Local wall-clock time to UTC. A time the clocks skip (2:30 AM on the spring change) doesn't exist,
-    /// so it's read as the same time an hour later rather than throwing.
-    /// </summary>
-    internal DateTime ToUtc(DateTime local)
-    {
-        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
-        if (Zone.IsInvalidTime(local)) local = local.AddHours(1);
-        return TimeZoneInfo.ConvertTimeToUtc(local, Zone);
-    }
+    /// <summary>A time on the owner's clock as UTC.</summary>
+    internal DateTime ToUtc(DateTime local) => LocalTime.ToUtc(local, Zone);
 
     public async Task RemoveBlockAsync(int id, CancellationToken ct = default)
     {
@@ -513,8 +503,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         row.Start = input.Start;
         row.End = input.End;
         row.Kind = input.Kind;
-        row.Area = Blank(input.Area);
-        row.Notes = Blank(input.Notes);
+        row.Area = TypedText.OrNull(input.Area);
+        row.Notes = TypedText.OrNull(input.Notes);
         await db.SaveChangesAsync(ct);
         return row;
     }
@@ -586,12 +576,12 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
                 Title = suggestion.Title, Days = suggestion.Days, Start = rs, End = re,
                 Kind = suggestion.Kind == SuggestionKind.WindDown ? BlockKind.Recovery : BlockKind.Routine,
             }, ct);
-            message = $"Added {block.Title} to your routine: {block.Days.Label()}, {WeekSuggestions.Clock(block.Start)} to {WeekSuggestions.Clock(block.End)}.";
+            message = $"Added {block.Title} to your routine: {block.Days.Label()}, {Clocks.Time(block.Start)} to {Clocks.Time(block.End)}.";
         }
         else if (suggestion.Date is { } day && suggestion.Start is { } s && suggestion.End is { } e)
         {
             await AddBlockAsync(suggestion.Title, day, s, e, suggestion.Kind == SuggestionKind.Hobby ? BlockKind.Recovery : BlockKind.Routine, ct);
-            message = $"Added {suggestion.Title} on {day.ToString("dddd", culture)} at {WeekSuggestions.Clock(s)}.";
+            message = $"Added {suggestion.Title} on {day.ToString("dddd", culture)} at {Clocks.Time(s)}.";
         }
         else throw new ArgumentException("That suggestion has nothing to add.", nameof(suggestion));
         await MarkHandledAsync(suggestion.Key, ct);
@@ -637,7 +627,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         row.Priority1 = priorities.ElementAtOrDefault(0);
         row.Priority2 = priorities.ElementAtOrDefault(1);
         row.Priority3 = priorities.ElementAtOrDefault(2);
-        row.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        row.Notes = TypedText.OrNull(notes);
         await db.SaveChangesAsync(ct);
     }
 }

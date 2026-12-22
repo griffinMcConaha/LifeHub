@@ -80,12 +80,9 @@
         _trial = "Reading the photo…";
         try
         {
-            var resized = await e.File.RequestImageFileAsync("image/jpeg", 1600, 1600);
-            await using var stream = resized.OpenReadStream(8 * 1024 * 1024);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
+            var photo = await PhotoUpload.ReadAsync(e.File);
             var started = System.Diagnostics.Stopwatch.StartNew();
-            var reading = await Photos.FindAsync([new SnapPhoto(new(buffer.ToArray(), "image/jpeg"), null)], _ => { });
+            var reading = await Photos.FindAsync([new SnapPhoto(photo, null)], _ => { });
             var seconds = started.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
             _trial = reading.ModelFailed
                 ? $"The model didn't give a usable answer ({seconds} s)."

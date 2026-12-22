@@ -16,7 +16,7 @@ public sealed class SheetTableRow(IReadOnlyDictionary<string, int> columns, IRea
 /// <summary>
 /// Finds a table in a grid by its header row, not by fixed cell positions, so the owner can move
 /// blocks around in the sheet without breaking LifeHub. Several tables can sit side by side (the
-/// Accounts & Goals tab has three): each is found by its own headers.
+/// Accounts &amp; Goals tab has three): each is found by its own headers.
 /// </summary>
 public static class SheetTable
 {

@@ -78,7 +78,7 @@ public static class CavsViews
     public static GameView View(CavsGame game, DateTime nowLocal, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(game);
-        var tip = ToLocal(game.TipOffUtc, zone);
+        var tip = LocalTime.From(game.TipOffUtc, zone);
         var closes = ExchangeCloses(tip);
         return new GameView(game, tip, closes, Exchange(game, closes, nowLocal));
     }
@@ -88,7 +88,7 @@ public static class CavsViews
         ArgumentNullException.ThrowIfNull(games);
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(zone);
-        var nowLocal = ToLocal(nowUtc, zone);
+        var nowLocal = LocalTime.From(nowUtc, zone);
         var all = games.Where(g => g.GoneFromScheduleAt is null).OrderBy(g => g.TipOffUtc).ToList();
         var upcoming = all.Where(g => g.TipOffUtc + StaysAfterTipOff > nowUtc).Select(g => View(g, nowLocal, zone)).ToList();
 
@@ -113,7 +113,7 @@ public static class CavsViews
         var eventViews = events
             .Where(e => (e.EndsUtc ?? e.StartsUtc + StaysAfterTipOff) > nowUtc)
             .OrderBy(e => e.StartsUtc)
-            .Select(e => new EventView(e, ToLocal(e.StartsUtc, zone), e.EndsUtc is { } end ? ToLocal(end, zone) : null))
+            .Select(e => new EventView(e, LocalTime.From(e.StartsUtc, zone), e.EndsUtc is { } end ? LocalTime.From(end, zone) : null))
             .ToList();
 
         return new CavsHub(
@@ -166,16 +166,4 @@ public static class CavsViews
 
     /// <summary>The page link, which the reminder and the bell open.</summary>
     public const string PageHref = "/cavs";
-
-    public static DateTime ToLocal(DateTime utc, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
-
-    public static DateTime ToUtc(DateTime local, TimeZoneInfo zone)
-    {
-        ArgumentNullException.ThrowIfNull(zone);
-        var unspecified = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
-        // A time skipped by the spring clock change is moved an hour on rather than refused.
-        if (zone.IsInvalidTime(unspecified)) unspecified = unspecified.AddHours(1);
-        return TimeZoneInfo.ConvertTimeToUtc(unspecified, zone);
-    }
 }

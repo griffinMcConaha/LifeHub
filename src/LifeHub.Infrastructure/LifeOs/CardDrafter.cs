@@ -88,7 +88,7 @@ public sealed class CardDrafter(IHttpClientFactory http, IOptions<AskOptions> op
                     ["items"] = new JsonObject
                     {
                         ["type"] = "object",
-                        ["properties"] = new JsonObject { ["front"] = StudyModel.Str(), ["back"] = StudyModel.Str() },
+                        ["properties"] = new JsonObject { ["front"] = OllamaRequest.StringSchema(), ["back"] = OllamaRequest.StringSchema() },
                         ["required"] = new JsonArray("front", "back"),
                     },
                 },

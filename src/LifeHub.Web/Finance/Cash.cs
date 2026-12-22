@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Web.Finance;
 
@@ -10,9 +11,9 @@ public static class Cash
 {
     private static readonly CultureInfo Us = CultureInfo.InvariantCulture;
 
-    public static string Amount(decimal value) => (value < 0 ? "−$" : "$") + Math.Abs(value).ToString("N2", Us);
+    public static string Amount(decimal value) => Dollars.Exact(value);
 
-    public static string Whole(decimal value) => (value < 0 ? "−$" : "$") + Math.Abs(Math.Round(value)).ToString("N0", Us);
+    public static string Whole(decimal value) => Dollars.Whole(value);
 
     /// <summary>A transaction amount: "+$983.00" for money in, "−$64.18" for money out.</summary>
     public static string Signed(decimal amount, bool moneyIn) => (moneyIn ? "+$" : "−$") + Math.Abs(amount).ToString("N2", Us);
