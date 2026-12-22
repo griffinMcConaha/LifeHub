@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
@@ -76,8 +77,8 @@ public static class CalendarViews
         foreach (var b in blocks)
         {
             if (b.Skipped) continue;
-            var start = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.StartUtc, DateTimeKind.Utc), zone);
-            var end = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.EndUtc, DateTimeKind.Utc), zone);
+            var start = LocalTime.From(b.StartUtc, zone);
+            var end = LocalTime.From(b.EndUtc, zone);
             var day = DateOnly.FromDateTime(start);
             if (!InRange(day)) continue;
             list.Add(new(day, TimeOnly.FromDateTime(start), TimeOnly.FromDateTime(end), b.Title, EntryKind.Block, LifeOs,
@@ -136,8 +137,8 @@ public static class CalendarViews
                 }
                 else if (d == e.StartDate)
                 {
-                    var start = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.StartUtc, DateTimeKind.Utc), zone);
-                    var end = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.EndUtc, DateTimeKind.Utc), zone);
+                    var start = LocalTime.From(e.StartUtc, zone);
+                    var end = LocalTime.From(e.EndUtc, zone);
                     list.Add(new(d, TimeOnly.FromDateTime(start), DateOnly.FromDateTime(end) == d ? TimeOnly.FromDateTime(end) : new TimeOnly(23, 59), e.Title, EntryKind.Linked, Linked, e.Calendar?.Name, week, false));
                 }
             }

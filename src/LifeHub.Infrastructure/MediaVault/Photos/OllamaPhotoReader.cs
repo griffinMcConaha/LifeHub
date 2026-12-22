@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -28,14 +27,21 @@ public sealed class PhotoReaderOptions
     /// <summary>How long to wait for one photo before falling back to the barcode or Match later.</summary>
     public int TimeoutSeconds { get; set; } = 120;
 
-    /// <summary>Background reading of Match later photos waits this much longer, since nobody is watching.</summary>
+    /// <summary>How long background reading of Match later photos waits for one photo: longer, since nobody is watching.</summary>
     public int BackgroundTimeoutSeconds { get; set; } = 600;
+
+    /// <summary><see cref="TimeoutSeconds"/>, kept inside the HTTP client's own limit.</summary>
+    public TimeSpan Timeout => Seconds(TimeoutSeconds);
+
+    /// <summary><see cref="BackgroundTimeoutSeconds"/>, kept inside the HTTP client's own limit.</summary>
+    public TimeSpan BackgroundTimeout => Seconds(BackgroundTimeoutSeconds);
+
+    private static TimeSpan Seconds(int seconds) => TimeSpan.FromSeconds(Math.Clamp(seconds, 5, 900));
 
     /// <summary>How long Ollama keeps the model after a reading; "-1" keeps it loaded (see <see cref="OllamaRequest.KeepAlive"/>).</summary>
     public string? KeepAlive { get; set; } = OllamaRequest.DefaultKeepAlive;
 
-    public Uri? OllamaUri =>
-        Uri.TryCreate(OllamaUrl?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? u : null;
+    public Uri? OllamaUri => OllamaRequest.ServerUri(OllamaUrl);
 }
 
 /// <summary>
@@ -69,11 +75,9 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 5, 900)));
+            cts.CancelAfter(options.Value.Timeout);
             var body = new JsonObject { ["model"] = options.Value.Model };
-            if (OllamaRequest.KeepAlive(options.Value.KeepAlive) is { } keepAlive) body["keep_alive"] = keepAlive;
-            using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
-            using var response = await http.CreateClient(ClientName).PostAsync(new Uri(root, "/api/generate"), payload, cts.Token);
+            using var response = await OllamaRequest.PostAsync(http.CreateClient(ClientName), root, "/api/generate", body, options.Value.KeepAlive, cts.Token);
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException)
         {
@@ -82,7 +86,10 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     }
 
     public Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken) =>
-        ReadAsync(photo, hint, TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 5, 900)), cancellationToken);
+        ReadAsync(photo, hint, options.Value.Timeout, cancellationToken);
+
+    public Task<PhotoReading?> ReadInBackgroundAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken) =>
+        ReadAsync(photo, hint, options.Value.BackgroundTimeout, cancellationToken);
 
     public async Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, TimeSpan timeout, CancellationToken cancellationToken)
     {
@@ -92,45 +99,27 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
         cts.CancelAfter(timeout);
         try
         {
-            var body = new JsonObject
+            var runout = hint == PhotoSubject.Runout;
+            var modelOptions = new JsonObject
             {
-                ["model"] = options.Value.Model,
-                ["stream"] = false,
-                // Qwen3.5 thinks first unless told not to, which would use up num_predict below
-                // before any JSON; models that can't think accept false.
-                ["think"] = false,
-                ["format"] = hint == PhotoSubject.Runout ? RunoutSchema() : Schema(),
-                ["options"] = new JsonObject
-                {
-                    ["temperature"] = 0,
-                    ["num_ctx"] = 4096,
-                    // A small model can loop ("MASTERED BY CAPITOL TITLES" 2,800 tokens long, five
-                    // minutes). Real answers are ~35 tokens for a runout and ~110 for a sleeve, so a
-                    // cap ends a loop in seconds; the cut-off JSON then fails to parse and the
-                    // caller falls back as for any failed reading.
-                    ["num_predict"] = hint == PhotoSubject.Runout ? 96 : 256,
-                },
-                ["messages"] = new JsonArray
-                {
-                    new JsonObject { ["role"] = "system", ["content"] = hint == PhotoSubject.Runout ? RunoutPrompt : SystemPrompt },
-                    new JsonObject
-                    {
-                        ["role"] = "user",
-                        ["content"] = UserPrompt(hint),
-                        ["images"] = new JsonArray(Convert.ToBase64String(photo.Bytes)),
-                    },
-                },
+                ["temperature"] = 0,
+                ["num_ctx"] = 4096,
+                // A small model can loop ("MASTERED BY CAPITOL TITLES" 2,800 tokens long, five
+                // minutes). Real answers are ~35 tokens for a runout and ~110 for a sleeve, so a
+                // cap ends a loop in seconds; the cut-off JSON then fails to parse and the
+                // caller falls back as for any failed reading.
+                ["num_predict"] = runout ? 96 : 256,
             };
-            if (OllamaRequest.KeepAlive(options.Value.KeepAlive) is { } keepAlive) body["keep_alive"] = keepAlive;
-            using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
-            using var response = await http.CreateClient(ClientName).PostAsync(new Uri(root, "/api/chat"), payload, cts.Token);
+            var message = OllamaRequest.UserMessage(UserPrompt(hint));
+            message["images"] = new JsonArray(Convert.ToBase64String(photo.Bytes));
+            var body = OllamaRequest.Chat(options.Value.Model, runout ? RunoutSchema() : Schema(), modelOptions, runout ? RunoutPrompt : SystemPrompt, message);
+            using var response = await OllamaRequest.PostAsync(http.CreateClient(ClientName), root, "/api/chat", body, options.Value.KeepAlive, cts.Token);
             if (!response.IsSuccessStatusCode)
             {
                 LogStatus(logger, (int)response.StatusCode);
                 return null;
             }
-            var reply = await response.Content.ReadFromJsonAsync<JsonObject>(cts.Token);
-            var content = reply?["message"]?["content"]?.GetValue<string>();
+            var content = await OllamaRequest.AnswerAsync(response, cts.Token);
             return content is null ? null : Read(content, options.Value.Model);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -146,33 +135,8 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     }
 
     /// <summary>Checks the server answers and the model has been pulled, for Settings.</summary>
-    public async Task<ModelStatus> StatusAsync(CancellationToken ct)
-    {
-        var model = options.Value.Model;
-        if (options.Value.OllamaUri is not { } root) return new(ModelState.Off, model, []);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
-        try
-        {
-            using var response = await http.CreateClient(ClientName).GetAsync(new Uri(root, "/api/tags"), timeout.Token);
-            if (!response.IsSuccessStatusCode) return new(ModelState.Unreachable, model, [], $"The server answered {(int)response.StatusCode}.");
-            var tags = await response.Content.ReadFromJsonAsync<JsonObject>(timeout.Token);
-            var names = (tags?["models"] as JsonArray ?? [])
-                .Select(m => m?["name"]?.GetValue<string>()).OfType<string>().Order(StringComparer.Ordinal).ToList();
-            var wanted = model.Contains(':', StringComparison.Ordinal) ? model : model + ":latest";
-            return names.Contains(wanted, StringComparer.OrdinalIgnoreCase) || names.Contains(model, StringComparer.OrdinalIgnoreCase)
-                ? new(ModelState.Ready, model, names)
-                : new(ModelState.ModelMissing, model, names);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return new(ModelState.Unreachable, model, [], "No answer within 10 seconds.");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or NotSupportedException)
-        {
-            return new(ModelState.Unreachable, model, [], ex is HttpRequestException ? "The address didn't answer." : "The answer wasn't Ollama's.");
-        }
-    }
+    public Task<ModelStatus> StatusAsync(CancellationToken ct) =>
+        OllamaRequest.StatusAsync(http.CreateClient(ClientName), options.Value.OllamaUri, options.Value.Model, ct);
 
     // The answer is the slow part on a CPU (about 14 tokens a second), so the request asks for as
     // little JSON as it can. Measured on a back sleeve and a runout: a confidence object per field
@@ -207,7 +171,6 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     private static readonly string[] Subjects = ["front_cover", "back_sleeve", "label", "runout", "other"];
     private static readonly string[] Fields = ["artist", "title", "label", "catalog_number", "barcode", "runout"];
 
-    private static JsonObject Str() => new() { ["type"] = "string" };
     private static JsonObject Enum(string[] values) => new() { ["type"] = "string", ["enum"] = new JsonArray([.. values.Select(v => (JsonNode)v)]) };
 
     private static JsonObject Schema() => new()
@@ -216,13 +179,13 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
         ["properties"] = new JsonObject
         {
             ["subject"] = Enum(Subjects),
-            ["artist"] = Str(),
-            ["title"] = Str(),
-            ["label"] = Str(),
-            ["catalog_number"] = Str(),
-            ["barcode"] = Str(),
-            ["format"] = new JsonObject { ["type"] = "array", ["items"] = Str() },
-            ["runout"] = Str(),
+            ["artist"] = OllamaRequest.StringSchema(),
+            ["title"] = OllamaRequest.StringSchema(),
+            ["label"] = OllamaRequest.StringSchema(),
+            ["catalog_number"] = OllamaRequest.StringSchema(),
+            ["barcode"] = OllamaRequest.StringSchema(),
+            ["format"] = new JsonObject { ["type"] = "array", ["items"] = OllamaRequest.StringSchema() },
+            ["runout"] = OllamaRequest.StringSchema(),
             ["unsure"] = new JsonObject { ["type"] = "array", ["items"] = Enum(Fields) },
         },
         ["required"] = new JsonArray("subject", "artist", "title", "label", "catalog_number", "barcode", "format", "runout", "unsure"),
@@ -231,7 +194,7 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     private static JsonObject RunoutSchema() => new()
     {
         ["type"] = "object",
-        ["properties"] = new JsonObject { ["runout"] = Str(), ["unsure"] = new JsonObject { ["type"] = "boolean" } },
+        ["properties"] = new JsonObject { ["runout"] = OllamaRequest.StringSchema(), ["unsure"] = new JsonObject { ["type"] = "boolean" } },
         ["required"] = new JsonArray("runout", "unsure"),
     };
 
@@ -328,7 +291,7 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     }
 
     /// <summary>What small models write instead of leaving a field empty.</summary>
-    private static bool Placeholder(string text) =>
+    internal static bool Placeholder(string text) =>
         text.Trim('.', ' ', '-', '?').Length == 0
         || text.Equals("unknown", StringComparison.OrdinalIgnoreCase)
         || text.Equals("n/a", StringComparison.OrdinalIgnoreCase)

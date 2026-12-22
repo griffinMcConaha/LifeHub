@@ -90,7 +90,7 @@ public sealed class ExplanationChecker(IHttpClientFactory http, IOptions<AskOpti
 
     private static JsonObject Schema()
     {
-        static JsonObject Strings() => new() { ["type"] = "array", ["maxItems"] = MaxPoints, ["items"] = StudyModel.Str() };
+        static JsonObject Strings() => new() { ["type"] = "array", ["maxItems"] = MaxPoints, ["items"] = OllamaRequest.StringSchema() };
         return new JsonObject
         {
             ["type"] = "object",

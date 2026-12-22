@@ -25,12 +25,16 @@ public sealed class FileMediaStorage(IOptions<LifeHubOptions> options) : IMediaS
         return relative;
     }
 
-    public async Task<string> SavePhotoAsync(PhotoKind kind, StoredImage image, CancellationToken cancellationToken)
+    public Task<string> SavePhotoAsync(PhotoKind kind, StoredImage image, CancellationToken cancellationToken) =>
+        SavePhotoAsync(kind, image, thumbnail: null, cancellationToken);
+
+    public async Task<string> SavePhotoAsync(PhotoKind kind, StoredImage image, StoredImage? thumbnail, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(image);
         var name = $"{kind.ToString().ToLowerInvariant()}-{DateTime.UtcNow:yyyyMMddHHmmss}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()}{image.Extension}";
         var relative = $"photos/{name}";
         await WriteAsync(relative, image.Bytes, cancellationToken);
+        if (thumbnail is not null) await WriteAsync(ThumbnailPath(relative, thumbnail.Extension), thumbnail.Bytes, cancellationToken);
         return relative;
     }
 

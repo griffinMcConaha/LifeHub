@@ -5,9 +5,6 @@ namespace LifeHub.Core.LifeOs;
 /// <summary>One sleep sample as Apple Health records it: when it started and ended, and its stage ("Core", "In Bed", "Awake"…).</summary>
 public sealed record SleepSample(DateTimeOffset Start, DateTimeOffset End, string? Stage);
 
-/// <summary>What Health sent for one day, already worked out: the night's sleep and the day's exercise.</summary>
-public sealed record HealthDay(DateOnly Date, decimal? SleepHours, int? ExerciseMinutes);
-
 /// <summary>What a Health send changed on the day's check-in, and what it left alone because you typed it.</summary>
 public sealed record HealthApplied(bool SleepSet, bool MovementSet, bool SleepKept, bool MovementKept,
     bool QualitySet = false, bool EnergySet = false, bool QualityKept = false, bool EnergyKept = false);

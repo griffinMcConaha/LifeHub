@@ -1,4 +1,3 @@
-using LifeHub.Core.MediaVault;
 using LifeHub.Infrastructure.MediaVault.Library;
 using LifeHub.Infrastructure.MediaVault.Seed;
 using LifeHub.Infrastructure.Options;
@@ -27,7 +26,7 @@ public sealed class DemoResetTests : IDisposable
     }
 
     private DemoReset Reset(bool demo) =>
-        new(_db, _samples, new LifeHub.Infrastructure.LifeOs.LifeOsSampleData(_db, _clock), CavsSample(), Options.Create(new LifeHubOptions { Demo = demo, StoragePath = _root }), NullLogger<DemoReset>.Instance);
+        new(_db, _samples, new LifeHub.Infrastructure.LifeOs.LifeOsSampleData(_db, _clock), CavsSample(), new LifeHub.Infrastructure.Closet.ClosetSampleData(_db, _clock), Options.Create(new LifeHubOptions { Demo = demo, StoragePath = _root }), NullLogger<DemoReset>.Instance);
 
     private LifeHub.Infrastructure.Cavs.CavsSampleData CavsSample()
     {
@@ -69,6 +68,7 @@ public sealed class DemoResetTests : IDisposable
         Assert.Equal(expectedPlays, await after.Plays.CountAsync());
         Assert.True(await after.CavsGames.AnyAsync(g => g.InPlan));
         Assert.Single(await after.CavsEvents.ToListAsync());
+        Assert.True(await after.ClothingItems.AnyAsync());
         Assert.DoesNotContain(await after.Releases.Select(r => r.Title).ToListAsync(), t => t == "Visitor's Record");
         Assert.Empty(after.ApiTokens);
         Assert.False(Directory.Exists(Path.Combine(_root, "photos")));

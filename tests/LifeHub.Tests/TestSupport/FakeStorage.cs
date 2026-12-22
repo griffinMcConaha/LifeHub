@@ -13,7 +13,10 @@ public sealed class InMemoryStorage : IMediaStorage
         return Task.FromResult(path);
     }
 
-    public Task<string> SavePhotoAsync(PhotoKind kind, StoredImage image, CancellationToken cancellationToken)
+    public Task<string> SavePhotoAsync(PhotoKind kind, StoredImage image, CancellationToken cancellationToken) =>
+        SavePhotoAsync(kind, image, null, cancellationToken);
+
+    public Task<string> SavePhotoAsync(PhotoKind kind, StoredImage image, StoredImage? thumbnail, CancellationToken cancellationToken)
     {
         var path = $"photos/{kind}-{Files.Count}{image.Extension}";
         Files[path] = image;

@@ -17,6 +17,9 @@ public enum PhotoKind
     Label,
     Runout,
     MatchLater,
+    /// <summary>A piece of clothing (the Closet).</summary>
+    Clothing,
+    ClothingTag,
 }
 
 /// <summary>
@@ -31,7 +34,10 @@ public interface IMediaStorage
     /// <summary>Stores one of the owner's own photos (already resized in the browser) and returns its relative path.</summary>
     Task<string> SavePhotoAsync(PhotoKind kind, StoredImage image, CancellationToken cancellationToken);
 
-    /// <summary>Opens a stored file, or the thumbnail variant of a cover. Null when it doesn't exist.</summary>
+    /// <summary>The same with a small version beside it, for pages that show many photos at once.</summary>
+    Task<string> SavePhotoAsync(PhotoKind kind, StoredImage image, StoredImage? thumbnail, CancellationToken cancellationToken);
+
+    /// <summary>Opens a stored file, or its thumbnail when it has one. Null when it doesn't exist.</summary>
     (Stream Content, string ContentType)? Open(string relativePath, bool thumbnail);
 
     Task DeleteAsync(string? relativePath, CancellationToken cancellationToken);

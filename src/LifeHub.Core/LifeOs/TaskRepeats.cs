@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Core.LifeOs;
 
@@ -119,7 +120,7 @@ public static class TaskRepeats
         return unit switch
         {
             RepeatUnit.Week => head + " on " + a.DayOfWeek,
-            RepeatUnit.Month => head + " on the " + Ordinal(a.Day),
+            RepeatUnit.Month => head + " on the " + Phrases.Ordinal(a.Day),
             RepeatUnit.Year => head + " on " + a.ToString("MMMM d", CultureInfo.InvariantCulture),
             _ => head,
         };
@@ -133,5 +134,4 @@ public static class TaskRepeats
 
     private static DateOnly ClampDay(DateOnly d, int day) => new(d.Year, d.Month, Math.Min(day, DateTime.DaysInMonth(d.Year, d.Month)));
 
-    private static string Ordinal(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 }

@@ -108,7 +108,7 @@
                             @if (n.CardsDue.Count > 0)
                             {
                                 var decks = LifeOsLogs.DueByDeck(n.CardsDue);
-                                <li><a href="/lifeos/study"><Icon Path="@Icons.Material.Rounded.School" /><span><b>@Plural(n.CardsDue.Count, "study card") due</b><span class="subtle">@string.Join(", ", decks.Take(3).Select(d => d.Deck))</span></span></a></li>
+                                <li><a href="/lifeos/study"><Icon Path="@Icons.Material.Rounded.School" /><span><b>@Phrases.Count(n.CardsDue.Count, "study card") due</b><span class="subtle">@string.Join(", ", decks.Take(3).Select(d => d.Deck))</span></span></a></li>
                             }
                             @if (n.PeopleDue.Count > 0)
                             {
@@ -120,7 +120,7 @@
                             }
                             @if (n.Waiting.Count > 0)
                             {
-                                <li><a href="/lifeos/people"><Icon Path="@Icons.Material.Rounded.HourglassTop" /><span><b>Waiting on @Names(n.Waiting.Select(g => g.Person).ToList())</b><span class="subtle">@Plural(n.WaitingTasks, "thing") to follow up</span></span></a></li>
+                                <li><a href="/lifeos/people"><Icon Path="@Icons.Material.Rounded.HourglassTop" /><span><b>Waiting on @Names(n.Waiting.Select(g => g.Person).ToList())</b><span class="subtle">@Phrases.Count(n.WaitingTasks, "thing") to follow up</span></span></a></li>
                             }
                             @if (_lateLoans.Count > 0)
                             {
@@ -234,8 +234,6 @@
         Shell.NotifyDataChanged();
     }
 
-    private static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
-
     /// <summary>Up to two names, then "and 3 more".</summary>
     private static string Names(IReadOnlyList<string> names) => names.Count switch
     {
@@ -280,7 +278,7 @@
     }
 
     private string Time(DateTime utc) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Life.Zone).ToString("h:mm tt", CultureInfo.InvariantCulture);
+        Clocks.Time(LocalTime.From(utc, Life.Zone));
 
     private async Task ToggleAsync((LifeTask Task, bool Done) e)
     {

@@ -95,7 +95,7 @@
         (_on, _day, _hour) = (_schedule.On, _schedule.Day, _schedule.Hour);
     }
 
-    private static string HourLabel(int h) => new TimeOnly(h, 0).ToString("h:mm tt", Us);
+    private static string HourLabel(int h) => Clocks.Time(new TimeOnly(h, 0));
 
     private async Task SaveAsync()
     {

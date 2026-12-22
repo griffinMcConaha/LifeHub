@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Core.Calendar;
 
@@ -42,8 +43,8 @@ public static class CalendarFeed
             Line(sb, "DTSTAMP:" + stamp);
             if (e.Start is { } start)
             {
-                var from = ToUtc(e.Date, start, zone);
-                var to = e.End is { } end && end > start ? ToUtc(e.Date, end, zone) : from + ReminderLength;
+                var from = LocalTime.ToUtc(e.Date.ToDateTime(start), zone);
+                var to = e.End is { } end && end > start ? LocalTime.ToUtc(e.Date.ToDateTime(end), zone) : from + ReminderLength;
                 Line(sb, "DTSTART:" + Utc(from));
                 Line(sb, "DTEND:" + Utc(to));
             }
@@ -84,17 +85,6 @@ public static class CalendarFeed
         ArgumentNullException.ThrowIfNull(e);
         var key = string.Join('|', e.Kind, e.Date.ToString("yyyyMMdd", CultureInfo.InvariantCulture), e.Start?.ToString("HHmm", CultureInfo.InvariantCulture), e.Title);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32];
-    }
-
-    /// <summary>A local date and time as UTC; a time skipped by a clock change moves to the hour after.</summary>
-    public static DateTime LocalToUtc(DateOnly date, TimeOnly time, TimeZoneInfo zone) => ToUtc(date, time, zone);
-
-    private static DateTime ToUtc(DateOnly date, TimeOnly time, TimeZoneInfo zone)
-    {
-        var local = date.ToDateTime(time, DateTimeKind.Unspecified);
-        // A time skipped by a clock change (2:30 on a spring-forward night) moves to the hour after.
-        if (zone.IsInvalidTime(local)) local = local.AddHours(1);
-        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
     }
 
     private static string Utc(DateTime utc) => utc.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);

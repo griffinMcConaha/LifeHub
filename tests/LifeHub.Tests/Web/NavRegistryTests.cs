@@ -134,9 +134,9 @@ public class NavRegistryTests
     }
 
     [Fact]
-    public void Calendar_cavs_insights_and_settings_are_one_tap_into_More()
+    public void Calendar_closet_cavs_insights_and_settings_are_one_tap_into_More()
     {
-        Assert.Equal(["Calendar", "Cavs", "Insights", "Settings"], NavRegistry.MoreShortcuts.Select(n => n.Title));
+        Assert.Equal(["Calendar", "Closet", "Cavs", "Insights", "Settings"], NavRegistry.MoreShortcuts.Select(n => n.Title));
         Assert.Contains(NavRegistry.Insights, NavRegistry.MoreGroups);
         Assert.DoesNotContain(NavRegistry.Settings, NavRegistry.MoreGroups);
     }

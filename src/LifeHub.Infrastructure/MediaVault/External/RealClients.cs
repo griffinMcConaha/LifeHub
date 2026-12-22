@@ -4,7 +4,6 @@ using LifeHub.Core.MediaVault.Storage;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 
 namespace LifeHub.Infrastructure.MediaVault.External;

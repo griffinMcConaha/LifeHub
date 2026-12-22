@@ -1,0 +1,40 @@
+@* A piece's photo, or its color with a hanger when there is none. Always beside the piece's name, so it adds nothing for screen readers. *@
+<span class="cover cover-square cl-picture">
+    @if (MediaUrls.File(Item.PhotoPath, thumbnail: !Large) is { } src)
+    {
+        <img src="@src" alt="" loading="lazy" decoding="async" />
+    }
+    else
+    {
+        <span class="cl-swatch" style="--cl-color:@Swatch(Item.Color)" aria-hidden="true"><Icon Path="@Icons.Material.Rounded.Checkroom" /></span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public ClothingItem Item { get; set; } = null!;
+    [Parameter] public bool Large { get; set; }
+
+    // The color of the cloth itself, so it's the same in both themes. The name beside it says it in words.
+    private static string Swatch(ClothingColor? color) => color switch
+    {
+        ClothingColor.Black => "#1c1c1e",
+        ClothingColor.White => "#f5f5f5",
+        ClothingColor.Gray => "#8e8e93",
+        ClothingColor.Navy => "#1f2f56",
+        ClothingColor.Blue => "#2f64b5",
+        ClothingColor.LightBlue => "#9cc4e8",
+        ClothingColor.Green => "#2f7d4f",
+        ClothingColor.Olive => "#6b6b3a",
+        ClothingColor.Brown => "#6f4a2f",
+        ClothingColor.Tan => "#c8a97e",
+        ClothingColor.Cream => "#efe6d0",
+        ClothingColor.Red => "#b3261e",
+        ClothingColor.Burgundy => "#6d1f33",
+        ClothingColor.Orange => "#d9722b",
+        ClothingColor.Yellow => "#e3b93c",
+        ClothingColor.Pink => "#e39ab5",
+        ClothingColor.Purple => "#6c4a9e",
+        ClothingColor.Multicolor => "conic-gradient(#b3261e, #e3b93c, #2f7d4f, #2f64b5, #6c4a9e, #b3261e)",
+        _ => "var(--surface-raised)",
+    };
+}

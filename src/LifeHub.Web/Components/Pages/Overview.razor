@@ -302,7 +302,7 @@
 
         var tiles = (await Library.LoadAsync()).Tiles;
         _pick = TonightsPick.Choose(tiles, _now);
-        var plays = tiles.SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p => (Tile: t, Local: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.PlayedAt, DateTimeKind.Utc), Life.Zone)))).ToList();
+        var plays = tiles.SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p => (Tile: t, Local: LocalTime.From(p.PlayedAt, Life.Zone)))).ToList();
         _playsThisMonth = plays.Count(p => p.Local.Year == _now.Year && p.Local.Month == _now.Month);
         if (plays.Count > 0) { var last = plays.MaxBy(p => p.Local); _lastPlayedTitle = last.Tile.Primary.Title; }
 
@@ -335,7 +335,7 @@
         var s = Greeting() + ".";
         if (_summary is not null) s += " " + char.ToUpperInvariant(_summary[0]) + _summary[1..] + ".";
         if (_next is { } n)
-            s += n.StartLocal <= _now ? $" Now: {n.Title}, until {n.EndLocal.ToString("h:mm tt", Us)}." : $" Next: {n.Title} at {n.StartLocal.ToString("h:mm tt", Us)}.";
+            s += n.StartLocal <= _now ? $" Now: {n.Title}, until {Clocks.Time(n.EndLocal)}." : $" Next: {n.Title} at {Clocks.Time(n.StartLocal)}.";
         return s;
     }
 

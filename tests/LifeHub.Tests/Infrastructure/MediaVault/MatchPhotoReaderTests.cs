@@ -70,6 +70,19 @@ public sealed class MatchPhotoReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task Queue_photos_are_read_the_patient_way_and_the_add_page_is_not()
+    {
+        await _queue.SaveAsync(MatchKind.Photo, null, PhotoLookupTests.Photo("harbour-uk79"), null, PhotoLookupTests.Photo("none"), null);
+        var reader = new Patience();
+
+        await Reader(reader).ReadWaitingAsync(CancellationToken.None);
+        Assert.Equal((0, 2), (reader.Watched, reader.Unwatched));
+
+        await new PhotoLookup(_coordinator, reader).FindAsync([new SnapPhoto(PhotoLookupTests.Photo("harbour-uk79"), null)], _ => { });
+        Assert.Equal((1, 2), (reader.Watched, reader.Unwatched));
+    }
+
+    [Fact]
     public async Task Text_and_barcode_entries_and_resolved_ones_are_left_alone()
     {
         await _queue.SaveAsync(MatchKind.Barcode, "5012345678900", null, null);
@@ -104,6 +117,25 @@ public sealed class MatchPhotoReaderTests : IDisposable
         public PhotoReaderState State => PhotoReaderState.Ready;
         public string Name => "no answer";
         public Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken) => Task.FromResult<PhotoReading?>(null);
+    }
+
+    private sealed class Patience : IRecordPhotoReader
+    {
+        public int Watched { get; private set; }
+        public int Unwatched { get; private set; }
+        public PhotoReaderState State => PhotoReaderState.Ready;
+        public string Name => "patience";
+        public Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken)
+        {
+            Watched++;
+            return Task.FromResult<PhotoReading?>(null);
+        }
+
+        public Task<PhotoReading?> ReadInBackgroundAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken)
+        {
+            Unwatched++;
+            return Task.FromResult<PhotoReading?>(null);
+        }
     }
 
     private sealed class Off : IRecordPhotoReader

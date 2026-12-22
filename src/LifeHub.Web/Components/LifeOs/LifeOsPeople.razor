@@ -20,7 +20,7 @@
                 }
                 @foreach (var g in groups)
                 {
-                    <h3 class="lo-person">@g.Person <span class="subtle num">@Count(g.Tasks.Count, "task")</span></h3>
+                    <h3 class="lo-person">@g.Person <span class="subtle num">@Phrases.Count(g.Tasks.Count, "task")</span></h3>
                     <ul class="lo-tasks">
                         @foreach (var t in g.Tasks)
                         {
@@ -28,7 +28,7 @@
                             <li class="lo-task">
                                 <div class="lo-task-text lo-grow">
                                     <span class="lo-task-title">@t.Title</span>
-                                    <span class="subtle">@(age <= 0 ? "Added today" : $"Waiting {Count(age, "day")}")@(t.DueDate is { } due ? $" · due {due.ToString("MMM d", CultureInfo.InvariantCulture)}" : "")</span>
+                                    <span class="subtle">@(age <= 0 ? "Added today" : $"Waiting {Phrases.Count(age, "day")}")@(t.DueDate is { } due ? $" · due {due.ToString("MMM d", CultureInfo.InvariantCulture)}" : "")</span>
                                 </div>
                                 <div class="row">
                                     <button type="button" class="btn btn-sm" @onclick="() => FollowUpAsync(t)" aria-label="@($"Follow up today on {t.Title}")">Follow up today</button>
@@ -53,7 +53,7 @@
                                     <span class="lo-task-title">@c.Name</span>
                                     @if (!string.IsNullOrWhiteSpace(c.Context)) { <span class="subtle">@c.Context</span> }
                                     <span class="@(v.IsDue ? "lo-late" : "subtle")">@Since(v)</span>
-                                    @if (v.WaitingCount > 0) { <span class="subtle">You're waiting on them for @Count(v.WaitingCount, "thing")</span> }
+                                    @if (v.WaitingCount > 0) { <span class="subtle">You're waiting on them for @Phrases.Count(v.WaitingCount, "thing")</span> }
                                     @if (LifeHub.Core.MediaVault.Services.Loans.HeldBy(_loans, c.Name) is > 0 and var held) { <span class="subtle">Has @held of your records, see Lent out</span> }
                                 </div>
                                 <div class="row">
@@ -126,14 +126,12 @@
 
     private IReadOnlyList<LifeHub.Core.MediaVault.Services.LoanView> _loans = [];
 
-    private static string Count(int n, string word) => n == 1 ? $"1 {word}" : $"{n} {word}s";
-
     private static string Since(ConnectionView v)
     {
-        var next = v.DueInDays is { } d && !v.IsDue ? $" Next in {Count(d, "day")}." : "";
+        var next = v.DueInDays is { } d && !v.IsDue ? $" Next in {Phrases.Count(d, "day")}." : "";
         if (v.DaysSince is not { } since) return v.Connection.EveryDays is null ? "No date yet" : "Not talked yet. Reach out when you can.";
         if (since == 0) return "Talked today." + next;
-        return $"Last talked {Count(since, "day")} ago." + (v.IsDue ? " Time to reach out." : next);
+        return $"Last talked {Phrases.Count(since, "day")} ago." + (v.IsDue ? " Time to reach out." : next);
     }
 
     private async Task FollowUpAsync(LifeTask t)

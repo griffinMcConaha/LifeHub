@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault;
@@ -55,7 +56,7 @@ public static class YearReviews
         var first = new DateOnly(year, 1, 1);
         var last = soFar ? input.Today : new DateOnly(year, 12, 31);
         bool In(DateOnly d) => d >= first && d <= last;
-        DateOnly Local(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), input.Zone));
+        DateOnly Local(DateTime utc) => LocalTime.DateOf(utc, input.Zone);
 
         var done = input.Tasks.Where(t => t.State == TaskState.Done && t.CompletedAt is { } c && In(Local(c))).ToList();
         var allPlays = input.Plays.Where(p => In(Local(p.PlayedAtUtc))).ToList();
@@ -81,7 +82,7 @@ public static class YearReviews
             var top = habits[0];
             life.Add(habits.Count == 1
                 ? $"You kept up {top.Habit.Name} on {Count(top.Days, "day")}."
-                : $"Your steadiest habit was {top.Habit.Name}, on {Count(top.Days, "day")}; {Join([.. habits.Skip(1).Take(3).Select(x => $"{x.Habit.Name} on {x.Days}")])}.");
+                : $"Your steadiest habit was {top.Habit.Name}, on {Count(top.Days, "day")}; {Phrases.Join([.. habits.Skip(1).Take(3).Select(x => $"{x.Habit.Name} on {x.Days}")])}.");
         }
         var dated = input.Goals.Where(g => g.DueDate is { } d && In(d) || g.Cadence == GoalCadence.Yearly && year == input.Today.Year).ToList();
         if (dated.Count > 0)
@@ -100,7 +101,7 @@ public static class YearReviews
             var total = spending.Sum(t => t.NetSpending!.Value);
             var cats = spending.GroupBy(t => t.Category ?? "Uncategorized").Select(g => (Name: g.Key, Sum: g.Sum(t => t.NetSpending!.Value)))
                 .Where(x => x.Sum > 0).OrderByDescending(x => x.Sum).Take(3).ToList();
-            money.Add($"You spent {Money(total)}{(cats.Count == 0 ? "" : $", most on {Join([.. cats.Select(c => $"{c.Name} ({Money(c.Sum)})")])}")}.");
+            money.Add($"You spent {Money(total)}{(cats.Count == 0 ? "" : $", most on {Phrases.Join([.. cats.Select(c => $"{c.Name} ({Money(c.Sum)})")])}")}.");
             var months = spending.GroupBy(t => t.Date.Month).Select(g => (Month: g.Key, Sum: g.Sum(t => t.NetSpending!.Value))).ToList();
             // The current month is still in progress, and a month where refunds outweigh spending
             // is not a "low" month, so neither competes for highest or lowest.
@@ -136,8 +137,8 @@ public static class YearReviews
             var artist = plays.GroupBy(p => p.Artist, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).First();
             var records = plays.Select(p => (p.Title, p.Artist)).Distinct().Count();
             media.Add($"You logged {Count(plays.Count, "play")} across {Count(records, "record")}.");
-            media.Add($"Most played: {record.Key.Title} by {record.Key.Artist} ({Times(record.Count())})" +
-                (string.Equals(artist.Key, record.Key.Artist, StringComparison.OrdinalIgnoreCase) ? "." : $", and {artist.Key} was the artist you came back to most ({Times(artist.Count())})."));
+            media.Add($"Most played: {record.Key.Title} by {record.Key.Artist} ({Phrases.Times(record.Count())})" +
+                (string.Equals(artist.Key, record.Key.Artist, StringComparison.OrdinalIgnoreCase) ? "." : $", and {artist.Key} was the artist you came back to most ({Phrases.Times(artist.Count())})."));
         }
         if (media.Count > 0) sections.Add(new("MediaVault", media, "/media/played", "Played"));
 
@@ -155,8 +156,8 @@ public static class YearReviews
             if (listens.Count > 0)
             {
                 var albums = listens.GroupBy(l => l.AlbumKey).OrderByDescending(g => g.Count()).ThenBy(g => g.First().AlbumName, StringComparer.Ordinal)
-                    .Take(3).Select(g => $"{StreamingMatch.CleanTitle(g.First().AlbumName)} ({Times(g.Count())})").ToList();
-                streamed.Add($"Albums you played through most: {Join(albums)}.");
+                    .Take(3).Select(g => $"{StreamingMatch.CleanTitle(g.First().AlbumName)} ({Phrases.Times(g.Count())})").ToList();
+                streamed.Add($"Albums you played through most: {Phrases.Join(albums)}.");
                 // A listen of an owned album logged a play, and its tracks point at it (decision 041).
                 var onShelf = Math.Min(listens.Count, tracks.Where(t => t.PlayId is not null).Select(t => t.PlayId).Distinct().Count());
                 streamed.Add($"{onShelf} of those {Count(listens.Count, "album listen")} {(onShelf == 1 ? "was" : "were")} records you own.");
@@ -170,7 +171,7 @@ public static class YearReviews
             var top = games.GroupBy(g => g.Name, StringComparer.OrdinalIgnoreCase).Select(g => (Name: g.Key, Minutes: g.Sum(x => x.Minutes)))
                 .OrderByDescending(g => g.Minutes).ThenBy(g => g.Name, StringComparer.Ordinal).ToList();
             streamed.Add($"You played {Hours(games.Sum(g => g.Minutes) / 60.0)} of games, most of it {top[0].Name} ({Hours(top[0].Minutes / 60.0)})" +
-                (top.Count > 1 ? $", then {Join([.. top.Skip(1).Take(2).Select(g => g.Name)])}." : "."));
+                (top.Count > 1 ? $", then {Phrases.Join([.. top.Skip(1).Take(2).Select(g => g.Name)])}." : "."));
         }
         if (streamed.Count > 0) sections.Add(new("Spotify & games", streamed, "/media/streaming", "Spotify & Steam"));
 
@@ -189,20 +190,17 @@ public static class YearReviews
         if (spending is { Count: > 0 }) parts.Add(Money(spending.Sum(t => t.NetSpending!.Value)) + " spent");
         var summary = parts.Count == 0
             ? $"Nothing logged in {year} yet."
-            : Cap(Join(parts)) + ".";
+            : Phrases.Capitalize(Phrases.Join(parts)) + ".";
         return new(year, soFar, summary, sections, monthRows);
     }
 
     public static string MonthName(int month) => new DateOnly(2000, month, 1).ToString("MMMM", Us);
     private static string Money(decimal value) => (value < 0 ? "−$" : "$") + Math.Abs(value).ToString("N0", Us);
-    private static string Count(int n, string noun) => $"{n.ToString("N0", Us)} {noun}{(n == 1 ? "" : "s")}";
-    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+    private static string Count(int n, string noun) => Phrases.Count(n, noun, grouped: true);
     private static string Hours(double hours)
     {
         if (hours < 1) return Count(Math.Max(1, (int)Math.Round(hours * 60)), "minute");
         var text = hours.ToString(hours < 10 ? "0.#" : "N0", Us);
         return text == "1" ? "1 hour" : $"{text} hours";
     }
-    private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
-    private static string Join(List<string> parts) => parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " and " + parts[^1];
 }

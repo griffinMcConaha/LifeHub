@@ -9,7 +9,7 @@
 
 <article class="card settings-card" id="photo-reader" aria-labelledby="photo-reader-title">
     <h2 class="card-title" id="photo-reader-title"><Icon Path="@Icons.Material.Rounded.AddAPhoto" />Photo reader</h2>
-    <p class="card-note">"From a photo" on Add reads barcodes on your phone. For records without one, a local vision model reads the label, catalog number and runout text; LifeHub then does the searching. Photos never leave your server.</p>
+    <p class="card-note">"From a photo" on Add reads barcodes on your phone. For records without one, a local vision model reads the label, catalog number and runout text; LifeHub then does the searching. The Closet uses the same model to name clothes. Photos never leave your server.</p>
 
     @if (Photos.ReaderIsSample)
     {
@@ -80,12 +80,9 @@
         _trial = "Reading the photo…";
         try
         {
-            var resized = await e.File.RequestImageFileAsync("image/jpeg", 1600, 1600);
-            await using var stream = resized.OpenReadStream(8 * 1024 * 1024);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
+            var photo = await PhotoUpload.ReadAsync(e.File);
             var started = System.Diagnostics.Stopwatch.StartNew();
-            var reading = await Photos.FindAsync([new SnapPhoto(new(buffer.ToArray(), "image/jpeg"), null)], _ => { });
+            var reading = await Photos.FindAsync([new SnapPhoto(photo, null)], _ => { });
             var seconds = started.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
             _trial = reading.ModelFailed
                 ? $"The model didn't give a usable answer ({seconds} s)."

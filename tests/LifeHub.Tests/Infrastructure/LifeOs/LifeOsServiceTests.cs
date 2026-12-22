@@ -1,5 +1,4 @@
 using LifeHub.Core.LifeOs;
-using LifeHub.Infrastructure.Finance;
 using LifeHub.Infrastructure.LifeOs;
 using LifeHub.Infrastructure.Options;
 using LifeHub.Infrastructure.Platform;

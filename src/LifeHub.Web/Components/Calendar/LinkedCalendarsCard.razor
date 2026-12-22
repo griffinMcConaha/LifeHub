@@ -103,7 +103,7 @@
     private string When(DateTime? utc)
     {
         if (utc is not { } u) return "not yet";
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(u, DateTimeKind.Utc), Calendars.Zone);
+        var local = LocalTime.From(u, Calendars.Zone);
         return local.ToString("MMM d, h:mm tt", Us);
     }
 

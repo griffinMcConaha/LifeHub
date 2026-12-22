@@ -1,4 +1,5 @@
 using LifeHub.Core.Cavs;
+using LifeHub.Core.Common;
 using Microsoft.Extensions.Options;
 
 namespace LifeHub.Infrastructure.Cavs;
@@ -51,7 +52,7 @@ public sealed class FakeNbaSchedule(TimeProvider clock) : INbaSchedule
     public Task<IReadOnlyList<ScheduledGame>> CavsHomeGamesAsync(CancellationToken cancellationToken)
     {
         var zone = clock.LocalTimeZone;
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, zone));
+        var today = LocalTime.DateOf(clock.GetUtcNow().UtcDateTime, zone);
         var games = new List<ScheduledGame>();
         var day = today.AddDays(-14);
         for (var i = 0; day <= today.AddDays(120); i++)

@@ -59,8 +59,4 @@ public sealed class ReminderRulesTests
     [InlineData("/\\evil.example", false)]
     [InlineData("javascript:alert(1)", false)]
     public void Links_are_a_lifehub_page_or_https(string? link, bool ok) => Assert.Equal(ok, ReminderRules.IsSafeLink(link));
-
-    [Theory]
-    [InlineData(1, "1st")] [InlineData(2, "2nd")] [InlineData(3, "3rd")] [InlineData(11, "11th")] [InlineData(22, "22nd")] [InlineData(31, "31st")]
-    public void Ordinals(int n, string s) => Assert.Equal(s, ReminderRules.Ordinal(n));
 }

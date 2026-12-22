@@ -89,6 +89,12 @@
         if (Enum.TryParse<ShellOverlay>(name, out var overlay)) Shell.Open(overlay);
     });
 
+    [JSInvokable]
+    public Task CloseNotifications() => InvokeAsync(() =>
+    {
+        if (Shell.Overlay == ShellOverlay.Notifications) Shell.Close();
+    });
+
     private async Task ToggleSidebar()
     {
         _collapsed = !_collapsed;

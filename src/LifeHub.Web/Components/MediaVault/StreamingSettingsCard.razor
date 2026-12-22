@@ -112,7 +112,7 @@
             var result = await Sync.SyncSpotifyAsync();
             if (result is null) Snackbar.Add("Spotify isn't connected.", Severity.Warning);
             else if (result.Problems.Count > 0) Snackbar.Add("Synced, with a gap. See the note in Settings.", Severity.Warning);
-            else Snackbar.Add($"Synced: {Count(result.NewTracks, "new track")}, {Count(result.AlbumPlays, "album play")} logged", Severity.Success);
+            else Snackbar.Add($"Synced: {Phrases.Count(result.NewTracks, "new track")}, {Phrases.Count(result.AlbumPlays, "album play")} logged", Severity.Success);
             _status = await Streaming.StatusAsync();
         }
         finally { _busy = false; }
@@ -125,7 +125,7 @@
         {
             var result = await Sync.SyncSteamAsync();
             if (result?.Problem is { } problem) Snackbar.Add(problem, Severity.Warning);
-            else if (result is not null) Snackbar.Add($"Synced: {Count(result.Changed, "game")} changed, {Count(result.GamePlays, "play")} logged", Severity.Success);
+            else if (result is not null) Snackbar.Add($"Synced: {Phrases.Count(result.Changed, "game")} changed, {Phrases.Count(result.GamePlays, "play")} logged", Severity.Success);
             _status = await Streaming.StatusAsync();
         }
         finally { _busy = false; }
@@ -141,9 +141,8 @@
     private string Synced(DateTime? at, string detail)
     {
         if (at is null) return "Not synced yet.";
-        var local = TimeZoneInfo.ConvertTimeFromUtc(at.Value, Clock.LocalTimeZone);
+        var local = LocalTime.From(at.Value, Clock.LocalTimeZone);
         return $"Last synced {local.ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)}, {detail}.";
     }
 
-    private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
 }
