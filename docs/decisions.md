@@ -801,3 +801,11 @@ Asked and answered with the owner:
 - **Stored as a review in the learning log** (`LearningKind.Review`, with the lesson's key in a new `SkillKey` column), so the minutes count toward your week and the explanation is kept for next time. Nothing else is scheduled or stored.
 - **Up next for you.** A card on the Learn tab with up to three tips from fixed rules, each with its reason and a link: a lesson ready to explain again; the area whose track cards you miss most (3 misses or more); an area you haven't started once you've covered something; a nudge after 3 days without learning; and study sessions if they're off. The same history always gives the same tips.
 - The lesson's text is one shared component now, so the day's lesson and a review show it the same way.
+
+## 091 · Mail to follow up
+
+- **Why:** you asked for LifeHub to look at your email for follow-ups you should make.
+- **Insights → Mail to follow up**, through the one mail link (decision 080). Two kinds, by fixed rules: a mail from a person in the last two weeks that asks you something (a question mark, or "can you", "let me know" and the like, in their own words above any quoted reply), a day old or more, with nothing from you on the same subject since; and a mail you sent that asks something, three days old or more, with no answer on that subject. Subjects match with "Re:" and "Fwd:" dropped. Mail from services and lists (no-reply, notifications, receipts and the like) and Gmail's promotions, social, updates and forums tabs are left out. At most eight, replies first.
+- **You choose what happens.** **Add as a task** makes a 10-minute task for today ("Reply to Dana: Saturday plans") in the Mail area. **Hide** drops it. Nothing is sent, marked, moved or labelled in your mail.
+- **What's kept:** mail is read into memory, checked at most every half hour unless you press **Check again**, and dropped. Only a short hash of each follow-up you hid or turned into a task is stored (`insights.followups.handled`).
+- **Setup:** the same app password as Finance (`Mail:Imap:User`, `Mail:Imap:AppPassword`). Without it the card says so.

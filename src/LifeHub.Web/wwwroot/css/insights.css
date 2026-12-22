@@ -250,3 +250,10 @@ a.rem-title { min-height: 44px; display: inline-flex; align-items: center; align
 .rd-feeds { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--font-size-sm); }
 .rd-problems-title { font-size: var(--font-size-base, 1rem); margin: var(--space-3) 0 var(--space-1); }
 .rd-problems { margin: 0; padding-left: var(--space-5); overflow-wrap: anywhere; }
+
+/* Mail to follow up (decision 091) */
+.fu-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.fu-item { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--border-decorative); overflow-wrap: anywhere; }
+.fu-item:first-child { border-top: 0; padding-top: 0; }
+.fu-item p { margin: 0; }
+.fu-ask { color: var(--text-muted); font-style: italic; }
