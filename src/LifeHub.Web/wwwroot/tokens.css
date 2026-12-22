@@ -255,8 +255,8 @@
   --page-wash-2: color-mix(in srgb, var(--pink-glow) 16%, transparent);
 }
 [data-theme="light"], [data-theme="light"] [data-module] {
-  --page-glow: color-mix(in srgb, var(--accent) 34%, transparent);
-  --page-glow-2: color-mix(in srgb, var(--pink-glow) 24%, transparent);
+  --page-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+  --page-glow-2: color-mix(in srgb, var(--pink-glow) 20%, transparent);
   --page-wash: color-mix(in srgb, var(--accent) 14%, transparent);
   --page-wash-2: color-mix(in srgb, var(--pink-glow) 10%, transparent);
 }
