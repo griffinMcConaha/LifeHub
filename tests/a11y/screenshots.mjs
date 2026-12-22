@@ -1,4 +1,4 @@
-// Temporary, for the "more Liquid Glass" review (decision 089): the same screens before, with solid cards and
+// Temporary, for the "more Liquid Glass" review (decision 090): the same screens before, with solid cards and
 // with glass cards. Prints each picture into the job log as base64 lines ("SHOT <name> <part>/<parts> <data>"),
 // because the job's artifacts can't be downloaded from where the review runs.
 //   node screenshots.mjs <before-url> <after-url>

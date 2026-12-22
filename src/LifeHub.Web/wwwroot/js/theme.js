@@ -42,7 +42,7 @@
   window.lifehubTheme = { get: read, set: set, apply: apply };
   apply();
 
-  // Decision 089: cards are solid (the default, as Apple's guidance has it) or glass. Stored per browser as
+  // Decision 090: cards are solid (the default, as Apple's guidance has it) or glass. Stored per browser as
   // "lifehub.cards"; glass.css reads data-cards on <html>.
   var CARDS = "lifehub.cards";
   function readCards() {

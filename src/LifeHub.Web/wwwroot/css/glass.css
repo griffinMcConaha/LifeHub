@@ -1,5 +1,5 @@
 /*
-  More Liquid Glass (decision 089). Loaded last, after apple.css. Builds on decision 087's glass layer:
+  More Liquid Glass (decision 090). Loaded last, after apple.css. Builds on decision 087's glass layer:
     1. Colour behind the page, so the glass has something to pick up: the module's colour and a warm pink at
        the top, as Health tints the top of its pages, and a faint wash of the module's colour lower down.
     2. Controls that were still flat become glass: buttons, segmented controls, chips, the Ask field and the

@@ -1,4 +1,4 @@
-// Motion for the glass controls (decision 089). Two things, both cosmetic; without this script the controls
+// Motion for the glass controls (decision 090). Two things, both cosmetic; without this script the controls
 // still work and still show which item is selected.
 //  1. The sliding lens. For each track (the phone's tab bar, a section's tab row, a segmented control) it
 //     measures the selected item and sets --lens-x/-y/-w/-h on the track, which glass.css draws as one lens

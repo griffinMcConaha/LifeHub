@@ -1,4 +1,4 @@
-# Temporary, for the "more Liquid Glass" design review (decision 089): screenshots of the demo before and after,
+# Temporary, for the "more Liquid Glass" design review (decision 090): screenshots of the demo before and after,
 # printed into the job log as base64 lines because this job's artifacts can't be downloaded from where the
 # review runs. Removed before merging.
 name: Screenshots
