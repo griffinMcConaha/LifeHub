@@ -432,7 +432,7 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 
 @media (max-width: 859.98px) {
   .paste-row { grid-template-columns: 1fr; gap: var(--space-2); }
-  .sticky-actions { bottom: calc(var(--shell-tabbar-height) + var(--shell-tabbar-inset) + var(--space-2) + env(safe-area-inset-bottom)); }
+  .sticky-actions { bottom: calc(var(--shell-tabbar-clearance) + var(--space-2)); }
 }
 
 /* ======================= Wishlist / Match later ======================= */

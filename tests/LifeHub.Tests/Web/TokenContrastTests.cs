@@ -99,6 +99,17 @@ public partial class TokenContrastTests
     }
 
     [Fact]
+    public void Apple_style_controls_stay_readable()
+    {
+        Assert.True(Contrast("#FFFFFF", "#D70015") >= 4.5, "white count on the red badge");
+        Assert.True(Contrast("#FFFFFF", "#636366") >= 4.5, "white text on the selected segment (dark theme)");
+        Assert.True(Contrast("#30D158", "#1C1C1E") >= 3, "a switch that's on, against a dark card");
+        Assert.True(Contrast("#248A3D", "#FFFFFF") >= 3, "a switch that's on, against a light card");
+        Assert.True(Contrast("#7C7C84", "#1C1C1E") >= 3, "a switch that's off keeps a 3:1 outline (dark)");
+        Assert.True(Contrast("#717A87", "#FFFFFF") >= 3, "a switch that's off keeps a 3:1 outline (light)");
+    }
+
+    [Fact]
     public void Problem_strips_keep_their_heading_readable()
     {
         Assert.True(Contrast("#0F1217", "#F26D6D") >= 4.5, "dark text on the red strip (dark theme)");
@@ -108,6 +119,8 @@ public partial class TokenContrastTests
     [Fact]
     public void Dark_tab_bar_add_button_and_selected_tab_are_readable()
     {
+        Assert.True(Contrast("#FFFFFF", "#4388F5") >= 3, "white plus on the blue glass Quick add button (an icon, so 3:1)");
+        Assert.True(Contrast("#FFFFFF", "#1D5BC4") >= 4.5, "white plus on the light theme's blue glass");
         Assert.True(Contrast("#000000", "#D1D1D6") >= 4.5, "black on the shell accent (the tab bar's add button)");
         Assert.True(Contrast("#75A9FF", "#2C2C2E") >= 3, "the selected tab's icon on the frosted bar");
     }

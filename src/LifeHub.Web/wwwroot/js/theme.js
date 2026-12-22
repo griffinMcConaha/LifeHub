@@ -41,4 +41,14 @@
 
   window.lifehubTheme = { get: read, set: set, apply: apply };
   apply();
+
+  // Decision 088: like an iPhone navigation bar, the phone's top bar shows the page's small title only once
+  // the big title has scrolled up under it. CSS reads data-scrolled; nothing else changes on scroll.
+  var scrolled = false;
+  function onScroll() {
+    var now = window.scrollY > 48;
+    if (now !== scrolled) { scrolled = now; root.toggleAttribute("data-scrolled", now); }
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
 })();

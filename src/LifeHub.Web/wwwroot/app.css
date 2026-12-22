@@ -53,7 +53,7 @@ html, body {
    and, on phones, the floating tab bar, so it's never hidden under them (WCAG 2.4.11). */
 html { scroll-padding-top: calc(var(--shell-topbar-height) + var(--space-3)); }
 @media (max-width: 859.98px) {
-  html { scroll-padding-bottom: calc(var(--shell-tabbar-height) + var(--shell-tabbar-inset) + var(--space-3) + env(safe-area-inset-bottom)); }
+  html { scroll-padding-bottom: calc(var(--shell-tabbar-clearance) + var(--space-3)); }
 }
 
 ::selection { background: var(--selection-bg); }
@@ -195,7 +195,7 @@ a.status { min-height: 44px; }
   padding: var(--space-2) var(--space-3);
   border-radius: var(--control-radius);
   border: 1px solid var(--control-border);
-  background: var(--surface-base); color: var(--text-primary);
+  background: var(--input-bg); color: var(--text-primary);
   font: inherit;
 }
 textarea.input { min-height: 160px; resize: vertical; line-height: 1.6; }

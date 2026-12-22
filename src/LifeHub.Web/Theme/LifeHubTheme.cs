@@ -9,7 +9,7 @@ namespace LifeHub.Web.Theme;
 /// </summary>
 public static class LifeHubTheme
 {
-    private static readonly string[] FontStack = ["Atkinson Hyperlegible Next", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"];
+    private static readonly string[] FontStack = ["-apple-system", "BlinkMacSystemFont", "system-ui", "Segoe UI", "Roboto", "Atkinson Hyperlegible Next", "sans-serif"];
 
     public static MudTheme Theme { get; } = new()
     {
@@ -52,7 +52,7 @@ public static class LifeHubTheme
         Typography = new Typography
         {
             Default = new DefaultTypography { FontFamily = FontStack, FontSize = "1rem", LineHeight = "1.5", LetterSpacing = "normal" },
-            H1 = new H1Typography { FontFamily = FontStack, FontSize = "2.25rem", FontWeight = "800", LetterSpacing = "-0.025em" },
+            H1 = new H1Typography { FontFamily = FontStack, FontSize = "2.125rem", FontWeight = "700", LetterSpacing = "-0.01em" },
             H2 = new H2Typography { FontFamily = FontStack, FontSize = "1.375rem", FontWeight = "700", LetterSpacing = "-0.015em" },
             H3 = new H3Typography { FontFamily = FontStack, FontSize = "1.125rem", FontWeight = "700" },
             Button = new ButtonTypography { FontFamily = FontStack, FontWeight = "600", TextTransform = "none", LetterSpacing = "normal" },
