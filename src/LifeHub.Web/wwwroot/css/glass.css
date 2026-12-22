@@ -43,12 +43,12 @@
 }
 .topbar-actions, .tab-add { position: relative; }
 
-/* Buttons: the gray capsule gains glass edges and a sheen. Hover keeps the stronger fill. */
-.btn:not(.btn-primary):not(.btn-ghost) { background: var(--glass-sheen), var(--fill-control); box-shadow: var(--glass-rim); }
-.btn:not(.btn-primary):not(.btn-ghost):hover { background: var(--glass-sheen), color-mix(in srgb, var(--text-primary) 18%, transparent); }
+/* Buttons: the gray capsule gains glass edges and a sheen. Hover keeps the stronger fill. :where() keeps these
+   rules light, so the focus ring and every more specific rule (the top bar's buttons, segments) still win. */
+.btn:where(:not(.btn-primary):not(.btn-ghost)) { background: var(--glass-sheen), var(--fill-control); box-shadow: var(--glass-rim); }
+.btn:where(:not(.btn-primary):not(.btn-ghost)):hover { background: var(--glass-sheen), color-mix(in srgb, var(--text-primary) 18%, transparent); }
 .btn-primary { background: var(--glass-sheen), var(--button-primary-bg); box-shadow: var(--glass-rim); }
 .btn-primary:hover { background: var(--glass-sheen), color-mix(in srgb, var(--button-primary-bg) 88%, white); }
-.topbar-actions .btn, .topbar-actions .search-button { background: transparent; box-shadow: none; }
 
 /* Segmented controls: a glass track; the selected segment is the lens (it slides, see 3). */
 .fin-seg, .cv-seg, .segmented, .page-tabs { position: relative; background: var(--glass-sheen), var(--fill-control); box-shadow: var(--glass-rim); }
