@@ -278,6 +278,57 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.ToTable("in_reminders", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.Insights.RoundupItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Dismissed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Feed")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Hobby")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(301)
+                        .HasColumnType("character varying(301)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(301)
+                        .HasColumnType("character varying(301)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FetchedAt");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.ToTable("in_roundup_items", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.LifeOs.CheckIn", b =>
                 {
                     b.Property<int>("Id")
@@ -660,6 +711,10 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
 
                     b.Property<int?>("Right")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SkillKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<string>("Topic")
                         .IsRequired()

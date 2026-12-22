@@ -1,0 +1,22 @@
+@* A built-in lesson's text: the summary, its sections with code, and what to try or build. *@
+<p>@Lesson.Summary</p>
+@if (Lesson.Sections is { Count: > 0 } sections)
+{
+    @foreach (var part in sections)
+    {
+        <section class="lo-lesson-section">
+            <h4>@part.Heading</h4>
+            <p>@part.Text</p>
+            @if (part.Code is { } example) { <pre class="lo-lesson-code" tabindex="0" role="region" aria-label="Code example: @part.Heading"><code>@example</code></pre> }
+        </section>
+    }
+    <div class="lo-lesson-build"><strong>Build it:</strong> @Lesson.TryIt</div>
+}
+else
+{
+    <p><strong>Try it:</strong> @Lesson.TryIt</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public SkillLesson Lesson { get; set; } = default!;
+}

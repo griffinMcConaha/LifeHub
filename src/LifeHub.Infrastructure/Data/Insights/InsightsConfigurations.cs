@@ -29,3 +29,18 @@ internal sealed class DismissedInsightConfiguration : IEntityTypeConfiguration<D
         b.Property(x => x.Key).HasMaxLength(200);
     }
 }
+
+internal sealed class RoundupItemConfiguration : IEntityTypeConfiguration<RoundupItem>
+{
+    public void Configure(EntityTypeBuilder<RoundupItem> b)
+    {
+        b.ToTable("in_roundup_items");
+        b.Property(x => x.Hobby).HasMaxLength(40).IsRequired();
+        b.Property(x => x.Feed).HasMaxLength(500).IsRequired();
+        b.Property(x => x.Title).HasMaxLength(HobbyRoundup.MaxTitle + 1).IsRequired();
+        b.Property(x => x.Url).HasMaxLength(1000).IsRequired();
+        b.Property(x => x.Summary).HasMaxLength(HobbyRoundup.MaxSummary + 1);
+        b.HasIndex(x => x.Url).IsUnique();
+        b.HasIndex(x => x.FetchedAt);
+    }
+}

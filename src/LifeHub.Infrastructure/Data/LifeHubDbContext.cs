@@ -73,6 +73,7 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     // Insights
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<DismissedInsight> DismissedInsights => Set<DismissedInsight>();
+    public DbSet<RoundupItem> RoundupItems => Set<RoundupItem>();
 
     // Calendar (decision 085)
     public DbSet<LinkedCalendar> LinkedCalendars => Set<LinkedCalendar>();

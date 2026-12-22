@@ -261,6 +261,7 @@ internal sealed class LearningSessionConfiguration : IEntityTypeConfiguration<Le
         b.Property(x => x.Topic).HasMaxLength(300).IsRequired();
         b.Property(x => x.Area).HasMaxLength(100);
         b.Property(x => x.Note).HasMaxLength(4000);
+        b.Property(x => x.SkillKey).HasMaxLength(80);
         b.HasIndex(x => x.Date);
     }
 }
