@@ -1,3 +1,4 @@
+using LifeHub.Core.Calendar;
 using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
 using LifeHub.Infrastructure.Data;
@@ -43,6 +44,8 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         await db.LearningTopics.ExecuteDeleteAsync(ct);
         await db.Reminders.ExecuteDeleteAsync(ct);
         await db.DismissedInsights.ExecuteDeleteAsync(ct);
+        await db.LinkedEvents.ExecuteDeleteAsync(ct);
+        await db.LinkedCalendars.ExecuteDeleteAsync(ct);
     }
 
     public async Task SeedAsync(CancellationToken ct = default)
@@ -214,7 +217,7 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         db.LearningSessions.Add(new LearningSession { Date = today.AddDays(-1), Kind = LearningKind.Skill, Topic = rust.Title, Area = rust.Area, Minutes = 30, CreatedAt = now.AddDays(-1) });
         for (var i = 0; i < 4; i++)
         {
-            // The first was learned over a week ago, so the demo has a lesson to explain again (decision 085).
+            // The first was learned over a week ago, so the demo has a lesson to explain again (decision 089).
             var back = i == 0 ? -9 : i - 5;
             var day = today.AddDays(back);
             var lesson = track[i];
@@ -231,6 +234,28 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         db.LearningSessions.AddRange(
             new LearningSession { Date = today.AddDays(-2), Kind = LearningKind.Quiz, Topic = "Quiz", Minutes = 6, Right = 7, Total = 10, CreatedAt = now.AddDays(-2) },
             new LearningSession { Date = today.AddDays(-1), Kind = LearningKind.Other, Topic = "Read the FreeRTOS queue docs", Area = EmbeddedTrack.Rtos, Minutes = 25, Note = "FromISR variants and portYIELD_FROM_ISR.", CreatedAt = now.AddDays(-1) });
+
+        // A linked calendar (decision 085), so the Week page shows what one looks like. The demo never reads a real link.
+        var calendar = new LinkedCalendar { Name = "Sample calendar", Host = "calendar.example.com", CreatedAt = now, ReadAt = now, CheckedAt = now };
+        LinkedEvent Timed(string title, DateOnly day, int hour, int minute, int minutes) => new()
+        {
+            Uid = "sample-" + title + day.DayNumber, Title = title, StartUtc = At(day, hour, minute), EndUtc = At(day, hour, minute).AddMinutes(minutes),
+            StartDate = day, EndDate = day.AddDays(1), Busy = true,
+        };
+        var holiday = monday.AddDays(4);
+        calendar.Events.AddRange(
+        [
+            Timed("Dentist", monday.AddDays(1), 15, 30, 45),
+            Timed("Dinner with Sam", monday.AddDays(2), 19, 0, 90),
+            Timed("Haircut", monday.AddDays(5), 10, 0, 30),
+            new LinkedEvent
+            {
+                Uid = "sample-day-off", Title = "Day off", StartUtc = At(holiday, 0), EndUtc = At(holiday.AddDays(1), 0), AllDay = true,
+                StartDate = holiday, EndDate = holiday.AddDays(1), Busy = false,
+            },
+        ]);
+        calendar.EventCount = calendar.Events.Count;
+        db.LinkedCalendars.Add(calendar);
 
         await db.SaveChangesAsync(ct);
     }

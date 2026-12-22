@@ -1,6 +1,7 @@
 @page "/lifeos/timeline"
 @inject LifeHub.Infrastructure.Calendar.GoogleCalendarWriter GoogleCalendar
 @inject LifeOsService Life
+@inject LifeHub.Infrastructure.Calendar.LinkedCalendarService Linked
 
 <PageFrame Title="Timeline" Lead="Your day's blocks in order, with a line for now." Class="lifeos">
 
@@ -15,7 +16,7 @@
         </div>
 
         @{
-            var items = LifeOsViews.Timeline(_blocks, _routine, _day, Life.Zone, Life.NowUtc);
+            var items = LifeOsViews.Timeline(_blocks, _routine, _day, Life.Zone, Life.NowUtc, _linked);
             var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(Life.NowUtc, Life.Zone);
             var showNow = _day == Life.Today;
             var nowShown = false;
@@ -36,14 +37,14 @@
                     <span class="num lo-time">@item.StartLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
                     <div class="lo-block">
                         <span class="lo-task-title">@item.Title</span>
-                        <span class="subtle">@item.Kind, @LifeOsViews.Duration((int)(item.EndLocal - item.StartLocal).TotalMinutes)@(item.Past ? ", past" : "")</span>
+                        <span class="subtle">@(item.Linked ? item.Calendar : item.Kind), @LifeOsViews.Duration((int)(item.EndLocal - item.StartLocal).TotalMinutes)@(item.Past ? ", past" : "")</span>
                         @if (item.Detail is not null) { <span class="subtle lo-focus">@item.Detail</span> }
                     </div>
                     @if (item.BlockId is { } blockId)
                     {
                         <button type="button" class="btn btn-sm btn-ghost" @onclick="() => RemoveAsync(blockId)">Remove<span class="visually-hidden"> @item.Title</span></button>
                     }
-                    else
+                    else if (item.RoutineId is not null)
                     {
                         @* Weekly routine blocks are changed on the Week page, for every week at once. *@
                         <a class="btn btn-sm btn-ghost" href="/lifeos/week#routine">Edit routine<span class="visually-hidden">: @item.Title</span></a>
@@ -79,6 +80,7 @@
     private DateOnly _day;
     private List<ScheduleBlock> _blocks = [];
     private List<RoutineBlock> _routine = [];
+    private IReadOnlyList<LifeHub.Core.Calendar.LinkedEvent> _linked = [];
     private string? _title;
     private TimeOnly _start = new(9, 0);
     private TimeOnly _end = new(10, 0);
@@ -96,6 +98,7 @@
     {
         _blocks = await Life.BlocksAsync(_day.AddDays(-1), _day.AddDays(1));
         _routine = await Life.RoutineAsync();
+        _linked = await Linked.EventsAsync(_day, _day);
     }
 
     private Task MoveAsync(int days)

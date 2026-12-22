@@ -208,7 +208,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         return await db.DailySkills.AsNoTracking().Where(d => !d.FromCheck).OrderByDescending(d => d.Date).ThenByDescending(d => d.Id).ToListAsync(ct);
     }
 
-    // ---------- Explain it again (decision 085) ----------
+    // ---------- Explain it again (decision 089) ----------
 
     /// <summary>Learned lessons due to be explained again, oldest due first.</summary>
     public async Task<IReadOnlyList<ReviewDue>> ReviewsDueAsync(CancellationToken ct = default)
@@ -249,7 +249,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         return back;
     }
 
-    /// <summary>What to study next, from your history, cards and reviews (decision 085).</summary>
+    /// <summary>What to study next, from your history, cards and reviews (decision 089).</summary>
     public async Task<IReadOnlyList<StudyTip>> TipsAsync(bool studySessionsOn, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);

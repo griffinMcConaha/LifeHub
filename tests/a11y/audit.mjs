@@ -108,6 +108,7 @@ const screens = [
   { name: 'LifeOS week', path: '/lifeos/week' },
   { name: 'Task editor', path: '/lifeos', then: async p => { await p.getByRole('button', { name: /^Edit / }).first().click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Task editor, repeating', path: '/lifeos/week', then: async p => { await p.getByRole('button', { name: 'New task' }).click(); await p.locator('[role=dialog]').waitFor(); await p.selectOption('#te-repeat', 'Month'); await settle(p, 400); }, scope: '[role=dialog]' },
+  { name: 'Common blocks', path: '/lifeos/week', then: async p => { await p.locator('#routine').getByRole('button', { name: /Common blocks/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Suggestion settings', path: '/lifeos/week', then: async p => { await p.locator('#suggestions').getByRole('button', { name: /Settings/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Routine editor', path: '/lifeos/week', then: async p => { await p.locator('#routine').getByRole('button', { name: /Gym/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'LifeOS timeline', path: '/lifeos/timeline' },
@@ -306,6 +307,10 @@ try {
         const applied = await page.evaluate(() => document.documentElement.dataset.theme);
         if (applied !== theme) fail(where, 'theme', `expected data-theme="${theme}", got "${applied}"`);
         if (screen.then) await screen.then(page);
+        // A click can leave the page scrolled, with content under the sticky top bar. axe's target-size rule counts
+        // the bar's buttons as covering whatever is under them at that moment, so where things land decides the
+        // result. Back at the top nothing is under the bar; axe still checks the whole page, scrolled or not.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await axe(page, where, screen.scope);
         await targets(page, where, screen.scope);
         if (!screen.scope) await keyboard(page, where);

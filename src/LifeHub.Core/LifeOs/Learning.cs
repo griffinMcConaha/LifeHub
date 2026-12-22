@@ -5,7 +5,7 @@ namespace LifeHub.Core.LifeOs;
 // Learning (decision 062): a skill a day, a log of what you studied, and quizzes on the Study cards.
 // Three small tables; progress is counted from them, never stored. No streaks (decision 046).
 // Decision 069: questions before each lesson, explaining it back, and area checks to skip what you know.
-// Decision 085: explaining a lesson again from memory, a week, a month and three months later.
+// Decision 089: explaining a lesson again from memory, a week, a month and three months later.
 
 /// <summary>Something you want to learn, added by you. Your topics take the next free days, ahead of the built-in track.</summary>
 public class LearningTopic
@@ -50,7 +50,7 @@ public class DailySkill
     public bool FromCheck { get; set; }
 }
 
-/// <summary>Review is explaining a lesson again from memory, a week or more after learning it (decision 085).</summary>
+/// <summary>Review is explaining a lesson again from memory, a week or more after learning it (decision 089).</summary>
 public enum LearningKind { Skill, Study, Quiz, Other, Review }
 
 /// <summary>A stretch of learning: the day's skill, a round of cards, a quiz, or anything you log by hand.</summary>

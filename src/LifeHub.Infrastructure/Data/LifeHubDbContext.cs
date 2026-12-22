@@ -1,3 +1,4 @@
+using LifeHub.Core.Calendar;
 using LifeHub.Core.Cavs;
 using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
@@ -73,6 +74,10 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<DismissedInsight> DismissedInsights => Set<DismissedInsight>();
     public DbSet<RoundupItem> RoundupItems => Set<RoundupItem>();
+
+    // Calendar (decision 085)
+    public DbSet<LinkedCalendar> LinkedCalendars => Set<LinkedCalendar>();
+    public DbSet<LinkedEvent> LinkedEvents => Set<LinkedEvent>();
 
     // Cavs
     public DbSet<CavsGame> CavsGames => Set<CavsGame>();

@@ -13,14 +13,16 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   your usual by this day of the month, your savings rate, charges that stand out, repeating
   charges (with price rises and ones missing from the sheet) and a 30-day checking forecast.
 - **LifeOS**, a daily planner: Today with a capacity that follows your morning check-in, a
-  Week page with your weekly routine and suggestions you can add or dismiss, a timeline, a task board, tasks you can edit and that can
+  Week page with your weekly routine (common blocks like work 8 to 5 are a tap away) and suggestions you can add or dismiss, a timeline, a task board, tasks you can edit and that can
   repeat (every few days, weekly, monthly, every few months or yearly), habits, goals (including Finance goals), a guided weekly review, People (waiting on and keep in
   touch), a Journal of decisions and work wins, and Study flash cards.
   It can import your Airtable Command Center once, from its Google Sheets backup, after you
   confirm.
 - **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and
   due tasks, goal deadlines and Finance bills, by month or week. A private, read-only feed link
-  puts it in your phone's calendar too (amounts left out).
+  puts it in your phone's calendar too (amounts left out). It also reads your Google and Apple
+  calendars through their private links, so their events show on the Week page and the Calendar
+  ([steps](docs/linked-calendars.md)).
 - **Cavs** keeps your season-ticket home games in one place. The schedule comes from the NBA's public
   schedule twice a day; you tick the games your plan covers once, then mark each one going, can't make
   it, swapped or passed on. Plan games you haven't settled show when the ticket exchange stops taking
@@ -214,7 +216,7 @@ Create a token in **Settings → iPhone Shortcuts** (it is shown once). Send it 
 | `POST /api/v1/tasks` `{"title": "Call the landlord"}` | Add a task to the Inbox, or to Today's list with `"today": true`. Optional `due` (`2026-12-31`), `minutes` (1 to 1440), `notes` and `link` (an `http(s)` address, for the Share Sheet). |
 | `POST /api/v1/habits/done` `{"name": "Gym"}` | Mark a habit done for today. The start of a name works when it fits one habit; if it fits more, you get 409 and nothing changes. Sending it twice leaves it done. Optional `date` (up to 7 days back). |
 | `GET /api/v1/today` | What Today's Also today card shows: `summary` (one sentence for Siri) and `lines` (`title`, `detail`). |
-| `POST /api/v1/health` `{"sleepText": "start\|end\|stage…", "exerciseMinutes": 35}` | Apple Health for today's check-in: last night's sleep (noon to noon, overlaps counted once) and today's exercise minutes. Numbers you typed are kept. Optional `date` (up to 7 days back), or `sleepHours` already summed. See [`docs/apple-health.md`](docs/apple-health.md). |
+| `POST /api/v1/health` `{"sleepText": "start\|end\|stage…", "exerciseMinutes": 35}` | Apple Health for today's check-in: last night's sleep (noon to noon, overlaps counted once) and today's exercise minutes, plus optional `restingHeartRate` and `hrv`. LifeHub works out sleep quality from the stages and estimates energy from the heart readings. Numbers you set are kept. Optional `date` (up to 7 days back), or `sleepHours` already summed. See [`docs/apple-health.md`](docs/apple-health.md). |
 
 Step-by-step Shortcuts for the last four calls are in [`docs/shortcuts.md`](docs/shortcuts.md).
 

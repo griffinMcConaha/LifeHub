@@ -699,6 +699,18 @@ Asked and answered with the owner:
 - **A short night lightens the day.** With no energy rating, under 6 hours of sleep plans today at about two thirds of your usual hours, the same as a low-energy check-in, so the day adjusts even when you skip the check-in. A rating always wins. `LifeOsViews.ShortNightHours` holds the 6, with tests.
 - **Still yours to rate:** energy, mood and sleep quality. Health has no honest stand-in for how you feel, and its sleep stages vary too much by device to score sleep quality.
 
+## 079 · LifeHub looks like Apple Health
+
+- **Why:** you like the new Apple Health app's look and wanted LifeHub to match it. The change is in the shared tokens, the page frame and the shell, so every page picks it up without page-by-page edits.
+- **True black, floating cards.** The dark theme's page is black (`#000000`), cards are `#1C1C1E` and sheets, dialogs and popovers `#2C2C2E`, Apple's own grays. Cards have 22px corners, a faint hairline instead of a border, and a soft shadow. Text is white, with `#AEAEB2` and `#98989F` grays; every pair still clears 4.5:1 (the contrast test lists them). MediaVault keeps its slightly purple black.
+- **Bold headlines.** Page titles and the headline sentences use Atkinson Hyperlegible Next at weight 800 with tight spacing, in place of Fraunces (decision 036), because Health's titles are a heavy sans. The lead line under a title is larger and gray, like Health's subhead. Fraunces stays in `wwwroot/fonts` so this is a one-line change back (`--font-family-display`).
+- **Colours kept.** The blue accent and each module's colour (Finance blue, LifeOS teal, MediaVault purple) are unchanged. A faint glow in the module's colour sits behind the top of each page, like Health's tinted backdrop.
+- **Pills.** Buttons, the search button and a section's tab row are pill shaped. The selected tab is a filled white pill with heavier text, not colour alone.
+- **The phone's tab bar floats.** It's a frosted capsule 12px in from the screen's edges, with the selected tab in a darker capsule, its icon in LifeHub's blue and its label heavier. Quick add is a round button in the middle (decision 071 unchanged). Pages, snackbars and MediaVault's sticky buttons leave room above it.
+- **Alerts like Health's.** `PageProblem` is a card with a filled red strip holding the icon and heading, and the details on the card below.
+- **Rings and summary chips.** `Ring` draws a progress ring like Health's activity rings; it's a picture only, so the figure is always written beside it. Home's three "at a glance" tiles are summary chips: today's tasks show a ring, Finance and MediaVault an icon in their colour. `.stat`, `.stat-row`, `.chip-row` and `.summary-chip` are ready for pages that want Health's big-number layout.
+- **Light theme** follows the same shapes on Apple's light gray (`#F2F2F7`) with white cards.
+
 ## 080 · Finance fills itself in from your mail, through one mail link
 
 - **Asked Dec 21, 2026:** "Finances that update themselves": read pay, bills and charges from mail so the dashboard stays current, automatically.
@@ -719,6 +731,29 @@ Asked and answered with the owner:
 - **Needs you** comes next: transactions to sort, bills past due, bills found in mail, a pay statement without a deposit, balances more than a week old and Review Inbox items, each one line with one button, or "Nothing needs you right now". Unusual charges and price changes fold under "more worth a look".
 - **Folded by default:** bills after this week, each account group (its total shows), and each Review Inbox item. "Spending by section" became "Where it went": the top five categories and the rest as one line.
 
+## 087 · Liquid Glass on the bars, menus and sheets
+
+- **Why:** you wanted LifeHub to feel more like Apple's own apps, with Liquid Glass. This follows Apple's guidance in the Human Interface Guidelines (Materials): glass is for the layer of navigation and controls that floats above the content, it's used sparingly, and content itself stays solid.
+- **What's glass.** The phone's tab bar, the top bar, the desktop sidebar (now a panel floating in from the window's edges), a section's tab row, sheets, menus, the command palette, dialogs, tooltips and snackbars. Cards, chips and lists are content and stay solid, as decision 079 drew them.
+- **How it's drawn.** A translucent fill over a blur of what's behind it, a bright rim along the top edge (Apple's specular highlight), a soft sheen and a soft shadow. Text-heavy glass (sheets, menus, the sidebar, the top bar) uses a thicker, more opaque fill, as Apple's "regular" variant does, so text stays readable over anything. The selected tab sits on a brighter lens, and Quick add is the one tinted (blue) glass button, Apple's way of marking the main action.
+- **Scroll edges.** Content fades out under the top bar and above the floating tab bar, in place of a hard line.
+- **Floating sheets on phones:** inset from the screen's edges with every corner rounded.
+- **Press feedback:** tabs and big buttons give a little when pressed.
+- **Your device's settings win.** Reduce transparency turns glass into solid fills with no blur; Increase contrast makes it solid black or white with a visible border; Reduce motion drops the press animation. All of it is in `tokens.css`, so these swaps are one place.
+- **Blur only where it's cheap:** the fixed bars, the sidebar and open sheets. The section tab row sits on the plain page, so it's glass without blur, which keeps scrolling smooth on a phone.
+- **What a web page can't copy:** real lensing (glass bending what's behind it), highlights that move with the phone's motion, glass that flips light or dark by itself from what's under it, and controls morphing into one another. Not every browser tells a web page about Reduce transparency (Safari didn't when this was written), so on iPhone that one setting may not reach LifeHub; Increase contrast and Reduce motion do.
+- **Old colour names kept.** The slate colours from before decision 079 are aliases for the new grays, so a page written against them still draws.
+
+## 082 · Health sets sleep quality and estimates energy
+
+- **Why:** you wanted sleep to come from Health's own sleep measure and the check-in to use more of what Health has, so less is left to rate by hand.
+- **Apple's scores are closed.** Apple's Sleep Score and Readiness score can't be read by Shortcuts or any other app (Apple's developer forums, Sep 2025; Readiness has no HealthKit type). The data under them can be: sleep stages, heart rate variability and resting heart rate. So LifeHub works out its own two ratings from that.
+- **Sleep quality** comes from the night's stages, following the two Sleep Score parts the samples carry: how long you slept and how long you lay awake in the middle. 7.5 hours or more is 5, down to 1 under 5 hours; 30 minutes awake takes one off, an hour two. Bedtime regularity, Apple's third part, would need past bedtimes kept, so it's left out.
+- **Energy** is estimated like a readiness score: this morning's heart rate variability and resting heart rate against the middle of your last 30 mornings, and last night's sleep, starting from 3. It waits for 7 mornings of readings. Today says "Health estimates energy" so a lighter day never reads as something you rated.
+- **More is kept.** To have a usual to compare with, each check-in now keeps that morning's resting heart rate and heart rate variability. Remove Health numbers in Settings takes them off too.
+- **Yours wins.** Pick another energy or sleep quality number and it's yours for the day; Health fills the next day as usual. Mood stays yours.
+- `HealthImport.SleepQuality` and `HealthImport.EstimateEnergy` are in Core with tests. New columns on `lo_check_ins`: `SleepQualityFromHealth`, `EnergyFromHealth`, `RestingHeartRate`, `HeartRateVariability`.
+
 ## 083 · A Sunday review that fills itself in
 
 - **Why:** you wanted one page each Sunday with your sleep and gym trend, what you learned, new records and the week ahead, as automated as possible. The weekly digest is a few lines for push or email, and the guided weekly review asks you to work through it; neither shows the week at a glance.
@@ -729,13 +764,26 @@ Asked and answered with the owner:
 - **It finds you.** The Saturday-to-Monday bell nudge now opens the Sunday review, which leads into the five-minute guided review, so there's still one nudge. The weekly digest's push or email link opens it too.
 - **Lessons you marked known in an area check don't count as learned**, and a lesson picked twice counts once.
 
-## 085 · Learning: explain it again, and what to study next
+## 085 · LifeHub reads your Google and Apple calendars, and the routine has common blocks
 
-- **Why:** retelling a lesson from memory some days later is what makes it stick, and you asked for recommendations on what to learn next.
-- **Explain it again.** A week after you learn a built-in lesson, the Learn tab asks you to explain it again from memory, with only its title showing. Your model checks it against the lesson where it's set up; otherwise you compare. You say how it went: **I remembered it well** moves it on to a month, then three months, and after three good ones in a row it's done. **It was shaky** starts it over at a week and brings that lesson's cards back tomorrow. **Later** leaves it for another day. Lessons learned before the FreeRTOS path still count.
-- **Stored as a review in the learning log** (`LearningKind.Review`, with the lesson's key in a new `SkillKey` column), so the minutes count toward your week and the explanation is kept for next time. Nothing else is scheduled or stored.
-- **Up next for you.** A card on the Learn tab with up to three tips from fixed rules, each with its reason and a link: a lesson ready to explain again; the area whose track cards you miss most (3 misses or more); an area you haven't started once you've covered something; a nudge after 3 days without learning; and study sessions if they're off. The same history always gives the same tips.
-- The lesson's text is one shared component now, so the day's lesson and a review show it the same way.
+- **Why:** you asked for your Google and Apple calendars to link to LifeHub on their own, and for the usual week (work 8 to 5 and the like) to be there, so the Week page knows when you're busy. Until now LifeHub only sent its calendar out (decisions 030 and 047) and read nothing back.
+- **One way in for both: the calendar's private link.** Google Calendar's "Secret address in iCal format" and an iCloud calendar's public link are both plain iCalendar feeds, so one reader covers both. Google's other route (OAuth, or sharing your main calendar with the service account) needs a Google Cloud sign-in flow or exposes the calendar to the service account's key; Apple has no web API at all, and a Shortcut would have to run on the phone every day. A link is pasted once in **Settings › Calendar › Calendars LifeHub reads** and read every 30 minutes on the server. Steps are in [`linked-calendars.md`](linked-calendars.md).
+- **The link is a secret.** Anyone with it can read that calendar, so it's encrypted with the app's key ring (the same as Spotify's token) and never shown again; Settings shows only its host. Only https is taken (webcal:// is turned into https://), and nothing from it is logged but an id and a count.
+- **Read-only, and less than the calendar holds.** LifeHub keeps each event's title and times, never notes, places, guests or alarms. The copy covers 7 days back to 120 ahead and is replaced on every read, at most 2,000 events per calendar and 10 calendars. A read that fails keeps the last copy and says why in Settings. A link is read before it's saved, so a wrong one never sits there looking linked. The demo never reads a calendar.
+- **What the reader understands:** timed and all-day events, time zones by IANA or Windows name, DTEND or DURATION, repeats (RRULE with FREQ, INTERVAL, COUNT, UNTIL, BYDAY with ordinals like 2TU or -1FR, BYMONTHDAY and BYMONTH), EXDATE, moved or cancelled copies (RECURRENCE-ID) and cancelled events. Repeats keep their wall-clock time across a clock change. Events marked free still show but don't block time. Events from LifeHub's own feed (`…@lifehub`) are skipped so nothing shows twice.
+- **Where they show:** the Week page (timed events in each day's schedule, labelled with the calendar's name; all-day ones above it), the Timeline, Home's "next up" and the Calendar page, which gets a "Your calendars" filter. They're read-only in LifeHub. Week suggestions (decision 066) plan around them, so a hobby evening won't land on a dinner that's already in Google.
+- **Never sent back out.** The feed (030), the Google Calendar sync (047) and Ask (057) keep using only LifeHub's own rows, so another calendar's events are never written into Google or a subscribed feed.
+- **For other features:** `LinkedCalendarService.EventsAsync` and `BusyAsync` give the events or the busy stretches for a range of days, so anything that picks a time, like study sessions, can avoid them. Study sessions saved as schedule blocks already go out to the phone through the feed and the Google sync.
+- **Common blocks for the routine.** The Week page's routine card has **Common blocks**: Work (weekdays 8 to 5), Commute, Lunch, Gym, Dinner, Read before bed and a Sunday reset, each with times to change before adding. Ones already in the routine are greyed out. The times are ordinary defaults written in code, since this repository is public; nothing personal is filled in.
+
+## 088 · Closer to Apple Health, element by element
+
+- **Why:** on your iPhone the bottom bar floated well above the screen's edge, and you wanted every element as close to Apple Health as it can be. Each element was compared with the current Health app (your screenshot and Apple's own pictures) and Apple's Human Interface Guidelines. The shared pieces are in one stylesheet, `css/apple.css`, loaded after the module stylesheets, so every page follows it.
+- **The bottom bar sits lower.** On an iPhone it now sits inside the home-indicator area, about 26pt from the bottom, where Health's does, rather than 12px above all 34pt of it. On screens without that area it keeps a 10px gap. Content, snackbars, sheets and sticky buttons clear it from one token, `--shell-tabbar-clearance`. The selected tab's label turns blue with its icon, as in Health.
+- **The device's own typeface.** San Francisco on Apple devices (Segoe UI or Roboto elsewhere), in place of Atkinson Hyperlegible Next (decision 036). Body text is 17 on phones, large titles 34 bold and section titles 22 bold, iOS's sizes. Atkinson stays as the last fallback, so it's one line to bring back.
+- **Top bar like an iOS navigation bar (phones).** No strip or line: content fades and blurs as it scrolls under it. The small page title appears once the big title has scrolled under the bar. The bar's buttons sit together in one glass capsule, as iOS 26 groups toolbar buttons.
+- **Buttons:** gray capsules with no outline; plain buttons ("Open Today", "Calendar") are tinted text. **Segmented controls:** a gray track with a raised selected segment. **Filter chips:** gray capsules, filled when chosen. **Switches:** the on/off rows in Settings are iOS switches. **Checkboxes:** round, as in Reminders. **Coming up** on Home is a grouped list in a rounded card. **Search:** Home's Ask field is a capsule with a magnifier. **Summary chips** are more compact. **Badges** are Apple's red with a white count. **Empty states** are centered. **Progress bars and charts:** rounded bars without an outline, and a light dashed grid.
+- **Left different from Health, on purpose.** Text fields keep a visible outline, and a switch that's off keeps a faint one: WCAG 1.4.11 asks for 3:1 edges on controls that have no words, and Apple's gray-on-gray fields don't meet it. Buttons can drop theirs, since their words show they're there. The green of a switch that's on is Apple's darker green in the light theme, so it still stands out on white.
 
 ## 086 · A hobby roundup, matched to your collections
 
@@ -745,3 +793,11 @@ Asked and answered with the owner:
 - **Matched against what LifeHub already knows:** artists and authors of releases you own, titles of games and books you own, and everything on your wishlist. A name only counts as a whole word or phrase, names under four letters and ones like "Various Artists" are ignored, and the longest name wins.
 - **Read on your server.** Feeds are fetched two minutes after start, then every six hours, or with **Check for new stories**. Each read has a 20-second limit and a 2 MB cap, DTDs and external entities are off, and only https links are kept or shown. Titles and summaries are stored as plain text. Matching happens on the server, so the sites never see your collections. Stories are kept three weeks (`in_roundup_items`). Not in the demo.
 - **Not done yet:** a short write-up by your local model. Follow-ups from your email come next, on the shared Gmail link (decision 080).
+
+## 089 · Learning: explain it again, and what to study next
+
+- **Why:** retelling a lesson from memory some days later is what makes it stick, and you asked for recommendations on what to learn next.
+- **Explain it again.** A week after you learn a built-in lesson, the Learn tab asks you to explain it again from memory, with only its title showing. Your model checks it against the lesson where it's set up; otherwise you compare. You say how it went: **I remembered it well** moves it on to a month, then three months, and after three good ones in a row it's done. **It was shaky** starts it over at a week and brings that lesson's cards back tomorrow. **Later** leaves it for another day. Lessons learned before the FreeRTOS path still count.
+- **Stored as a review in the learning log** (`LearningKind.Review`, with the lesson's key in a new `SkillKey` column), so the minutes count toward your week and the explanation is kept for next time. Nothing else is scheduled or stored.
+- **Up next for you.** A card on the Learn tab with up to three tips from fixed rules, each with its reason and a link: a lesson ready to explain again; the area whose track cards you miss most (3 misses or more); an area you haven't started once you've covered something; a nudge after 3 days without learning; and study sessions if they're off. The same history always gives the same tips.
+- The lesson's text is one shared component now, so the day's lesson and a review show it the same way.

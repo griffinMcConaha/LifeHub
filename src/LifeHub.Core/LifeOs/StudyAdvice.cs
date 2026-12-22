@@ -8,7 +8,7 @@ public enum AdviceKind { Review, WeakArea, NewArea, Pace, Calendar }
 public sealed record StudyTip(AdviceKind Kind, string Text, string Href, string Action);
 
 /// <summary>
-/// What to study next (decision 085): fixed rules over your own history, so the same data always gives
+/// What to study next (decision 089): fixed rules over your own history, so the same data always gives
 /// the same advice and each tip says why. At most three, most useful first.
 /// </summary>
 public static class StudyAdvice

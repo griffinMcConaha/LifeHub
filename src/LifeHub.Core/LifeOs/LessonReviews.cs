@@ -8,7 +8,7 @@ public sealed record ReviewDue(SkillLesson Lesson, DateOnly LearnedOn, DateOnly 
 }
 
 /// <summary>
-/// Explain it again (decision 085): a week after you learn a lesson, then a month after that, then three
+/// Explain it again (decision 089): a week after you learn a lesson, then a month after that, then three
 /// months, you explain it from memory. Remembering it well moves it to the next gap; a shaky one starts
 /// over at a week and its cards come back tomorrow. After three good ones it's done.
 /// </summary>

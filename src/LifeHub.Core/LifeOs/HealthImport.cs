@@ -9,12 +9,18 @@ public sealed record SleepSample(DateTimeOffset Start, DateTimeOffset End, strin
 public sealed record HealthDay(DateOnly Date, decimal? SleepHours, int? ExerciseMinutes);
 
 /// <summary>What a Health send changed on the day's check-in, and what it left alone because you typed it.</summary>
-public sealed record HealthApplied(bool SleepSet, bool MovementSet, bool SleepKept, bool MovementKept);
+public sealed record HealthApplied(bool SleepSet, bool MovementSet, bool SleepKept, bool MovementKept,
+    bool QualitySet = false, bool EnergySet = false, bool QualityKept = false, bool EnergyKept = false);
+
+/// <summary>Everything one Health send carries for a day, worked out. Each is null when Health didn't send it.</summary>
+public sealed record HealthNumbers(decimal? SleepHours, int? ExerciseMinutes, int? SleepQuality = null, int? Energy = null, int? RestingHeartRate = null, int? HeartRateVariability = null);
 
 /// <summary>
-/// Apple Health numbers for the daily check-in (decision 070). Health fills only the two numbers the
-/// check-in already asks for, sleep hours and movement minutes. The 1 to 5 ratings stay yours, and
-/// the raw samples are worked out here and never stored.
+/// Apple Health numbers for the daily check-in (decisions 070 and 082). Health fills sleep hours and
+/// movement minutes, works out sleep quality from the night's stages and estimates energy from heart
+/// rate variability, resting heart rate and sleep. Mood stays yours. The raw samples are worked out
+/// here and never stored; only the day's resting heart rate and heart rate variability are kept, so
+/// energy can compare a morning with your usual.
 /// </summary>
 public static class HealthImport
 {
@@ -46,6 +52,85 @@ public static class HealthImport
         var minutes = MergedMinutes(counted.Select(s => (Start: Max(s.Start, from), End: Min(s.End, to))).Where(s => s.End > s.Start));
         if (minutes <= 0) return null;
         return Math.Round((decimal)minutes / 60m, 1, MidpointRounding.AwayFromZero);
+    }
+
+    public const int MinRestingHeartRate = 25;
+    public const int MaxRestingHeartRate = 200;
+    public const int MaxHeartRateVariability = 300;
+
+    /// <summary>Mornings with a reading needed in the last <see cref="BaselineDays"/> days before energy is estimated.</summary>
+    public const int MinBaselineDays = 7;
+    public const int BaselineDays = 30;
+
+    /// <summary>
+    /// Sleep quality, 1 to 5, for the night that belongs to <paramref name="day"/>, from how long you were
+    /// asleep and how long you lay awake in between. Apple's own Sleep Score isn't open to Shortcuts, so this
+    /// follows two of its parts: duration and interruptions. 7.5 hours or more is 5, 7 is 4, 6 is 3, 5 is 2,
+    /// less is 1; then 30 minutes awake between falling asleep and waking takes one off, an hour takes two.
+    /// Null without asleep stages (an iPhone without a watch records only "In Bed").
+    /// </summary>
+    public static int? SleepQuality(IEnumerable<SleepSample> samples, DateOnly day, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(zone);
+        var from = Utc(day.AddDays(-1).ToDateTime(new TimeOnly(12, 0)), zone);
+        var to = Utc(day.ToDateTime(new TimeOnly(12, 0)), zone);
+        var list = samples.Where(s => s.End > s.Start)
+            .Select(s => s with { Start = Max(s.Start, from), End = Min(s.End, to) })
+            .Where(s => s.End > s.Start).ToList();
+        var asleep = list.Where(s => Kind(s.Stage) == StageKind.Asleep).ToList();
+        if (asleep.Count == 0) return null;
+
+        var hours = MergedMinutes(asleep.Select(s => (s.Start, s.End))) / 60;
+        var first = asleep.Min(s => s.Start);
+        var last = asleep.Max(s => s.End);
+        var awake = MergedMinutes(list.Where(s => Kind(s.Stage) == StageKind.Awake)
+            .Select(s => (Start: Max(s.Start, first), End: Min(s.End, last))).Where(s => s.End > s.Start));
+
+        var score = hours >= 7.5 ? 5 : hours >= 7 ? 4 : hours >= 6 ? 3 : hours >= 5 ? 2 : 1;
+        if (awake >= 60) score -= 2;
+        else if (awake >= 30) score -= 1;
+        return Math.Clamp(score, 1, 5);
+    }
+
+    /// <summary>
+    /// Energy, 1 to 5, estimated the way readiness scores are: this morning against your own usual. Apple's
+    /// Readiness score isn't open to Shortcuts, so this uses what is. It starts at 3. Heart rate variability
+    /// 10% or more above your usual adds one, 15% or more below takes one off. Resting heart rate 5 or more
+    /// beats above your usual takes one off, 3 or more below adds one. Under 6 hours of sleep takes one off.
+    /// "Usual" is the median of the last <see cref="BaselineDays"/> mornings before this one, and needs
+    /// <see cref="MinBaselineDays"/> of them; until then there's no estimate.
+    /// </summary>
+    public static int? EstimateEnergy(int? hrv, int? restingHeartRate, decimal? sleepHours, IReadOnlyCollection<int> usualHrv, IReadOnlyCollection<int> usualResting)
+    {
+        ArgumentNullException.ThrowIfNull(usualHrv);
+        ArgumentNullException.ThrowIfNull(usualResting);
+        var hrvKnown = hrv is not null && usualHrv.Count >= MinBaselineDays;
+        var restingKnown = restingHeartRate is not null && usualResting.Count >= MinBaselineDays;
+        if (!hrvKnown && !restingKnown) return null;
+
+        var score = 3;
+        if (hrvKnown)
+        {
+            var ratio = hrv!.Value / Median(usualHrv);
+            if (ratio >= 1.10) score++;
+            else if (ratio <= 0.85) score--;
+        }
+        if (restingKnown)
+        {
+            var delta = restingHeartRate!.Value - Median(usualResting);
+            if (delta >= 5) score--;
+            else if (delta <= -3) score++;
+        }
+        if (sleepHours is { } h and > 0 && h < 6m) score--;
+        return Math.Clamp(score, 1, 5);
+    }
+
+    private static double Median(IReadOnlyCollection<int> values)
+    {
+        var sorted = values.OrderBy(v => v).ToArray();
+        var mid = sorted.Length / 2;
+        return sorted.Length % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2.0;
     }
 
     /// <summary>
@@ -90,38 +175,35 @@ public static class HealthImport
     /// Puts Health's numbers on a check-in. A number you typed yourself is kept: Health fills a field only
     /// when it's empty or Health filled it before. A number Health didn't send leaves the field as it is.
     /// </summary>
-    public static HealthApplied Apply(CheckIn row, decimal? sleepHours, int? exerciseMinutes, DateTime nowUtc)
+    public static HealthApplied Apply(CheckIn row, decimal? sleepHours, int? exerciseMinutes, DateTime nowUtc) =>
+        Apply(row, new HealthNumbers(sleepHours, exerciseMinutes), nowUtc);
+
+    /// <inheritdoc cref="Apply(CheckIn, decimal?, int?, DateTime)"/>
+    public static HealthApplied Apply(CheckIn row, HealthNumbers health, DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(row);
-        bool sleepSet = false, sleepKept = false, movementSet = false, movementKept = false;
-        if (sleepHours is { } h)
+        ArgumentNullException.ThrowIfNull(health);
+        var (sleepSet, sleepKept) = Fill(health.SleepHours, row.SleepHours, row.SleepFromHealth, v => { row.SleepHours = v; row.SleepFromHealth = true; });
+        var (movementSet, movementKept) = Fill(health.ExerciseMinutes, row.MovementMinutes, row.MovementFromHealth, v => { row.MovementMinutes = v; row.MovementFromHealth = true; });
+        var (qualitySet, qualityKept) = Fill(health.SleepQuality, row.SleepQuality, row.SleepQualityFromHealth, v => { row.SleepQuality = v; row.SleepQualityFromHealth = true; });
+        var (energySet, energyKept) = Fill(health.Energy, row.Energy, row.EnergyFromHealth, v => { row.Energy = v; row.EnergyFromHealth = true; });
+        // The readings themselves are Health's alone, never typed, so a new one always replaces the last.
+        var readings = false;
+        if (health.RestingHeartRate is { } resting) { row.RestingHeartRate = resting; readings = true; }
+        if (health.HeartRateVariability is { } hrv) { row.HeartRateVariability = hrv; readings = true; }
+        if (sleepSet || movementSet || qualitySet || energySet || readings) row.HealthUpdatedAt = nowUtc;
+        return new HealthApplied(sleepSet, movementSet, sleepKept, movementKept, qualitySet, energySet, qualityKept, energyKept);
+    }
+
+    private static (bool Set, bool Kept) Fill<T>(T? sent, T? current, bool fromHealth, Action<T> set) where T : struct
+    {
+        if (sent is not { } value) return (false, false);
+        if (current is null || fromHealth)
         {
-            if (row.SleepHours is null || row.SleepFromHealth)
-            {
-                row.SleepHours = h;
-                row.SleepFromHealth = true;
-                sleepSet = true;
-            }
-            else
-            {
-                sleepKept = true;
-            }
+            set(value);
+            return (true, false);
         }
-        if (exerciseMinutes is { } m)
-        {
-            if (row.MovementMinutes is null || row.MovementFromHealth)
-            {
-                row.MovementMinutes = m;
-                row.MovementFromHealth = true;
-                movementSet = true;
-            }
-            else
-            {
-                movementKept = true;
-            }
-        }
-        if (sleepSet || movementSet) row.HealthUpdatedAt = nowUtc;
-        return new HealthApplied(sleepSet, movementSet, sleepKept, movementKept);
+        return (false, true);
     }
 
     /// <summary>
@@ -133,6 +215,10 @@ public static class HealthImport
         ArgumentNullException.ThrowIfNull(row);
         if (row.SleepFromHealth) { row.SleepHours = null; row.SleepFromHealth = false; }
         if (row.MovementFromHealth) { row.MovementMinutes = null; row.MovementFromHealth = false; }
+        if (row.SleepQualityFromHealth) { row.SleepQuality = null; row.SleepQualityFromHealth = false; }
+        if (row.EnergyFromHealth) { row.Energy = null; row.EnergyFromHealth = false; }
+        row.RestingHeartRate = null;
+        row.HeartRateVariability = null;
         row.HealthUpdatedAt = null;
         return row.SleepHours is null && row.MovementMinutes is null && row.SleepQuality is null
             && row.Energy is null && row.Mood is null && string.IsNullOrWhiteSpace(row.Notes) && row.ImportKey is null;

@@ -25,7 +25,7 @@ public static class SettingsSections
         new("collection", Everyday, "Collection", "Your cataloguing target", Icons.Material.Rounded.LibraryMusic, "target sample data records"),
 
         new("finance", Connections, "Budget sheet", "Where Finance gets its numbers", Icons.Material.Rounded.AccountBalanceWallet, "finance google sheets spreadsheet"),
-        new("calendar", Connections, "Calendar", "Show LifeHub in your calendar app", Icons.Material.Rounded.EditCalendar, "google calendar feed subscribe ics", "calendar-feed", "google-calendar"),
+        new("calendar", Connections, "Calendar", "Read Google and Apple calendars, and show LifeHub in them", Icons.Material.Rounded.EditCalendar, "google apple icloud calendar link read feed subscribe ics", "linked-calendars", "calendar-feed", "google-calendar"),
         new("streaming", Connections, "Spotify & Steam", "What you stream and play", Icons.Material.Rounded.Headphones, "spotify steam connect sync"),
         new("discogs", Connections, "Discogs", "Record prices and covers", Icons.Material.Rounded.Album, "prices covers token"),
         new("tokens", Connections, "iPhone Shortcuts", "Tokens for Siri and NFC stickers", Icons.Material.Rounded.Key, "shortcuts siri token nfc api"),

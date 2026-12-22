@@ -204,7 +204,7 @@
 .lo-week-nav h2 { margin: 0; text-align: center; }
 .lo-days { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; }
 .lo-day { display: flex; flex-direction: column; gap: var(--space-2); }
-.lo-day-today { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.lo-day-today { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), var(--card-shadow); } /* a ring, not a stripe, so it follows the rounded corners */
 .lo-day-head h3 { margin: 0; font-size: var(--font-size-md); }
 .lo-day-schedule, .lo-repeats, .lo-tray, .lo-routine { list-style: none; margin: 0; padding: 0; }
 .lo-day-schedule li { display: flex; gap: var(--space-2); align-items: baseline; padding: 2px 0; font-size: var(--font-size-sm); }
@@ -279,7 +279,19 @@
 .lo-session-fields { gap: var(--space-3); flex-wrap: wrap; }
 .lo-session-fields .field { margin: 0; min-width: 9rem; }
 
-/* Explain it again and what to study next (decision 085) */
+/* ---------- Linked calendars and common blocks (decision 085) ---------- */
+.lo-day-allday { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-size-sm); }
+.lo-day-allday li { display: flex; align-items: center; gap: var(--space-1); }
+.lo-linked-item .lo-time { opacity: 0.85; }
+.lo-presets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.lo-preset { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); border-top: 1px solid var(--border-decorative); padding-top: var(--space-2); }
+.lo-preset:first-child { border-top: 0; padding-top: 0; }
+.lo-preset .lo-check-row { flex: 1 1 200px; }
+.lo-preset-done { opacity: 0.7; }
+.lo-preset-times { display: flex; align-items: center; gap: var(--space-2); }
+.lo-preset-times .input { width: 8.5rem; }
+
+/* Explain it again and what to study next (decision 089) */
 .lo-review-lesson { margin: var(--space-2) 0; font-size: var(--font-size-lg, 1.125rem); }
 .lo-review-compare { margin: var(--space-3) 0; }
 .lo-review-compare summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
