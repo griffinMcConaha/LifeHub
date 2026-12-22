@@ -6,7 +6,7 @@
 @inject LifeHub.Infrastructure.MediaVault.Streaming.StreamingQueries Streaming
 
 <PageFrame Title="Wishlist" Lead="Records you're hunting for. Buying one (by any add method) closes its entry. Within each priority, the ones you stream most on Spotify come first.">
-    <Actions><a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.Search" />Add a record</a></Actions>
+    <Actions><a class="btn" href="/media/price-watch"><Icon Path="@Icons.Material.Rounded.TrendingDown" />Price watch</a><a class="btn btn-primary" href="/media/add"><Icon Path="@Icons.Material.Rounded.Search" />Add a record</a></Actions>
     <ChildContent>
     @if (_entries is null)
     {

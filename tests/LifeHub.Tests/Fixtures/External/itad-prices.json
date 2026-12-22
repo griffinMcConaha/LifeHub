@@ -1,0 +1,10 @@
+[
+  {
+    "id": "018d937f-21e1-728e-86d7-9acb3c59f2bb",
+    "historyLow": { "all": { "amount": 6.24, "amountInt": 624, "currency": "USD" } },
+    "deals": [
+      { "shop": { "id": 61, "name": "Steam" }, "price": { "amount": 12.49, "amountInt": 1249, "currency": "USD" }, "regular": { "amount": 24.99, "amountInt": 2499, "currency": "USD" }, "cut": 50, "voucher": null, "flag": null, "drm": [], "platforms": [], "timestamp": "2026-12-20T17:00:00+01:00", "expiry": null, "url": "https://itad.link/018d937f/steam/" },
+      { "shop": { "id": 35, "name": "GOG" }, "price": { "amount": 14.99, "amountInt": 1499, "currency": "USD" }, "regular": { "amount": 24.99, "amountInt": 2499, "currency": "USD" }, "cut": 40, "voucher": null, "flag": null, "drm": [], "platforms": [], "timestamp": "2026-12-20T17:00:00+01:00", "expiry": null }
+    ]
+  }
+]

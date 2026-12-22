@@ -41,6 +41,8 @@ services:
       # Spotify and Steam listening/playtime sync. Empty = off. Secrets are below.
       Spotify__ClientId: ${SPOTIFY_CLIENT_ID:-}
       Steam__SteamId: ${STEAM_ID:-}
+      # Price watch: LEGO and console games on eBay, Steam games on IsThereAnyDeal. Empty = off.
+      Ebay__ClientId: ${EBAY_CLIENT_ID:-}
       # Finance reads your Google budget sheet. Empty id = sample figures, clearly labelled.
       Finance__SpreadsheetId: ${FINANCE_SPREADSHEET_ID:-}
       Finance__AllowWrites: ${FINANCE_ALLOW_WRITES:-true}
@@ -91,6 +93,10 @@ services:
         target: Spotify__ClientSecret
       - source: steam_api_key
         target: Steam__ApiKey
+      - source: itad_api_key
+        target: IsThereAnyDeal__ApiKey
+      - source: ebay_client_secret
+        target: Ebay__ClientSecret
       - source: mail_app_password
         target: Mail__Imap__AppPassword
     volumes:
@@ -179,6 +185,11 @@ secrets:
     file: ./secrets/spotify_client_secret
   steam_api_key:
     file: ./secrets/steam_api_key
+  # Price watch (docs/price-watch.md). Empty = that source is off.
+  itad_api_key:
+    file: ./secrets/itad_api_key
+  ebay_client_secret:
+    file: ./secrets/ebay_client_secret
   # A Gmail app password for reading mail (decision 080). Empty = off.
   mail_app_password:
     file: ./secrets/mail_app_password

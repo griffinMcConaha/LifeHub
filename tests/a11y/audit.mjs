@@ -62,6 +62,8 @@ const screens = [
   { name: 'Shelf labels', path: '/media/shelves?view=labels' },
   { name: 'Wishlist', path: '/media/wishlist' },
   { name: 'Wishlist, shop planned', path: '/media/wishlist', then: async p => { await p.fill('#plan-budget', '70'); await p.getByRole('button', { name: 'Plan', exact: true }).click(); await settle(p, 300); } },
+  { name: 'Price watch', path: '/media/price-watch' },
+  { name: 'Price watch, LEGO form', path: '/media/price-watch', then: async p => { await p.selectOption('#pw-kind', 'Lego'); await settle(p, 300); } },
   { name: 'Match later', path: '/media/match-later' },
   { name: 'Played', path: '/media/played' },
   { name: 'Stats', path: '/media/stats' },

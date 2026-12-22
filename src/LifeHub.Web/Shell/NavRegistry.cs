@@ -45,6 +45,7 @@ public static class NavRegistry
     public static readonly NavItem MediaStreaming = new("Spotify & Steam", "/media/streaming", Icons.Material.Rounded.Headphones, MediaModule, Keywords: "spotify steam streaming listening top artists tracks playtime games hours buy next");
     public static readonly NavItem MediaLoans = new("Lent out", "/media/loans", Icons.Material.Rounded.Handshake, MediaModule, Keywords: "loan lend lent borrowed borrow who has my records return back");
     public static readonly NavItem MediaWishlist = new("Wishlist", "/media/wishlist", Icons.Material.Rounded.FavoriteBorder, MediaModule, Keywords: "want buy");
+    public static readonly NavItem MediaPriceWatch = new("Price watch", "/media/price-watch", Icons.Material.Rounded.TrendingDown, MediaModule, Keywords: "price drop deal alert target cheaper lego steam switch games ebay discogs");
     public static readonly NavItem MediaMatchLater = new("Match later", "/media/match-later", Icons.Material.Rounded.PendingActions, MediaModule, Keywords: "queue unmatched");
     public static readonly NavItem MediaBulkAdd = new("Bulk add", "/media/bulk", Icons.Material.Rounded.LibraryAdd, MediaModule,
     [
@@ -60,7 +61,7 @@ public static class NavRegistry
     public static readonly NavItem MediaTags = new("NFC tags", "/media/tags", Icons.Material.Rounded.Nfc, MediaModule, Keywords: "nfc sticker tag tap turntable sleeve shelf collection");
 
     public static readonly NavItem MediaVault = new("MediaVault", "/media", Icons.Material.Rounded.Album, MediaModule,
-        [MediaLibrary, MediaDiscover, MediaStats, MediaStreaming, MediaShelves, MediaLoans, MediaWishlist, MediaMatchLater, MediaBulkAdd, MediaAdd, MediaPlayed, MediaTags], "music vinyl");
+        [MediaLibrary, MediaDiscover, MediaStats, MediaStreaming, MediaShelves, MediaLoans, MediaWishlist, MediaPriceWatch, MediaMatchLater, MediaBulkAdd, MediaAdd, MediaPlayed, MediaTags], "music vinyl");
 
     public static readonly NavItem Calendar = new("Calendar", "/calendar", Icons.Material.Rounded.CalendarMonth);
     public static readonly NavItem Cavs = new("Cavs", "/cavs", Icons.Material.Rounded.SportsBasketball, Keywords: "cavaliers basketball games tickets season plan exchange seatgeek member events");
