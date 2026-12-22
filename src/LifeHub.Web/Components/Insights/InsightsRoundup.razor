@@ -27,9 +27,7 @@
     {
         @if (_picks.Count == 0)
         {
-            <section class="card">
-                <p class="muted">@EmptyText</p>
-            </section>
+            <EmptyState Title="No stories yet" Text="@EmptyText" Icon="@Icons.Material.Rounded.Newspaper" />
         }
         else
         {
@@ -130,8 +128,8 @@
     }
 
     private string EmptyText => AppOptions.Value.Demo
-        ? "The demo doesn't read feeds, so there are no stories here."
-        : _feeds.Count == 0 ? "You have no feeds. Add some below." : "No stories yet. LifeHub reads your feeds every six hours, or check now.";
+        ? "The demo doesn't read feeds."
+        : _feeds.Count == 0 ? "You have no feeds. Add some below." : "LifeHub reads your feeds every six hours, or you can check now.";
 
     private static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "", StringComparison.Ordinal) : url;
 
