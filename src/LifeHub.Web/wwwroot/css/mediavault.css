@@ -665,3 +665,6 @@ button.candidate:hover { border-color: var(--border-interactive); background: va
 /* "Show more" under the library; hidden once every tile is on the page. */
 .library-more { justify-content: center; }
 .library-more:not(:has(button)) { display: none; }
+
+/* Price watch (decision 084): the per-row target field stays narrow beside its Save button. */
+.pw-target { width: 7rem; }

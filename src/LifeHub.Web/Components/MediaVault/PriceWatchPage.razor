@@ -24,7 +24,7 @@
             <h2 class="card-title" id="watched-h">Watching <span class="subtle num">@_watches.Count</span></h2>
             @if (_watches.Count == 0)
             {
-                <p class="muted">Nothing yet. Add a record from your wishlist, a LEGO set or a game below.</p>
+                <EmptyState Title="Nothing watched yet" Text="Add a record from your wishlist, a LEGO set or a game below." Icon="@Icons.Material.Rounded.TrendingDown" HeadingLevel="3" />
             }
             else
             {
@@ -51,7 +51,7 @@
                             <span class="wish-actions">
                                 <form class="row" @onsubmit="() => SaveTargetAsync(w)">
                                     <label class="visually-hidden" for="target-@w.Id">Most you'd pay for @w.Name</label>
-                                    <input id="target-@w.Id" class="input num" style="width:7rem" type="number" inputmode="decimal" min="0.01" step="0.01" @bind="_targets[w.Id]" />
+                                    <input id="target-@w.Id" class="input num pw-target" type="number" inputmode="decimal" min="0.01" step="0.01" @bind="_targets[w.Id]" />
                                     <button type="submit" class="btn btn-sm" aria-label="Save the target for @w.Name">Save</button>
                                 </form>
                                 @if (w.PriceUrl is { } url)
