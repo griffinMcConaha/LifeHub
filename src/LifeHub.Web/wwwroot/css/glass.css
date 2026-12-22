@@ -173,3 +173,37 @@ body { background: transparent; }
   [data-scrolled] .topbar::before { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .topbar::before { transition: none; } }
+
+/* ---------- 5. A colour for each tab (decision 094) ---------- */
+/* The selected tab's icon and label take its own colour (its module's, pink for Home), and the lens behind it
+   takes a light tint of the same colour. The lens's colour blends from one tab's to the next as it slides,
+   because js/glass.js hands it the selected tab's colour as --lens-tint. Selected is still the lens and the
+   heavier label too, never colour alone. */
+.tab-link[data-tint="home"]    { --tab-color: var(--tab-home); }
+.tab-link[data-tint="lifeos"]  { --tab-color: var(--tab-lifeos); }
+.tab-link[data-tint="media"]   { --tab-color: var(--tab-media); }
+.tab-link[data-tint="finance"] { --tab-color: var(--tab-finance); }
+@media (max-width: 859.98px) {
+  .tab-link.active[data-tint] { color: var(--tab-color); }
+  .tab-link.active[data-tint] svg { fill: var(--tab-color); }
+  /* Without the script, the selected tab draws its own tinted lens. */
+  .tab-link.active[data-tint] { background: var(--glass-sheen), color-mix(in srgb, var(--tab-color) 10%, var(--tab-lens)); }
+  [data-lens] > .tab-link.active[data-tint] { background: transparent; }
+  .tabbar[data-lens]::before {
+    background-image: var(--glass-sheen);
+    background-color: color-mix(in srgb, var(--lens-tint, transparent) 10%, var(--tab-lens));
+  }
+  .tabbar[data-lens="moving"]::before {
+    transition: transform 460ms cubic-bezier(.32, 1.32, .44, 1), width 460ms cubic-bezier(.32, 1.32, .44, 1),
+                height 300ms ease, background-color 460ms ease;
+  }
+  /* Dragging: the lens follows the finger (no slide), and the tab under it shows its colour. */
+  .tabbar { touch-action: none; }
+  .tabbar[data-lens="dragging"]::before { transition: background-color 200ms ease; transform: translate(var(--lens-x), var(--lens-y)) scale(1.08); }
+  .tabbar[data-lens="dragging"] > .tab-link[data-under] { color: var(--tab-color); }
+  .tabbar[data-lens="dragging"] > .tab-link[data-under] svg { fill: var(--tab-color); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar[data-lens="moving"]::before, .tabbar[data-lens="dragging"]::before { transition: none; }
+  .tabbar[data-lens="dragging"]::before { transform: translate(var(--lens-x), var(--lens-y)); }
+}

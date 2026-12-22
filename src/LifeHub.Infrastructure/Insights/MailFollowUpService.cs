@@ -12,7 +12,7 @@ namespace LifeHub.Infrastructure.Insights;
 public sealed record FollowUpList(IReadOnlyList<FollowUp> Items, string? Problem, DateTimeOffset CheckedAt);
 
 /// <summary>
-/// Follow-ups from your mail (decision 091), through the shared mail link (decision 080). Mail is held in
+/// Follow-ups from your mail (decision 094), through the shared mail link (decision 080). Mail is held in
 /// memory for the check only; what's stored is a hash of each follow-up you hid or turned into a task.
 /// </summary>
 public sealed class MailFollowUpService(IMailbox mailbox, MailOptions mail, PlatformSettings settings, LifeOsService life, TimeProvider clock)

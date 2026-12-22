@@ -864,3 +864,19 @@ Griffin asked for the design to be more Liquid Glass than 087 and 088 made it.
 - **Wear this** logs the outfit for that day (`cl_wears`, one row per piece and day). A top then rests a week, pants and layers three days, shoes one; coats don't rest. A resting piece can still come up when there's little else, last. The closet export has a "Last worn" column.
 - **Gaps are counted, never guessed.** From ten checked pieces up, each gap shows its count and what it means for getting dressed: none of something, too few to get through the rest days, or pieces in another size than most. No brands, products or shops. **Add to my tasks** makes a task to decide about it, and **Not for me** puts the gap away until it changes.
 - **Not in it:** weather outside the US, more than one outfit a day, dress codes finer than three steps, and learning taste from what gets picked. The log is there if that's wanted later.
+
+## 094 · A colour for each tab, and a lens you can drag
+Griffin asked for the phone's tabs to have their own colours again when selected, and for the sliding highlight
+on the bottom bar.
+- **Colours.** In the repository's history the selected tab was never coloured by module: it was light gray
+  before 079 and LifeHub's blue after. So each tab now takes its module's colour, as the sidebar's dots do:
+  green for LifeOS, purple for MediaVault, blue for Finance, and pink for Home so all four differ. Dark mode uses
+  lighter versions of those colours, light mode the darker 700s, so the label stays 4.5:1 on its lens
+  (TokenContrastTests checks all eight).
+- **The lens.** The glass behind the selected tab takes a light tint of the same colour, and the tint blends
+  from one tab's colour to the next as the lens slides. The lens slides on the bottom bar itself: pages change
+  inside the running app, so the bar isn't redrawn and nothing jumps.
+- **Dragging.** As on an iPhone, a finger can press a tab, drag the lens along the bar and let go over another
+  tab to open it. A press that barely moves (under 8px) is an ordinary tap. Tabs stay links, so keyboards and
+  screen readers use them as before.
+- Reduce motion keeps the colours and drops the movement.

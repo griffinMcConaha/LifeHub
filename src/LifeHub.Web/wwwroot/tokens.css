@@ -74,6 +74,7 @@
   --blue-700: #1D5BC4;
   --teal-700: #0B6A4A;
   --purple-700: #6545CF;
+  --pink-700: #B8174F;
 
   /* The device's own typeface: San Francisco on Apple devices, as Apple Health uses, and Segoe UI or Roboto
      elsewhere (decision 088). Atkinson Hyperlegible Next, chosen in decision 036, stays loaded as the last
@@ -196,6 +197,14 @@
   --shell-glass-border: rgb(255 255 255 / .10);
   --shell-glass-blur: var(--glass-blur);
   --shell-tab-active: var(--blue-300); /* the selected tab's icon: LifeHub's own blue, never a module's */
+  /* Decision 094: each phone tab has its own colour when selected, on its icon and label and as a light tint in
+     the glass lens behind it: its module's colour, and pink for Home. Lighter than the module accents, so the
+     label stays 4.5:1 on the tinted lens. */
+  --tab-home: #FF9BBE;
+  --tab-lifeos: #5FD3A6;
+  --tab-media: #C4B0FF;
+  --tab-finance: #8AB8FF;
+  --tab-lens: rgb(255 255 255 / .10);   /* the lens under the selected tab, before its tint */
   --rating-star: var(--amber);
   --module-finance: var(--blue-500);
   --module-lifeos: var(--teal-500);
@@ -309,6 +318,11 @@
   --scroll-edge: rgb(242 242 247 / .75);
   --shell-glass-border: rgb(0 0 0 / .08);
   --shell-tab-active: var(--blue-700);
+  --tab-home: var(--pink-700);
+  --tab-lifeos: var(--teal-700);
+  --tab-media: var(--purple-700);
+  --tab-finance: var(--blue-700);
+  --tab-lens: rgb(120 120 128 / .10);
   --card-border: rgb(0 0 0 / .05);
   --card-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 24px rgb(0 0 0 / .06);
   --rating-star: var(--amber-800);

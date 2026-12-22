@@ -15,7 +15,9 @@
         }
         var tab = NavRegistry.PhoneTabs[i];
         var active = NavRegistry.IsPhoneTabActive(tab, _path);
-        <a href="@tab.Item.Href" class="tab-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)">
+        @* Each tab has its own colour when selected (decision 094): its module's, and pink for Home. *@
+        <a href="@tab.Item.Href" class="tab-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)"
+           data-tint="@(NavRegistry.ModuleFor(tab.Item.Href.TrimStart('/')) ?? "home")">
             <Icon Path="@tab.Icon" /><span>@tab.Label</span>
         </a>
     }

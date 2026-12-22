@@ -20,7 +20,7 @@ public sealed record FollowUp(FollowUpKind Kind, string MessageId, string Who, s
 }
 
 /// <summary>
-/// Follow-ups from your mail (decision 091), by fixed rules so the same mail always gives the same list:
+/// Follow-ups from your mail (decision 094), by fixed rules so the same mail always gives the same list:
 /// a mail from a person that asks you something, with nothing from you on the same subject since; and
 /// a mail you sent that asks something, three days or more with no answer on that subject. Nothing is
 /// sent or changed in your mail; you choose what becomes a task.

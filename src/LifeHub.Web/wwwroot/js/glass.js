@@ -4,6 +4,7 @@
 //     measures the selected item and sets --lens-x/-y/-w/-h on the track, which glass.css draws as one lens
 //     that slides when the selection moves. Blazor re-renders these, so a MutationObserver re-measures.
 //  2. The phone's tab bar shrinks while scrolling down and grows back on scrolling up (data-tabbar="small").
+//  3. Decision 094: the tab bar's lens takes the selected tab's colour, and a finger can drag it to a tab.
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -20,11 +21,15 @@
         var track = tracks[i];
         var sel = track.querySelector(":scope > " + TRACKS[t][1].split(", ").join(", :scope > "));
         if (!sel || sel.offsetWidth === 0) { track.removeAttribute("data-lens"); continue; }
+        if (track.getAttribute("data-lens") === "dragging") continue;
         var s = track.style;
         s.setProperty("--lens-x", sel.offsetLeft + "px");
         s.setProperty("--lens-y", sel.offsetTop + "px");
         s.setProperty("--lens-w", sel.offsetWidth + "px");
         s.setProperty("--lens-h", sel.offsetHeight + "px");
+        // Decision 094: the lens takes the selected tab's own colour, and blends to the next as it slides.
+        var tint = getComputedStyle(sel).getPropertyValue("--tab-color").trim();
+        if (tint) s.setProperty("--lens-tint", tint); else s.removeProperty("--lens-tint");
         // Placed without a slide the first time, then it slides on every change after.
         if (!track.hasAttribute("data-lens")) {
           track.setAttribute("data-lens", "still");
@@ -56,6 +61,72 @@
     document.addEventListener("transitionend", function (e) { if (e.target.classList && e.target.classList.contains("tabbar")) schedule(); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
   }
+
+  // Decision 094: drag the lens across the phone's tab bar, as on an iPhone. Press a tab, slide along the bar,
+  // and let go over another tab to open it. A press that barely moves stays an ordinary tap. The lens follows
+  // the finger, and the tab under it shows its colour.
+  var drag = null;
+  function tabAt(bar, x) {
+    var tabs = bar.querySelectorAll(":scope > .tab-link");
+    for (var i = 0; i < tabs.length; i++) {
+      var r = tabs[i].getBoundingClientRect();
+      if (x >= r.left && x <= r.right) return tabs[i];
+    }
+    return null;
+  }
+  function markUnder(bar, tab) {
+    var old = bar.querySelector(":scope > [data-under]");
+    if (old && old !== tab) old.removeAttribute("data-under");
+    if (tab) {
+      tab.setAttribute("data-under", "");
+      var tint = getComputedStyle(tab).getPropertyValue("--tab-color").trim();
+      if (tint) bar.style.setProperty("--lens-tint", tint);
+    }
+  }
+  document.addEventListener("pointerdown", function (e) {
+    var link = e.target.closest && e.target.closest(".tabbar > .tab-link");
+    if (!link || e.button > 0) return;
+    var bar = link.parentElement;
+    if (!bar.hasAttribute("data-lens")) return;
+    drag = { bar: bar, x0: e.clientX, id: e.pointerId, moved: false, start: link };
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var bar = drag.bar;
+    if (!drag.moved) {
+      if (Math.abs(e.clientX - drag.x0) < 8) return;
+      drag.moved = true;
+      bar.setAttribute("data-lens", "dragging");
+      try { bar.setPointerCapture(e.pointerId); } catch (err) { /* not capturable: still tracked on document */ }
+    }
+    var r = bar.getBoundingClientRect();
+    var w = parseFloat(bar.style.getPropertyValue("--lens-w")) || 0;
+    var x = Math.max(4, Math.min(r.width - w - 4, e.clientX - r.left - w / 2));
+    bar.style.setProperty("--lens-x", x + "px");
+    markUnder(bar, tabAt(bar, e.clientX));
+  });
+  function endDrag(e, cancel) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    var d = drag; drag = null;
+    if (!d.moved) return;
+    var target = cancel ? null : tabAt(d.bar, e.clientX);
+    markUnder(d.bar, null);
+    var under = d.bar.querySelector(":scope > [data-under]"); if (under) under.removeAttribute("data-under");
+    d.bar.setAttribute("data-lens", "moving");
+    // The press that started the drag must not also open the tab it began on.
+    // The browser's own click comes straight after this, before any timer, so it is swallowed here and the
+    // swallowing stops before the drop target is opened.
+    function swallow(ev) { ev.preventDefault(); ev.stopPropagation(); }
+    d.bar.addEventListener("click", swallow, true);
+    setTimeout(function () {
+      d.bar.removeEventListener("click", swallow, true);
+      place();
+      if (target && !target.classList.contains("active")) target.click();
+    }, 0);
+  }
+  document.addEventListener("pointerup", function (e) { endDrag(e, false); });
+  document.addEventListener("pointercancel", function (e) { endDrag(e, true); });
+  document.addEventListener("dragstart", function (e) { if (e.target.closest && e.target.closest(".tabbar")) e.preventDefault(); });
 
   // Tab bar size on scroll. Small once you've scrolled down a little way; full size on any scroll up, near
   // the top, or when focus moves into the bar (so a keyboard user always sees the labels).
