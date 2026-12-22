@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using LifeHub.Core.Calendar;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Core.LifeOs;
 
@@ -74,7 +75,7 @@ public static partial class LifeOsViews
         ArgumentNullException.ThrowIfNull(tasks);
         return tasks.Where(t =>
                 t.IsOpen ? (t.PlannedFor <= today || t.DueDate <= today) && t.State is not (TaskState.Someday or TaskState.Waiting)
-                : t.State == TaskState.Done && t.CompletedAt is { } c && LocalDate(c, zone) == today)
+                : t.State == TaskState.Done && t.CompletedAt is { } c && LocalTime.DateOf(c, zone) == today)
             .OrderBy(t => t.IsOpen ? 0 : 1)
             .ThenBy(t => t.Priority)
             .ThenBy(t => t.DueDate ?? DateOnly.MaxValue)
@@ -182,9 +183,9 @@ public static partial class LifeOsViews
     {
         ArgumentNullException.ThrowIfNull(blocks);
         ArgumentNullException.ThrowIfNull(routine);
-        var nowLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc), zone);
+        var nowLocal = LocalTime.From(nowUtc, zone);
         var dayBlocks = blocks
-            .Select(b => (Block: b, Start: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.StartUtc, DateTimeKind.Utc), zone), End: TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.EndUtc, DateTimeKind.Utc), zone)))
+            .Select(b => (Block: b, Start: LocalTime.From(b.StartUtc, zone), End: LocalTime.From(b.EndUtc, zone)))
             .Where(x => DateOnly.FromDateTime(x.Start) == day && !x.Block.Skipped)
             .Select(x => new TimelineItem(x.Start, x.End, x.Block.Title, KindLabel(x.Block.Kind), x.Block.Focus, x.Block.EndUtc <= nowUtc, x.Block.Id));
         // Routine times are wall-clock, so 4 PM is 4 PM on both sides of a daylight-saving change.
@@ -195,8 +196,8 @@ public static partial class LifeOsViews
         var linkedItems = (linked ?? [])
             .Where(e => !e.AllDay && e.StartDate == day)
             .Select(e => new TimelineItem(
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.StartUtc, DateTimeKind.Utc), zone),
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(e.EndUtc, DateTimeKind.Utc), zone),
+                LocalTime.From(e.StartUtc, zone),
+                LocalTime.From(e.EndUtc, zone),
                 e.Title, "Calendar", null, e.EndUtc <= nowUtc, null, null, e.Calendar?.Name ?? "Calendar"));
         return dayBlocks.Concat(routineItems).Concat(linkedItems).OrderBy(i => i.StartLocal).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -221,7 +222,7 @@ public static partial class LifeOsViews
         DateOnly? DayFor(LifeTask t)
         {
             if (!t.IsOpen)
-                return t.State == TaskState.Done && t.CompletedAt is { } c ? LocalDate(c, zone) : null;
+                return t.State == TaskState.Done && t.CompletedAt is { } c ? LocalTime.DateOf(c, zone) : null;
             if (t.State is TaskState.Someday or TaskState.Waiting) return null;
             if ((t.PlannedFor ?? t.DueDate) is not { } d) return null;
             // Planned for an earlier day but due later: it still counts as carried over to today.
@@ -263,7 +264,7 @@ public static partial class LifeOsViews
 
     /// <summary>Done in the week starting <paramref name="weekStart"/>, newest first.</summary>
     public static IReadOnlyList<LifeTask> DoneInWeek(IEnumerable<LifeTask> tasks, DateOnly weekStart, TimeZoneInfo zone) =>
-        tasks.Where(t => t.State == TaskState.Done && t.CompletedAt is { } c && LocalDate(c, zone) is var d && d >= weekStart && d < weekStart.AddDays(7))
+        tasks.Where(t => t.State == TaskState.Done && t.CompletedAt is { } c && LocalTime.DateOf(c, zone) is var d && d >= weekStart && d < weekStart.AddDays(7))
             .OrderByDescending(t => t.CompletedAt).ToList();
 
     /// <summary>Open tasks that were planned or due in the week and didn't happen. Decided once in the review.</summary>
@@ -300,9 +301,6 @@ public static partial class LifeOsViews
 
     public static string Duration(int minutes) =>
         minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? $"{minutes / 60}h" : $"{minutes / 60}h {minutes % 60}m";
-
-    public static DateOnly LocalDate(DateTime utc, TimeZoneInfo zone) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone));
 
     private static string Num(decimal v) => v.ToString(v == Math.Round(v) ? "N0" : "N1", CultureInfo.InvariantCulture);
 

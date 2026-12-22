@@ -60,14 +60,14 @@
                     <ol class="mv-rank">
                         @foreach (var p in s.MostPlayed)
                         {
-                            <li><a href="@Item(p.Tile)">@p.Tile.Primary.Title</a> <span class="muted">by @p.Tile.Primary.ArtistDisplay, @Times(p.Plays)</span></li>
+                            <li><a href="@Item(p.Tile)">@p.Tile.Primary.Title</a> <span class="muted">by @p.Tile.Primary.ArtistDisplay, @Phrases.Times(p.Plays)</span></li>
                         }
                     </ol>
                     @if (s.TopArtists.Count > 0)
                     {
                         <p>
                             The artists you come back to most:
-                            @string.Join(", ", s.TopArtists.Select(a => $"{a.Name} ({Times(a.Plays)})")).
+                            @string.Join(", ", s.TopArtists.Select(a => $"{a.Name} ({Phrases.Times(a.Plays)})")).
                         </p>
                     }
                 }
@@ -141,21 +141,14 @@
 
     private static string Year(LibraryTile t) => t.Primary.Year?.ToString(CultureInfo.InvariantCulture) ?? "";
 
-    private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
-
-    private static string List(IReadOnlyList<CountRow> rows)
-    {
-        var parts = rows.Select(r => $"{r.Label} ({r.Count})").ToList();
-        return parts.Count == 1 ? parts[0] : string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1];
-    }
+    private static string List(IReadOnlyList<CountRow> rows) => Phrases.Join([.. rows.Select(r => $"{r.Label} ({r.Count})")]);
 
     private static string ShelfSentence(CollectionStats s)
     {
         var f = s.ByFormat;
         if (f.Count == 1) return $"All {Label(f[0].Label)}.";
         var rest = f.Skip(1).Select(r => $"{Label(r.Label)} ({r.Count})").ToList();
-        var tail = rest.Count == 1 ? rest[0] : string.Join(", ", rest.Take(rest.Count - 1)) + " and " + rest[^1];
-        return $"Mostly {Label(f[0].Label)} ({f[0].Count}), then {tail}.";
+        return $"Mostly {Label(f[0].Label)} ({f[0].Count}), then {Phrases.Join(rest)}.";
     }
 
     private static string Label(string format) => format switch

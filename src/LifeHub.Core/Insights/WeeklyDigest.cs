@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.Insights.Ask;
@@ -68,29 +69,29 @@ public static class WeeklyDigest
 
         lines.Add(AskAnswers.Tasks(data, ahead).Text);
         var done = (data.Tasks ?? []).Count(t => t.CompletedAt is { } c
-            && back.Contains(DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(c, DateTimeKind.Utc), data.Zone))));
-        if (done > 0) lines.Add($"You finished {done} task{(done == 1 ? "" : "s")} in the last 7 days.");
+            && back.Contains(LocalTime.DateOf(c, data.Zone)));
+        if (done > 0) lines.Add($"You finished {Phrases.Count(done, "task")} in the last 7 days.");
 
         if (data.Finance is { } money)
         {
             var bills = FinanceViews.BillsDue(money, today, 6).Where(b => b.DueDate is { } d && d >= today).OrderBy(b => b.DueDate).ToList();
             var late = FinanceViews.BillsDue(money, today, 0).Count(b => b.DueDate < today);
-            if (bills.Count > 0) lines.Add($"{Count(bills.Count, "bill")} due: {Join([.. bills.Take(4).Select(b => $"{b.Name} ({b.DueDate!.Value.ToString("ddd", Us)})")])}{(bills.Count > 4 ? " and more" : "")}.");
-            if (late > 0) lines.Add($"{Count(late, "bill")} {(late == 1 ? "is" : "are")} past due.");
+            if (bills.Count > 0) lines.Add($"{Phrases.Count(bills.Count, "bill")} due: {Phrases.Join([.. bills.Take(4).Select(b => $"{b.Name} ({b.DueDate!.Value.ToString("ddd", Us)})")])}{(bills.Count > 4 ? " and more" : "")}.");
+            if (late > 0) lines.Add($"{Phrases.Count(late, "bill")} {(late == 1 ? "is" : "are")} past due.");
         }
 
         if (data.Logs is { } logs)
         {
             var nudges = LifeOsLogs.Nudges(logs, today);
-            if (nudges.CardsDue.Count > 0) lines.Add($"Study: {Count(nudges.CardsDue.Count, "card")} due today.");
-            if (nudges.PeopleDue.Count > 0) lines.Add($"Time to reach out to {Join([.. nudges.PeopleDue.Take(3).Select(v => v.Connection.Name)])}{(nudges.PeopleDue.Count > 3 ? " and others" : "")}.");
+            if (nudges.CardsDue.Count > 0) lines.Add($"Study: {Phrases.Count(nudges.CardsDue.Count, "card")} due today.");
+            if (nudges.PeopleDue.Count > 0) lines.Add($"Time to reach out to {Phrases.Join([.. nudges.PeopleDue.Take(3).Select(v => v.Connection.Name)])}{(nudges.PeopleDue.Count > 3 ? " and others" : "")}.");
             // Counts only: the digest leaves LifeHub by email, and decisions and wins are often work things.
             if (nudges.DecisionsDue.Count > 0)
                 lines.Add(nudges.DecisionsDue.Count == 1 ? "A decision is ready to look back on." : $"{nudges.DecisionsDue.Count} decisions are ready to look back on.");
             if (nudges.Waiting.Count > 0)
-                lines.Add($"Waiting on {(nudges.Waiting.Count == 1 ? nudges.Waiting[0].Person : $"{nudges.Waiting.Count} people")} for {Count(nudges.WaitingTasks, "thing")}.");
+                lines.Add($"Waiting on {(nudges.Waiting.Count == 1 ? nudges.Waiting[0].Person : $"{nudges.Waiting.Count} people")} for {Phrases.Count(nudges.WaitingTasks, "thing")}.");
             var wins = logs.Wins.Count(w => back.Contains(w.Date));
-            if (wins > 0) lines.Add($"You logged {Count(wins, "work win")} this week.");
+            if (wins > 0) lines.Add($"You logged {Phrases.Count(wins, "work win")} this week.");
         }
 
         if (data.Loans?.Where(v => v.Overdue).ToList() is { Count: > 0 } lateLoans)
@@ -115,6 +116,4 @@ public static class WeeklyDigest
         return new(Title, lines);
     }
 
-    private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
-    private static string Join(List<string> parts) => parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " and " + parts[^1];
 }

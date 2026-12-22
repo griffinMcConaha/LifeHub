@@ -1,4 +1,5 @@
 using LifeHub.Core.Cavs;
+using LifeHub.Core.Common;
 using LifeHub.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,12 +42,12 @@ public sealed class CavsSampleData(IDbContextFactory<LifeHubDbContext> dbFactory
             };
         }
         var zone = clock.LocalTimeZone;
-        var day = DateOnly.FromDateTime(CavsViews.ToLocal(now, zone)).AddDays(9);
+        var day = LocalTime.DateOf(now, zone).AddDays(9);
         db.CavsEvents.Add(new CavsEvent
         {
             Title = "Members' pregame talk", Place = "Club level, Rocket Arena",
-            StartsUtc = CavsViews.ToUtc(day.ToDateTime(new TimeOnly(17, 45)), zone),
-            EndsUtc = CavsViews.ToUtc(day.ToDateTime(new TimeOnly(19, 0)), zone),
+            StartsUtc = LocalTime.ToUtc(day.ToDateTime(new TimeOnly(17, 45)), zone),
+            EndsUtc = LocalTime.ToUtc(day.ToDateTime(new TimeOnly(19, 0)), zone),
             Notes = "Sample event.", CreatedAt = now,
         });
         await db.SaveChangesAsync(ct);

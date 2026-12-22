@@ -48,7 +48,7 @@
                                     {
                                         <span>@a.Album</span>
                                     }
-                                    <span class="muted"> by @a.Artist, @Times(a.Listens)@(a.OwnedGroupKey is null ? "" : ", on your shelf")</span>
+                                    <span class="muted"> by @a.Artist, @Phrases.Times(a.Listens)@(a.OwnedGroupKey is null ? "" : ", on your shelf")</span>
                                 </li>
                             }
                         </ol>
@@ -241,8 +241,6 @@
         _spotify = await Streaming.SpotifyAsync();
         _steam = await Streaming.SteamAsync();
     }
-
-    private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
 
     private static string Duration(int minutes) => PlayTime.Format(minutes);
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Core.LifeOs;
 
@@ -186,7 +187,7 @@ public static partial class WeekSuggestions
             if (days.Count == 0) return OneOffExercise(ctx, target, null, latest);
             var flags = days.Aggregate(RoutineDays.None, (all, d) => all | RoutineDaysExtensions.For(d));
             return [new Suggestion(key, SuggestionKind.Exercise, "Exercise",
-                $"Your routine has no exercise yet. {Count(days.Count, "day")} a week at the same time is easier to keep up.",
+                $"Your routine has no exercise yet. {Phrases.Count(days.Count, "day")} a week at the same time is easier to keep up.",
                 Start: start, End: end, Days: flags)];
         }
 
@@ -229,7 +230,7 @@ public static partial class WeekSuggestions
             exerciseDates.Add(pick.Day.Date);
             need--;
         }
-        var reason = $"You're at {done} of {Count(target, "exercise day")} this week.";
+        var reason = $"You're at {done} of {Phrases.Count(target, "exercise day")} this week.";
         return picks.OrderBy(p => p.Day.Date).Select(p => new Suggestion(ctx.Key("exercise", p.Day.Date), SuggestionKind.Exercise, title, reason,
             Date: p.Day.Date, Start: p.Start, End: p.Start.AddMinutes(minutes))).ToList();
     }
@@ -310,7 +311,5 @@ public static partial class WeekSuggestions
         }
     }
 
-    private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
-
-    public static string Clock(TimeOnly t) => t.ToString("h:mm tt", CultureInfo.InvariantCulture);
+    public static string Clock(TimeOnly t) => Clocks.Time(t);
 }

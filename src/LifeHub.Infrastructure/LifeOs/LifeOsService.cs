@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.Platform;
 using LifeHub.Infrastructure.Data;
@@ -471,16 +472,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         return block;
     }
 
-    /// <summary>
-    /// Local wall-clock time to UTC. A time the clocks skip (2:30 AM on the spring change) doesn't exist,
-    /// so it's read as the same time an hour later rather than throwing.
-    /// </summary>
-    internal DateTime ToUtc(DateTime local)
-    {
-        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
-        if (Zone.IsInvalidTime(local)) local = local.AddHours(1);
-        return TimeZoneInfo.ConvertTimeToUtc(local, Zone);
-    }
+    /// <summary>A time on the owner's clock as UTC.</summary>
+    internal DateTime ToUtc(DateTime local) => LocalTime.ToUtc(local, Zone);
 
     public async Task RemoveBlockAsync(int id, CancellationToken ct = default)
     {

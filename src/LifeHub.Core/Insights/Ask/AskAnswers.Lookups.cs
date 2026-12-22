@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using LifeHub.Core.Calendar;
+using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.MediaVault;
 using LifeHub.Core.MediaVault.Entities;
@@ -41,7 +42,7 @@ public static partial class AskAnswers
         var have = picked.Where(a => a.Class == BalanceClass.Asset).Sum(a => a.Balance);
         var owe = picked.Where(a => a.Class == BalanceClass.Liability).Sum(a => a.Balance);
         var which = name is null or "debts" ? "" : $" in {name}";
-        var across = $"across {Count(picked.Count, "account")}";
+        var across = $"across {Phrases.Count(picked.Count, "account")}";
         var text = picked.TrueForAll(a => a.Class == BalanceClass.Asset) ? $"You have {Money(have)}{which}, {across}."
             : picked.TrueForAll(a => a.Class == BalanceClass.Liability) ? $"You owe {Money(owe)} {across}."
             : $"You have {Money(have)} and owe {Money(owe)}, {across}.";
@@ -58,7 +59,7 @@ public static partial class AskAnswers
             && (range.IsWholeMonth ? (t.SpendingMonth ?? new DateOnly(t.Date.Year, t.Date.Month, 1)) == range.From : range.Contains(t.Date))).ToList();
         var href = "/finance/transactions" + Query(("month", range.IsWholeMonth ? range.From.ToString("yyyy-MM", Us) : null));
         if (rows.Count == 0) return AskAnswer.Plain($"No income recorded {Span(range)}.", href, "Transactions");
-        var text = $"{Money(rows.Sum(t => t.Amount))} came in {Span(range)}, across {Count(rows.Count, "deposit")}."
+        var text = $"{Money(rows.Sum(t => t.Amount))} came in {Span(range)}, across {Phrases.Count(rows.Count, "deposit")}."
             + (range.IsWholeMonth && range.Contains(data.Today) ? " The month isn't over yet." : "");
         return new(text, [.. rows.OrderByDescending(t => t.Date).Take(MaxDetails).Select(t => $"{t.Description}: {Money(t.Amount)} on {t.Date.ToString("MMM d", Us)}")], href, "Transactions");
     }
@@ -69,7 +70,7 @@ public static partial class AskAnswers
         if (data.Finance is not { } s) return NoFinance();
         var active = s.RecurringCharges.Where(r => !string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase)).ToList();
         if (active.Count == 0) return AskAnswer.Plain("There are no recurring charges on your budget sheet.", "/finance/recurring", "Recurring and bills");
-        var text = $"{Count(active.Count, "recurring charge")}, about {Money(FinanceViews.RecurringPerMonth(s))} a month in all.";
+        var text = $"{Phrases.Count(active.Count, "recurring charge")}, about {Money(FinanceViews.RecurringPerMonth(s))} a month in all.";
         var details = active.OrderByDescending(r => r.MonthlyEquivalent ?? r.Amount).Take(MaxDetails)
             .Select(r => $"{r.Name}: {Money(r.Amount)}{(r.Cadence is { } c ? " " + c.ToLowerInvariant() : "")}{(r.NextDate is { } d && d >= data.Today ? $", next {Day(d, data.Today)}" : "")}").ToList();
         return new(text, details, "/finance/recurring", "Recurring and bills");
@@ -84,7 +85,7 @@ public static partial class AskAnswers
         // Part-way through a week or month, what's already gone by isn't what's being asked.
         var underway = range.Days > 1 && range.From < data.Today && range.To >= data.Today;
         var entries = (data.Agenda ?? []).Where(e => !e.Done && range.Contains(e.Date) && (!underway || e.Date >= data.Today)).ToList();
-        string At(CalendarEntry e) => e.Start is { } t ? $" at {t.ToString("h:mm tt", Us)}" : "";
+        string At(CalendarEntry e) => e.Start is { } t ? $" at {Clocks.Time(t)}" : "";
         string Kind(CalendarEntry e) => e.Kind switch
         {
             EntryKind.Bill => "Bill: ", EntryKind.TaskDue => "Due: ", EntryKind.Planned => "Planned: ", EntryKind.Goal => "Goal deadline: ", _ => "",
@@ -98,7 +99,7 @@ public static partial class AskAnswers
                 [.. found.Skip(1).Take(MaxDetails).Select(e => $"{Kind(e)}{e.Title}: {DayAndDate(e.Date, data.Today)}{At(e)}")], "/calendar", "Calendar");
         }
         if (entries.Count == 0) return AskAnswer.Plain($"Nothing is on your LifeHub calendar {Span(range)}.", "/calendar", "Calendar");
-        var text = $"{Count(entries.Count, "thing")}{(underway ? " left" : "")} on your calendar {Span(range)}.";
+        var text = $"{Phrases.Count(entries.Count, "thing")}{(underway ? " left" : "")} on your calendar {Span(range)}.";
         if (range.Days > 1 && entries.Count > 2 && entries.GroupBy(e => e.Date).MaxBy(g => g.Count()) is { } busiest && busiest.Count() > 1)
             text += $" The fullest day is {DayAndDate(busiest.Key, data.Today).Replace("on ", "", StringComparison.Ordinal)}, with {busiest.Count()}.";
         var details = entries.Take(MaxDetails).Select(e => $"{Kind(e)}{e.Title}" + (range.Days > 1 ? $", {Day(e.Date, data.Today)}" : "") + At(e)).ToList();
@@ -130,7 +131,7 @@ public static partial class AskAnswers
         string Named(string noun) => (request.Genre is null ? "" : request.Genre + " ") + noun + (request.Artist is null ? "" : $" by {request.Artist}");
         string Things(int n) => $"{n} {Named(n == 1 ? One(request.Kind) : Many(request.Kind))}";
         if (items.Count == 0) return AskAnswer.Plain($"You don't have any {Named(Many(request.Kind))} in your library.", "/media", "Library");
-        DateOnly Local(DateTime utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), data.Zone));
+        DateOnly Local(DateTime utc) => LocalTime.DateOf(utc, data.Zone);
 
         switch (request.Fact)
         {

@@ -60,7 +60,7 @@
                             @foreach (var item in day.Schedule)
                             {
                                 <li class="@(item.Past ? "lo-past" : null) @(item.RoutineId is null ? null : "lo-routine-item") @(item.Linked ? "lo-linked-item" : null)">
-                                    <span class="num lo-time">@item.StartLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
+                                    <span class="num lo-time">@Clocks.Time(item.StartLocal)</span>
                                     <span>@item.Title<span class="subtle">, @(item.Linked ? item.Calendar : item.RoutineId is null ? item.Kind : "every week")</span></span>
                                 </li>
                             }
@@ -465,7 +465,7 @@
         return s + (_plan.Unplanned.Count > 0 ? $", {_plan.Unplanned.Count} with no day yet." : ".");
     }
 
-    private static string Clock(TimeOnly t) => t.ToString("h:mm tt", Us);
+    private static string Clock(TimeOnly t) => Clocks.Time(t);
 
     private void OpenEditor(int? id, DateOnly? day)
     {
