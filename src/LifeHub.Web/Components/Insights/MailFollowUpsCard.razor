@@ -1,0 +1,94 @@
+@* Follow-ups from your mail (decision 091): mail waiting on your reply, and mail of yours with no answer
+   yet. Read through the shared mail link; nothing is sent, and a task is made only when you ask. *@
+@using System.Globalization
+@using LifeHub.Core.Mail
+@inject MailFollowUpService FollowUps
+
+<section class="card rem-group" aria-labelledby="ov-followups">
+    <div class="row-between">
+        <h2 class="card-title" id="ov-followups"><Icon Path="@Icons.Material.Rounded.MarkEmailUnread" />Mail to follow up</h2>
+        @if (FollowUps.IsConfigured)
+        {
+            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => LoadAsync(true)" disabled="@_loading">@(_loading ? "Checking…" : "Check again")</button>
+        }
+    </div>
+    @if (!FollowUps.IsConfigured)
+    {
+        <p class="muted">LifeHub can suggest mail to reply to or chase up once your Gmail is connected with an app password, the same one Finance uses. Set Mail:Imap:User and Mail:Imap:AppPassword on your server; the README lists both.</p>
+    }
+    else if (_list is null)
+    {
+        <p class="muted">Checking your mail…</p>
+    }
+    else if (_list.Problem is { } problem)
+    {
+        <p class="lo-near">@problem</p>
+    }
+    else if (_list.Items.Count == 0)
+    {
+        <p class="muted">Nothing waiting on you, and nothing you're waiting on, from the last two weeks of @FollowUps.MailboxName.</p>
+    }
+    else
+    {
+        <ul class="fu-list">
+            @foreach (var f in _list.Items)
+            {
+                <li class="fu-item">
+                    <p class="fu-what">
+                        @if (f.Kind == FollowUpKind.Reply)
+                        {
+                            <strong>@f.Who</strong><span> is waiting on a reply about </span><strong>@f.Subject</strong>
+                        }
+                        else
+                        {
+                            <span>No answer yet to </span><strong>@f.Subject</strong>
+                        }
+                        <span class="subtle num"> · @Day(f.Date)</span>
+                    </p>
+                    @if (f.Ask is { } ask) { <p class="fu-ask">“@ask”</p> }
+                    <div class="row lo-decks">
+                        <button type="button" class="btn btn-sm" @onclick="() => TaskAsync(f)">Add as a task<span class="visually-hidden">: @f.TaskTitle</span></button>
+                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => HideAsync(f)">Hide<span class="visually-hidden"> @f.Subject</span></button>
+                    </div>
+                </li>
+            }
+        </ul>
+        <p class="subtle">Suggestions only. LifeHub doesn't send, mark or move any mail.</p>
+    }
+    <p class="visually-hidden" role="status">@_status</p>
+</section>
+
+@code {
+    private FollowUpList? _list;
+    private bool _loading;
+    private string? _status;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (FollowUps.IsConfigured) await LoadAsync(false);
+    }
+
+    private async Task LoadAsync(bool fresh)
+    {
+        _loading = true;
+        try { _list = await FollowUps.ListAsync(fresh); }
+        finally { _loading = false; }
+        if (fresh) _status = _list.Items.Count == 0 ? "Nothing to follow up." : $"{LifeHub.Core.Common.Phrases.Count(_list.Items.Count, "follow-up")}.";
+    }
+
+    private async Task TaskAsync(FollowUp f)
+    {
+        var title = await FollowUps.AddTaskAsync(f);
+        _list = await FollowUps.ListAsync(false);
+        _status = $"Added “{title}” to today's tasks.";
+    }
+
+    private async Task HideAsync(FollowUp f)
+    {
+        await FollowUps.HideAsync(f.MessageId);
+        _list = await FollowUps.ListAsync(false);
+        _status = "Hidden.";
+    }
+
+    private static string Day(DateTimeOffset d) => d.ToLocalTime().ToString("ddd MMM d", CultureInfo.InvariantCulture);
+}
