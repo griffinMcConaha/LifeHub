@@ -1,0 +1,161 @@
+/*
+  Apple Health elements (decision 088). Loaded after every module's stylesheet, so this one file decides how
+  the shared pieces look everywhere: type, buttons, segmented controls, switches, checkboxes, grouped lists,
+  the phone's top bar, badges and empty states. Each block names the iOS element it follows.
+  Tokens only; colours come from tokens.css, so the light theme and the accessibility settings still apply.
+*/
+
+/* ---------- Type: iOS's text sizes ---------- */
+/* Body text is 17 on a phone, as in iOS; rem sizes (and so layout) stay as they were. */
+@media (max-width: 859.98px) {
+  body { font-size: 1.0625rem; }
+}
+/* Large title: 34 bold. San Francisco sets its own tracking, so only a touch is taken off. */
+h1, .home-date, .year-title, .fin-lead-worth, .lo-review-lead, .mv-stats-lead { font-weight: 700; letter-spacing: -.01em; }
+h1 { font-size: 2.125rem; line-height: 1.12; }
+@media (max-width: 859.98px) { h1 { font-size: 2.125rem; } }
+/* Section titles ("Highlights", "Coming up"): 22 bold, in the primary text colour. */
+h2, .home-h { font-size: 1.375rem; font-weight: 700; letter-spacing: -.005em; }
+.card h2.card-title, .card .card-title { font-size: 1.0625rem; font-weight: 600; letter-spacing: 0; }
+
+/* ---------- Buttons: iOS capsules ---------- */
+/* A gray capsule with no outline, as iOS draws a bordered button. Its words say what it is, so it needs no
+   edge to be found (WCAG 1.4.11 asks for edges where a control has no text). */
+.btn { border-color: transparent; background: var(--fill-control); }
+.btn:hover { background: color-mix(in srgb, var(--text-primary) 18%, transparent); }
+.btn-primary { border-color: var(--button-primary-bg); background: var(--button-primary-bg); }
+.btn-primary:hover { background: color-mix(in srgb, var(--button-primary-bg) 88%, white); }
+/* A plain button is tinted text, like "Show All" or "Edit" on iOS. */
+.btn-ghost { background: transparent; color: var(--accent-text); }
+.btn-ghost:hover { border-color: transparent; background: var(--fill-control); }
+.btn-danger { border-color: transparent; background: var(--fill-control); color: var(--status-danger); }
+
+/* ---------- Segmented controls: a gray track and a raised selected segment ---------- */
+/* Selected is the raised segment and heavier text, never colour alone. */
+.fin-seg, .cv-seg, .segmented {
+  border-color: transparent; background: var(--fill-control); border-radius: var(--radius-pill); padding: 3px; gap: 0;
+}
+.fin-seg .btn, .cv-seg .btn, .segmented .btn { background: transparent; color: var(--text-primary); border-radius: var(--radius-pill); }
+.fin-seg .btn:hover, .cv-seg .btn:hover, .segmented .btn:hover { background: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+.fin-seg .btn[aria-pressed="true"], .cv-seg .btn[aria-pressed="true"], .segmented .btn[aria-pressed="true"],
+.shelf-controls .segmented .btn[aria-current="page"], .lo-review-form .btn[aria-pressed="true"] {
+  background: var(--segment-selected); color: var(--text-primary); border-color: transparent; font-weight: 750;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .25), var(--glass-rim);
+}
+
+/* ---------- Filter chips: gray capsules, the chosen ones filled ---------- */
+.chip { border-color: transparent; background: var(--fill-control); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--text-on-accent); }
+
+/* ---------- Switches: a setting that is on or off ---------- */
+/* iOS's switch, 51 by 31 with a white knob, for the on/off rows in Settings. Its row stays the 44px target.
+   Off keeps a 3:1 outline, so the switch can be found when it's off (Apple's has none). */
+.check-row:has(> input[type="checkbox"]) { align-items: center; }
+.check-row > input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none; flex: none; position: relative; margin: 0;
+  width: 51px; height: 31px; border-radius: 16px; cursor: pointer;
+  background: var(--switch-off); box-shadow: inset 0 0 0 1px var(--border-interactive);
+  transition: background-color var(--duration-base) var(--ease-standard);
+}
+.check-row > input[type="checkbox"]::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: #FFFFFF; box-shadow: 0 2px 6px rgb(0 0 0 / .3);
+  transition: transform var(--duration-base) var(--ease-standard);
+}
+.check-row > input[type="checkbox"]:checked { background: var(--switch-on); box-shadow: none; }
+.check-row > input[type="checkbox"]:checked::before { transform: translateX(20px); }
+.check-row > input[type="checkbox"]:focus-visible { box-shadow: var(--focus-ring); }
+.check-row > input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---------- Checkboxes: round, like Reminders ---------- */
+:where(input[type="checkbox"]):not([class*="mud-"]):not(.check-row > input) {
+  -webkit-appearance: none; appearance: none; flex: none; position: relative; margin: 0;
+  width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+  border: 2px solid var(--border-interactive); background: transparent;
+}
+:where(input[type="checkbox"]):not([class*="mud-"]):not(.check-row > input):checked { background: var(--accent); border-color: var(--accent); }
+:where(input[type="checkbox"]):not([class*="mud-"]):not(.check-row > input):checked::after {
+  content: ""; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px;
+  border: solid var(--text-on-accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+}
+:where(input[type="checkbox"]):not([class*="mud-"]):not(.check-row > input):disabled { opacity: .5; cursor: not-allowed; }
+
+/* High-contrast modes draw the system's own controls. */
+@media (forced-colors: active) {
+  .check-row > input[type="checkbox"], :where(input[type="checkbox"]):not([class*="mud-"]) { -webkit-appearance: auto; appearance: auto; }
+  .check-row > input[type="checkbox"]::before, :where(input[type="checkbox"])::after { content: none; }
+}
+
+/* ---------- Grouped lists: rows in a rounded card, split by hairlines that start at the text ---------- */
+.home-coming ul { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius-lg); box-shadow: var(--card-shadow); padding: 0 var(--space-4); overflow: hidden; }
+.home-coming ul > li + li .home-coming-row { box-shadow: inset 0 1px 0 var(--border-decorative); }
+.home-coming-row { margin-inline: 0; padding: 0; border-radius: 0; min-height: 48px; }
+.home-coming-row:hover { background: transparent; }
+.home-coming-row:hover .home-coming-title { text-decoration: underline; }
+.home-coming-day { margin: 0 0 var(--space-2) var(--space-4); }
+
+/* ---------- Search: a capsule with a magnifier, like Health's search field ---------- */
+/* The field keeps its 3:1 outline (WCAG 1.4.11): unlike a button, a text field has no words to show it's there. */
+.home-ask { position: relative; }
+.home-ask::before {
+  content: ""; position: absolute; left: 14px; top: 12px; width: 20px; height: 20px; pointer-events: none; z-index: 1;
+  background: var(--text-subtle);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.home-ask .input { border-radius: var(--radius-pill); padding-left: 42px; }
+
+/* ---------- Summary chips (Home's "at a glance"): compact, like Health's top row ---------- */
+.glance { gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.glance-value { font-size: var(--font-size-lg); font-weight: 700; }
+.glance-label { font-weight: 600; }
+.glance-ring { width: 40px; height: 40px; }
+.glance-icon { width: 40px; height: 40px; }
+.glance-icon svg { width: 22px; height: 22px; }
+
+/* ---------- Progress bars and charts: Health's thick rounded bars and light dashed grid ---------- */
+/* The figure is always written beside the bar, so the track needs no outline. */
+.fin-bar, .target-bar, .home-progress { border: 0; background: var(--fill-control); border-radius: var(--radius-pill); }
+.fin-bar > span, .target-bar span, .home-progress > span { border-radius: var(--radius-pill); }
+.fin-chart-svg .grid { stroke-dasharray: 2 4; }
+.fin-chart-svg .line { stroke-width: 3; stroke-linecap: round; }
+
+/* ---------- Badges: a count on an icon, Apple's red ---------- */
+.notif-dot { background: var(--badge-bg); color: var(--badge-on); }
+
+/* ---------- Empty states: centred, as iOS shows "No Data" ---------- */
+.empty-state { align-items: center; text-align: center; }
+.empty-state > p { max-width: 42ch; }
+
+/* ---------- Phone top bar: an iOS navigation bar ---------- */
+@media (max-width: 859.98px) {
+  /* No strip and no line: the page shows through, and content fades and blurs as it scrolls under the bar
+     (Apple's scroll edge effect). */
+  .topbar { background: transparent; box-shadow: none; }
+  .topbar::after { display: none; }
+  .topbar::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: -28px; z-index: -1; pointer-events: none;
+    background: linear-gradient(var(--scroll-edge) 45%, transparent);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
+  }
+  /* The small title appears once the big one has scrolled up under the bar (theme.js sets data-scrolled).
+     A crumb that links back, and anything focused, always shows. */
+  .breadcrumbs { opacity: 0; transition: opacity var(--duration-base) var(--ease-standard); }
+  [data-scrolled] .breadcrumbs, .breadcrumbs:has(li:last-child a), .topbar:focus-within .breadcrumbs { opacity: 1; }
+  /* The bar's buttons sit together in one glass capsule, as iOS 26 groups toolbar buttons. */
+  .topbar-actions {
+    padding: 2px; border-radius: var(--radius-pill);
+    background: var(--glass-sheen), var(--glass-fill);
+    backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-rim), 0 6px 18px rgb(0 0 0 / .28);
+  }
+  .topbar-actions .btn, .topbar-actions .search-button { background: transparent; border-color: transparent; box-shadow: none; }
+  .topbar-actions .btn:focus-visible, .topbar-actions .search-button:focus-visible { box-shadow: var(--focus-ring); }
+  .topbar .btn-more.current { background: var(--glass-lens); }
+  /* The selected tab's label is blue too, as in Health, beside its blue icon. */
+  .tab-link.active { color: var(--shell-tab-active); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .breadcrumbs, .check-row > input[type="checkbox"], .check-row > input[type="checkbox"]::before { transition: none; }
+}
