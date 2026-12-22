@@ -1,0 +1,33 @@
+/* The Closet. Tokens only, apart from a swatch's own cloth color (ClothingPicture). */
+.closet { --tile-size: 150px; }
+.cl-queue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.cl-queue-text p { margin: var(--space-1) 0 0; }
+.cl-tools { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-4) 0; }
+.cl-search { max-width: 420px; margin: 0; }
+.cl-clear { min-height: 44px; }
+.closet .section-title { margin-top: var(--space-5); }
+.cl-tile {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 0; border: 0; background: none;
+  color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; border-radius: var(--tile-radius);
+}
+.cl-tile .cover { display: block; margin-bottom: var(--space-1); }
+.cl-tile:hover .cover { border-color: var(--border-interactive); }
+.cl-tile-name { font-weight: 650; overflow-wrap: anywhere; }
+.cl-tile-note { color: var(--text-muted); font-size: var(--font-size-sm); }
+.cl-swatch { position: absolute; inset: 0; display: grid; place-items: center; background: var(--cl-color); }
+.cl-swatch svg { width: 44%; fill: rgb(255 255 255 / .72); stroke: rgb(0 0 0 / .35); stroke-width: .4; }
+
+.cl-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: var(--space-3); }
+.cl-photos .cover { display: block; }
+.cl-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.cl-form .field { margin: 0; }
+.cl-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.cl-unsure { color: var(--status-warning); }
+.cl-more > summary { list-style: none; display: inline-flex; }
+.cl-more > summary::-webkit-details-marker { display: none; }
+.cl-more[open] { display: flex; flex-direction: column; gap: var(--space-3); }
+.cl-more[open] > .field { margin-top: var(--space-3); }
+.cl-notes { min-height: 88px; }
+.cl-actions { flex-wrap: wrap; }
+.cl-spacer { flex: 1 1 auto; }
+.cl-danger-text { color: var(--status-danger); }

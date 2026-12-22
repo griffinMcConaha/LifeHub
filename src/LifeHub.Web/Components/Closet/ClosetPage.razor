@@ -1,0 +1,211 @@
+@page "/closet"
+@implements IDisposable
+@inject ClosetService Closet
+@inject ClosetSignal Signal
+@inject IOptions<LifeHubOptions> Options
+
+@* The Closet: photograph pieces, the server's own model names each one in the background, and the owner checks it
+   and adds the size. The New pieces card leads through what is still to check. *@
+<PageFrame Title="Closet" Class="closet" Lead="@LeadLine">
+    <Actions>
+        <button type="button" class="btn" @onclick="NewPiece"><Icon Path="@Icons.Material.Rounded.Add" />Type one in</button>
+        <label class="btn btn-primary file-button" aria-disabled="@(_uploading ? "true" : null)">
+            <Icon Path="@Icons.Material.Rounded.PhotoCamera" />Add photos
+            <InputFile class="visually-hidden" accept="image/*" multiple OnChange="AddPhotosAsync" disabled="@_uploading" />
+        </label>
+    </Actions>
+    <Notices>
+        @if (_problem is not null) { <PageProblem Title="Some photos weren't added">@_problem</PageProblem> }
+    </Notices>
+    <ChildContent>
+        @if (_items is not { } items)
+        {
+            <PageLoading Label="Loading your closet…" />
+        }
+        else
+        {
+            var reading = items.Count(i => i.Reading);
+            var toCheck = items.Where(ClosetViews.ToCheck).ToList();
+            @if (_uploading || reading > 0 || toCheck.Count > 0)
+            {
+                <section class="card cl-queue" aria-labelledby="cl-queue-title">
+                    <div class="cl-queue-text">
+                        <h2 class="card-title" id="cl-queue-title"><Icon Path="@Icons.Material.Rounded.AddAPhoto" />New pieces</h2>
+                        @if (_uploading) { <p>Adding @_uploaded of @_uploadTotal photos…</p> }
+                        @if (reading > 0) { <p>Reading @Phrases.Count(reading, "piece"), one at a time. You can leave this page.</p> }
+                        @if (toCheck.Count > 0) { <p>@Phrases.Count(toCheck.Count, "piece") to check. Fix anything that's off and add the size.</p> }
+                    </div>
+                    @if (toCheck.Count > 0)
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="() => Open(toCheck[0])">Check @(toCheck.Count == 1 ? "it" : "them")</button>
+                    }
+                </section>
+            }
+
+            @if (items.Count == 0 && !_uploading)
+            {
+                <EmptyState Icon="@Icons.Material.Rounded.Checkroom" Title="Nothing in your closet yet" Text="@EmptyText" />
+            }
+            else
+            {
+                var missing = items.Count(ClosetViews.MissingSize);
+                <div class="cl-tools">
+                    <div class="field cl-search">
+                        <label for="cl-search">Find a piece</label>
+                        <input id="cl-search" class="input" type="search" @bind="_search" @bind:event="oninput" placeholder="e.g. black, flannel, M" autocomplete="off" />
+                    </div>
+                    <div class="chips" role="group" aria-label="Show">
+                        @foreach (var s in ClosetViews.Sections(items))
+                        {
+                            <button type="button" class="chip" aria-pressed="@(_group == s.Group ? "true" : "false")" @onclick="() => _group = _group == s.Group ? null : s.Group">
+                                @s.Group <span class="num chip-count">@s.Items.Count</span>
+                            </button>
+                        }
+                        @if (missing > 0 || _noSize)
+                        {
+                            <button type="button" class="chip chip-warning" aria-pressed="@(_noSize ? "true" : "false")" @onclick="() => _noSize = !_noSize">
+                                No size <span class="num chip-count">@missing</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                var shown = ClosetViews.Sections(items.Where(i => (_group is null || ClosetViews.GroupOf(i.Kind) == _group) && (!_noSize || ClosetViews.MissingSize(i)) && ClosetViews.Matches(i, _search)));
+                @if (shown.Count == 0)
+                {
+                    <p class="muted">Nothing matches. <button type="button" class="link-button cl-clear" @onclick="ClearFilters">Show everything</button></p>
+                }
+                @foreach (var part in shown)
+                {
+                    <section aria-labelledby="@($"cl-{part.Group}")">
+                        <h2 class="section-title" id="@($"cl-{part.Group}")">@part.Group</h2>
+                        <ul class="tile-grid cl-grid">
+                            @foreach (var item in part.Items)
+                            {
+                                <li @key="item.Id">
+                                    <button type="button" class="cl-tile" @onclick="() => Open(item)">
+                                        <ClothingPicture Item="item" />
+                                        <span class="cl-tile-name">@ClosetViews.NameOf(item)</span>
+                                        <span class="cl-tile-note">
+                                            @if (item.Reading) { <text>Reading…</text> }
+                                            else if (!item.Checked) { <span class="status status-warning"><Icon Path="@Icons.Material.Rounded.Edit" />To check</span> }
+                                            else { @Details(item) }
+                                        </span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            }
+        }
+        <p class="visually-hidden" role="status">@_said</p>
+    </ChildContent>
+</PageFrame>
+
+<ClothingEditor Open="_editing" Item="_item" Others="_items ?? []" MoreToCheck="@MoreToCheck" OnClose="CloseAsync" OnSaved="SavedAsync" />
+
+@code {
+    /// <summary>More than this at once is probably the whole camera roll.</summary>
+    private const int MaxPhotos = 40;
+
+    private IReadOnlyList<ClothingItem>? _items;
+    private ClothingGroup? _group;
+    private bool _noSize;
+    private string? _search;
+    private bool _uploading;
+    private int _uploaded, _uploadTotal;
+    private string? _problem, _said;
+    private bool _editing;
+    private ClothingItem? _item;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (RendererInfo.IsInteractive) Signal.Changed += OnChanged;
+    }
+
+    public void Dispose() => Signal.Changed -= OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync() => _items = await Closet.AllAsync();
+
+    private string LeadLine => _items is not { Count: > 0 } items
+        ? "Photograph your clothes to see what you own and in which size."
+        : Phrases.Count(items.Count, "piece") + (items.Count(ClosetViews.MissingSize) is > 0 and var n ? $", {n} without a size." : ".");
+
+    private string EmptyText => Closet.ReaderState != PhotoReaderState.Ready
+        ? "Add a photo of each piece, one piece to a photo, and say what it is. With the photo reader set up on your server (Settings › Ask & photo reader), LifeHub fills most of that in."
+        : Options.Value.Demo
+            ? "Add a photo of each piece. In this demo a sample reader stands in: it never looks at the photo."
+            : "Add a photo of each piece, one piece to a photo. Your own server works out the type and color, and the photos stay there. You check each one and add its size.";
+
+    private int MoreToCheck => _items?.Count(i => ClosetViews.ToCheck(i) && i.Id != _item?.Id) ?? 0;
+
+    private static string Details(ClothingItem item) =>
+        string.Join(" · ", new[] { item.Size ?? (ClosetViews.MissingSize(item) ? "No size" : null), item.Brand }.OfType<string>());
+
+    private void NewPiece() => (_item, _editing) = (null, true);
+    private void Open(ClothingItem item) => (_item, _editing) = (item, true);
+    private void ClearFilters() => (_group, _noSize, _search) = (null, false, null);
+
+    private async Task CloseAsync()
+    {
+        _editing = false;
+        await LoadAsync();
+    }
+
+    /// <summary>After a save the next piece to check opens by itself, so a stack is one tap each.</summary>
+    private async Task SavedAsync((string Said, bool Next) saved)
+    {
+        _said = saved.Said;
+        await LoadAsync();
+        var next = saved.Next ? _items!.FirstOrDefault(ClosetViews.ToCheck) : null;
+        (_item, _editing) = (next, next is not null);
+    }
+
+    private async Task AddPhotosAsync(InputFileChangeEventArgs e)
+    {
+        if (_uploading) return;
+        _problem = null;
+        if (e.FileCount > MaxPhotos)
+        {
+            _problem = $"That's {e.FileCount} photos. Pick up to {MaxPhotos} at a time.";
+            return;
+        }
+        _uploading = true;
+        (_uploaded, _uploadTotal) = (0, e.FileCount);
+        var failed = new List<string>();
+        try
+        {
+            foreach (var file in e.GetMultipleFiles(MaxPhotos))
+            {
+                try
+                {
+                    var photo = await PhotoUpload.ReadAsync(file, OllamaPhotoReader.BestPhotoSide);
+                    await Closet.AddPhotoAsync(photo, await PhotoUpload.ReadAsync(file, ThumbnailSide));
+                    _uploaded++;
+                }
+                catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException)
+                {
+                    failed.Add(file.Name);
+                }
+                await LoadAsync();
+                StateHasChanged();
+            }
+        }
+        finally
+        {
+            _uploading = false;
+        }
+        if (failed.Count > 0) _problem = $"Couldn't open {Phrases.Join(failed)}. Try taking {(failed.Count == 1 ? "it" : "them")} again.";
+        _said = $"Added {Phrases.Count(_uploaded, "photo")}.";
+    }
+
+    private const int ThumbnailSide = 360;
+}

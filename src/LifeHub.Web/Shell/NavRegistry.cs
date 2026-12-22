@@ -64,6 +64,7 @@ public static class NavRegistry
 
     public static readonly NavItem Calendar = new("Calendar", "/calendar", Icons.Material.Rounded.CalendarMonth);
     public static readonly NavItem Cavs = new("Cavs", "/cavs", Icons.Material.Rounded.SportsBasketball, Keywords: "cavaliers basketball games tickets season plan exchange seatgeek member events");
+    public static readonly NavItem Closet = new("Closet", "/closet", Icons.Material.Rounded.Checkroom, Keywords: "clothes clothing wardrobe outfit wear shirt pants shoes size scan photo");
     public static readonly NavItem InsightsOverview = new("Overview", "/insights", Icons.Material.Rounded.AutoGraph, Keywords: "patterns trends stats");
     public static readonly NavItem InsightsReminders = new("Reminders", "/insights/reminders", Icons.Material.Rounded.NotificationsActive, Keywords: "remind alarm nudge repeat snooze");
     public static readonly NavItem InsightsAsk = new("Ask", "/insights/ask", Icons.Material.Rounded.QuestionAnswer, Keywords: "question assistant ai search chat how much");
@@ -93,7 +94,7 @@ public static class NavRegistry
     public static NavItem? SectionFor(string relativePath) => TrailFor(relativePath) is [var top, ..] ? top : null;
 
     public static IReadOnlyList<NavItem> Modules { get; } = [Overview, Finance, LifeOs, MediaVault];
-    public static IReadOnlyList<NavItem> Tools { get; } = [Calendar, Cavs, Insights, Settings];
+    public static IReadOnlyList<NavItem> Tools { get; } = [Calendar, Closet, Cavs, Insights, Settings];
 
     /// <summary>
     /// The phone's tab bar, left to right. Quick add sits after the first <see cref="PhoneTabsBeforeQuickAdd"/>,

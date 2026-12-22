@@ -280,7 +280,7 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     }
 
     /// <summary>What small models write instead of leaving a field empty.</summary>
-    private static bool Placeholder(string text) =>
+    internal static bool Placeholder(string text) =>
         text.Trim('.', ' ', '-', '?').Length == 0
         || text.Equals("unknown", StringComparison.OrdinalIgnoreCase)
         || text.Equals("n/a", StringComparison.OrdinalIgnoreCase)

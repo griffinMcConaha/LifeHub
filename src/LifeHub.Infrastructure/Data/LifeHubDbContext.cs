@@ -1,5 +1,6 @@
 using LifeHub.Core.Calendar;
 using LifeHub.Core.Cavs;
+using LifeHub.Core.Closet;
 using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault.Entities;
@@ -82,6 +83,9 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     // Cavs
     public DbSet<CavsGame> CavsGames => Set<CavsGame>();
     public DbSet<CavsEvent> CavsEvents => Set<CavsEvent>();
+
+    // Closet
+    public DbSet<ClothingItem> ClothingItems => Set<ClothingItem>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

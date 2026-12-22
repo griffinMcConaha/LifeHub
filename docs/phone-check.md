@@ -12,7 +12,7 @@ Tick each box as you go. If something doesn't match, note what you saw and which
 - [ ] **Shortcuts.** Long-press the icon. On Android it offers Ask, Reminders, Calendar and Log a play, and each opens the right page. iPhone doesn't show these; that's expected.
 - [ ] **Rotate and scroll.** The tab bar stays at the bottom, nothing hides under the notch or home bar, and tables in Finance scroll sideways inside their card.
 - [ ] **Tab bar.** Home, LifeOS, **+**, Media, Finance, with **+** in the middle.
-- [ ] **More.** Tap the **More** grid at the right of the top bar. Calendar, Insights and Settings are at the top, then every page of Insights, Finance, LifeOS and MediaVault. The page you're on is highlighted, a tap goes there and closes the sheet, and swiping down or the × closes it with nothing else changed. On Calendar, Insights or Settings, the More button is highlighted.
+- [ ] **More.** Tap the **More** grid at the right of the top bar. Calendar, Closet, Cavs, Insights and Settings are at the top, then every page of Insights, Finance, LifeOS and MediaVault. The page you're on is highlighted, a tap goes there and closes the sheet, and swiping down or the × closes it with nothing else changed. On Calendar, Insights or Settings, the More button is highlighted.
 - [ ] **Text size.** Set the phone's text size one or two steps larger (iPhone: Settings › Display & Brightness › Text Size). LifeHub's text grows and nothing overlaps.
 
 ## 2. Calendar feed
@@ -37,6 +37,9 @@ Set up at least one channel first ([Reminders on your phone or by email](../depl
 ## 4. A quick look at the new pages
 
 - [ ] **MediaVault › Discover.** "Look them up on MusicBrainz" lists albums by your artists within a few seconds per artist. "Find a pressing" opens Add with the search filled in.
+- [ ] **Closet.** Tap **Add photos** and take one of a shirt on a plain background, then pick two or three more from your library. They show as "Reading…" and, a minute or two each, move to "To check".
+  - *Expect:* the type and main color are right most of the time. Navy against black, and brands, are worth a look.
+- [ ] **A clothing tag.** Open a piece, tap **Photograph the tag** and hold the phone close. When it's back to check, the size is filled in as the tag prints it.
 - [ ] **Finance › Spending and Cash flow.** The numbers match your sheet: this month's spending against your own sense of it, and today's checking balance as the starting point.
 
 ## When something is off

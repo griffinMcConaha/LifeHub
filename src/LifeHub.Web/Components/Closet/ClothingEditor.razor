@@ -1,0 +1,224 @@
+@* Check, change or add one piece. Fields the reader was unsure of say so. The tag's photo can fill in the size,
+   brand and fabric; it's read in the background like the piece itself. Remove asks once inside the same sheet. *@
+@inject ClosetService Closet
+
+<Sheet Open="Open" Title="@Title" Class="cl-editor" OnClose="CloseAsync">
+    @if (_confirmRemove && Item is not null)
+    {
+        <p><strong>@ClosetViews.NameOf(Item)</strong> leaves your closet for good, with its photos.</p>
+        <div class="row">
+            <button type="button" class="btn btn-danger" @onclick="RemoveAsync">Remove it</button>
+            <button type="button" class="btn btn-ghost" @onclick="() => _confirmRemove = false">Keep it</button>
+        </div>
+    }
+    else
+    {
+        <form class="cl-form" @onsubmit="SaveAsync">
+            @if (Item is not null)
+            {
+                <div class="cl-photos">
+                    <ClothingPicture Item="Item" Large="true" />
+                    @if (MediaUrls.File(Item.TagPhotoPath) is { } tag)
+                    {
+                        <span class="cover cover-square cl-picture"><img src="@tag" alt="The tag" loading="lazy" /></span>
+                    }
+                </div>
+                @if (Item.Reading)
+                {
+                    <p class="field-hint">Still being read. Wait for it, or fill it in yourself.</p>
+                }
+            }
+            <div class="cl-pair">
+                <div class="field">
+                    <label for="cl-kind">What it is</label>
+                    <select id="cl-kind" class="input" @bind="_kind" aria-describedby="@HintId(ClosetFields.Kind)">
+                        @foreach (var group in Enum.GetValues<ClothingKind>().GroupBy(ClosetViews.GroupOf))
+                        {
+                            <optgroup label="@group.Key">
+                                @foreach (var k in group) { <option value="@k">@ClosetViews.Label(k)</option> }
+                            </optgroup>
+                        }
+                    </select>
+                    @Hint(ClosetFields.Kind)
+                </div>
+                <div class="field">
+                    <label for="cl-size">Size</label>
+                    <input id="cl-size" class="input" @bind="_size" maxlength="@ClothingItem.SizeLength" list="cl-sizes" autocomplete="off" autocapitalize="characters" placeholder="e.g. M, 32x30, 10.5" aria-describedby="@HintId(ClosetFields.Size)" />
+                    <datalist id="cl-sizes">@foreach (var s in ClosetViews.SizesFor(_kind, Others)) { <option value="@s"></option> }</datalist>
+                    @Hint(ClosetFields.Size)
+                </div>
+            </div>
+            <div class="cl-pair">
+                <div class="field">
+                    <label for="cl-color">Main color</label>
+                    <select id="cl-color" class="input" @bind="_color" aria-describedby="@HintId(ClosetFields.Color)">
+                        <option value="">Not set</option>
+                        @foreach (var c in Enum.GetValues<ClothingColor>()) { <option value="@c">@ClosetViews.Label(c)</option> }
+                    </select>
+                    @Hint(ClosetFields.Color)
+                </div>
+                <div class="field">
+                    <label for="cl-second">Second color</label>
+                    <select id="cl-second" class="input" @bind="_second" aria-describedby="@HintId(ClosetFields.SecondColor)">
+                        <option value="">None</option>
+                        @foreach (var c in Enum.GetValues<ClothingColor>()) { <option value="@c">@ClosetViews.Label(c)</option> }
+                    </select>
+                    @Hint(ClosetFields.SecondColor)
+                </div>
+            </div>
+            <div class="cl-pair">
+                <div class="field">
+                    <label for="cl-pattern">Pattern</label>
+                    <select id="cl-pattern" class="input" @bind="_pattern" aria-describedby="@HintId(ClosetFields.Pattern)">
+                        <option value="">Not set</option>
+                        @foreach (var p in Enum.GetValues<ClothingPattern>()) { <option value="@p">@p</option> }
+                    </select>
+                    @Hint(ClosetFields.Pattern)
+                </div>
+                <div class="field">
+                    <label for="cl-brand">Brand</label>
+                    <input id="cl-brand" class="input" @bind="_brand" maxlength="@ClothingItem.BrandLength" autocomplete="off" aria-describedby="@HintId(ClosetFields.Brand)" />
+                    @Hint(ClosetFields.Brand)
+                </div>
+            </div>
+            <details class="cl-more" open="@(Unsure(ClosetFields.Material))">
+                <summary class="btn btn-sm btn-ghost">Fabric, name and notes</summary>
+                <div class="field">
+                    <label for="cl-material">Fabric</label>
+                    <input id="cl-material" class="input" @bind="_material" maxlength="@ClothingItem.MaterialLength" placeholder="e.g. 100% cotton" autocomplete="off" aria-describedby="@HintId(ClosetFields.Material)" />
+                    @Hint(ClosetFields.Material)
+                </div>
+                <div class="field">
+                    <label for="cl-name">Your name for it</label>
+                    <input id="cl-name" class="input" @bind="_name" maxlength="@ClothingItem.NameLength" autocomplete="off" />
+                </div>
+                <div class="field">
+                    <label for="cl-notes">Notes</label>
+                    <textarea id="cl-notes" class="input cl-notes" @bind="_notes" maxlength="@ClothingItem.NotesLength" rows="3"></textarea>
+                </div>
+            </details>
+
+            @if (_error is not null)
+            {
+                <p class="field-error" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_error</p>
+            }
+            <div class="row cl-actions">
+                <button type="submit" class="btn btn-primary" disabled="@_busy">@SaveLabel</button>
+                @if (Item is not null)
+                {
+                    @* Its photo is only for reading the size off it, so without a reader there's nothing to offer. *@
+                    @if (Closet.ReaderState == PhotoReaderState.Ready)
+                    {
+                        <label class="btn file-button" aria-disabled="@(_busy ? "true" : null)">
+                            <Icon Path="@Icons.Material.Rounded.Sell" />@(Item.TagPhotoPath is null ? "Photograph the tag" : "Retake the tag")
+                            <InputFile class="visually-hidden" accept="image/*" OnChange="AddTagAsync" disabled="@_busy" />
+                        </label>
+                    }
+                    <span class="cl-spacer"></span>
+                    <button type="button" class="btn btn-ghost cl-danger-text" @onclick="() => _confirmRemove = true">Remove…</button>
+                }
+            </div>
+        </form>
+    }
+</Sheet>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    /// <summary>The piece to change; null adds a new one.</summary>
+    [Parameter] public ClothingItem? Item { get; set; }
+    /// <summary>The rest of the closet, for sizes used before.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ClothingItem> Others { get; set; } = [];
+    /// <summary>Pieces to check after this one.</summary>
+    [Parameter] public int MoreToCheck { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    /// <summary>After a save or removal: a line for the status region, and whether to go on to the next piece to check.</summary>
+    [Parameter] public EventCallback<(string Said, bool Next)> OnSaved { get; set; }
+
+    private bool _wasOpen, _confirmRemove, _busy;
+    private int? _loadedId;
+    private string? _error;
+    private ClothingKind _kind;
+    private ClothingColor? _color, _second;
+    private ClothingPattern? _pattern;
+    private string? _name, _brand, _size, _material, _notes;
+
+    private string Title => _confirmRemove ? "Remove this piece?" : Item is null ? "New piece" : Item.Checked ? ClosetViews.NameOf(Item) : "Check this piece";
+
+    private bool Checking => Item is { Checked: false };
+    private string SaveLabel => Item is null ? "Add piece" : !Checking ? "Save" : MoreToCheck > 0 ? $"Save, next ({MoreToCheck} left)" : "Save";
+
+    // Filled once when the sheet opens or moves to another piece, so a reload behind it never undoes typing.
+    protected override void OnParametersSet()
+    {
+        if (Open && (!_wasOpen || _loadedId != Item?.Id))
+        {
+            (_confirmRemove, _busy, _error, _loadedId) = (false, false, null, Item?.Id);
+            _kind = Item?.Kind ?? ClothingKind.Tee;
+            (_color, _second, _pattern) = (Item?.Color, Item?.SecondColor, Item?.Pattern);
+            (_name, _brand, _size, _material, _notes) = (Item?.Name, Item?.Brand, Item?.Size, Item?.Material, Item?.Notes);
+        }
+        _wasOpen = Open;
+    }
+
+    private bool Unsure(string field) => Item is not null && ClosetViews.IsUnsure(Item, field);
+    private string? HintId(string field) => Unsure(field) ? $"cl-{field}-hint" : null;
+    private RenderFragment? Hint(string field) => Unsure(field) ? @<span class="field-hint cl-unsure" id="@($"cl-{field}-hint")">Not sure about this one</span> : null;
+
+    private ClothingEdit Edit => new()
+    {
+        Name = _name, Kind = _kind, Color = _color, SecondColor = _second, Pattern = _pattern,
+        Brand = _brand, Size = _size, Material = _material, Notes = _notes,
+    };
+
+    private async Task SaveAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        var checking = Checking;
+        if (Item is null) await Closet.AddAsync(Edit);
+        else if (!await Closet.SaveAsync(Item.Id, Edit))
+        {
+            (_busy, _error) = (false, "This piece was removed in another window.");
+            return;
+        }
+        _busy = false;
+        await OnSaved.InvokeAsync(("Saved.", checking));
+    }
+
+    private async Task AddTagAsync(InputFileChangeEventArgs e)
+    {
+        if (_busy || Item is null) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var photo = await PhotoUpload.ReadAsync(e.File, OllamaPhotoReader.BestPhotoSide);
+            // What's typed so far is saved first; the tag then only fills what's still empty.
+            var checking = Checking;
+            if (!await Closet.SaveAsync(Item.Id, Edit) || !await Closet.AddTagPhotoAsync(Item.Id, photo))
+            {
+                _error = "This piece was removed in another window.";
+                return;
+            }
+            await OnSaved.InvokeAsync(("Tag added. It's read in the background, then the piece is back to check.", checking));
+        }
+        catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException)
+        {
+            _error = "Couldn't open that photo. Try taking it again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        if (Item is null) return;
+        var checking = Checking;
+        await Closet.DeleteAsync(Item.Id);
+        await OnSaved.InvokeAsync(("Removed.", checking));
+    }
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}
