@@ -241,7 +241,8 @@ Settings › Ask & photo reader says whether it's ready, and **Try a photo** tim
   and is capped at `OLLAMA_MEMORY_LIMIT` (6 GB), so Postgres always has room. Ask and the photo
   reader share that one model; if `ASK_MODEL` or `PHOTOS_MODEL` gives one of them its own, they
   take turns and each load costs time. Expect tens of seconds per photo on 2 cores; past `PHOTOS_TIMEOUT_SECONDS` (120) the
-  photo falls back to its barcode or to Match later, where it's read again in the background.
+  photo falls back to its barcode or to Match later, where it's read again in the background with
+  `PHOTOS_BACKGROUND_TIMEOUT_SECONDS` (600) to finish.
 - **What it may do.** The model only copies text off the photo, as JSON that LifeHub checks (a
   barcode must pass its check digit). It never picks a pressing: you do, as with every other way
   of adding. Photos and what was read are never logged or sent anywhere.
