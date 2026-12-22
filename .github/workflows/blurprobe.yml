@@ -1,0 +1,22 @@
+# Temporary probe: which test browser draws backdrop blur. Removed before the PR is merged.
+name: Blur probe
+on:
+  push:
+    branches: ['claude/**']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/a11y/package-lock.json
+      - working-directory: tests/a11y
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+          xvfb-run -a node blurprobe.mjs
