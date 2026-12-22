@@ -6,6 +6,7 @@ using LifeHub.Infrastructure.MediaVault.Seed;
 using LifeHub.Infrastructure.MediaVault.External;
 using LifeHub.Infrastructure.MediaVault.Lookup;
 using LifeHub.Infrastructure.MediaVault.Photos;
+using LifeHub.Infrastructure.MediaVault.PriceWatch;
 using LifeHub.Core.MediaVault.Photos;
 using LifeHub.Infrastructure.MediaVault.Storage;
 using LifeHub.Infrastructure.Options;
@@ -40,6 +41,7 @@ public static class MediaVaultServices
         services.AddSingleton<Streaming.StreamingQueries>();
         services.AddMemoryCache();
         services.AddSingleton<Streaming.BuyNextPrices>();
+        services.AddPriceWatch(configuration, options);
         // Spotify every 30 minutes, Steam every 3 hours, against the fakes too (the demo shows them).
         services.AddHostedService<Streaming.StreamingSyncService>();
         // Snap to add: barcodes are decoded on the device; a local vision model (optional) reads the rest.
