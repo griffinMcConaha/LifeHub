@@ -42,6 +42,7 @@ public static class InsightsServices
             http.DefaultRequestHeaders.UserAgent.ParseAdd("LifeHub/1.0 (self-hosted feed reader)");
         });
         services.AddSingleton<RoundupService>();
+        services.AddSingleton<MailFollowUpService>();
         if (!demo) services.AddHostedService<RoundupRefreshService>();
 
         // Ask: built-in rules always; a local Ollama model only when Ask:OllamaUrl is set.
