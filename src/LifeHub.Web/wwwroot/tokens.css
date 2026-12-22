@@ -185,6 +185,8 @@
   --glass-sheen: linear-gradient(160deg, rgb(255 255 255 / .16), rgb(255 255 255 / .03) 38%, rgb(255 255 255 / 0) 60%, rgb(255 255 255 / .05));
   --glass-lens: rgb(255 255 255 / .18);
   --glass-card-fill: rgb(255 255 255 / .07);
+  --glass-edge: rgb(255 255 255 / .55);   /* the bright edge where light catches the glass, top left */
+  --glass-edge-2: rgb(255 255 255 / .22); /* and its fainter reflection, bottom right */
   --glass-card-blur: blur(20px) saturate(180%);
   --glass-tint: rgb(67 136 245 / .88); /* tinted glass for the one main action, Quick add */
   --glass-tint-on: var(--white);
@@ -247,14 +249,16 @@
   --selection-bg: color-mix(in srgb, var(--accent) 18%, transparent);
   /* The glow at the top of a page takes the module's colour, like Health's tinted backdrop, with a second
      warmer one beside it (decision 090), so the glass over it has colour to pick up. */
-  --page-glow: color-mix(in srgb, var(--accent) 30%, transparent);
-  --page-glow-2: color-mix(in srgb, var(--pink-glow) 22%, transparent);
-  --page-wash: color-mix(in srgb, var(--accent) 9%, transparent);
+  --page-glow: color-mix(in srgb, var(--accent) 42%, transparent);
+  --page-glow-2: color-mix(in srgb, var(--pink-glow) 30%, transparent);
+  --page-wash: color-mix(in srgb, var(--accent) 16%, transparent);
+  --page-wash-2: color-mix(in srgb, var(--pink-glow) 10%, transparent);
 }
 [data-theme="light"], [data-theme="light"] [data-module] {
-  --page-glow: color-mix(in srgb, var(--accent) 16%, transparent);
-  --page-glow-2: color-mix(in srgb, var(--pink-glow) 12%, transparent);
-  --page-wash: color-mix(in srgb, var(--accent) 6%, transparent);
+  --page-glow: color-mix(in srgb, var(--accent) 24%, transparent);
+  --page-glow-2: color-mix(in srgb, var(--pink-glow) 16%, transparent);
+  --page-wash: color-mix(in srgb, var(--accent) 10%, transparent);
+  --page-wash-2: color-mix(in srgb, var(--pink-glow) 7%, transparent);
 }
 
 /* ---------- Light theme: re-points tier 2 and the shell tokens that use primitives ---------- */
@@ -299,6 +303,8 @@
   --glass-sheen: linear-gradient(160deg, rgb(255 255 255 / .75), rgb(255 255 255 / .2) 40%, rgb(255 255 255 / 0) 65%);
   --glass-lens: rgb(120 120 128 / .16);
   --glass-card-fill: rgb(255 255 255 / .55);
+  --glass-edge: rgb(255 255 255 / 1);
+  --glass-edge-2: rgb(255 255 255 / .7);
   --glass-tint: rgb(29 91 196 / .92);
   --scroll-edge: rgb(242 242 247 / .75);
   --shell-glass-border: rgb(0 0 0 / .08);
@@ -325,7 +331,7 @@
 /* Reduce transparency: glass turns frosted-solid, nothing shows through. */
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass-fill: var(--gray-800); --glass-fill-thick: var(--gray-800); --glass-blur: none; --glass-sheen: none; --scroll-edge: var(--black); --glass-tint: var(--blue-500); --glass-tint-on: #0F1217;
-          --glass-card-fill: var(--surface-card); --glass-card-blur: none; }
+          --glass-card-fill: var(--surface-card); --glass-card-blur: none; --glass-edge: transparent; --glass-edge-2: transparent; }
   [data-theme="light"] { --glass-fill: var(--paper-0); --glass-fill-thick: var(--paper-0); --scroll-edge: var(--paper-50); --glass-tint: var(--blue-700); --glass-tint-on: var(--white);
           --glass-card-fill: var(--paper-0); }
 }
@@ -333,7 +339,8 @@
 @media (prefers-contrast: more) {
   :root { --glass-fill: var(--black); --glass-fill-thick: var(--black); --glass-blur: none; --glass-sheen: none;
           --glass-rim: inset 0 0 0 1px var(--gray-300); --glass-lens: var(--gray-700); --shell-glass-border: var(--gray-300);
-          --glass-tint: var(--blue-500); --glass-tint-on: #0F1217; --glass-card-fill: var(--black); --glass-card-blur: none; }
+          --glass-tint: var(--blue-500); --glass-tint-on: #0F1217; --glass-card-fill: var(--black); --glass-card-blur: none;
+          --glass-edge: transparent; --glass-edge-2: transparent; }
   [data-theme="light"] { --glass-fill: var(--paper-0); --glass-fill-thick: var(--paper-0); --glass-card-fill: var(--paper-0);
           --glass-rim: inset 0 0 0 1px var(--graphite-700); --glass-lens: var(--paper-150); --shell-glass-border: var(--graphite-700);
           --glass-tint: var(--blue-700); --glass-tint-on: var(--white); }
