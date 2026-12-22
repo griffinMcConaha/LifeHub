@@ -73,7 +73,7 @@
         _loading = true;
         try { _list = await FollowUps.ListAsync(fresh); }
         finally { _loading = false; }
-        if (fresh) _status = _list.Items.Count switch { 0 => "Nothing to follow up.", 1 => "1 follow-up.", _ => $"{_list.Items.Count} follow-ups." };
+        if (fresh) _status = _list.Items.Count == 0 ? "Nothing to follow up." : $"{LifeHub.Core.Common.Phrases.Count(_list.Items.Count, "follow-up")}.";
     }
 
     private async Task TaskAsync(FollowUp f)
