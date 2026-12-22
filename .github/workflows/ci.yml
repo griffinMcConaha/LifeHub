@@ -156,6 +156,17 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+      - name: Install WebKit for the phone checks
+        id: webkit
+        continue-on-error: true
+        timeout-minutes: 8
+        working-directory: tests/a11y
+        run: npx playwright install --with-deps webkit
+      - name: Bars stay put after the phone keyboard closes (Chromium, and WebKit when it installed)
+        working-directory: tests/a11y
+        run: |
+          BASE_URL=http://localhost:5249 BROWSER=chromium node viewport.mjs
+          if [ "${{ steps.webkit.outcome }}" = "success" ]; then BASE_URL=http://localhost:5249 BROWSER=webkit node viewport.mjs; else echo "WebKit didn't install in time; checked in Chromium only."; fi
       - name: Audit every screen, desktop and phone
         working-directory: tests/a11y
         run: BASE_URL=http://localhost:5249 npm run audit

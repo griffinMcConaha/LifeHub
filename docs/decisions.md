@@ -901,3 +901,17 @@ with even space inside the bar, and Quick add is a blue pill of the same height 
 scroll, the bar is a little wider than before (78% of the screen, was 70%) so the highlight stays a pill rather
 than a circle. Every tab stays at least 44px tall, and the highlight is measured again whenever the bar or a tab
 changes size, so it fits when the bar shrinks, grows back or is dragged across.
+
+## 097 · The bars stay put after the phone's keyboard closes
+On an iPhone, the installed app could leave the tab bar stuck partway up the screen, with the top bar gone and
+empty space under the page. While the keyboard is open the page can scroll past its end by the keyboard's height,
+and the installed app sometimes kept that extra scroll after the keyboard closed. Everything fixed to the screen
+(the tab bar, the fade behind it, the top bar) moved up with it. Now, once nothing is being typed in (after the
+field loses focus, the visible area grows back, the app comes back to the front or the phone turns), js/glass.js
+takes back any scroll past the page's end and folds a visible area left below the page back into its scroll.
+It never moves the page while a finger is down, while a field has focus, or while the page is still moving
+(a scroll or the bounce at either end): it waits until the page has been still for a quarter of a second. Pinch
+zoom is left alone. tests/a11y/viewport.mjs plays the keyboard's part in WebKit and Chromium (focus a field,
+shrink the window by a keyboard's height, scroll to the end, close it, restore the window) on Home, LifeOS, Media
+and Finance, and checks the tab bar is at the bottom, the top bar at the top and the page inside its end. Neither
+engine can open an iPhone keyboard, so the test guards the fix but couldn't show the fault itself.
