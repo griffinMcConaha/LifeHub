@@ -192,7 +192,7 @@
                     await Closet.AddPhotoAsync(photo, await PhotoUpload.ReadAsync(file, ThumbnailSide));
                     _uploaded++;
                 }
-                catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException)
+                catch (Exception ex) when (ex is IOException or InvalidOperationException)
                 {
                     failed.Add(file.Name);
                 }

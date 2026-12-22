@@ -202,7 +202,7 @@
             }
             await OnSaved.InvokeAsync(("Tag added. It's read in the background, then the piece is back to check.", checking));
         }
-        catch (Exception ex) when (ex is IOException or JSException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
             _error = "Couldn't open that photo. Try taking it again.";
         }

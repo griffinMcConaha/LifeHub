@@ -41,7 +41,7 @@ public sealed partial class OllamaClothingReader(IHttpClientFactory http, IOptio
         ArgumentNullException.ThrowIfNull(photo);
         if (options.Value.OllamaUri is not { } root) return null;
         // Always in the background, so it gets the long wait.
-        var timeout = TimeSpan.FromSeconds(Math.Clamp(options.Value.BackgroundTimeoutSeconds, 5, 900));
+        var timeout = options.Value.BackgroundTimeout;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(timeout);
         try
