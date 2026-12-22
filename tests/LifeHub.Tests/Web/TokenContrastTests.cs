@@ -150,6 +150,32 @@ public partial class TokenContrastTests
         Assert.True(Contrast(Primitives["--graphite-600"], Behind(Primitives["--paper-75"], 1)) >= 4.5, $"light subtle text on the {accent} glow (MediaVault's paper)");
     }
 
+    // Decision 094: each phone tab's own colour, on its icon and label, sits on the selected tab's lens: the
+    // bar (taken as its darkest likely look, iOS's gray 6 or white) under a lens of --tab-lens tinted 10% with
+    // the same colour. The label is small text, so 4.5:1.
+    [Theory]
+    [InlineData("#FF9BBE")] // Home
+    [InlineData("#5FD3A6")] // LifeOS
+    [InlineData("#C4B0FF")] // MediaVault
+    [InlineData("#8AB8FF")] // Finance
+    public void Dark_tab_colours_are_readable_on_their_lens(string colour)
+    {
+        var lens = Mix("#FFFFFF", 0.10, "#1C1C1E");
+        Assert.True(Contrast(colour, Mix(colour, 0.10, lens)) >= 4.5, $"{colour} on its tinted lens");
+    }
+
+    [Theory]
+    [InlineData("--pink-700")]
+    [InlineData("--teal-700")]
+    [InlineData("--purple-700")]
+    [InlineData("--blue-700")]
+    public void Light_tab_colours_are_readable_on_their_lens(string token)
+    {
+        var colour = Primitives[token];
+        var lens = Mix("#787880", 0.10, "#FFFFFF");
+        Assert.True(Contrast(colour, Mix(colour, 0.10, lens)) >= 4.5, $"{token} on its tinted lens");
+    }
+
     private static string Mix(string top, double amount, string bottom)
     {
         int C(string hex, int i) => int.Parse(hex.AsSpan(1 + i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);

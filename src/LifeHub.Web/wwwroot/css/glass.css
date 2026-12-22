@@ -15,12 +15,16 @@
 
 /* ---------- 1. Colour behind the page ---------- */
 /* The page's own colour comes from <html> (the canvas), so <body> is clear and the fixed wash below can sit
-   between them; the glows scroll with the page, over the wash. */
+   between them; the glows scroll with the page, over the wash.
+   Decision 095: below the glow, the page shifts slowly through soft bands of colour from top to bottom (red,
+   then purple, then blue), as Health's background does from section to section, so the colour behind the
+   cards changes as you scroll. The bands span the page's whole height and scroll with it. */
 body { background: transparent; }
 .shell-main {
   background:
     radial-gradient(140% 760px at 10% -260px, var(--page-glow), transparent 68%) no-repeat,
-    radial-gradient(110% 640px at 100% -200px, var(--page-glow-2), transparent 68%) no-repeat;
+    radial-gradient(110% 640px at 100% -200px, var(--page-glow-2), transparent 68%) no-repeat,
+    linear-gradient(180deg, transparent 0, transparent 420px, var(--page-band-1) 30%, var(--page-band-2) 58%, var(--page-band-3) 86%, var(--page-band-3) 100%) no-repeat;
 }
 .shell-content { background: transparent; }
 /* A faint wash fixed behind the lower half of the screen, so the tab bar and glass cards always have some
@@ -129,10 +133,10 @@ body { background: transparent; }
 @media (max-width: 859.98px) {
   .tabbar { transition: left 320ms cubic-bezier(.3, 1.2, .5, 1), right 320ms cubic-bezier(.3, 1.2, .5, 1), height 320ms cubic-bezier(.3, 1.2, .5, 1); }
   .tab-link > span { transition: opacity 180ms ease, font-size 260ms ease; }
-  [data-tabbar="small"] .tabbar { left: 15%; right: 15%; height: 52px; }
+  [data-tabbar="small"] .tabbar { left: 11%; right: 11%; height: 52px; }
   [data-tabbar="small"] .tab-link { min-height: 44px; }
   [data-tabbar="small"] .tab-link > span { opacity: 0; font-size: 0; }
-  [data-tabbar="small"] .tab-add { width: 44px; height: 44px; }
+  [data-tabbar="small"] .tab-add { width: 52px; height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -173,3 +177,79 @@ body { background: transparent; }
   [data-scrolled] .topbar::before { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .topbar::before { transition: none; } }
+
+/* ---------- 5. A colour for each tab (decision 094) ---------- */
+/* The selected tab's icon and label take its own colour (its module's, pink for Home), and the lens behind it
+   takes a light tint of the same colour. The lens's colour blends from one tab's to the next as it slides,
+   because js/glass.js hands it the selected tab's colour as --lens-tint. Selected is still the lens and the
+   heavier label too, never colour alone. */
+.tab-link[data-tint="home"]    { --tab-color: var(--tab-home); }
+.tab-link[data-tint="lifeos"]  { --tab-color: var(--tab-lifeos); }
+.tab-link[data-tint="media"]   { --tab-color: var(--tab-media); }
+.tab-link[data-tint="finance"] { --tab-color: var(--tab-finance); }
+@media (max-width: 859.98px) {
+  .tab-link.active[data-tint] { color: var(--tab-color); }
+  .tab-link.active[data-tint] svg { fill: var(--tab-color); }
+  /* Without the script, the selected tab draws its own tinted lens. */
+  .tab-link.active[data-tint] { background: var(--glass-sheen), color-mix(in srgb, var(--tab-color) 10%, var(--tab-lens)); }
+  [data-lens] > .tab-link.active[data-tint] { background: transparent; }
+  .tabbar[data-lens]::before {
+    background-image: var(--glass-sheen);
+    background-color: color-mix(in srgb, var(--lens-tint, transparent) 10%, var(--tab-lens));
+  }
+  .tabbar[data-lens="moving"]::before {
+    transition: transform 460ms cubic-bezier(.32, 1.32, .44, 1), width 460ms cubic-bezier(.32, 1.32, .44, 1),
+                height 300ms ease, background-color 460ms ease;
+  }
+  /* Dragging: the lens follows the finger (no slide), and the tab under it shows its colour. */
+  .tabbar { touch-action: none; }
+  .tabbar[data-lens="dragging"]::before { transition: background-color 200ms ease; transform: translate(var(--lens-x), var(--lens-y)) scale(1.08); }
+  .tabbar[data-lens="dragging"] > .tab-link[data-under] { color: var(--tab-color); }
+  .tabbar[data-lens="dragging"] > .tab-link[data-under] svg { fill: var(--tab-color); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar[data-lens="moving"]::before, .tabbar[data-lens="dragging"]::before { transition: none; }
+  .tabbar[data-lens="dragging"]::before { transform: translate(var(--lens-x), var(--lens-y)); }
+}
+
+
+/* ---------- 6. Panels that open from the top bar blur what's behind them (decision 095) ---------- */
+/* A backdrop filter only blurs what lies inside its nearest "backdrop root", and any element with a backdrop
+   filter of its own is one. The notifications panel opens inside the top bar's button capsule (on a phone)
+   and inside the top bar (on a computer), both of which were glass, so the panel could only blur the capsule
+   or the bar, and the page showed through it sharp. Safari and Chrome both do this. The capsule's and the bar's
+   glass now sit on a ::before behind them, which is not an ancestor of the panel, so the panel blurs the page. */
+@media (max-width: 859.98px) {
+  .topbar-actions { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; z-index: 0; }
+  .topbar-actions::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: var(--glass-sheen), var(--glass-fill);
+    backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-rim), 0 6px 18px rgb(0 0 0 / .28);
+  }
+}
+@media (min-width: 860px) {
+  .topbar { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+  .topbar::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: var(--glass-sheen), var(--glass-fill-thick);
+    backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 -1px 0 var(--shell-glass-border);
+  }
+}
+
+
+/* ---------- 7. Pill shapes on the tab bar (decision 096) ---------- */
+/* Griffin asked for the bar and its buttons to be pill shaped: straight top and bottom, fully round ends. The
+   bar is slimmer (58, was 64), the selected tab's highlight is a wide, flat pill with even space around it
+   inside the bar, and Quick add is a blue pill of the same height rather than a circle. Every tab stays at
+   least 44px tall. */
+@media (max-width: 859.98px) {
+  .tabbar { padding: 0 6px; gap: 0; }
+  .tab-link { min-height: 46px; margin: 0 1px; gap: 1px; border-radius: var(--radius-pill); }
+  .tab-link svg { width: 23px; height: 23px; }
+  .tab-link > span { line-height: 1.1; }
+  .tab-add { width: 62px; height: 46px; border-radius: var(--radius-pill); }
+  .tab-add:focus-visible { border-radius: var(--radius-pill); }
+  [data-tabbar="small"] .tab-add { width: 52px; height: 44px; }
+}

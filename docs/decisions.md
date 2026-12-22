@@ -864,3 +864,40 @@ Griffin asked for the design to be more Liquid Glass than 087 and 088 made it.
 - **Wear this** logs the outfit for that day (`cl_wears`, one row per piece and day). A top then rests a week, pants and layers three days, shoes one; coats don't rest. A resting piece can still come up when there's little else, last. The closet export has a "Last worn" column.
 - **Gaps are counted, never guessed.** From ten checked pieces up, each gap shows its count and what it means for getting dressed: none of something, too few to get through the rest days, or pieces in another size than most. No brands, products or shops. **Add to my tasks** makes a task to decide about it, and **Not for me** puts the gap away until it changes.
 - **Not in it:** weather outside the US, more than one outfit a day, dress codes finer than three steps, and learning taste from what gets picked. The log is there if that's wanted later.
+
+## 094 · A colour for each tab, and a lens you can drag
+Griffin asked for the phone's tabs to have their own colours again when selected, and for the sliding highlight
+on the bottom bar.
+- **Colours.** In the repository's history the selected tab was never coloured by module: it was light gray
+  before 079 and LifeHub's blue after. So each tab now takes its module's colour, as the sidebar's dots do:
+  green for LifeOS, purple for MediaVault, blue for Finance, and pink for Home so all four differ. Dark mode uses
+  lighter versions of those colours, light mode the darker 700s, so the label stays 4.5:1 on its lens
+  (TokenContrastTests checks all eight).
+- **The lens.** The glass behind the selected tab takes a light tint of the same colour, and the tint blends
+  from one tab's colour to the next as the lens slides. The lens slides on the bottom bar itself: pages change
+  inside the running app, so the bar isn't redrawn and nothing jumps.
+- **Dragging.** As on an iPhone, a finger can press a tab, drag the lens along the bar and let go over another
+  tab to open it. A press that barely moves (under 8px) is an ordinary tap. Tabs stay links, so keyboards and
+  screen readers use them as before.
+- Reduce motion keeps the colours and drops the movement.
+
+## 095 · Panels blur what's behind them, and the page shifts colour as you scroll
+- **Blur.** On Griffin's iPhone the notifications panel let the page show through sharp. A backdrop filter only
+  blurs what's inside its nearest backdrop root, and any element with a backdrop filter is one. The panel opens
+  inside the top bar's glass button capsule (phone) or the glass top bar (computer), so it could only blur
+  those. Their glass now sits on a `::before` behind them instead, which isn't an ancestor of the panel, so the
+  panel blurs the page. Safari and Chrome behave the same way here. Sheets, the command palette, menus and
+  dialogs open outside any glass element, so they already blurred.
+- **Colour down the page.** As Health's background shifts from section to section, LifeHub's page now moves
+  through soft bands below the top glow: red, then purple, then blue, spanning the page's height and scrolling
+  with it, so the colour behind the cards changes as you scroll. Cards stay solid. The bands are faint (11% in
+  dark mode, 6% in light), so text on the page keeps its contrast, and nothing moves on its own, so Reduce
+  motion has nothing to stop.
+
+## 096 · A pill-shaped tab bar
+Griffin asked for the phone's bottom bar and its buttons to be pill shaped: straight top and bottom edges and
+fully round ends. The bar is slimmer (58px, was 64), the selected tab's highlight is a wide, flat pill that sits
+with even space inside the bar, and Quick add is a blue pill of the same height instead of a circle. Shrunk on
+scroll, the bar is a little wider than before (78% of the screen, was 70%) so the highlight stays a pill rather
+than a circle. Every tab stays at least 44px tall, and the highlight is measured again whenever the bar or a tab
+changes size, so it fits when the bar shrinks, grows back or is dragged across.
