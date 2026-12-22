@@ -92,6 +92,7 @@ const screens = [
   { name: 'Sunday review', path: '/insights/week' },
   { name: 'Sunday review, week before', path: '/insights/week', then: async p => { await p.getByRole('link', { name: 'Week before', exact: true }).click(); await settle(p); } },
   { name: 'Year in review', path: '/insights/year' },
+  { name: 'Hobby roundup', path: '/insights/roundup' },
   { name: 'Ask answers and a draft', path: '/insights/ask', then: async p => {
     for (const q of ['How much did I spend on dining out this month?', 'Remind me to call the dentist tomorrow at 9am']) {
       await p.fill('#ask-input', q); await p.press('#ask-input', 'Enter'); await settle(p, 600);
@@ -109,6 +110,7 @@ const screens = [
   { name: 'LifeOS week', path: '/lifeos/week' },
   { name: 'Task editor', path: '/lifeos', then: async p => { await p.getByRole('button', { name: /^Edit / }).first().click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Task editor, repeating', path: '/lifeos/week', then: async p => { await p.getByRole('button', { name: 'New task' }).click(); await p.locator('[role=dialog]').waitFor(); await p.selectOption('#te-repeat', 'Month'); await settle(p, 400); }, scope: '[role=dialog]' },
+  { name: 'Common blocks', path: '/lifeos/week', then: async p => { await p.locator('#routine').getByRole('button', { name: /Common blocks/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Suggestion settings', path: '/lifeos/week', then: async p => { await p.locator('#suggestions').getByRole('button', { name: /Settings/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Routine editor', path: '/lifeos/week', then: async p => { await p.locator('#routine').getByRole('button', { name: /Gym/ }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'LifeOS timeline', path: '/lifeos/timeline' },
@@ -132,9 +134,10 @@ const screens = [
     if (await check.count()) { await check.click(); await settle(p, 300); await p.getByRole('button', { name: 'Read the lesson' }).click(); await settle(p, 300); }
     await p.getByRole('button', { name: 'Explain it back' }).click(); await settle(p, 300);
     await p.getByLabel(/^Explain it in your own words/).fill('It lines fields up to their size, so order changes the padding.');
-    await p.getByRole('button', { name: /^(Compare with the lesson|Check it)$/ }).click(); await settle(p, 300);
+    await p.locator('section[aria-labelledby=skill-title]').getByRole('button', { name: /^(Compare with the lesson|Check it)$/ }).click(); await settle(p, 300);
   } },
   { name: 'Study sessions', path: '/lifeos/study', then: async p => { const on = p.getByRole('button', { name: 'Add them to my calendar' }); if (await on.count()) { await on.click(); await settle(p, 500); } } },
+  { name: 'Study explain it again', path: '/lifeos/study', then: async p => { const box = p.locator('section[aria-labelledby=review-title] textarea'); if (await box.count()) { await box.fill('From memory: a struct is padded so each member sits on its own alignment.'); await p.locator('section[aria-labelledby=review-title]').getByRole('button', { name: /^(Check it|Compare with the lesson)$/ }).click(); await settle(p, 500); } } },
   { name: 'Study area check', path: '/lifeos/study', then: async p => { await p.locator('section[aria-labelledby=check-title]').getByRole('button').first().click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Study cards', path: '/lifeos/study?tab=cards' },
   { name: 'Study progress', path: '/lifeos/study?tab=progress' },
@@ -306,6 +309,10 @@ try {
         const applied = await page.evaluate(() => document.documentElement.dataset.theme);
         if (applied !== theme) fail(where, 'theme', `expected data-theme="${theme}", got "${applied}"`);
         if (screen.then) await screen.then(page);
+        // A click can leave the page scrolled, with content under the sticky top bar. axe's target-size rule counts
+        // the bar's buttons as covering whatever is under them at that moment, so where things land decides the
+        // result. Back at the top nothing is under the bar; axe still checks the whole page, scrolled or not.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await axe(page, where, screen.scope);
         await targets(page, where, screen.scope);
         if (!screen.scope) await keyboard(page, where);

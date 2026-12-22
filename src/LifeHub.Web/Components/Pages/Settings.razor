@@ -14,6 +14,7 @@
 @inject StreamingQueries Streaming
 @inject FinanceStore Finance
 @inject GoogleCalendarWriter GoogleCalendar
+@inject LinkedCalendarService Linked
 @inject IOptions<LifeHubOptions> Options
 @inject TimeProvider Clock
 
@@ -41,6 +42,7 @@
             case "collection": <CollectionCard /> break;
             case "finance": <LifeHub.Web.Components.Finance.FinanceSettingsCard /> break;
             case "calendar":
+                <LifeHub.Web.Components.Calendar.LinkedCalendarsCard />
                 <LifeHub.Web.Components.Calendar.CalendarFeedCard />
                 <LifeHub.Web.Components.Calendar.GoogleCalendarCard />
                 break;
@@ -138,7 +140,9 @@ else
         _states["discogs"] = Discogs.HasToken ? On("Connected") : Off("Not set up");
 
         var feeds = (await Tokens.ListAsync(ApiTokenScope.CalendarFeed)).Count(t => t.IsActive);
-        _states["calendar"] = GoogleCalendar.Available ? On("Google Calendar on") : feeds > 0 ? On("Feed on") : Off("Not set up");
+        var linked = Linked.Available ? (await Linked.ListAsync()).Count : 0;
+        _states["calendar"] = linked > 0 ? On(linked == 1 ? "1 calendar linked" : $"{linked} calendars linked")
+            : GoogleCalendar.Available ? On("Google Calendar on") : feeds > 0 ? On("Feed on") : Off("Not set up");
 
         var streaming = await Streaming.StatusAsync();
         _states["streaming"] = (streaming.SpotifyConnected, streaming.SteamConfigured) switch

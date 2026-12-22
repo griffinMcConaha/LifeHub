@@ -120,4 +120,82 @@ public class HealthImportTests
         HealthImport.Apply(healthOnly, 7m, null, DateTime.UtcNow);
         Assert.True(HealthImport.Clear(healthOnly));
     }
+
+    [Fact]
+    public void Sleep_quality_follows_how_long_you_slept_and_how_long_you_lay_awake()
+    {
+        // 7 h 10 asleep with a 20-minute wake: 4.
+        var steady = Lines("""
+            2026-12-16T23:00:00-05:00|2026-12-17T03:00:00-05:00|Core
+            2026-12-17T03:00:00-05:00|2026-12-17T03:20:00-05:00|Awake
+            2026-12-17T03:20:00-05:00|2026-12-17T06:30:00-05:00|REM
+            """);
+        Assert.Equal(4, HealthImport.SleepQuality(steady, Day, NewYork));
+
+        // 8 hours with nothing awake: 5. The awake minutes after you got up don't count.
+        var long_ = Lines("""
+            2026-12-16T22:30:00-05:00|2026-12-17T06:30:00-05:00|Core
+            2026-12-17T06:30:00-05:00|2026-12-17T07:30:00-05:00|Awake
+            """);
+        Assert.Equal(5, HealthImport.SleepQuality(long_, Day, NewYork));
+
+        // 7 h 30 asleep but 70 minutes awake in the middle: 5 less 2.
+        var broken = Lines("""
+            2026-12-16T22:00:00-05:00|2026-12-17T02:00:00-05:00|Core
+            2026-12-17T02:00:00-05:00|2026-12-17T03:10:00-05:00|Awake
+            2026-12-17T03:10:00-05:00|2026-12-17T06:40:00-05:00|Deep
+            """);
+        Assert.Equal(3, HealthImport.SleepQuality(broken, Day, NewYork));
+
+        // Four hours: 1, never below.
+        Assert.Equal(1, HealthImport.SleepQuality(Lines("2026-12-17T02:00:00-05:00|2026-12-17T06:00:00-05:00|Core"), Day, NewYork));
+    }
+
+    [Fact]
+    public void Sleep_quality_needs_asleep_stages()
+    {
+        Assert.Null(HealthImport.SleepQuality(Lines("2026-12-16T22:40:00-05:00|2026-12-17T06:52:00-05:00|In Bed"), Day, NewYork));
+        Assert.Null(HealthImport.SleepQuality([], Day, NewYork));
+    }
+
+    [Theory]
+    [InlineData(67, 52, 7.5, 5)]    // HRV 12% up, resting 3 down
+    [InlineData(60, 55, 7.5, 3)]    // a usual morning
+    [InlineData(50, 61, 5.5, 1)]    // HRV 17% down, resting 6 up, short night: 3 - 3, held at 1
+    [InlineData(60, 55, 5.5, 2)]    // only the short night
+    public void Energy_compares_this_morning_with_your_usual(int hrv, int resting, double sleep, int expected)
+    {
+        int[] usualHrv = [58, 60, 62, 59, 61, 60, 60];
+        int[] usualResting = [55, 55, 56, 54, 55, 55, 55];
+        Assert.Equal(expected, HealthImport.EstimateEnergy(hrv, resting, (decimal)sleep, usualHrv, usualResting));
+    }
+
+    [Fact]
+    public void Energy_waits_for_a_week_of_mornings()
+    {
+        Assert.Null(HealthImport.EstimateEnergy(70, 50, 8m, [60, 60, 60], [55, 55, 55]));
+        Assert.Null(HealthImport.EstimateEnergy(null, null, 8m, [60, 60, 60, 60, 60, 60, 60], [55, 55, 55, 55, 55, 55, 55]));
+        // Resting heart rate alone is enough once it has a week.
+        Assert.Equal(2, HealthImport.EstimateEnergy(null, 61, 8m, [], [55, 55, 55, 55, 55, 55, 55]));
+    }
+
+    [Fact]
+    public void Health_ratings_fill_like_the_numbers_and_clearing_takes_them_and_the_readings_off()
+    {
+        var row = new CheckIn { Date = Day, Mood = 4, Energy = 2 };
+        var applied = HealthImport.Apply(row, new HealthNumbers(7m, 30, SleepQuality: 4, Energy: 5, RestingHeartRate: 54, HeartRateVariability: 61), DateTime.UtcNow);
+
+        Assert.True(applied.QualitySet);
+        Assert.True(applied.EnergyKept);           // you rated energy 2: it stays
+        Assert.Equal((4, 2), (row.SleepQuality!.Value, row.Energy!.Value));
+        Assert.True(row.SleepQualityFromHealth);
+        Assert.False(row.EnergyFromHealth);
+        Assert.Equal((54, 61), (row.RestingHeartRate!.Value, row.HeartRateVariability!.Value));
+
+        Assert.False(HealthImport.Clear(row));     // mood and energy are yours, so the row stays
+        Assert.Null(row.SleepQuality);
+        Assert.Null(row.RestingHeartRate);
+        Assert.Null(row.HeartRateVariability);
+        Assert.Equal(2, row.Energy);
+    }
 }

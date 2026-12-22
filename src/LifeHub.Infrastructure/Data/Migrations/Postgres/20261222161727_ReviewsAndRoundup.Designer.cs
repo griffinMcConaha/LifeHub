@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LifeHub.Infrastructure.Data.Migrations.Postgres
 {
     [DbContext(typeof(PostgresLifeHubDbContext))]
-    [Migration("20261221163640_PriceWatch")]
-    partial class PriceWatch
+    [Migration("20261222161727_ReviewsAndRoundup")]
+    partial class ReviewsAndRoundup
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -24,6 +24,197 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("LifeHub.Core.Calendar.LinkedCalendar", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EventCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ProtectedUrl")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("cal_linked_calendars", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Calendar.LinkedEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AllDay")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Busy")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("CalendarId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("EndUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Uid")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CalendarId");
+
+                    b.HasIndex("StartDate", "EndDate");
+
+                    b.ToTable("cal_linked_events", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Cavs.CavsEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EndsUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Going")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("StartsUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartsUtc");
+
+                    b.ToTable("cv_events", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Cavs.CavsGame", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("GoneFromScheduleAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("InPlan")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("NbaGameId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Opponent")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("OpponentCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Plan")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("TimeTbd")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("TipOffUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NbaGameId")
+                        .IsUnique();
+
+                    b.HasIndex("TipOffUtc");
+
+                    b.ToTable("cv_games", (string)null);
+                });
 
             modelBuilder.Entity("LifeHub.Core.Insights.DismissedInsight", b =>
                 {
@@ -90,6 +281,57 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.ToTable("in_reminders", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.Insights.RoundupItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Dismissed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Feed")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Hobby")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(301)
+                        .HasColumnType("character varying(301)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(301)
+                        .HasColumnType("character varying(301)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FetchedAt");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.ToTable("in_roundup_items", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.LifeOs.CheckIn", b =>
                 {
                     b.Property<int>("Id")
@@ -104,8 +346,14 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.Property<int?>("Energy")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("EnergyFromHealth")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("HealthUpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("HeartRateVariability")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ImportKey")
                         .HasMaxLength(40)
@@ -124,6 +372,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int?>("RestingHeartRate")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("SleepFromHealth")
                         .HasColumnType("boolean");
 
@@ -133,6 +384,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
 
                     b.Property<int?>("SleepQuality")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("SleepQualityFromHealth")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -460,6 +714,10 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
 
                     b.Property<int?>("Right")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SkillKey")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<string>("Topic")
                         .IsRequired()
@@ -1416,84 +1674,6 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.ToTable("mv_price_snapshots", (string)null);
                 });
 
-            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.PriceWatch", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("AddedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("AlertedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<decimal?>("AlertedPrice")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("numeric(10,2)");
-
-                    b.Property<string>("CheckProblem")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<DateTime?>("CheckedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<decimal?>("Price")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("numeric(10,2)");
-
-                    b.Property<string>("PriceDetail")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("PriceSource")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<string>("PriceUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<int?>("ReleaseId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("SearchWords")
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<int?>("SteamAppId")
-                        .HasColumnType("integer");
-
-                    b.Property<decimal>("TargetPrice")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("numeric(10,2)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ReleaseId")
-                        .IsUnique();
-
-                    b.ToTable("mv_price_watches", (string)null);
-                });
-
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Release", b =>
                 {
                     b.Property<int>("Id")
@@ -2195,6 +2375,17 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.Calendar.LinkedEvent", b =>
+                {
+                    b.HasOne("LifeHub.Core.Calendar.LinkedCalendar", "Calendar")
+                        .WithMany("Events")
+                        .HasForeignKey("CalendarId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Calendar");
+                });
+
             modelBuilder.Entity("LifeHub.Core.LifeOs.Goal", b =>
                 {
                     b.HasOne("LifeHub.Core.LifeOs.Project", "Project")
@@ -2361,16 +2552,6 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.Navigation("Release");
                 });
 
-            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.PriceWatch", b =>
-                {
-                    b.HasOne("LifeHub.Core.MediaVault.Entities.Release", "Release")
-                        .WithMany()
-                        .HasForeignKey("ReleaseId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.Navigation("Release");
-                });
-
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.ReleaseArtist", b =>
                 {
                     b.HasOne("LifeHub.Core.MediaVault.Entities.Artist", "Artist")
@@ -2499,6 +2680,11 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Calendar.LinkedCalendar", b =>
+                {
+                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("LifeHub.Core.LifeOs.Goal", b =>

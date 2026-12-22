@@ -1,0 +1,33 @@
+@* Decision 079: a progress ring like Apple Health's activity rings. Purely a picture: the figure it shows
+   is always written next to it, so screen readers skip it. Color is any CSS colour, a token by default. *@
+<svg class="ring @Class" width="@Size" height="@Size" viewBox="0 0 @Size @Size" aria-hidden="true" focusable="false"
+     style="@(Color is null ? null : $"--ring-color: {Color}")">
+    <circle class="ring-track" cx="@_c" cy="@_c" r="@_r" fill="none" stroke-width="@Stroke" />
+    @if (_fraction > 0)
+    {
+        <circle class="ring-fill" cx="@_c" cy="@_c" r="@_r" fill="none" stroke-width="@Stroke" stroke-linecap="round"
+                stroke-dasharray="@F(_circumference)" stroke-dashoffset="@F(_circumference * (1 - _fraction))" />
+    }
+</svg>
+
+@code {
+    /// <summary>How full the ring is, 0 to 1. Values outside are clamped.</summary>
+    [Parameter] public double Value { get; set; }
+    [Parameter] public int Size { get; set; } = 40;
+    [Parameter] public int Stroke { get; set; } = 6;
+    /// <summary>The ring's colour; the page's accent when left out.</summary>
+    [Parameter] public string? Color { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private double _c, _r, _circumference, _fraction;
+
+    protected override void OnParametersSet()
+    {
+        _c = Size / 2.0;
+        _r = (Size - Stroke) / 2.0;
+        _circumference = 2 * Math.PI * _r;
+        _fraction = double.IsNaN(Value) ? 0 : Math.Clamp(Value, 0, 1);
+    }
+
+    private static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

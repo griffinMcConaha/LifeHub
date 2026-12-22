@@ -1,0 +1,147 @@
+@page "/insights/roundup"
+@* The hobby roundup (decision 086): stories from your hobby feeds, read on this server, with the ones
+   that name something in your collections first. *@
+@using System.Globalization
+@using LifeHub.Infrastructure.Options
+@using Microsoft.Extensions.Options
+@inject RoundupService Roundup
+@inject IOptions<LifeHubOptions> AppOptions
+@inject TimeProvider Clock
+
+<PageFrame Title="Hobby roundup" Lead="Stories about your hobbies, with the ones that mention something you own or want first." Class="insights">
+        <Actions>
+            @if (!AppOptions.Value.Demo)
+            {
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="RefreshAsync" disabled="@_refreshing">@(_refreshing ? "Checking…" : "Check for new stories")</button>
+            }
+        </Actions>
+    <ChildContent>
+
+    <p class="visually-hidden" role="status">@_status</p>
+
+    @if (_picks is null)
+    {
+        <PageLoading />
+    }
+    else
+    {
+        @if (_picks.Count == 0)
+        {
+            <EmptyState Title="No stories yet" Text="@EmptyText" Icon="@Icons.Material.Rounded.Newspaper" />
+        }
+        else
+        {
+            @foreach (var g in _picks.GroupBy(p => p.Pick.Hobby, StringComparer.OrdinalIgnoreCase))
+            {
+                var id = "rh-" + Slug(g.Key);
+                <section class="card ins-section" aria-labelledby="@id">
+                    <h2 class="card-title" id="@id">@g.Key</h2>
+                    <ul class="rd-list">
+                        @foreach (var (itemId, p) in g)
+                        {
+                            <li class="rd-item">
+                                <a class="rd-title" href="@p.Entry.Url" target="_blank" rel="noopener noreferrer">@p.Entry.Title</a>
+                                <p class="subtle num">@Host(p.Entry.Url)@(p.Entry.PublishedUtc is { } d ? $" · {Ago(d)}" : "")</p>
+                                @if (p.Match is { } m)
+                                {
+                                    <p class="rd-match">Mentions @m.Name, @m.Why</p>
+                                }
+                                @if (p.Entry.Summary is { } s) { <p class="rd-summary">@s</p> }
+                                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => HideAsync(itemId)">Hide<span class="visually-hidden"> @p.Entry.Title</span></button>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
+
+        <section class="card" aria-labelledby="rd-feeds-title">
+            <h2 class="card-title" id="rd-feeds-title"><Icon Path="@Icons.Material.Rounded.RssFeed" />Your feeds</h2>
+            <p class="card-note">One per line: the hobby, a bar, then the feed's https address. LifeHub reads them from your server every six hours and matches stories against your collections there, so nothing about you is sent to the sites.</p>
+            <label class="field">
+                <span>Feeds</span>
+                <textarea class="input rd-feeds" rows="8" @bind="_text" spellcheck="false" autocomplete="off"></textarea>
+            </label>
+            <div class="row lo-decks">
+                <button type="button" class="btn btn-primary" @onclick="SaveAsync">Save feeds</button>
+                <button type="button" class="btn btn-ghost" @onclick="ResetAsync">Use the starting list</button>
+            </div>
+            @if (Roundup.Status.Where(s => s.Problem is not null).ToList() is { Count: > 0 } broken)
+            {
+                <h3 class="rd-problems-title">Couldn't read last time</h3>
+                <ul class="rd-problems">@foreach (var b in broken) { <li><span class="num">@Host(b.Url)</span>: @b.Problem</li> }</ul>
+            }
+            @if (Roundup.LastRefreshUtc is { } at) { <p class="subtle">Last checked @Ago(at).</p> }
+        </section>
+    }
+
+    </ChildContent>
+</PageFrame>
+
+@code {
+    private IReadOnlyList<(int Id, RoundupPick Pick)>? _picks;
+    private IReadOnlyList<RoundupFeed> _feeds = [];
+    private string? _text;
+    private string? _status;
+    private bool _refreshing;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _feeds = await Roundup.FeedsAsync();
+        _text = HobbyRoundup.FormatFeeds(_feeds);
+        _picks = await Roundup.PicksAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        _refreshing = true;
+        try
+        {
+            var added = await Roundup.RefreshAsync();
+            await LoadAsync();
+            _status = added switch { 0 => "No new stories.", 1 => "1 new story.", _ => $"{added} new stories." };
+        }
+        finally { _refreshing = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        var kept = await Roundup.SaveFeedsAsync(_text);
+        await LoadAsync();
+        _status = kept.Count == 0 ? "No feeds saved, so the roundup is off." : $"Saved {LifeHub.Core.LifeOs.Learning.Plural(kept.Count, "feed")}. New stories come with the next check.";
+    }
+
+    private async Task ResetAsync()
+    {
+        await Roundup.ResetFeedsAsync();
+        await LoadAsync();
+        _status = "The starting list is back.";
+    }
+
+    private async Task HideAsync(int id)
+    {
+        await Roundup.DismissAsync(id);
+        _picks = await Roundup.PicksAsync();
+        _status = "Hidden.";
+    }
+
+    private string EmptyText => AppOptions.Value.Demo
+        ? "The demo doesn't read feeds."
+        : _feeds.Count == 0 ? "You have no feeds. Add some below." : "LifeHub reads your feeds every six hours, or you can check now.";
+
+    private static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "", StringComparison.Ordinal) : url;
+
+    private static string Slug(string s) => new([.. s.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+
+    private string Ago(DateTime utc)
+    {
+        var hours = (Clock.GetUtcNow().UtcDateTime - utc).TotalHours;
+        if (hours < 1) return "just now";
+        if (hours < 2) return "an hour ago";
+        if (hours < 24) return $"{(int)hours} hours ago";
+        if (hours < 48) return "yesterday";
+        return utc.ToString("MMM d", CultureInfo.InvariantCulture);
+    }
+}

@@ -272,6 +272,9 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         // A number you change yourself is yours from then on, so Health stops filling it (decision 070).
         if (row.SleepHours != input.SleepHours) row.SleepFromHealth = false;
         if (row.MovementMinutes != input.MovementMinutes) row.MovementFromHealth = false;
+        // The same for the ratings Health estimates (decision 082): rate one yourself and it's yours.
+        if (row.SleepQuality != Clamp(input.SleepQuality)) row.SleepQualityFromHealth = false;
+        if (row.Energy != Clamp(input.Energy)) row.EnergyFromHealth = false;
         row.SleepHours = input.SleepHours;
         row.SleepQuality = Clamp(input.SleepQuality);
         row.Energy = Clamp(input.Energy);
@@ -285,14 +288,35 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
     /// Puts Apple Health's numbers on that day's check-in (decision 070), making the row if the day has none.
     /// Numbers you typed are kept. The values themselves are never logged.
     /// </summary>
-    public async Task<(CheckIn CheckIn, HealthApplied Applied)> SaveHealthAsync(DateOnly day, decimal? sleepHours, int? exerciseMinutes, CancellationToken ct = default)
+    public Task<(CheckIn CheckIn, HealthApplied Applied)> SaveHealthAsync(DateOnly day, decimal? sleepHours, int? exerciseMinutes, CancellationToken ct = default) =>
+        SaveHealthAsync(day, new HealthNumbers(sleepHours, exerciseMinutes), ct);
+
+    /// <summary>
+    /// The same with everything a send carries (decision 082). When the send has heart rate variability or
+    /// resting heart rate and leaves energy empty, energy is estimated against the last 30 mornings' readings.
+    /// </summary>
+    public async Task<(CheckIn CheckIn, HealthApplied Applied)> SaveHealthAsync(DateOnly day, HealthNumbers health, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(health);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (health.Energy is null && (health.HeartRateVariability is not null || health.RestingHeartRate is not null))
+        {
+            var from = day.AddDays(-HealthImport.BaselineDays);
+            var usual = await db.CheckIns.AsNoTracking()
+                .Where(c => c.Date >= from && c.Date < day && (c.HeartRateVariability != null || c.RestingHeartRate != null))
+                .Select(c => new { c.HeartRateVariability, c.RestingHeartRate }).ToListAsync(ct);
+            health = health with
+            {
+                Energy = HealthImport.EstimateEnergy(health.HeartRateVariability, health.RestingHeartRate, health.SleepHours,
+                    [.. usual.Where(u => u.HeartRateVariability != null).Select(u => u.HeartRateVariability!.Value)],
+                    [.. usual.Where(u => u.RestingHeartRate != null).Select(u => u.RestingHeartRate!.Value)]),
+            };
+        }
         var row = await db.CheckIns.FirstOrDefaultAsync(c => c.Date == day, ct);
         var isNew = row is null;
         row ??= new CheckIn { Date = day };
-        var applied = HealthImport.Apply(row, sleepHours, exerciseMinutes, NowUtc);
-        if (isNew && (applied.SleepSet || applied.MovementSet)) db.CheckIns.Add(row);
+        var applied = HealthImport.Apply(row, health, NowUtc);
+        if (isNew && row.HealthUpdatedAt is not null) db.CheckIns.Add(row);
         await db.SaveChangesAsync(ct);
         return (row, applied);
     }
@@ -301,7 +325,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
     public async Task<(int Days, DateTime? LastUtc)> HealthSummaryAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var rows = db.CheckIns.AsNoTracking().Where(c => c.SleepFromHealth || c.MovementFromHealth);
+        var rows = db.CheckIns.AsNoTracking().Where(c => c.SleepFromHealth || c.MovementFromHealth || c.SleepQualityFromHealth || c.EnergyFromHealth
+            || c.RestingHeartRate != null || c.HeartRateVariability != null);
         return (await rows.CountAsync(ct), await rows.MaxAsync(c => c.HealthUpdatedAt, ct));
     }
 
@@ -312,7 +337,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
     public async Task<int> ClearHealthDataAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var rows = await db.CheckIns.Where(c => c.SleepFromHealth || c.MovementFromHealth || c.HealthUpdatedAt != null).ToListAsync(ct);
+        var rows = await db.CheckIns.Where(c => c.SleepFromHealth || c.MovementFromHealth || c.SleepQualityFromHealth || c.EnergyFromHealth
+            || c.RestingHeartRate != null || c.HeartRateVariability != null || c.HealthUpdatedAt != null).ToListAsync(ct);
         foreach (var row in rows)
         {
             if (HealthImport.Clear(row)) db.CheckIns.Remove(row);

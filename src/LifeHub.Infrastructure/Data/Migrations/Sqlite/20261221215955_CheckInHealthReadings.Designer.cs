@@ -11,14 +11,197 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
 {
     [DbContext(typeof(SqliteLifeHubDbContext))]
-    [Migration("20261221163623_PriceWatch")]
-    partial class PriceWatch
+    [Migration("20261221215955_CheckInHealthReadings")]
+    partial class CheckInHealthReadings
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
+
+            modelBuilder.Entity("LifeHub.Core.Calendar.LinkedCalendar", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("CheckedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EventCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedUrl")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("cal_linked_calendars", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Calendar.LinkedEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AllDay")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Busy")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CalendarId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("EndUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Uid")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CalendarId");
+
+                    b.HasIndex("StartDate", "EndDate");
+
+                    b.ToTable("cal_linked_events", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Cavs.CavsEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("EndsUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Going")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartsUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartsUtc");
+
+                    b.ToTable("cv_events", (string)null);
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Cavs.CavsGame", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("GoneFromScheduleAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("InPlan")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NbaGameId")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Opponent")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OpponentCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Plan")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("TimeTbd")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("TipOffUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NbaGameId")
+                        .IsUnique();
+
+                    b.HasIndex("TipOffUtc");
+
+                    b.ToTable("cv_games", (string)null);
+                });
 
             modelBuilder.Entity("LifeHub.Core.Insights.DismissedInsight", b =>
                 {
@@ -95,8 +278,14 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Property<int?>("Energy")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("EnergyFromHealth")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("HealthUpdatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("HeartRateVariability")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("ImportKey")
                         .HasMaxLength(40)
@@ -115,6 +304,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("RestingHeartRate")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("SleepFromHealth")
                         .HasColumnType("INTEGER");
 
@@ -123,6 +315,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("SleepQuality")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("SleepQualityFromHealth")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -1353,82 +1548,6 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.ToTable("mv_price_snapshots", (string)null);
                 });
 
-            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.PriceWatch", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("AddedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("AlertedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal?>("AlertedPrice")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("CheckProblem")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("CheckedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("TEXT");
-
-                    b.Property<decimal?>("Price")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PriceDetail")
-                        .HasMaxLength(200)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PriceSource")
-                        .HasMaxLength(60)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PriceUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("ReleaseId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("SearchWords")
-                        .HasMaxLength(120)
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("SteamAppId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<decimal>("TargetPrice")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ReleaseId")
-                        .IsUnique();
-
-                    b.ToTable("mv_price_watches", (string)null);
-                });
-
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.Release", b =>
                 {
                     b.Property<int>("Id")
@@ -2106,6 +2225,17 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.Calendar.LinkedEvent", b =>
+                {
+                    b.HasOne("LifeHub.Core.Calendar.LinkedCalendar", "Calendar")
+                        .WithMany("Events")
+                        .HasForeignKey("CalendarId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Calendar");
+                });
+
             modelBuilder.Entity("LifeHub.Core.LifeOs.Goal", b =>
                 {
                     b.HasOne("LifeHub.Core.LifeOs.Project", "Project")
@@ -2272,16 +2402,6 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Navigation("Release");
                 });
 
-            modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.PriceWatch", b =>
-                {
-                    b.HasOne("LifeHub.Core.MediaVault.Entities.Release", "Release")
-                        .WithMany()
-                        .HasForeignKey("ReleaseId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.Navigation("Release");
-                });
-
             modelBuilder.Entity("LifeHub.Core.MediaVault.Entities.ReleaseArtist", b =>
                 {
                     b.HasOne("LifeHub.Core.MediaVault.Entities.Artist", "Artist")
@@ -2410,6 +2530,11 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Calendar.LinkedCalendar", b =>
+                {
+                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("LifeHub.Core.LifeOs.Goal", b =>

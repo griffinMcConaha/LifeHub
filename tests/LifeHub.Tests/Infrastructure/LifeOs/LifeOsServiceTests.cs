@@ -98,6 +98,31 @@ public sealed class LifeOsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Energy_is_estimated_from_a_week_of_heart_readings_and_yours_wins()
+    {
+        // A week of usual mornings: HRV 60, resting 55.
+        for (var i = 1; i <= 7; i++)
+        {
+            await _life.SaveHealthAsync(_life.Today.AddDays(-i), new HealthNumbers(7.5m, null, RestingHeartRate: 55, HeartRateVariability: 60));
+        }
+        Assert.Null((await _life.CheckInAsync(_life.Today.AddDays(-1)))!.Energy);   // no week behind it yet
+
+        // This morning HRV is down and resting heart rate up: a low-energy day.
+        var (row, applied) = await _life.SaveHealthAsync(_life.Today, new HealthNumbers(7.5m, null, RestingHeartRate: 61, HeartRateVariability: 48));
+        Assert.True(applied.EnergySet);
+        Assert.Equal(1, row.Energy);
+        Assert.True(row.EnergyFromHealth);
+
+        // Rate it yourself and the next send leaves it alone.
+        await _life.SaveCheckInAsync(new CheckIn { Date = _life.Today, Energy = 3, SleepHours = 7.5m });
+        var c = (await _life.CheckInAsync(_life.Today))!;
+        Assert.False(c.EnergyFromHealth);
+        (_, applied) = await _life.SaveHealthAsync(_life.Today, new HealthNumbers(null, null, RestingHeartRate: 62, HeartRateVariability: 47));
+        Assert.True(applied.EnergyKept);
+        Assert.Equal(3, (await _life.CheckInAsync(_life.Today))!.Energy);
+    }
+
+    [Fact]
     public async Task Removing_Health_numbers_keeps_what_you_typed_and_drops_days_left_empty()
     {
         await _life.SaveHealthAsync(_life.Today.AddDays(-1), 8m, 20);

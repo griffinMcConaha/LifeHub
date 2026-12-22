@@ -7,9 +7,10 @@
 <article class="card settings-card" id="health" aria-labelledby="health-title">
     <h2 class="card-title" id="health-title"><Icon Path="@Icons.Material.Rounded.Favorite" />Apple Health</h2>
     <p class="card-note">
-        An iPhone Shortcut can send last night's sleep and today's exercise minutes from Apple Health to your check-in.
-        It uses an <a href="/settings/tokens">iPhone Shortcuts token</a>. LifeHub keeps only the two totals, never the samples,
-        and a number you type yourself is never replaced.
+        An iPhone Shortcut can send last night's sleep, this morning's heart readings and today's exercise minutes from Apple Health
+        to your check-in, which fills sleep, sleep quality, energy and movement from them.
+        It uses an <a href="/settings/tokens">iPhone Shortcuts token</a>. LifeHub keeps the day's totals and the morning's resting heart rate
+        and heart rate variability, never the samples, and a number you set yourself is never replaced.
     </p>
     @if (_loaded)
     {
@@ -24,7 +25,7 @@
             </p>
             @if (_confirm)
             {
-                <p class="card-note">This takes Health's sleep and movement numbers off every check-in. Ratings and numbers you typed stay.</p>
+                <p class="card-note">This takes Health's numbers, ratings and heart readings off every check-in. Ratings and numbers you set yourself stay.</p>
                 <div class="row">
                     <button type="button" class="btn btn-sm btn-danger" @onclick="ClearAsync" disabled="@_busy">Yes, remove them</button>
                     <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirm = false">Keep them</button>

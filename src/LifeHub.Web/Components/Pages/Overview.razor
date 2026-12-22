@@ -16,6 +16,7 @@
 @using LifeHub.Web.Components.MediaVault
 @using Microsoft.Extensions.Options
 @inject LifeOsService Life
+@inject LifeHub.Infrastructure.Calendar.LinkedCalendarService Linked
 @inject ShellState Shell
 @inject LifeHub.Web.Insights.AskChat Chat
 @inject ReminderService Reminders
@@ -60,23 +61,32 @@
         <ul class="home-glance" aria-label="At a glance">
             <li>
                 <a class="glance" data-module="lifeos" href="/lifeos">
-                    <span class="glance-label">Today</span>
-                    <span class="glance-value num">@(list.Count == 0 ? "Free" : $"{doneCount} of {list.Count}")</span>
-                    <span class="glance-sub">@(list.Count == 0 ? "Nothing planned yet" : doneCount == list.Count ? "All done" : "tasks done")</span>
+                    <Ring Value="@(list.Count == 0 ? 0 : (double)doneCount / list.Count)" Size="48" Stroke="7" Class="glance-ring" />
+                    <span class="glance-text">
+                        <span class="glance-label">Today</span>
+                        <span class="glance-value num">@(list.Count == 0 ? "Free" : $"{doneCount} of {list.Count}")</span>
+                        <span class="glance-sub">@(list.Count == 0 ? "Nothing planned yet" : doneCount == list.Count ? "All done" : "tasks done")</span>
+                    </span>
                 </a>
             </li>
             <li>
                 <a class="glance" data-module="finance" href="/finance">
-                    <span class="glance-label">Spent in @_now.ToString("MMMM", Us)</span>
-                    <span class="glance-value num">@(month is null ? "—" : Usd(month.Spent))</span>
-                    <span class="glance-sub">@(month is null ? "Budget sheet not connected" : bills.Count == 0 ? "No bills this week" : bills.Count == 1 ? "1 bill this week" : $"{bills.Count} bills this week")</span>
+                    <span class="glance-icon"><Icon Path="@Icons.Material.Rounded.AccountBalanceWallet" /></span>
+                    <span class="glance-text">
+                        <span class="glance-label">Spent in @_now.ToString("MMMM", Us)</span>
+                        <span class="glance-value num">@(month is null ? "—" : Usd(month.Spent))</span>
+                        <span class="glance-sub">@(month is null ? "Budget sheet not connected" : bills.Count == 0 ? "No bills this week" : bills.Count == 1 ? "1 bill this week" : $"{bills.Count} bills this week")</span>
+                    </span>
                 </a>
             </li>
             <li>
                 <a class="glance" data-module="media" href="/media/played">
-                    <span class="glance-label">Plays in @_now.ToString("MMMM", Us)</span>
-                    <span class="glance-value num">@_playsThisMonth</span>
-                    <span class="glance-sub">@(_lastPlayedTitle is { } lt ? $"Last: {lt}" : "Log one tonight")</span>
+                    <span class="glance-icon"><Icon Path="@Icons.Material.Rounded.Album" /></span>
+                    <span class="glance-text">
+                        <span class="glance-label">Plays in @_now.ToString("MMMM", Us)</span>
+                        <span class="glance-value num">@_playsThisMonth</span>
+                        <span class="glance-sub">@(_lastPlayedTitle is { } lt ? $"Last: {lt}" : "Log one tonight")</span>
+                    </span>
                 </a>
             </li>
         </ul>
@@ -284,7 +294,8 @@
         _checkIn = await Life.CheckInAsync(today);
         var blocks = await Life.BlocksAsync(today, today);
         var routine = await Life.RoutineAsync();
-        _next = LifeOsViews.Timeline(blocks, routine, today, Life.Zone, Clock.GetUtcNow().UtcDateTime).FirstOrDefault(i => i.EndLocal > _now);
+        var linked = await Linked.EventsAsync(today, today);
+        _next = LifeOsViews.Timeline(blocks, routine, today, Life.Zone, Clock.GetUtcNow().UtcDateTime, linked).FirstOrDefault(i => i.EndLocal > _now);
         _reminders = await Reminders.OpenAsync();
         _habits = await Life.HabitsAsync();
         _money = await Finance.OwnAsync(Options.Value.Demo, default);

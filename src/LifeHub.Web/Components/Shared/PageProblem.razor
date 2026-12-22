@@ -1,11 +1,17 @@
 @* Decision 068: the one way a page says something went wrong. A heading that says what can't be shown,
-   then the details. It replaces figures that couldn't be read; it never sits beside made-up zeros. *@
+   then the details. It replaces figures that couldn't be read; it never sits beside made-up zeros.
+   Decision 079: drawn like an Apple Health alert, a filled strip with the heading over a dark body. *@
 <div class="page-problem @Class" role="alert">
-    <Icon Path="@Icons.Material.Rounded.ErrorOutline" />
-    <div class="page-problem-text">
+    <div class="page-problem-head">
+        <Icon Path="@Icons.Material.Rounded.ErrorOutline" />
         <strong>@Title</strong>
-        @ChildContent
     </div>
+    @if (ChildContent is not null)
+    {
+        <div class="page-problem-text">
+            @ChildContent
+        </div>
+    }
 </div>
 
 @code {

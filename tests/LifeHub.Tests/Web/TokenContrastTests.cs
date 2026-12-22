@@ -11,12 +11,13 @@ public partial class TokenContrastTests
 {
     private static readonly Dictionary<string, string> Primitives = LoadPrimitives();
 
-    private static readonly string[] Surfaces = ["#0F1217", "#161A21", "#1D222B", "#0B0E13", "#0B0D12", "#12151B"];
+    // Dark theme (decision 079): black base, card, raised (sheets, dialogs), sidebar, media base, media raised.
+    private static readonly string[] Surfaces = ["#000000", "#1C1C1E", "#2C2C2E", "#0E0E10", "#08070C", "#17151C"];
 
     [Theory]
-    [InlineData("#F1F5FA")] // text-primary
-    [InlineData("#9AA6B8")] // text-muted
-    [InlineData("#8B95A7")] // text-subtle
+    [InlineData("#FFFFFF")] // text-primary
+    [InlineData("#AEAEB2")] // text-muted
+    [InlineData("#98989F")] // text-subtle
     [InlineData("#75A9FF")] // text-link
     [InlineData("#3FD18B")] // green
     [InlineData("#F26D6D")] // red
@@ -33,7 +34,7 @@ public partial class TokenContrastTests
     }
 
     [Theory]
-    [InlineData("#6B7585")] // border-interactive
+    [InlineData("#7C7C84")] // border-interactive
     [InlineData("#75A9FF")] // focus ring
     [InlineData("#A68BFF")] // media focus ring
     public void Interactive_borders_and_focus_rings_reach_3_to_1(string colour)
@@ -56,7 +57,7 @@ public partial class TokenContrastTests
     }
 
     // Light theme ([data-theme="light"]): base, card/raised, sidebar, media base, media raised, shell active row.
-    private static readonly string[] LightSurfaces = ["#F3F5F8", "#FFFFFF", "#EAEEF3", "#F2F1F7", "#FAF9FD", "#DCE2EA"];
+    private static readonly string[] LightSurfaces = ["#F2F2F7", "#FFFFFF", "#E9E9EE", "#F2F1F7", "#FAF9FD", "#DCE2EA"];
 
     [Theory]
     [InlineData("#12151B")] // text-primary
@@ -68,7 +69,7 @@ public partial class TokenContrastTests
     [InlineData("#7D5000")] // amber
     [InlineData("#6545CF")] // purple accent text
     [InlineData("#0B6A4A")] // teal accent text
-    [InlineData("#1D222B")] // shell accent (text in the palette and snackbars)
+    [InlineData("#2C2C2E")] // shell accent (text in the palette and snackbars)
     public void Light_text_colours_reach_4_5_to_1_on_every_light_surface(string text)
     {
         Assert.Contains(text, Primitives.Values, StringComparer.OrdinalIgnoreCase);
@@ -94,7 +95,34 @@ public partial class TokenContrastTests
     public void Light_fills_keep_their_text_readable()
     {
         Assert.True(Contrast("#0F1217", "#F2B45C") >= 4.5, "dark text on the amber banner and notification dot");
-        Assert.True(Contrast("#FFFFFF", "#1D222B") >= 4.5, "white on the shell accent (the tab bar's add button)");
+        Assert.True(Contrast("#FFFFFF", "#2C2C2E") >= 4.5, "white on the shell accent (the tab bar's add button)");
+    }
+
+    [Fact]
+    public void Apple_style_controls_stay_readable()
+    {
+        Assert.True(Contrast("#FFFFFF", "#D70015") >= 4.5, "white count on the red badge");
+        Assert.True(Contrast("#FFFFFF", "#636366") >= 4.5, "white text on the selected segment (dark theme)");
+        Assert.True(Contrast("#30D158", "#1C1C1E") >= 3, "a switch that's on, against a dark card");
+        Assert.True(Contrast("#248A3D", "#FFFFFF") >= 3, "a switch that's on, against a light card");
+        Assert.True(Contrast("#7C7C84", "#1C1C1E") >= 3, "a switch that's off keeps a 3:1 outline (dark)");
+        Assert.True(Contrast("#717A87", "#FFFFFF") >= 3, "a switch that's off keeps a 3:1 outline (light)");
+    }
+
+    [Fact]
+    public void Problem_strips_keep_their_heading_readable()
+    {
+        Assert.True(Contrast("#0F1217", "#F26D6D") >= 4.5, "dark text on the red strip (dark theme)");
+        Assert.True(Contrast("#FFFFFF", "#B02E2E") >= 4.5, "white text on the red strip (light theme)");
+    }
+
+    [Fact]
+    public void Dark_tab_bar_add_button_and_selected_tab_are_readable()
+    {
+        Assert.True(Contrast("#FFFFFF", "#4388F5") >= 3, "white plus on the blue glass Quick add button (an icon, so 3:1)");
+        Assert.True(Contrast("#FFFFFF", "#1D5BC4") >= 4.5, "white plus on the light theme's blue glass");
+        Assert.True(Contrast("#000000", "#D1D1D6") >= 4.5, "black on the shell accent (the tab bar's add button)");
+        Assert.True(Contrast("#75A9FF", "#2C2C2E") >= 3, "the selected tab's icon on the frosted bar");
     }
 
     private static Dictionary<string, string> LoadPrimitives()
