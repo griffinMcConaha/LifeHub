@@ -27,8 +27,16 @@ public sealed class PhotoReaderOptions
     /// <summary>How long to wait for one photo before falling back to the barcode or Match later.</summary>
     public int TimeoutSeconds { get; set; } = 120;
 
-    /// <summary>Background reading of Match later photos waits this much longer, since nobody is watching.</summary>
+    /// <summary>How long background reading of Match later photos waits for one photo: longer, since nobody is watching.</summary>
     public int BackgroundTimeoutSeconds { get; set; } = 600;
+
+    /// <summary><see cref="TimeoutSeconds"/>, kept inside the HTTP client's own limit.</summary>
+    public TimeSpan Timeout => Seconds(TimeoutSeconds);
+
+    /// <summary><see cref="BackgroundTimeoutSeconds"/>, kept inside the HTTP client's own limit.</summary>
+    public TimeSpan BackgroundTimeout => Seconds(BackgroundTimeoutSeconds);
+
+    private static TimeSpan Seconds(int seconds) => TimeSpan.FromSeconds(Math.Clamp(seconds, 5, 900));
 
     /// <summary>How long Ollama keeps the model after a reading; "-1" keeps it loaded (see <see cref="OllamaRequest.KeepAlive"/>).</summary>
     public string? KeepAlive { get; set; } = OllamaRequest.DefaultKeepAlive;
@@ -67,7 +75,7 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            cts.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 5, 900)));
+            cts.CancelAfter(options.Value.Timeout);
             var body = new JsonObject { ["model"] = options.Value.Model };
             using var response = await OllamaRequest.PostAsync(http.CreateClient(ClientName), root, "/api/generate", body, options.Value.KeepAlive, cts.Token);
         }
@@ -78,7 +86,10 @@ public sealed partial class OllamaPhotoReader(IHttpClientFactory http, IOptions<
     }
 
     public Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken) =>
-        ReadAsync(photo, hint, TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 5, 900)), cancellationToken);
+        ReadAsync(photo, hint, options.Value.Timeout, cancellationToken);
+
+    public Task<PhotoReading?> ReadInBackgroundAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken) =>
+        ReadAsync(photo, hint, options.Value.BackgroundTimeout, cancellationToken);
 
     public async Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, TimeSpan timeout, CancellationToken cancellationToken)
     {

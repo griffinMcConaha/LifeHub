@@ -111,6 +111,13 @@ public interface IRecordPhotoReader
     Task<PhotoReading?> ReadAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The same reading when nobody is watching (Match later), so a slow reader may take longer
+    /// before giving up. A reader that is never slow just reads.
+    /// </summary>
+    Task<PhotoReading?> ReadInBackgroundAsync(StoredImage photo, PhotoSubject hint, CancellationToken cancellationToken) =>
+        ReadAsync(photo, hint, cancellationToken);
+
+    /// <summary>
     /// Gets the reader ready ahead of a photo (a local model takes seconds to load). Best effort:
     /// never throws, and a reader with nothing to load does nothing.
     /// </summary>
