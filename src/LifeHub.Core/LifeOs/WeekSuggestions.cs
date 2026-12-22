@@ -247,7 +247,7 @@ public static partial class WeekSuggestions
             .Aggregate(RoutineDays.None, (all, d) => all | RoutineDaysExtensions.For(d));
         if (flags == RoutineDays.None) yield break;
         yield return new Suggestion(key, SuggestionKind.WindDown, "Read to wind down",
-            $"Winding down at the same time each night helps keep a steady bedtime of {Clock(ctx.Prefs.Bedtime)}.",
+            $"Winding down at the same time each night helps keep a steady bedtime of {Clocks.Time(ctx.Prefs.Bedtime)}.",
             Start: start, End: end, Days: flags);
     }
 
@@ -310,6 +310,4 @@ public static partial class WeekSuggestions
                 Date: best.Date, TaskId: task.Id);
         }
     }
-
-    public static string Clock(TimeOnly t) => Clocks.Time(t);
 }

@@ -1,6 +1,5 @@
 using LifeHub.Core.Common;
 using LifeHub.Core.LifeOs;
-using LifeHub.Core.Platform;
 using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Platform;
 using Microsoft.EntityFrameworkCore;
@@ -579,12 +578,12 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
                 Title = suggestion.Title, Days = suggestion.Days, Start = rs, End = re,
                 Kind = suggestion.Kind == SuggestionKind.WindDown ? BlockKind.Recovery : BlockKind.Routine,
             }, ct);
-            message = $"Added {block.Title} to your routine: {block.Days.Label()}, {WeekSuggestions.Clock(block.Start)} to {WeekSuggestions.Clock(block.End)}.";
+            message = $"Added {block.Title} to your routine: {block.Days.Label()}, {Clocks.Time(block.Start)} to {Clocks.Time(block.End)}.";
         }
         else if (suggestion.Date is { } day && suggestion.Start is { } s && suggestion.End is { } e)
         {
             await AddBlockAsync(suggestion.Title, day, s, e, suggestion.Kind == SuggestionKind.Hobby ? BlockKind.Recovery : BlockKind.Routine, ct);
-            message = $"Added {suggestion.Title} on {day.ToString("dddd", culture)} at {WeekSuggestions.Clock(s)}.";
+            message = $"Added {suggestion.Title} on {day.ToString("dddd", culture)} at {Clocks.Time(s)}.";
         }
         else throw new ArgumentException("That suggestion has nothing to add.", nameof(suggestion));
         await MarkHandledAsync(suggestion.Key, ct);

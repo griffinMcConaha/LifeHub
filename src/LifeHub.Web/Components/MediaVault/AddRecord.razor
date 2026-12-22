@@ -809,14 +809,7 @@
         }
     }
 
-    private async Task PickMatchPhotoAsync(InputFileChangeEventArgs e)
-    {
-        var resized = await e.File.RequestImageFileAsync("image/jpeg", 1600, 1600);
-        await using var stream = resized.OpenReadStream(6 * 1024 * 1024);
-        using var buffer = new MemoryStream();
-        await stream.CopyToAsync(buffer);
-        _matchPhoto = new StoredImage(buffer.ToArray(), "image/jpeg");
-    }
+    private async Task PickMatchPhotoAsync(InputFileChangeEventArgs e) => _matchPhoto = await PhotoUpload.ReadAsync(e.File, maxMegabytes: 6);
 
     private async Task SaveToMatchLaterAsync()
     {
@@ -865,9 +858,9 @@
                 }
                 catch (JSException) { /* no barcode then; the reader can still try */ }
             }
-            var image = await LoadImageAsync(e.File, 1600);
-            var forReader = await LoadImageAsync(e.File, OllamaPhotoReader.BestPhotoSide);
-            var preview = await LoadImageAsync(e.File, 320);
+            var image = await PhotoUpload.ReadAsync(e.File);
+            var forReader = await PhotoUpload.ReadAsync(e.File, OllamaPhotoReader.BestPhotoSide);
+            var preview = await PhotoUpload.ReadAsync(e.File, 320);
             if (barcode is null) PhotoFinder.WarmUp(); // load the model while the owner adds a label photo or presses Find
             _snaps.Add(new Snap
             {
@@ -886,15 +879,6 @@
         {
             _snapBusy = false;
         }
-    }
-
-    private static async Task<StoredImage> LoadImageAsync(IBrowserFile file, int maxSide)
-    {
-        var resized = await file.RequestImageFileAsync("image/jpeg", maxSide, maxSide);
-        await using var stream = resized.OpenReadStream(8 * 1024 * 1024);
-        using var buffer = new MemoryStream();
-        await stream.CopyToAsync(buffer);
-        return new StoredImage(buffer.ToArray(), "image/jpeg");
     }
 
     private void RemoveSnap(int index)
@@ -1053,9 +1037,9 @@
         _runoutNote = null;
         try
         {
-            var photo = await LoadImageAsync(e.File, 1600);
+            var photo = await PhotoUpload.ReadAsync(e.File);
             _runoutPhoto = photo;
-            var sides = await PhotoFinder.ReadRunoutAsync(await LoadImageAsync(e.File, OllamaPhotoReader.BestPhotoSide), _cts.Token);
+            var sides = await PhotoFinder.ReadRunoutAsync(await PhotoUpload.ReadAsync(e.File, OllamaPhotoReader.BestPhotoSide), _cts.Token);
             if (sides is null || sides.Count == 0)
             {
                 _runoutNoteWarn = true;

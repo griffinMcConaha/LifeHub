@@ -1,8 +1,8 @@
 using System.Globalization;
 using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
-using LifeHub.Core.LifeOs;
 using LifeHub.Core.Insights.Ask;
+using LifeHub.Core.LifeOs;
 
 namespace LifeHub.Core.Insights;
 

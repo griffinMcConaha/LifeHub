@@ -1,4 +1,3 @@
-using LifeHub.Core.MediaVault.Entities;
 
 namespace LifeHub.Core.MediaVault.Services;
 

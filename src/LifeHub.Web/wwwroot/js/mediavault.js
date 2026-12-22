@@ -361,9 +361,6 @@ export async function startScanner(video, dotnetRef, skip = null) {
   return handle;
 }
 
-/** Stops whatever scan is running (page left, Blazor disconnected). */
-export function stopAnyScanner() { activeScan?.stop(); }
-
 // ---------- Barcode from a still photo (also decoded on the device) ----------
 const imageBitmapOf = async (file) => {
   if (window.createImageBitmap) {

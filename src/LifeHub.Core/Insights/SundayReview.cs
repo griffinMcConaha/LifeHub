@@ -65,7 +65,6 @@ public sealed record SundayReview(
     IReadOnlyList<string> TopThree,
     bool GuidedDone)
 {
-    public DateOnly WeekEnd => WeekOf.AddDays(6);
     public bool IsEmpty => Sections.Count == 0 && Habits.All(h => h.Days == 0);
 }
 

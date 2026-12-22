@@ -33,7 +33,7 @@
                 }
                 else
                 {
-                    <p>@Duration(sp.MinutesLast30Days) across <span class="num">@sp.TracksLast30Days.ToString("N0")</span> tracks@(sp.TopAlbums.Count > 0 ? ". Albums you played through:" : ".")</p>
+                    <p>@PlayTime.Format(sp.MinutesLast30Days) across <span class="num">@sp.TracksLast30Days.ToString("N0")</span> tracks@(sp.TopAlbums.Count > 0 ? ". Albums you played through:" : ".")</p>
                     @if (sp.TopAlbums.Count > 0)
                     {
                         <ol class="mv-rank">
@@ -147,7 +147,7 @@
                 }
                 else
                 {
-                    <p>@Duration(_steam.MinutesThisMonth) this month, @Duration(_steam.MinutesLast30Days) in the last 30 days.</p>
+                    <p>@PlayTime.Format(_steam.MinutesThisMonth) this month, @PlayTime.Format(_steam.MinutesLast30Days) in the last 30 days.</p>
                     <table class="table mv-count-table steam-table">
                         <caption class="visually-hidden">Steam playtime per game, last 30 days</caption>
                         <thead><tr><th scope="col">Game</th><th scope="col" class="num">Time</th><th scope="col">Last played</th></tr></thead>
@@ -165,7 +165,7 @@
                                             @g.Name
                                         }
                                     </th>
-                                    <td class="num">@Duration(g.Minutes)</td>
+                                    <td class="num">@PlayTime.Format(g.Minutes)</td>
                                     <td>@g.LastPlayed.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)</td>
                                 </tr>
                             }
@@ -188,7 +188,7 @@
                             {
                                 <tr>
                                     <th scope="row"><a href="@($"/media/item/{Uri.EscapeDataString(g.GroupKey)}")">@g.Name</a>@if (g.Platform is { } platform) {<span class="subtle"> · @platform</span>}</th>
-                                    <td class="num">@Duration(g.Minutes)</td>
+                                    <td class="num">@PlayTime.Format(g.Minutes)</td>
                                     <td class="num">@g.Sessions</td>
                                 </tr>
                             }
@@ -241,6 +241,4 @@
         _spotify = await Streaming.SpotifyAsync();
         _steam = await Streaming.SteamAsync();
     }
-
-    private static string Duration(int minutes) => PlayTime.Format(minutes);
 }

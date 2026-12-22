@@ -3,7 +3,6 @@ using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault;
-using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.MediaVault.Services;
 
 namespace LifeHub.Core.Insights;
