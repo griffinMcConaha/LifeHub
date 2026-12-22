@@ -54,6 +54,7 @@
   --blue-300: #75A9FF;
   --teal-500: #3FBF8F;
   --purple-400: #A68BFF;
+  --pink-glow: #FF375F; /* Apple's pink, only ever a soft glow behind the page (decision 089), never text */
 
   /* Light theme primitives. Darker hues carry text on pale surfaces. */
   --paper-0: #FFFFFF;
@@ -172,14 +173,19 @@
       --glass-sheen       a soft light falling across the top of the glass
       --glass-lens        the brighter capsule under a selected tab
     Reduce transparency and Increase contrast swap these for solid fills (end of this file).
+    Decision 089 made the glass clearer: less gray fill, a stronger blur that lifts the colour behind it, and
+    brighter edges that catch the light on all four sides, as Apple's material does.
+      --glass-card-fill   the fill of a card when Settings > Appearance > Cards is set to Glass (not the default)
   */
-  --glass-fill: rgb(44 44 48 / .66);
-  --glass-fill-thick: rgb(36 36 40 / .86);
-  --glass-blur: blur(22px) saturate(190%);
-  --glass-rim: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 -1px 0 rgb(255 255 255 / .05), inset 0 0 0 1px rgb(255 255 255 / .09);
-  --glass-shadow: 0 12px 36px rgb(0 0 0 / .45), 0 2px 8px rgb(0 0 0 / .25);
-  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / .10), rgb(255 255 255 / 0) 45%);
-  --glass-lens: rgb(255 255 255 / .16);
+  --glass-fill: rgb(40 40 44 / .42);
+  --glass-fill-thick: rgb(30 30 34 / .74);
+  --glass-blur: blur(24px) saturate(220%);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 -1px 0 rgb(255 255 255 / .08), inset 1px 0 0 rgb(255 255 255 / .10), inset -1px 0 0 rgb(255 255 255 / .10), inset 0 0 0 .5px rgb(255 255 255 / .14);
+  --glass-shadow: 0 10px 30px rgb(0 0 0 / .36), 0 1px 3px rgb(0 0 0 / .2);
+  --glass-sheen: linear-gradient(160deg, rgb(255 255 255 / .16), rgb(255 255 255 / .03) 38%, rgb(255 255 255 / 0) 60%, rgb(255 255 255 / .05));
+  --glass-lens: rgb(255 255 255 / .18);
+  --glass-card-fill: rgb(255 255 255 / .07);
+  --glass-card-blur: blur(20px) saturate(180%);
   --glass-tint: rgb(67 136 245 / .88); /* tinted glass for the one main action, Quick add */
   --glass-tint-on: var(--white);
   --scroll-edge: rgb(0 0 0 / .7);       /* content fades into this under the bars */
@@ -239,8 +245,16 @@
   --button-primary-bg: var(--accent);
   --button-primary-text: var(--text-on-accent);
   --selection-bg: color-mix(in srgb, var(--accent) 18%, transparent);
-  /* The faint glow at the top of a page takes the module's colour, like Health's tinted backdrop. */
-  --page-glow: color-mix(in srgb, var(--accent) 12%, transparent);
+  /* The glow at the top of a page takes the module's colour, like Health's tinted backdrop, with a second
+     warmer one beside it (decision 089), so the glass over it has colour to pick up. */
+  --page-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+  --page-glow-2: color-mix(in srgb, var(--pink-glow) 22%, transparent);
+  --page-wash: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+[data-theme="light"], [data-theme="light"] [data-module] {
+  --page-glow: color-mix(in srgb, var(--accent) 16%, transparent);
+  --page-glow-2: color-mix(in srgb, var(--pink-glow) 12%, transparent);
+  --page-wash: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 /* ---------- Light theme: re-points tier 2 and the shell tokens that use primitives ---------- */
@@ -278,12 +292,13 @@
   --shell-active-bg: var(--paper-150);
   --shell-avatar-bg: var(--paper-150);
   --shell-theme-color: #F2F2F7;
-  --glass-fill: rgb(255 255 255 / .72);
-  --glass-fill-thick: rgb(255 255 255 / .88);
-  --glass-rim: inset 0 1px 0 rgb(255 255 255 / .95), inset 0 0 0 1px rgb(0 0 0 / .07);
-  --glass-shadow: 0 10px 30px rgb(0 0 0 / .12), 0 2px 6px rgb(0 0 0 / .06);
-  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / .55), rgb(255 255 255 / 0) 50%);
-  --glass-lens: rgb(0 0 0 / .07);
+  --glass-fill: rgb(255 255 255 / .52);
+  --glass-fill-thick: rgb(255 255 255 / .80);
+  --glass-rim: inset 0 1px 0 rgb(255 255 255 / 1), inset 0 -1px 0 rgb(255 255 255 / .5), inset 0 0 0 .5px rgb(0 0 0 / .08);
+  --glass-shadow: 0 10px 30px rgb(0 0 0 / .10), 0 1px 3px rgb(0 0 0 / .06);
+  --glass-sheen: linear-gradient(160deg, rgb(255 255 255 / .75), rgb(255 255 255 / .2) 40%, rgb(255 255 255 / 0) 65%);
+  --glass-lens: rgb(120 120 128 / .16);
+  --glass-card-fill: rgb(255 255 255 / .55);
   --glass-tint: rgb(29 91 196 / .92);
   --scroll-edge: rgb(242 242 247 / .75);
   --shell-glass-border: rgb(0 0 0 / .08);
@@ -304,20 +319,22 @@
 /* ---------- Glass and the device's accessibility settings (decision 087) ---------- */
 /* A browser that can't blur what's behind gets the thicker glass, so text on a bar never sits on sharp content. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root { --glass-fill: rgb(36 36 40 / .94); --glass-fill-thick: rgb(36 36 40 / .96); }
-  [data-theme="light"] { --glass-fill: rgb(255 255 255 / .94); --glass-fill-thick: rgb(255 255 255 / .96); }
+  :root { --glass-fill: rgb(36 36 40 / .94); --glass-fill-thick: rgb(36 36 40 / .96); --glass-card-fill: var(--surface-card); }
+  [data-theme="light"] { --glass-fill: rgb(255 255 255 / .94); --glass-fill-thick: rgb(255 255 255 / .96); --glass-card-fill: var(--paper-0); }
 }
 /* Reduce transparency: glass turns frosted-solid, nothing shows through. */
 @media (prefers-reduced-transparency: reduce) {
-  :root { --glass-fill: var(--gray-800); --glass-fill-thick: var(--gray-800); --glass-blur: none; --glass-sheen: none; --scroll-edge: var(--black); --glass-tint: var(--blue-500); --glass-tint-on: #0F1217; }
-  [data-theme="light"] { --glass-fill: var(--paper-0); --glass-fill-thick: var(--paper-0); --scroll-edge: var(--paper-50); --glass-tint: var(--blue-700); --glass-tint-on: var(--white); }
+  :root { --glass-fill: var(--gray-800); --glass-fill-thick: var(--gray-800); --glass-blur: none; --glass-sheen: none; --scroll-edge: var(--black); --glass-tint: var(--blue-500); --glass-tint-on: #0F1217;
+          --glass-card-fill: var(--surface-card); --glass-card-blur: none; }
+  [data-theme="light"] { --glass-fill: var(--paper-0); --glass-fill-thick: var(--paper-0); --scroll-edge: var(--paper-50); --glass-tint: var(--blue-700); --glass-tint-on: var(--white);
+          --glass-card-fill: var(--paper-0); }
 }
 /* Increase contrast: solid black or white, with a border you can see. */
 @media (prefers-contrast: more) {
   :root { --glass-fill: var(--black); --glass-fill-thick: var(--black); --glass-blur: none; --glass-sheen: none;
           --glass-rim: inset 0 0 0 1px var(--gray-300); --glass-lens: var(--gray-700); --shell-glass-border: var(--gray-300);
-          --glass-tint: var(--blue-500); --glass-tint-on: #0F1217; }
-  [data-theme="light"] { --glass-fill: var(--paper-0); --glass-fill-thick: var(--paper-0);
+          --glass-tint: var(--blue-500); --glass-tint-on: #0F1217; --glass-card-fill: var(--black); --glass-card-blur: none; }
+  [data-theme="light"] { --glass-fill: var(--paper-0); --glass-fill-thick: var(--paper-0); --glass-card-fill: var(--paper-0);
           --glass-rim: inset 0 0 0 1px var(--graphite-700); --glass-lens: var(--paper-150); --shell-glass-border: var(--graphite-700);
           --glass-tint: var(--blue-700); --glass-tint-on: var(--white); }
 }

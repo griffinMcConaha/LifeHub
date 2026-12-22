@@ -1,14 +1,24 @@
-@* Settings → Appearance: light, dark, or follow the device. Stored per browser by js/theme.js. *@
+@* Settings → Appearance: light, dark, or follow the device, and solid or glass cards. Stored per browser by js/theme.js. *@
 @inject IJSRuntime JS
 
 <article class="card settings-card" id="appearance" aria-labelledby="appearance-title">
     <h2 class="card-title" id="appearance-title"><Icon Path="@Icons.Material.Rounded.Contrast" />Appearance</h2>
     <fieldset class="choice-group" disabled="@(_choice is null)">
-        <legend class="visually-hidden">Theme</legend>
+        <legend class="appearance-legend">Theme</legend>
         @foreach (var (value, label, note) in Options)
         {
             <label class="check-row">
                 <input type="radio" name="theme" value="@value" checked="@(_choice == value)" @onchange="() => SetAsync(value)" />
+                <span>@label@(note is null ? "" : " ")<span class="subtle">@note</span></span>
+            </label>
+        }
+    </fieldset>
+    <fieldset class="choice-group" disabled="@(_cards is null)">
+        <legend class="appearance-legend">Cards</legend>
+        @foreach (var (value, label, note) in CardOptions)
+        {
+            <label class="check-row">
+                <input type="radio" name="cards" value="@value" checked="@(_cards == value)" @onchange="() => SetCardsAsync(value)" />
                 <span>@label@(note is null ? "" : " ")<span class="subtle">@note</span></span>
             </label>
         }
@@ -24,7 +34,15 @@
         ("dark", "Dark", null),
     ];
 
+    // Decision 089: glass cards are a second look to try; solid stays the default.
+    private static readonly (string Value, string Label, string? Note)[] CardOptions =
+    [
+        ("solid", "Solid", "(Apple's look: glass only on the bars and buttons)"),
+        ("glass", "Glass", "(cards are see-through too)"),
+    ];
+
     private string? _choice;
+    private string? _cards;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -32,10 +50,12 @@
         try
         {
             _choice = await JS.InvokeAsync<string>("lifehubTheme.get");
+            _cards = await JS.InvokeAsync<string>("lifehubCards.get");
         }
         catch (JSException)
         {
             _choice = "system";
+            _cards = "solid";
         }
         StateHasChanged();
     }
@@ -44,5 +64,11 @@
     {
         _choice = value;
         await JS.InvokeAsync<string>("lifehubTheme.set", value);
+    }
+
+    private async Task SetCardsAsync(string value)
+    {
+        _cards = value;
+        await JS.InvokeAsync<string>("lifehubCards.set", value);
     }
 }

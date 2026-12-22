@@ -1,0 +1,134 @@
+/*
+  More Liquid Glass (decision 089). Loaded last, after apple.css. Builds on decision 087's glass layer:
+    1. Colour behind the page, so the glass has something to pick up: the module's colour and a warm pink at
+       the top, as Health tints the top of its pages, and a faint wash of the module's colour lower down.
+    2. Controls that were still flat become glass: buttons, segmented controls, chips, the Ask field and the
+       top bar's search button. They get the sheen and the bright edges, not a blur (they sit on the page).
+    3. Motion: the selected tab's lens slides to the next tab (js/glass.js measures it), controls swell a
+       little when pressed, and the phone's tab bar shrinks while you scroll down and comes back when you scroll
+       up. Reduce motion keeps the same states without the movement.
+    4. A second look for cards, set in Settings > Appearance > Cards. Solid stays the default, because Apple
+       keeps glass for the controls that float over content; Glass makes cards see-through too.
+  tokens.css swaps every glass fill for a solid one under Reduce transparency and Increase contrast, and when
+  the browser can't blur, so text never sits on busy content in those cases.
+*/
+
+/* ---------- 1. Colour behind the page ---------- */
+.shell-main {
+  background:
+    radial-gradient(70% 380px at 8% -90px, var(--page-glow), transparent 72%) no-repeat,
+    radial-gradient(60% 340px at 96% -70px, var(--page-glow-2), transparent 72%) no-repeat,
+    var(--surface-base);
+}
+.shell-content { background: transparent; }
+/* A faint wash fixed behind the lower half of the screen, so the tab bar and glass cards always have some
+   colour under them, not only at the top of a page. */
+.shell-main { isolation: isolate; }
+.shell-main::before {
+  content: ""; position: fixed; inset: 40vh 0 0 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(90% 60% at 85% 100%, var(--page-wash), transparent 70%);
+}
+
+/* ---------- 2. Glass controls ---------- */
+/* Buttons: the gray capsule gains glass edges and a sheen. Hover keeps the stronger fill. */
+.btn:not(.btn-primary):not(.btn-ghost) { background: var(--glass-sheen), var(--fill-control); box-shadow: var(--glass-rim); }
+.btn:not(.btn-primary):not(.btn-ghost):hover { background: var(--glass-sheen), color-mix(in srgb, var(--text-primary) 18%, transparent); }
+.btn-primary { background: var(--glass-sheen), var(--button-primary-bg); box-shadow: var(--glass-rim); }
+.btn-primary:hover { background: var(--glass-sheen), color-mix(in srgb, var(--button-primary-bg) 88%, white); }
+.topbar-actions .btn, .topbar-actions .search-button { background: transparent; box-shadow: none; }
+
+/* Segmented controls: a glass track; the selected segment is the lens (it slides, see 3). */
+.fin-seg, .cv-seg, .segmented, .page-tabs { position: relative; background: var(--glass-sheen), var(--fill-control); box-shadow: var(--glass-rim); }
+.fin-seg .btn, .cv-seg .btn, .segmented .btn { background: transparent; box-shadow: none; }
+.fin-seg .btn[aria-pressed="true"], .cv-seg .btn[aria-pressed="true"], .segmented .btn[aria-pressed="true"],
+.shelf-controls .segmented .btn[aria-current="page"] {
+  background: var(--glass-sheen), var(--segment-selected); box-shadow: 0 2px 6px rgb(0 0 0 / .25), var(--glass-rim);
+}
+
+/* Chips and the Ask field. The field keeps its 3:1 outline (WCAG 1.4.11). */
+.chip { background: var(--glass-sheen), var(--fill-control); box-shadow: var(--glass-rim); }
+.chip[aria-pressed="true"] { background: var(--glass-sheen), var(--accent); }
+.home-ask .input { background: var(--glass-sheen), var(--input-bg); box-shadow: var(--glass-rim); }
+.search-button { background: var(--glass-sheen), var(--glass-lens); }
+
+/* Quick add: tinted glass with a brighter top edge and a soft glow of its own colour. */
+@media (max-width: 859.98px) {
+  .tab-add {
+    background: linear-gradient(160deg, rgb(255 255 255 / .34), rgb(255 255 255 / 0) 55%), var(--glass-tint);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), inset 0 0 0 .5px rgb(255 255 255 / .3),
+                0 6px 18px color-mix(in srgb, var(--glass-tint) 45%, transparent);
+  }
+}
+
+/* Focus: every control above draws its rim with box-shadow, so the ring is drawn alongside. */
+.btn:focus-visible, .chip:focus-visible, .home-ask .input:focus-visible,
+.fin-seg .btn:focus-visible, .cv-seg .btn:focus-visible, .segmented .btn:focus-visible { box-shadow: var(--focus-ring), var(--glass-rim); }
+
+/* ---------- 3. Motion ---------- */
+/* The sliding lens. js/glass.js sets data-lens on a track once it has measured the selected item and keeps
+   --lens-x/-y/-w/-h up to date; until then (or with no script) the selected item draws its own lens. */
+[data-lens]::before {
+  content: ""; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+  width: var(--lens-w); height: var(--lens-h); transform: translate(var(--lens-x), var(--lens-y));
+  border-radius: var(--radius-pill);
+  background: var(--glass-sheen), var(--glass-lens); box-shadow: var(--glass-rim);
+}
+[data-lens="moving"]::before {
+  transition: transform 460ms cubic-bezier(.32, 1.32, .44, 1), width 460ms cubic-bezier(.32, 1.32, .44, 1), height 300ms ease;
+}
+[data-lens] > * { position: relative; z-index: 1; }
+/* The selected item hands its own lens to the sliding one; heavier text still marks it, not colour alone. */
+[data-lens] > .tab-link.active, [data-lens] > .page-tab[aria-current="page"],
+[data-lens] > .btn[aria-pressed="true"], [data-lens] > .btn[aria-current="page"],
+.shelf-controls [data-lens] > .btn[aria-current="page"] { background: transparent; box-shadow: none; }
+[data-lens].fin-seg::before, [data-lens].cv-seg::before, [data-lens].segmented::before {
+  background: var(--glass-sheen), var(--segment-selected); box-shadow: 0 2px 6px rgb(0 0 0 / .25), var(--glass-rim);
+}
+/* Focus on the selected item still shows (its own shadow is cleared above). */
+[data-lens] > .tab-link.active:focus-visible, [data-lens] > .page-tab[aria-current="page"]:focus-visible,
+[data-lens] > .btn[aria-pressed="true"]:focus-visible, [data-lens] > .btn[aria-current="page"]:focus-visible { box-shadow: var(--focus-ring); }
+
+/* Press: glass controls swell a little and brighten, as Apple's do, and settle back with a spring. */
+.btn, .chip, .tab-link, .page-tab, .tab-add {
+  transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1), filter 160ms ease, background-color var(--duration-fast);
+}
+.btn:active, .chip:active, .page-tab:active { transform: scale(1.04); filter: brightness(1.12); }
+.tab-link:active, .tab-add:active { transform: scale(1.1); filter: brightness(1.15); }
+
+/* The phone's tab bar shrinks while you scroll down (js/glass.js sets data-tabbar="small") and grows back
+   when you scroll up, as iOS 26's does. The labels fold away; every tab stays a 44px target. */
+@media (max-width: 859.98px) {
+  .tabbar { transition: left 320ms cubic-bezier(.3, 1.2, .5, 1), right 320ms cubic-bezier(.3, 1.2, .5, 1), height 320ms cubic-bezier(.3, 1.2, .5, 1); }
+  .tab-link > span { transition: opacity 180ms ease, font-size 260ms ease; }
+  [data-tabbar="small"] .tabbar { left: 15%; right: 15%; height: 52px; }
+  [data-tabbar="small"] .tab-link { min-height: 44px; }
+  [data-tabbar="small"] .tab-link > span { opacity: 0; font-size: 0; }
+  [data-tabbar="small"] .tab-add { width: 44px; height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-lens="moving"]::before, .tabbar, .tab-link > span, .btn, .chip, .tab-link, .page-tab, .tab-add { transition: none; }
+  .btn:active, .chip:active, .page-tab:active, .tab-link:active, .tab-add:active { transform: none; }
+}
+
+/* ---------- 4. Glass cards (Settings > Appearance > Cards: Glass) ---------- */
+[data-cards="glass"] .card, [data-cards="glass"] .glance, [data-cards="glass"] .home-coming ul {
+  background: var(--glass-sheen), var(--glass-card-fill);
+  backdrop-filter: var(--glass-card-blur); -webkit-backdrop-filter: var(--glass-card-blur);
+  border-color: transparent;
+  box-shadow: var(--glass-rim), var(--card-shadow);
+}
+[data-cards="glass"] .card:focus-visible, [data-cards="glass"] .glance:focus-visible {
+  box-shadow: var(--focus-ring), var(--glass-rim), var(--card-shadow);
+}
+/* A card inside a card stays plain, so glass never stacks on glass. */
+[data-cards="glass"] .card .card { backdrop-filter: none; -webkit-backdrop-filter: none; background: transparent; box-shadow: var(--glass-rim); }
+
+/* ---------- The phone's top bar at the top of a page ---------- */
+/* Before anything has scrolled under it, the bar is clear, so the page's glow shows behind the big title, as
+   on iOS. The fade behind the bar comes in once content starts to scroll under it. */
+@media (max-width: 859.98px) {
+  .topbar::before { opacity: 0; transition: opacity var(--duration-base) var(--ease-standard); }
+  [data-scrolled] .topbar::before { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .topbar::before { transition: none; } }
