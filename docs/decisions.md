@@ -909,7 +909,9 @@ and the installed app sometimes kept that extra scroll after the keyboard closed
 (the tab bar, the fade behind it, the top bar) moved up with it. Now, once nothing is being typed in (after the
 field loses focus, the visible area grows back, the app comes back to the front or the phone turns), js/glass.js
 takes back any scroll past the page's end and folds a visible area left below the page back into its scroll.
-Pinch zoom is left alone. tests/a11y/viewport.mjs plays the keyboard's part in WebKit and Chromium (focus a field,
+It never moves the page while a finger is down, while a field has focus, or while the page is still moving
+(a scroll or the bounce at either end): it waits until the page has been still for a quarter of a second. Pinch
+zoom is left alone. tests/a11y/viewport.mjs plays the keyboard's part in WebKit and Chromium (focus a field,
 shrink the window by a keyboard's height, scroll to the end, close it, restore the window) on Home, LifeOS, Media
 and Finance, and checks the tab bar is at the bottom, the top bar at the top and the page inside its end. Neither
 engine can open an iPhone keyboard, so the test guards the fix but couldn't show the fault itself.

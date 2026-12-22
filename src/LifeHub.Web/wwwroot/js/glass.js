@@ -170,8 +170,16 @@
     var a = document.activeElement;
     return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
+  // Never while a finger is down, while the page is still moving (a scroll or the bounce at either end), or
+  // while a field has focus: it waits until the page has been still for a moment and then looks again.
+  var touching = false, lastMove = 0;
+  document.addEventListener("touchstart", function () { touching = true; }, { passive: true, capture: true });
+  document.addEventListener("touchend", function () { touching = false; }, { passive: true, capture: true });
+  document.addEventListener("touchcancel", function () { touching = false; }, { passive: true, capture: true });
+  window.addEventListener("scroll", function () { lastMove = Date.now(); }, { passive: true });
   function settleViewport() {
     if (typing()) return false;
+    if (touching || Date.now() - lastMove < 250) { settleSoon(300); return false; }
     var vv = window.visualViewport;
     var max = Math.max(0, root.scrollHeight - window.innerHeight);
     var y = window.scrollY;
