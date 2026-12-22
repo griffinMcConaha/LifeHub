@@ -128,9 +128,10 @@ public sealed class ClosetService(IDbContextFactory<LifeHubDbContext> dbFactory,
     /// <summary>The oldest piece with a photo still to read, leaving out <paramref name="skip"/> (already tried this round).</summary>
     public async Task<ClothingItem?> NextToReadAsync(IReadOnlyCollection<int> skip, CancellationToken ct = default)
     {
+        int[] tried = [.. skip]; // an array, which both databases take as one parameter
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         return await db.ClothingItems.AsNoTracking()
-            .Where(i => ((i.PhotoPath != null && i.PhotoReadAt == null) || (i.TagPhotoPath != null && i.TagReadAt == null)) && !skip.Contains(i.Id))
+            .Where(i => ((i.PhotoPath != null && i.PhotoReadAt == null) || (i.TagPhotoPath != null && i.TagReadAt == null)) && !tried.Contains(i.Id))
             .OrderBy(i => i.Id)
             .FirstOrDefaultAsync(ct);
     }
