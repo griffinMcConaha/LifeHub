@@ -66,7 +66,7 @@ public static class NavRegistry
     public static readonly NavItem Calendar = new("Calendar", "/calendar", Icons.Material.Rounded.CalendarMonth);
     public static readonly NavItem Cavs = new("Cavs", "/cavs", Icons.Material.Rounded.SportsBasketball, Keywords: "cavaliers basketball games tickets season plan exchange seatgeek member events");
     public static readonly NavItem ClosetPieces = new("Pieces", "/closet", Icons.Material.Rounded.Checkroom, Keywords: "clothes shirt pants shoes size scan photo");
-    public static readonly NavItem ClosetWear = new("What to wear", "/closet/wear", Icons.Material.Rounded.WbSunny, Keywords: "outfit ideas today tomorrow weather dress");
+    public static readonly NavItem ClosetWear = new("Outfits", "/closet/wear", Icons.Material.Rounded.WbSunny, Keywords: "what to wear outfit ideas today tomorrow weather dress");
     public static readonly NavItem ClosetGaps = new("Gaps", "/closet/gaps", Icons.Material.Rounded.Rule, Keywords: "closet missing need sizes");
     public static readonly NavItem Closet = new("Closet", "/closet", Icons.Material.Rounded.Checkroom,
         Children: [ClosetPieces, ClosetWear, ClosetGaps], Keywords: "clothes clothing wardrobe");
