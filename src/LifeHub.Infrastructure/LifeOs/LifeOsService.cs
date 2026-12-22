@@ -63,7 +63,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             Title = title.Trim(),
             EstimateMinutes = minutes,
             PlannedFor = plannedFor,
-            Area = string.IsNullOrWhiteSpace(area) ? null : area.Trim(),
+            Area = TypedText.OrNull(area),
             Priority = priority,
             State = plannedFor is null ? TaskState.Inbox : TaskState.Next,
             CreatedAt = NowUtc,
@@ -86,8 +86,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             EstimateMinutes = minutes,
             PlannedFor = today ? Today : null,
             DueDate = due,
-            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
-            Link = string.IsNullOrWhiteSpace(link) ? null : link.Trim(),
+            Notes = TypedText.OrNull(notes),
+            Link = TypedText.OrNull(link),
             State = today ? TaskState.Next : TaskState.Inbox,
             CreatedAt = NowUtc,
         };
@@ -152,8 +152,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
 
         var dueChanged = task.DueDate != edit.DueDate;
         task.Title = edit.Title.Trim();
-        task.Notes = Blank(edit.Notes);
-        task.Area = Blank(edit.Area);
+        task.Notes = TypedText.OrNull(edit.Notes);
+        task.Area = TypedText.OrNull(edit.Area);
         task.Priority = edit.Priority;
         task.EstimateMinutes = edit.EstimateMinutes;
         task.DueDate = edit.DueDate;
@@ -204,8 +204,6 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
 
     private static async Task RemoveNextCopyAsync(LifeHubDbContext db, int id, CancellationToken ct) =>
         await db.LifeTasks.Where(t => t.RepeatedFromId == id && t.State != TaskState.Done && t.State != TaskState.Dropped).ExecuteDeleteAsync(ct);
-
-    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     public async Task PlanTaskAsync(int id, DateOnly? day, CancellationToken ct = default)
     {
@@ -280,7 +278,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         row.Energy = Clamp(input.Energy);
         row.Mood = Clamp(input.Mood);
         row.MovementMinutes = input.MovementMinutes;
-        row.Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim();
+        row.Notes = TypedText.OrNull(input.Notes);
         await db.SaveChangesAsync(ct);
     }
 
@@ -505,8 +503,8 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         row.Start = input.Start;
         row.End = input.End;
         row.Kind = input.Kind;
-        row.Area = Blank(input.Area);
-        row.Notes = Blank(input.Notes);
+        row.Area = TypedText.OrNull(input.Area);
+        row.Notes = TypedText.OrNull(input.Notes);
         await db.SaveChangesAsync(ct);
         return row;
     }
@@ -629,7 +627,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         row.Priority1 = priorities.ElementAtOrDefault(0);
         row.Priority2 = priorities.ElementAtOrDefault(1);
         row.Priority3 = priorities.ElementAtOrDefault(2);
-        row.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        row.Notes = TypedText.OrNull(notes);
         await db.SaveChangesAsync(ct);
     }
 }

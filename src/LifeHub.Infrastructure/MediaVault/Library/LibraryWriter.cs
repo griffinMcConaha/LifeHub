@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.MediaVault;
 using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.MediaVault.Lookup;
@@ -76,14 +77,14 @@ public sealed partial class LibraryWriter(
         {
             MediaCondition = draft.MediaCondition,
             SleeveCondition = draft.SleeveCondition,
-            GradingNotes = Trim(draft.GradingNotes),
-            Shelf = Trim(draft.Shelf),
+            GradingNotes = TypedText.OrNull(draft.GradingNotes),
+            Shelf = TypedText.OrNull(draft.Shelf),
             PricePaid = draft.PricePaid,
-            Store = Trim(draft.Store),
+            Store = TypedText.OrNull(draft.Store),
             Acquired = draft.Acquired,
             PurchaseDate = draft.PurchaseDate,
             Rating = draft.Rating is >= 1 and <= 5 ? draft.Rating : null,
-            Notes = Trim(draft.Notes),
+            Notes = TypedText.OrNull(draft.Notes),
             Source = draft.Source,
             ShelfSessionId = draft.ShelfSessionId,
             DiscogsInstanceId = draft.DiscogsInstanceId,
@@ -132,15 +133,15 @@ public sealed partial class LibraryWriter(
         {
             MediaCondition = draft.MediaCondition,
             SleeveCondition = draft.SleeveCondition,
-            Shelf = Trim(draft.Shelf),
+            Shelf = TypedText.OrNull(draft.Shelf),
             PricePaid = draft.PricePaid,
-            Store = Trim(draft.Store),
+            Store = TypedText.OrNull(draft.Store),
             PurchaseDate = draft.PurchaseDate,
             Source = draft.Source,
             ShelfSessionId = draft.ShelfSessionId,
             DiscogsInstanceId = draft.DiscogsInstanceId,
-            GradingNotes = Trim(draft.GradingNotes),
-            Notes = Trim(draft.Notes),
+            GradingNotes = TypedText.OrNull(draft.GradingNotes),
+            Notes = TypedText.OrNull(draft.Notes),
         };
         Ownership.AddCopy(release, copy, now);
         AttachRunoutReadings(release, copy, draft.RunoutReadings);
@@ -264,8 +265,6 @@ public sealed partial class LibraryWriter(
             LogCoverFailed(logger, release.Id, ex.Message);
         }
     }
-
-    private static string? Trim(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Added copy to release {ReleaseId} ({Kind})")]
     private static partial void LogAdded(ILogger logger, int releaseId, OwnershipKind kind);

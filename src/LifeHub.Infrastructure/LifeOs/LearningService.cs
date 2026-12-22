@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.LifeOs;
 using LifeHub.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -16,8 +17,6 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
     /// <summary>Every built-in lesson that may have been learned, for reviews: the track can drop lessons you learned before.</summary>
     public IReadOnlyList<SkillLesson> AllLessons { get; init; } = [.. FreeRtosPath.Lessons, .. EmbeddedTrack.Lessons];
 
-    private static string Text(string value, int max) { var t = value.Trim(); return t.Length <= max ? t : t[..max]; }
-    private static string? Optional(string? value, int max) => string.IsNullOrWhiteSpace(value) ? null : Text(value, max);
 
     // ---------- Today's skill ----------
 
@@ -32,7 +31,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         if (Learning.PickForToday(history, topics, Track, Today) is { } pick)
         {
             // An open pick from an earlier day isn't covered, so it comes back first in line.
-            current = new DailySkill { Date = Today, SkillKey = pick.SkillKey, TopicId = pick.TopicId, Title = Text(pick.Title, 300), Area = Optional(pick.Area, 100), Status = DailySkillStatus.Open };
+            current = new DailySkill { Date = Today, SkillKey = pick.SkillKey, TopicId = pick.TopicId, Title = TypedText.Trimmed(pick.Title, 300), Area = TypedText.OrNull(pick.Area, 100), Status = DailySkillStatus.Open };
             db.DailySkills.Add(current);
             await db.SaveChangesAsync(ct);
             history.Add(current);
@@ -82,7 +81,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         pick.Status = DailySkillStatus.Learned;
         pick.AnsweredAt = NowUtc;
         pick.ReadAt ??= NowUtc;
-        pick.Explanation = Optional(explanation, 4000);
+        pick.Explanation = TypedText.OrNull(explanation, 4000);
         db.LearningSessions.Add(new LearningSession
         {
             Date = Today, Kind = LearningKind.Skill, Topic = pick.Title, Area = pick.Area,
@@ -123,7 +122,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
             var current = Learning.Current(history, Today);
             if (current is null || current.Status == DailySkillStatus.Open) return View(current, history, topics);
             if (Learning.Next(history, topics, Track, Today) is not { } pick) return View(current, history, topics);
-            db.DailySkills.Add(new DailySkill { Date = Today, SkillKey = pick.SkillKey, TopicId = pick.TopicId, Title = Text(pick.Title, 300), Area = Optional(pick.Area, 100), Status = DailySkillStatus.Open });
+            db.DailySkills.Add(new DailySkill { Date = Today, SkillKey = pick.SkillKey, TopicId = pick.TopicId, Title = TypedText.Trimmed(pick.Title, 300), Area = TypedText.OrNull(pick.Area, 100), Status = DailySkillStatus.Open });
             await db.SaveChangesAsync(ct);
         }
         return await TodayAsync(ct);
@@ -154,7 +153,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
                     current.AnsweredAt = now;
                     continue;
                 }
-                db.DailySkills.Add(new DailySkill { Date = Today, SkillKey = l.Key, Title = Text(l.Title, 300), Area = Optional(l.Area, 100), Status = DailySkillStatus.Known, AnsweredAt = now, FromCheck = true });
+                db.DailySkills.Add(new DailySkill { Date = Today, SkillKey = l.Key, Title = TypedText.Trimmed(l.Title, 300), Area = TypedText.OrNull(l.Area, 100), Status = DailySkillStatus.Known, AnsweredAt = now, FromCheck = true });
             }
             await db.SaveChangesAsync(ct);
             movedOn = current?.Status == DailySkillStatus.Known && lessons.Any(l => l.Key == current.SkillKey);
@@ -229,8 +228,8 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         db.LearningSessions.Add(new LearningSession
         {
-            Date = Today, Kind = LearningKind.Review, SkillKey = lesson.Key, Topic = Text(lesson.Title, 300), Area = Optional(lesson.Area, 100),
-            Minutes = Math.Clamp(minutes ?? LessonReviews.DefaultMinutes, 1, 600), Note = Optional(explanation, 4000),
+            Date = Today, Kind = LearningKind.Review, SkillKey = lesson.Key, Topic = TypedText.Trimmed(lesson.Title, 300), Area = TypedText.OrNull(lesson.Area, 100),
+            Minutes = Math.Clamp(minutes ?? LessonReviews.DefaultMinutes, 1, 600), Note = TypedText.OrNull(explanation, 4000),
             Right = good ? 1 : 0, Total = 1, CreatedAt = NowUtc,
         });
         var back = 0;
@@ -271,7 +270,7 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
     public async Task<LearningTopic> AddTopicAsync(string title, string? area, string? notes, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var t = new LearningTopic { Title = Text(title, 300), Area = Optional(area, 100), Notes = Optional(notes, 4000), CreatedAt = NowUtc };
+        var t = new LearningTopic { Title = TypedText.Trimmed(title, 300), Area = TypedText.OrNull(area, 100), Notes = TypedText.OrNull(notes, 4000), CreatedAt = NowUtc };
         db.LearningTopics.Add(t);
         await db.SaveChangesAsync(ct);
         return t;
@@ -298,8 +297,8 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var s = new LearningSession
         {
-            Date = date ?? Today, Kind = kind, Topic = Text(topic, 300), Area = Optional(area, 100), Minutes = Math.Clamp(minutes, 1, 600),
-            Note = Optional(note, 4000), Right = right, Total = total, CreatedAt = NowUtc,
+            Date = date ?? Today, Kind = kind, Topic = TypedText.Trimmed(topic, 300), Area = TypedText.OrNull(area, 100), Minutes = Math.Clamp(minutes, 1, 600),
+            Note = TypedText.OrNull(note, 4000), Right = right, Total = total, CreatedAt = NowUtc,
         };
         db.LearningSessions.Add(s);
         await db.SaveChangesAsync(ct);
@@ -340,11 +339,11 @@ public sealed class LearningService(IDbContextFactory<LifeHubDbContext> dbFactor
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var existing = await db.StudyCards.AsNoTracking().ToListAsync(ct);
         // Join a deck that's already there under its own spelling, so "rust" and "Rust" stay one deck.
-        var typed = Text(deck, 100);
+        var typed = TypedText.Trimmed(deck, 100);
         var name = existing.Select(c => c.Deck).FirstOrDefault(d => string.Equals(d, typed, StringComparison.CurrentCultureIgnoreCase)) ?? typed;
         var fresh = Learning.NewCards(new SkillLesson("", "", "", "", "", [.. cards.Where(c => !string.IsNullOrWhiteSpace(c.Front) && !string.IsNullOrWhiteSpace(c.Back))]), existing, name);
         foreach (var c in fresh)
-            db.StudyCards.Add(new StudyCard { Deck = name, Front = Text(c.Front, 2000), Back = Text(c.Back, 4000), Box = 1, DueOn = Today, CreatedAt = NowUtc });
+            db.StudyCards.Add(new StudyCard { Deck = name, Front = TypedText.Trimmed(c.Front, 2000), Back = TypedText.Trimmed(c.Back, 4000), Box = 1, DueOn = Today, CreatedAt = NowUtc });
         await db.SaveChangesAsync(ct);
         return fresh.Count;
     }
