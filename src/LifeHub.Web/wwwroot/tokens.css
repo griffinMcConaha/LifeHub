@@ -249,16 +249,16 @@
   --selection-bg: color-mix(in srgb, var(--accent) 18%, transparent);
   /* The glow at the top of a page takes the module's colour, like Health's tinted backdrop, with a second
      warmer one beside it (decision 090), so the glass over it has colour to pick up. */
-  --page-glow: color-mix(in srgb, var(--accent) 42%, transparent);
-  --page-glow-2: color-mix(in srgb, var(--pink-glow) 30%, transparent);
-  --page-wash: color-mix(in srgb, var(--accent) 16%, transparent);
-  --page-wash-2: color-mix(in srgb, var(--pink-glow) 10%, transparent);
+  --page-glow: color-mix(in srgb, var(--accent) 58%, transparent);
+  --page-glow-2: color-mix(in srgb, var(--pink-glow) 42%, transparent);
+  --page-wash: color-mix(in srgb, var(--accent) 26%, transparent);
+  --page-wash-2: color-mix(in srgb, var(--pink-glow) 16%, transparent);
 }
 [data-theme="light"], [data-theme="light"] [data-module] {
-  --page-glow: color-mix(in srgb, var(--accent) 24%, transparent);
-  --page-glow-2: color-mix(in srgb, var(--pink-glow) 16%, transparent);
-  --page-wash: color-mix(in srgb, var(--accent) 10%, transparent);
-  --page-wash-2: color-mix(in srgb, var(--pink-glow) 7%, transparent);
+  --page-glow: color-mix(in srgb, var(--accent) 34%, transparent);
+  --page-glow-2: color-mix(in srgb, var(--pink-glow) 24%, transparent);
+  --page-wash: color-mix(in srgb, var(--accent) 14%, transparent);
+  --page-wash-2: color-mix(in srgb, var(--pink-glow) 10%, transparent);
 }
 
 /* ---------- Light theme: re-points tier 2 and the shell tokens that use primitives ---------- */

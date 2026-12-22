@@ -16,8 +16,8 @@
 /* ---------- 1. Colour behind the page ---------- */
 .shell-main {
   background:
-    radial-gradient(120% 560px at 12% -170px, var(--page-glow), transparent 70%) no-repeat,
-    radial-gradient(95% 480px at 100% -120px, var(--page-glow-2), transparent 70%) no-repeat,
+    radial-gradient(140% 760px at 10% -260px, var(--page-glow), transparent 68%) no-repeat,
+    radial-gradient(110% 640px at 100% -200px, var(--page-glow-2), transparent 68%) no-repeat,
     var(--surface-base);
 }
 .shell-content { background: transparent; }
