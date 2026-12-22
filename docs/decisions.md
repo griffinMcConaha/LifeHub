@@ -812,3 +812,11 @@ Asked and answered with the owner:
 - **Not used, and why:** store pages (LEGO.com, Nintendo eShop, Amazon, Target, Walmart, Best Buy's site) aren't scraped: their terms forbid automated access. Nintendo has no public price API. Best Buy's API refuses keys for free email addresses. Amazon's needs an affiliate account with sales. BrickLink and Brickset don't give current shop prices for a sealed set.
 - **Newest price only.** Each check replaces the last; a failed check clears the price (an old one can't be shown as current) but keeps the alert state, so the same price isn't pushed twice. Watches live in `mv_price_watches`; removing a record removes its watch.
 - **Off until set up.** Each source says on the page when its key is missing. The demo and tests never call IsThereAnyDeal or eBay. Setup: [`docs/price-watch.md`](price-watch.md).
+
+## 091 · Mail to follow up
+
+- **Why:** you asked for LifeHub to look at your email for follow-ups you should make.
+- **Insights → Mail to follow up**, through the one mail link (decision 080). Two kinds, by fixed rules: a mail from a person in the last two weeks that asks you something (a question mark, or "can you", "let me know" and the like, in their own words above any quoted reply), a day old or more, with nothing from you on the same subject since; and a mail you sent that asks something, three days old or more, with no answer on that subject. Subjects match with "Re:" and "Fwd:" dropped. Mail from services and lists (no-reply, notifications, receipts and the like) and Gmail's promotions, social, updates and forums tabs are left out. At most eight, replies first.
+- **You choose what happens.** **Add as a task** makes a 10-minute task for today ("Reply to Dana: Saturday plans") in the Mail area. **Hide** drops it. Nothing is sent, marked, moved or labelled in your mail.
+- **What's kept:** mail is read into memory, checked at most every half hour unless you press **Check again**, and dropped. Only a short hash of each follow-up you hid or turned into a task is stored (`insights.followups.handled`).
+- **Setup:** the same app password as Finance (`Mail:Imap:User`, `Mail:Imap:AppPassword`). Without it the card says so.
