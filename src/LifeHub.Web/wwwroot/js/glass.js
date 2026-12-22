@@ -14,12 +14,24 @@
     [".fin-seg, .cv-seg, .segmented", '.btn[aria-pressed="true"], .btn[aria-current="page"]']
   ];
 
+  // Any change in a track's or its selected item's size (the tab bar shrinking or growing on scroll, a font
+  // arriving, the window turning) measures again. A transition's end isn't enough: with Reduce motion on there
+  // is no transition, so the lens kept its old size when the bar shrank.
+  var watched = typeof WeakSet === "function" ? new WeakSet() : null;
+  var sizes = typeof ResizeObserver === "function" ? new ResizeObserver(function () { schedule(); }) : null;
+  function watch(el) {
+    if (!sizes || !watched || watched.has(el)) return;
+    watched.add(el); sizes.observe(el);
+  }
+
   function place() {
     for (var t = 0; t < TRACKS.length; t++) {
       var tracks = document.querySelectorAll(TRACKS[t][0]);
       for (var i = 0; i < tracks.length; i++) {
         var track = tracks[i];
+        watch(track);
         var sel = track.querySelector(":scope > " + TRACKS[t][1].split(", ").join(", :scope > "));
+        if (sel) watch(sel);
         if (!sel || sel.offsetWidth === 0) { track.removeAttribute("data-lens"); continue; }
         if (track.getAttribute("data-lens") === "dragging") continue;
         var s = track.style;
@@ -137,12 +149,13 @@
     var small = y > 160 && dy > 0;
     if (small !== (root.getAttribute("data-tabbar") === "small")) {
       if (small) root.setAttribute("data-tabbar", "small"); else root.removeAttribute("data-tabbar");
+      schedule();
     }
     lastY = y;
   }
   window.addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("focusin", function (e) {
-    if (e.target.closest && e.target.closest(".tabbar")) root.removeAttribute("data-tabbar");
+    if (e.target.closest && e.target.closest(".tabbar") && root.hasAttribute("data-tabbar")) { root.removeAttribute("data-tabbar"); schedule(); }
   });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
