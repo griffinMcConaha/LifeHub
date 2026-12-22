@@ -5,6 +5,8 @@
 //     that slides when the selection moves. Blazor re-renders these, so a MutationObserver re-measures.
 //  2. The phone's tab bar shrinks while scrolling down and grows back on scrolling up (data-tabbar="small").
 //  3. Decision 094: the tab bar's lens takes the selected tab's colour, and a finger can drag it to a tab.
+//  4. Decision 097: after the iPhone's keyboard closes, the page is put back inside its own end, so the fixed
+//     bars come back to the top and bottom of the screen.
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -157,6 +159,35 @@
   document.addEventListener("focusin", function (e) {
     if (e.target.closest && e.target.closest(".tabbar") && root.hasAttribute("data-tabbar")) { root.removeAttribute("data-tabbar"); schedule(); }
   });
+
+  // Decision 097: the keyboard leaves the bars partway up the screen. While the keyboard is open the page can
+  // scroll further than its end, by the keyboard's height, and an installed web app on an iPhone can keep that
+  // extra scroll after the keyboard closes. Everything fixed (the tab bar, the fade behind it, the top bar)
+  // stays with the layout viewport, so it ends up that far up the screen, with empty space below the page.
+  // Once nothing is being typed in, any scroll past the end is taken back, and a visual viewport left below
+  // the layout viewport (not from pinch zoom) is folded back into the page's own scroll.
+  function typing() {
+    var a = document.activeElement;
+    return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+  function settleViewport() {
+    if (typing()) return false;
+    var vv = window.visualViewport;
+    var max = Math.max(0, root.scrollHeight - window.innerHeight);
+    var y = window.scrollY;
+    var offset = vv && Math.abs(vv.scale - 1) < 0.01 ? vv.offsetTop : 0;
+    var want = Math.min(max, y + (offset > 1 ? offset : 0));
+    if (y > max + 1 || offset > 1) { window.scrollTo(window.scrollX, want); return true; }
+    return false;
+  }
+  var settleTimer = 0;
+  function settleSoon(ms) { clearTimeout(settleTimer); settleTimer = setTimeout(settleViewport, ms || 120); }
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { settleSoon(); });
+  // The keyboard takes about a quarter of a second to slide away after the field loses focus.
+  document.addEventListener("focusout", function () { settleSoon(350); });
+  window.addEventListener("pageshow", function () { settleSoon(); });
+  window.addEventListener("orientationchange", function () { settleSoon(400); });
+  window.lifehubViewport = { settle: settleViewport };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

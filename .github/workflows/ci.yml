@@ -155,7 +155,12 @@ jobs:
         working-directory: tests/a11y
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
+      - name: Bars stay put after the phone keyboard closes (WebKit and Chromium)
+        working-directory: tests/a11y
+        run: |
+          BASE_URL=http://localhost:5249 BROWSER=webkit node viewport.mjs
+          BASE_URL=http://localhost:5249 BROWSER=chromium node viewport.mjs
       - name: Audit every screen, desktop and phone
         working-directory: tests/a11y
         run: BASE_URL=http://localhost:5249 npm run audit
