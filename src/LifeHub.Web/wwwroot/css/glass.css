@@ -27,23 +27,37 @@ body { background: transparent; }
    colour under them, not only at the top of a page. It sits behind everything (z-index -1 on the root), so it
    never changes how sheets and dialogs stack over the tab bar. */
 .shell::before {
-  content: ""; position: fixed; inset: 30vh 0 0 0; z-index: -1; pointer-events: none;
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(90% 65% at 90% 100%, var(--page-wash), transparent 72%),
-    radial-gradient(70% 55% at 0% 45%, var(--page-wash-2), transparent 72%);
+    radial-gradient(90% 45% at 90% 100%, var(--page-wash), transparent 72%),
+    radial-gradient(70% 40% at 0% 70%, var(--page-wash-2), transparent 72%);
+  /* Fades in from nothing, so the wash never shows an edge of its own. */
+  -webkit-mask-image: linear-gradient(transparent 25%, #000 65%); mask-image: linear-gradient(transparent 25%, #000 65%);
 }
 
 /* ---------- 2. Glass controls ---------- */
 /* The bright edge of a piece of glass: a 1px ring, brightest at the top left and bottom right where the light
    catches it, fading out along the sides. Drawn as a masked ::after so it follows each shape's own corners. */
-.tabbar::after, .topbar-actions::after, .page-tabs::after, .fin-seg::after, .cv-seg::after, .segmented::after, .tab-add::after {
+.tabbar::after, .page-tabs::after, .fin-seg::after, .cv-seg::after, .segmented::after, .tab-add::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
   background: linear-gradient(135deg, var(--glass-edge) 0%, transparent 32%, transparent 68%, var(--glass-edge-2) 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
           mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
-.topbar-actions, .tab-add { position: relative; }
+.tab-add { position: relative; }
+/* On a phone the top bar's buttons share one glass capsule, which gets the edge too. On a computer they sit
+   loose in the bar, so there's no shape to edge. */
+@media (max-width: 859.98px) {
+  .topbar-actions { position: relative; }
+  .topbar-actions::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
+    background: linear-gradient(135deg, var(--glass-edge) 0%, transparent 32%, transparent 68%, var(--glass-edge-2) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+}
 
 /* Buttons: the gray capsule gains glass edges and a sheen. Hover keeps the stronger fill. :where() keeps these
    rules light, so the focus ring and every more specific rule (the top bar's buttons, segments) still win. */
@@ -150,8 +164,11 @@ body { background: transparent; }
 
 /* ---------- The phone's top bar at the top of a page ---------- */
 /* Before anything has scrolled under it, the bar is clear, so the page's glow shows behind the big title, as
-   on iOS. The fade behind the bar comes in once content starts to scroll under it. */
+   on iOS. The fade behind the bar comes in once content starts to scroll under it. The bar itself has no
+   backdrop filter on a phone (only its button capsule is glass), or its blur and saturation would brighten the
+   glow in a band across the top of the screen. */
 @media (max-width: 859.98px) {
+  .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .topbar::before { opacity: 0; transition: opacity var(--duration-base) var(--ease-standard); }
   [data-scrolled] .topbar::before { opacity: 1; }
 }

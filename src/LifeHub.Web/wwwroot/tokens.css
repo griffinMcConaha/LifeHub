@@ -54,7 +54,7 @@
   --blue-300: #75A9FF;
   --teal-500: #3FBF8F;
   --purple-400: #A68BFF;
-  --pink-glow: #FF375F; /* Apple's pink, only ever a soft glow behind the page (decision 090), never text */
+  --pink-glow: #FF7AA8; /* a light pink (Apple's #FF375F reads as maroon this faint on black), only ever a soft glow behind the page (decision 090), never text */
 
   /* Light theme primitives. Darker hues carry text on pale surfaces. */
   --paper-0: #FFFFFF;
@@ -250,7 +250,7 @@
   /* The glow at the top of a page takes the module's colour, like Health's tinted backdrop, with a second
      warmer one beside it (decision 090), so the glass over it has colour to pick up. */
   --page-glow: color-mix(in srgb, var(--accent) 58%, transparent);
-  --page-glow-2: color-mix(in srgb, var(--pink-glow) 42%, transparent);
+  --page-glow-2: color-mix(in srgb, var(--pink-glow) 34%, transparent);
   --page-wash: color-mix(in srgb, var(--accent) 26%, transparent);
   --page-wash-2: color-mix(in srgb, var(--pink-glow) 16%, transparent);
 }
