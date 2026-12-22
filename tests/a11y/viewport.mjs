@@ -36,7 +36,7 @@ for (const theme of ['dark', 'light']) {
     const m = await page.evaluate(() => {
       const bar = document.querySelector('.tabbar').getBoundingClientRect();
       const top = document.querySelector('.topbar').getBoundingClientRect();
-      const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--shell-tabbar-bottom')) || 0;
+      const gap = parseFloat(getComputedStyle(document.querySelector('.tabbar')).bottom) || 0;
       return { barBottom: bar.bottom, top: top.top, gap, y: scrollY, max: document.documentElement.scrollHeight - innerHeight, h: innerHeight, hasSettle: !!window.lifehubViewport };
     });
     if (!m.hasSettle) fail(where, 'the keyboard settle step is missing');
