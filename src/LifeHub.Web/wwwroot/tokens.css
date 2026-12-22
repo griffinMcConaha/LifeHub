@@ -212,7 +212,7 @@
   --shell-sidebar-width: 248px;
   --shell-sidebar-collapsed-width: 72px;
   --shell-topbar-height: 60px;
-  --shell-tabbar-height: 64px;
+  --shell-tabbar-height: 58px; /* decision 096: a slimmer pill (was 64) */
   --shell-tabbar-inset: 12px;  /* gap between the floating tab bar and the screen's sides */
   /* Its gap to the bottom edge. On an iPhone the bar sits inside the home-indicator area, about 26pt up, as
      Apple Health's does, rather than above all of it; elsewhere it keeps a small gap. */

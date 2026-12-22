@@ -893,3 +893,11 @@ on the bottom bar.
   with it, so the colour behind the cards changes as you scroll. Cards stay solid. The bands are faint (11% in
   dark mode, 6% in light), so text on the page keeps its contrast, and nothing moves on its own, so Reduce
   motion has nothing to stop.
+
+## 096 · A pill-shaped tab bar
+Griffin asked for the phone's bottom bar and its buttons to be pill shaped: straight top and bottom edges and
+fully round ends. The bar is slimmer (58px, was 64), the selected tab's highlight is a wide, flat pill that sits
+with even space inside the bar, and Quick add is a blue pill of the same height instead of a circle. Shrunk on
+scroll, the bar is a little wider than before (78% of the screen, was 70%) so the highlight stays a pill rather
+than a circle. Every tab stays at least 44px tall, and the highlight is measured again whenever the bar or a tab
+changes size, so it fits when the bar shrinks, grows back or is dragged across.

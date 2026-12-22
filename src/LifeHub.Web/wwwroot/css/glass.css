@@ -133,10 +133,10 @@ body { background: transparent; }
 @media (max-width: 859.98px) {
   .tabbar { transition: left 320ms cubic-bezier(.3, 1.2, .5, 1), right 320ms cubic-bezier(.3, 1.2, .5, 1), height 320ms cubic-bezier(.3, 1.2, .5, 1); }
   .tab-link > span { transition: opacity 180ms ease, font-size 260ms ease; }
-  [data-tabbar="small"] .tabbar { left: 15%; right: 15%; height: 52px; }
+  [data-tabbar="small"] .tabbar { left: 11%; right: 11%; height: 52px; }
   [data-tabbar="small"] .tab-link { min-height: 44px; }
   [data-tabbar="small"] .tab-link > span { opacity: 0; font-size: 0; }
-  [data-tabbar="small"] .tab-add { width: 44px; height: 44px; }
+  [data-tabbar="small"] .tab-add { width: 52px; height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -236,4 +236,20 @@ body { background: transparent; }
     backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
     box-shadow: inset 0 -1px 0 var(--shell-glass-border);
   }
+}
+
+
+/* ---------- 7. Pill shapes on the tab bar (decision 096) ---------- */
+/* Griffin asked for the bar and its buttons to be pill shaped: straight top and bottom, fully round ends. The
+   bar is slimmer (58, was 64), the selected tab's highlight is a wide, flat pill with even space around it
+   inside the bar, and Quick add is a blue pill of the same height rather than a circle. Every tab stays at
+   least 44px tall. */
+@media (max-width: 859.98px) {
+  .tabbar { padding: 0 6px; gap: 0; }
+  .tab-link { min-height: 46px; margin: 0 1px; gap: 1px; border-radius: var(--radius-pill); }
+  .tab-link svg { width: 23px; height: 23px; }
+  .tab-link > span { line-height: 1.1; }
+  .tab-add { width: 62px; height: 46px; border-radius: var(--radius-pill); }
+  .tab-add:focus-visible { border-radius: var(--radius-pill); }
+  [data-tabbar="small"] .tab-add { width: 52px; height: 44px; }
 }
