@@ -139,6 +139,10 @@
   padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
   animation: sheet-in var(--duration-base) var(--ease-standard);
 }
+.sheet { overscroll-behavior: contain; }
+/* Decision 098: the handle and the title are where a sheet is pulled down from (js/glass.js). */
+.sheet-handle, .sheet-header { touch-action: none; }
+.sheet-header button { touch-action: manipulation; }
 .sheet-handle { width: 40px; height: 5px; border-radius: 3px; background: var(--border-interactive); margin: 0 auto var(--space-3); }
 .sheet-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
 .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }

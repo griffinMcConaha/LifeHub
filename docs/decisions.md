@@ -915,3 +915,12 @@ zoom is left alone. tests/a11y/viewport.mjs plays the keyboard's part in WebKit 
 shrink the window by a keyboard's height, scroll to the end, close it, restore the window) on Home, LifeOS, Media
 and Finance, and checks the tab bar is at the bottom, the top bar at the top and the page inside its end. Neither
 engine can open an iPhone keyboard, so the test guards the fix but couldn't show the fault itself.
+
+## 098 · Pull a sheet down to close it
+Every sheet (Quick add, What's on the turntable, the editors, the More menu) comes from Shared/Sheet.razor and
+shows a grab handle on a phone, but none could be swiped away. Now pulling down on the handle or the title moves
+the sheet with the finger, and so does pulling down on its content once that is scrolled to its top; otherwise
+the content scrolls as usual. Let go past about a third of the sheet, or with a quick flick, and it slides away
+and closes through its own Close button, so focus goes back to what opened it; let go early and it springs back.
+Touch only: a mouse and the keyboard still use the X, the backdrop and Escape. Reduce motion drops the slide.
+tests/a11y/sheets.mjs sends touch events to check all of this.
