@@ -28,7 +28,7 @@ await page.fill('#email', 'demo@lifehub.example'); await page.fill('#password', 
 await page.click('button[type=submit]');
 await page.waitForURL(u => !u.pathname.startsWith('/account/login'), { timeout: 20000 });
 await page.waitForTimeout(900);
-if (!(await page.evaluate(() => typeof Touch === 'function' && typeof TouchEvent === 'function'))) {
+if (!(await page.evaluate(() => { try { new TouchEvent('touchstart', { touches: [new Touch({ identifier: 1, target: document.body, clientX: 0, clientY: 0 })] }); return true; } catch { return false; } }))) {
   console.log(`${engine.name()}: this engine can't make touch events here, so the sheet swipe was not checked.`);
   await browser.close(); process.exit(0);
 }
