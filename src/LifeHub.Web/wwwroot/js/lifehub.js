@@ -3,8 +3,27 @@
 
 const traps = new Map(); // sheet id → its trap; entries go when the sheet closes
 
+const TYPED_IN = 'textarea, [contenteditable]:not([contenteditable="false"]), input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=file], [type=range], [type=color])';
+
+/** On a Mac, Option with a letter types a character (Option+A is å), which belongs to the field being typed in. */
+function typesCharacter(e) {
+  return e.code !== `Key${e.key?.toUpperCase()}` && !!e.target?.closest?.(TYPED_IN);
+}
+
+/** Escape closes the bell's list, wherever focus is, and leaves focus on the bell. */
+function closeNotifications(e, dotnetRef) {
+  const bell = document.querySelector('[aria-controls="notifications-panel"][aria-expanded="true"]');
+  if (!bell) return;
+  e.preventDefault();
+  bell.focus();
+  dotnetRef.invokeMethodAsync("CloseNotifications");
+}
+
 export function registerHotkeys(dotnetRef) {
   const handler = (e) => {
+    if (e.defaultPrevented) return;
+    if (e.key === "Escape") return closeNotifications(e, dotnetRef);
+    if (e.altKey && typesCharacter(e)) return;
     const key = e.key?.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && key === "k") {
       e.preventDefault();

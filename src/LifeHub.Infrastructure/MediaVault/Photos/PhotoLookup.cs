@@ -50,7 +50,16 @@ public sealed class PhotoLookup(LookupCoordinator lookup, IRecordPhotoReader rea
     /// <summary>The demo's sample reader, which reads every photo as one of the sample records.</summary>
     public bool ReaderIsSample => reader is FakeRecordPhotoReader;
 
-    public async Task<PhotoLookupResult> FindAsync(IReadOnlyList<SnapPhoto> photos, Action<PhotoProgress> progress, CancellationToken cancellationToken = default)
+    public Task<PhotoLookupResult> FindAsync(IReadOnlyList<SnapPhoto> photos, Action<PhotoProgress> progress, CancellationToken cancellationToken = default) =>
+        FindAsync(photos, progress, reader.ReadAsync, cancellationToken);
+
+    /// <summary>The same with nobody watching: no progress, and a slow reader gets longer to answer.</summary>
+    public Task<PhotoLookupResult> FindInBackgroundAsync(IReadOnlyList<SnapPhoto> photos, CancellationToken cancellationToken) =>
+        FindAsync(photos, _ => { }, reader.ReadInBackgroundAsync, cancellationToken);
+
+    private async Task<PhotoLookupResult> FindAsync(
+        IReadOnlyList<SnapPhoto> photos, Action<PhotoProgress> progress,
+        Func<StoredImage, PhotoSubject, CancellationToken, Task<PhotoReading?>> readPhoto, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(photos);
         ArgumentNullException.ThrowIfNull(progress);
@@ -78,7 +87,7 @@ public sealed class PhotoLookup(LookupCoordinator lookup, IRecordPhotoReader rea
         for (var i = 0; i < photos.Count; i++)
         {
             progress(new PhotoProgress(PhotoPhase.Reading, photos.Count > 1 ? $"Reading photo {i + 1} of {photos.Count}…" : "Reading the photo…"));
-            var read = await reader.ReadAsync(photos[i].Image, photos[i].Hint, cancellationToken);
+            var read = await readPhoto(photos[i].Image, photos[i].Hint, cancellationToken);
             if (read is null)
             {
                 modelFailed = true;

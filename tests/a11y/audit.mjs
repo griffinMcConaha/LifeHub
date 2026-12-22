@@ -6,7 +6,9 @@
 //   2. touch targets: every visible control is at least 44×44 px (links inside running text excepted,
 //      as WCAG 2.5.8 allows);
 //   3. keyboard: every element reachable with Tab shows a visible focus indicator;
-//   4. card widths (phone): a card alone in its row spans the page, like the cards above and below it.
+//   4. card widths (phone): a card alone in its row spans the page, like the cards above and below it;
+//   5. a few things only a real browser shows (once, at desktop size): shortcuts while typing, Escape on
+//      the bell's list, and a photo the browser can't open.
 // Exits 1 if anything fails, and prints each problem with the screen and element.
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -285,6 +287,42 @@ async function keyboard(page, where) {
   if (seen.size === 0) fail(where, 'keyboard', 'Tab reaches nothing');
 }
 
+const behaviours = [
+  { name: 'Mac Option+letter while typing', path: '/', check: async page => {
+    await page.focus('#home-ask');
+    // What a Mac sends for Option+A and Option+N: the character it types, not the letter.
+    for (const [key, code] of [['å', 'KeyA'], ['Dead', 'KeyN'], ['π', 'KeyP']]) {
+      const taken = await page.evaluate(([key, code]) => !document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key, code, altKey: true, bubbles: true, cancelable: true })), [key, code]);
+      if (taken) return `${code} was taken from the field`;
+    }
+    await settle(page, 400);
+    if (await page.locator('[role=dialog]').count()) return 'a sheet opened over the field';
+    // Elsewhere, and on a keyboard where Alt types nothing, the shortcut still works.
+    await page.keyboard.press('Alt+a');
+    await page.locator('[role=dialog]').waitFor({ timeout: 5000 });
+  } },
+  { name: "Escape on the bell's list", path: '/', check: async page => {
+    const bell = page.locator('[aria-controls=notifications-panel]');
+    await bell.click();
+    await page.locator('#notifications-panel').waitFor();
+    await page.evaluate(() => document.activeElement?.blur()); // Safari doesn't focus a clicked button
+    await page.keyboard.press('Escape');
+    await page.locator('#notifications-panel').waitFor({ state: 'detached', timeout: 5000 });
+    if (!await bell.evaluate(b => b === document.activeElement)) return 'focus did not go back to the bell';
+  } },
+  { name: 'Add, a photo that is not a picture', path: '/media/add', check: async page => {
+    await page.fill('#add-query', 'zzqx no such record'); await page.press('#add-query', 'Enter');
+    const photo = page.locator('label', { hasText: 'Add a photo of the cover' }).locator('input[type=file]');
+    await photo.waitFor({ state: 'attached', timeout: 15000 });
+    await photo.setInputFiles({ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a picture') });
+    await page.getByRole('alert').filter({ hasText: "couldn't be loaded" }).waitFor({ timeout: 40000 });
+    // The page is still alive: the record can be saved without a photo.
+    await page.getByRole('button', { name: 'Save to Match later' }).click();
+    await page.getByText('Saved to Match later').first().waitFor({ timeout: 5000 });
+  } },
+];
+
 const browser = await chromium.launch();
 try {
   for (const theme of themes) for (const vp of viewports) {
@@ -320,6 +358,19 @@ try {
         console.log(`checked ${where}`);
       } catch (e) {
         fail(where, 'could not check', e.message.split('\n')[0]);
+      }
+    }
+    if (vp.name === 'desktop' && theme === themes[0]) {
+      for (const b of behaviours.filter(b => !only || only.test(b.name))) {
+        try {
+          if (!signedIn) { await signIn(page); signedIn = true; }
+          await page.goto(BASE + b.path); await settle(page);
+          const problem = await b.check(page);
+          if (problem) fail(b.name, 'behaviour', problem);
+          console.log(`checked ${b.name}`);
+        } catch (e) {
+          fail(b.name, 'behaviour', e.message.split('\n')[0]);
+        }
       }
     }
     await context.close();

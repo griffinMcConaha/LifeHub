@@ -150,6 +150,7 @@ empty values. **Never commit real values.**
 | `Ask:KeepAlive` / `Photos:KeepAlive` | How long Ollama keeps the model after a request: `-1` = always, `10m`, or empty for the server's own setting | `-1` |
 | `Photos:OllamaUrl` | A local Ollama server that reads record photos (MediaVault › Add › From a photo). Empty = barcodes only; never used in the demo | — |
 | `Photos:Model` / `Photos:TimeoutSeconds` | The vision model, the same as Ask's by default, and how long one photo may take before falling back | `qwen3.5:4b` / `120` |
+| `Photos:BackgroundTimeoutSeconds` | The same for Match later photos, read in the background with nobody waiting (900 at most) | `600` |
 | `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
 | `GoogleCalendar:CalendarId` | A Google calendar shared with the Finance service account (Make changes to events). LifeHub writes its calendar there every 15 minutes. Empty = off; never in the demo | — |
 | `Cavs:ScheduleUrl` | The NBA's public season schedule the Cavs hub reads every 12 hours (fakes in development and the demo) | NBA's `scheduleLeagueV2.json` |

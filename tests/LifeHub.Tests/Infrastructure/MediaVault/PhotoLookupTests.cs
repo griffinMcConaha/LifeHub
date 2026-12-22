@@ -318,6 +318,30 @@ public sealed class OllamaPhotoReaderTests
     }
 
     [Fact]
+    public async Task Reading_in_the_background_waits_past_the_time_a_page_would()
+    {
+        // 5 s is the shortest wait the setting allows; the model takes a little longer than that.
+        var reader = Reader(new Model { Reply = Good, Delay = TimeSpan.FromSeconds(7) }, timeoutSeconds: 5);
+        var photo = new StoredImage([1], "image/jpeg");
+        var onThePage = reader.ReadAsync(photo, PhotoSubject.Unknown, CancellationToken.None);
+        var inTheBackground = reader.ReadInBackgroundAsync(photo, PhotoSubject.Unknown, CancellationToken.None);
+
+        Assert.Null(await onThePage);
+        Assert.Equal("TWLP 201", (await inTheBackground)?.CatalogNumber?.Text);
+    }
+
+    [Theory]
+    [InlineData(600, 600)]
+    [InlineData(0, 5)]
+    [InlineData(5000, 900)]
+    public void The_waits_stay_inside_the_http_clients_own_limit(int seconds, int expected)
+    {
+        var options = new PhotoReaderOptions { TimeoutSeconds = seconds, BackgroundTimeoutSeconds = seconds };
+        Assert.Equal(TimeSpan.FromSeconds(expected), options.Timeout);
+        Assert.Equal(TimeSpan.FromSeconds(expected), options.BackgroundTimeout);
+    }
+
+    [Fact]
     public async Task Without_an_address_it_is_off()
     {
         var reader = new OllamaPhotoReader(new Factory(new Model()), Microsoft.Extensions.Options.Options.Create(new PhotoReaderOptions()), NullLogger<OllamaPhotoReader>.Instance);
@@ -334,9 +358,9 @@ public sealed class OllamaPhotoReaderTests
         Assert.Equal(LifeHub.Infrastructure.Insights.Ask.ModelState.ModelMissing, status.State);
     }
 
-    private static OllamaPhotoReader Reader(Model model) => new(
+    private static OllamaPhotoReader Reader(Model model, int timeoutSeconds = 120) => new(
         new Factory(model),
-        Microsoft.Extensions.Options.Options.Create(new PhotoReaderOptions { OllamaUrl = "http://ollama:11434", Model = "qwen3-vl:2b-instruct" }),
+        Microsoft.Extensions.Options.Options.Create(new PhotoReaderOptions { OllamaUrl = "http://ollama:11434", Model = "qwen3-vl:2b-instruct", TimeoutSeconds = timeoutSeconds }),
         NullLogger<OllamaPhotoReader>.Instance);
 
     private sealed class Model : HttpMessageHandler

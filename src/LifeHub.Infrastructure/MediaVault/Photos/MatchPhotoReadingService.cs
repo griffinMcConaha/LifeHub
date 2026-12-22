@@ -31,7 +31,7 @@ public sealed partial class MatchPhotoReader(MatchQueue queue, PhotoLookup looku
                 continue;
             }
 
-            var result = await lookup.FindAsync(photos, _ => { }, cancellationToken);
+            var result = await lookup.FindInBackgroundAsync(photos, cancellationToken);
             if (result.ModelFailed && !result.Reading.HasAnything)
             {
                 LogFailed(logger, entry.Id);
