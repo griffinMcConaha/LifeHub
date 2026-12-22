@@ -31,6 +31,7 @@ public static class AppInitialization
         // LifeOS sample tasks and habits only in the demo: a real install starts empty.
         if (options.Demo) await scope.ServiceProvider.GetRequiredService<LifeHub.Infrastructure.LifeOs.LifeOsSampleData>().EnsureSeededAsync();
         if (options.Demo) await scope.ServiceProvider.GetRequiredService<LifeHub.Infrastructure.Cavs.CavsSampleData>().EnsureSeededAsync();
+        if (options.Demo) await scope.ServiceProvider.GetRequiredService<LifeHub.Infrastructure.Closet.ClosetSampleData>().EnsureSeededAsync();
     }
 
     /// <summary>

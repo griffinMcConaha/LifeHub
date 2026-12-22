@@ -73,7 +73,7 @@ services:
       Photos__OllamaUrl: ${PHOTOS_OLLAMA_URL:-}
       Photos__Model: ${PHOTOS_MODEL:-${OLLAMA_MODEL:-qwen3.5:4b}}
       Photos__TimeoutSeconds: ${PHOTOS_TIMEOUT_SECONDS:-120}
-      # Match later photos, read in the background with nobody waiting (900 at most).
+      # Match later and Closet photos, read in the background with nobody waiting (900 at most).
       Photos__BackgroundTimeoutSeconds: ${PHOTOS_BACKGROUND_TIMEOUT_SECONDS:-600}
       Photos__KeepAlive: ${OLLAMA_KEEP_ALIVE:--1}
       # "Today" for bills and the spending month.

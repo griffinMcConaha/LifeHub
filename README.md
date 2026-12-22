@@ -1,6 +1,6 @@
 # LifeHub
 
-A self-hosted personal platform: one signed-in shell with three modules, a shared calendar and insights.
+A self-hosted personal platform: one signed-in shell with three modules, a shared calendar, a closet and insights.
 
 - **MediaVault**, a collection app for vinyl, CDs, games and books, with vinyl first. Add a
   record by barcode, by typing, or **from a photo** of the sleeve and label: the barcode is read
@@ -28,6 +28,9 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   it, swapped or passed on. Plan games you haven't settled show when the ticket exchange stops taking
   them (48 business hours before tip-off), ring the bell in the last week, and can set a reminder.
   Member events sit beside them.
+- **Closet** keeps what you own to wear. Photograph a stack of clothes, one piece to a photo; the
+  local photo model works out each one's type, color and pattern in the background, you check it and
+  add the size (typed, or read off a photo of the tag), and then you can browse and search it.
 - **Insights** holds reminders (one-off or repeating, with snooze) that show in the bell, on
   Today and on the Calendar, and can go out by ntfy push, email or iPhone Shortcuts. Insight cards
   point out patterns across modules (sleep and tasks done, spending pace, habits, records you
@@ -148,9 +151,9 @@ empty values. **Never commit real values.**
 | `Ask:OllamaUrl` | A local Ollama server for Insights → Ask. Empty = built-in rules only; never used in the demo | — |
 | `Ask:Model` / `Ask:TimeoutSeconds` | The Ollama model (the photo reader's too, so it stays loaded), and how long to wait before the rules answer instead | `qwen3.5:4b` / `30` |
 | `Ask:KeepAlive` / `Photos:KeepAlive` | How long Ollama keeps the model after a request: `-1` = always, `10m`, or empty for the server's own setting | `-1` |
-| `Photos:OllamaUrl` | A local Ollama server that reads record photos (MediaVault › Add › From a photo). Empty = barcodes only; never used in the demo | — |
+| `Photos:OllamaUrl` | A local Ollama server that reads record photos (MediaVault › Add › From a photo) and clothes (Closet). Empty = barcodes only, and clothes are named by hand; never used in the demo | — |
 | `Photos:Model` / `Photos:TimeoutSeconds` | The vision model, the same as Ask's by default, and how long one photo may take before falling back | `qwen3.5:4b` / `120` |
-| `Photos:BackgroundTimeoutSeconds` | The same for Match later photos, read in the background with nobody waiting (900 at most) | `600` |
+| `Photos:BackgroundTimeoutSeconds` | The same for Match later and Closet photos, read in the background with nobody waiting (900 at most) | `600` |
 | `LifeOs:ImportSpreadsheetId` | Id of your Command Center backup sheet, for the one-time import. Uses the Finance key. Empty = import off | — |
 | `GoogleCalendar:CalendarId` | A Google calendar shared with the Finance service account (Make changes to events). LifeHub writes its calendar there every 15 minutes. Empty = off; never in the demo | — |
 | `Cavs:ScheduleUrl` | The NBA's public season schedule the Cavs hub reads every 12 hours (fakes in development and the demo) | NBA's `scheduleLeagueV2.json` |

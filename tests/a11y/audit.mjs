@@ -88,6 +88,14 @@ const screens = [
   { name: 'Cavs', path: '/cavs' },
   { name: 'Cavs, my plan', path: '/cavs', then: async p => { await p.getByRole('button', { name: 'My plan', exact: true }).click(); await settle(p); } },
   { name: 'Cavs, add an event', path: '/cavs', then: async p => { await p.locator('.cv-add summary').first().click(); await settle(p, 300); } },
+  { name: 'Closet', path: '/closet' },
+  // The demo's sample reader answers within seconds; the queue card and the unsure hints are what's new to check.
+  { name: 'Closet, photo added', path: '/closet', then: async p => {
+    await p.setInputFiles('.closet input[type=file]', { name: 'shirt.png', mimeType: 'image/png', buffer: Buffer.from(SAMPLE_PHOTO, 'base64') });
+    await p.locator('.cl-queue').getByRole('button', { name: /^Check/ }).waitFor({ timeout: 20000 }); await settle(p);
+  } },
+  { name: 'Closet, check a piece', path: '/closet', then: async p => { await p.locator('.cl-tile', { hasText: 'To check' }).first().click(); await p.locator('[role=dialog]').waitFor(); await p.locator('.cl-more summary').click(); await settle(p, 400); }, scope: '[role=dialog]' },
+  { name: 'Closet, new piece', path: '/closet', then: async p => { await p.getByRole('button', { name: 'Type one in' }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Insights overview', path: '/insights' },
   { name: 'Reminders', path: '/insights/reminders' },
   { name: 'Ask', path: '/insights/ask' },

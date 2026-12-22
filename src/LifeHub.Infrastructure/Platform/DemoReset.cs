@@ -18,6 +18,7 @@ public sealed partial class DemoReset(
     SampleData sampleData,
     LifeOs.LifeOsSampleData lifeOsSample,
     Cavs.CavsSampleData cavsSample,
+    Closet.ClosetSampleData closetSample,
     IOptions<LifeHubOptions> options,
     ILogger<DemoReset> logger)
 {
@@ -63,6 +64,7 @@ public sealed partial class DemoReset(
             await lifeOsSample.ClearAsync(db, cancellationToken);
             await db.CavsEvents.ExecuteDeleteAsync(cancellationToken);
             await db.CavsGames.ExecuteDeleteAsync(cancellationToken);
+            await db.ClothingItems.ExecuteDeleteAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }
 
@@ -76,6 +78,7 @@ public sealed partial class DemoReset(
         await sampleData.SeedAsync(demo: true, cancellationToken);
         await lifeOsSample.SeedAsync(cancellationToken);
         await cavsSample.SeedAsync(cancellationToken);
+        await closetSample.SeedAsync(cancellationToken);
         LogReset(logger);
     }
 

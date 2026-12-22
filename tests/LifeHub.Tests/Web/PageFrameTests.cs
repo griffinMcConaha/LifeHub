@@ -10,7 +10,7 @@ public sealed partial class WebSecurityTests
 {
     private static readonly string[] FramedPages =
     [
-        "/", "/calendar", "/settings", "/settings/reminders", "/not-found",
+        "/", "/calendar", "/closet", "/settings", "/settings/reminders", "/not-found",
         "/finance", "/finance/cashflow", "/finance/recurring", "/finance/spending", "/finance/transactions",
         "/insights", "/insights/ask", "/insights/reminders", "/insights/week", "/insights/year",
         "/lifeos", "/lifeos/board", "/lifeos/goals", "/lifeos/habits", "/lifeos/journal", "/lifeos/people",

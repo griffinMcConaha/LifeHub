@@ -246,6 +246,9 @@ Settings › Ask & photo reader says whether it's ready, and **Try a photo** tim
 - **What it may do.** The model only copies text off the photo, as JSON that LifeHub checks (a
   barcode must pass its check digit). It never picks a pressing: you do, as with every other way
   of adding. Photos and what was read are never logged or sent anywhere.
+- **The Closet uses it too.** With the reader set up, Closet names clothes from their photos, one at a
+  time in the background. While it works through a stack, Ask shares the model and may answer from its
+  built-in rules. Closet photos stay on this server, and in your backups like every other photo.
 - **On a PC at home instead.** Run Ollama there, reach it over a private link (Tailscale or
   WireGuard), and set `PHOTOS_OLLAMA_URL` to its address. Don't expose Ollama to the internet.
 
