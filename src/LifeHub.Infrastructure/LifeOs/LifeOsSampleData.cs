@@ -217,10 +217,16 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
         db.LearningSessions.Add(new LearningSession { Date = today.AddDays(-1), Kind = LearningKind.Skill, Topic = rust.Title, Area = rust.Area, Minutes = 30, CreatedAt = now.AddDays(-1) });
         for (var i = 0; i < 4; i++)
         {
-            var day = today.AddDays(i - 5);
+            // The first was learned over a week ago, so the demo has a lesson to explain again (decision 089).
+            var back = i == 0 ? -9 : i - 5;
+            var day = today.AddDays(back);
             var lesson = track[i];
             var known = i == 2;
-            db.DailySkills.Add(new DailySkill { Date = day, SkillKey = lesson.Key, Title = lesson.Title, Area = lesson.Area, Status = known ? DailySkillStatus.Known : DailySkillStatus.Learned, AnsweredAt = now.AddDays(i - 5) });
+            db.DailySkills.Add(new DailySkill
+            {
+                Date = day, SkillKey = lesson.Key, Title = lesson.Title, Area = lesson.Area, Status = known ? DailySkillStatus.Known : DailySkillStatus.Learned, AnsweredAt = now.AddDays(back),
+                Explanation = i == 0 ? "volatile tells the compiler a variable can change outside the code it sees, like a register or a flag set in an ISR, so every read really happens. It does not make anything atomic." : null,
+            });
             if (known) continue;
             db.LearningSessions.Add(new LearningSession { Date = day, Kind = LearningKind.Skill, Topic = lesson.Title, Area = lesson.Area, Minutes = 15 + 5 * i, CreatedAt = now.AddDays(i - 5) });
             db.StudyCards.AddRange(lesson.Cards.Select((c, n) => new StudyCard { Deck = Learning.TrackDeck, Front = c.Front, Back = c.Back, Box = n == 0 ? 2 : 1, DueOn = today.AddDays(n == 0 ? 2 : 0), Reviews = 1, CreatedAt = now.AddDays(i - 5) }));

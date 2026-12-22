@@ -22,6 +22,7 @@
             <div class="lo-grid">
                 <div class="lo-side">
                     <StudySkillCard @key="_skillVersion" OnChanged="ReloadAsync" />
+                    <StudyReviewCard OnChanged="ReloadAsync" />
 
                     <section class="card" aria-labelledby="session-title">
                         <h2 class="card-title" id="session-title"><Icon Path="@(_quiz ? Icons.Material.Rounded.Quiz : Icons.Material.Rounded.Style)" />@SessionTitle</h2>
@@ -85,6 +86,7 @@
                 </div>
 
                 <div class="lo-side">
+                    <StudyAdviceCard @key="_skillVersion" />
                     @if (_progress is { } p)
                     {
                         <section class="card" aria-labelledby="week-title">

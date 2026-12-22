@@ -90,6 +90,7 @@ const screens = [
   { name: 'Sunday review', path: '/insights/week' },
   { name: 'Sunday review, week before', path: '/insights/week', then: async p => { await p.getByRole('link', { name: 'Week before', exact: true }).click(); await settle(p); } },
   { name: 'Year in review', path: '/insights/year' },
+  { name: 'Hobby roundup', path: '/insights/roundup' },
   { name: 'Ask answers and a draft', path: '/insights/ask', then: async p => {
     for (const q of ['How much did I spend on dining out this month?', 'Remind me to call the dentist tomorrow at 9am']) {
       await p.fill('#ask-input', q); await p.press('#ask-input', 'Enter'); await settle(p, 600);
@@ -131,9 +132,10 @@ const screens = [
     if (await check.count()) { await check.click(); await settle(p, 300); await p.getByRole('button', { name: 'Read the lesson' }).click(); await settle(p, 300); }
     await p.getByRole('button', { name: 'Explain it back' }).click(); await settle(p, 300);
     await p.getByLabel(/^Explain it in your own words/).fill('It lines fields up to their size, so order changes the padding.');
-    await p.getByRole('button', { name: /^(Compare with the lesson|Check it)$/ }).click(); await settle(p, 300);
+    await p.locator('section[aria-labelledby=skill-title]').getByRole('button', { name: /^(Compare with the lesson|Check it)$/ }).click(); await settle(p, 300);
   } },
   { name: 'Study sessions', path: '/lifeos/study', then: async p => { const on = p.getByRole('button', { name: 'Add them to my calendar' }); if (await on.count()) { await on.click(); await settle(p, 500); } } },
+  { name: 'Study explain it again', path: '/lifeos/study', then: async p => { const box = p.locator('section[aria-labelledby=review-title] textarea'); if (await box.count()) { await box.fill('From memory: a struct is padded so each member sits on its own alignment.'); await p.locator('section[aria-labelledby=review-title]').getByRole('button', { name: /^(Check it|Compare with the lesson)$/ }).click(); await settle(p, 500); } } },
   { name: 'Study area check', path: '/lifeos/study', then: async p => { await p.locator('section[aria-labelledby=check-title]').getByRole('button').first().click(); await settle(p, 300); await p.getByRole('button', { name: 'Show answer' }).click(); await settle(p, 300); } },
   { name: 'Study cards', path: '/lifeos/study?tab=cards' },
   { name: 'Study progress', path: '/lifeos/study?tab=progress' },
