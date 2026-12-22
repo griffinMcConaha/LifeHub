@@ -805,3 +805,20 @@ Griffin asked for the design to be more Liquid Glass than 087 and 088 made it.
   all turn the glass, glass cards included, back into solid fills.
 - **Pictures.** Chromium draws backdrop blur in CI screenshots; Playwright's Linux WebKit doesn't, so review
   pictures come from Chromium, and nothing here has been checked in Safari on an iPhone by the test run.
+
+## 086 · A hobby roundup, matched to your collections
+
+- **Why:** you asked for a curated roundup of fun things around your hobbies, as automatic as possible.
+- **Insights → Hobby roundup.** Stories from a few feeds, grouped by hobby, at most four per hobby and twenty in all, from the last two weeks. Stories that name something you own or want come first and say so ("Mentions Mac Miller, on your shelf"). **Hide** removes a story for good.
+- **Starting feeds**, one or two per hobby, all public RSS: Pitchfork album reviews and news (music), Brickset (LEGO), Nintendo Life news (Nintendo and Pokémon), PC Gamer (Steam and PC games), Cavs Nation (Cavs) and Book Riot (books). You edit the list on the page, one "Hobby | https address" per line; up to 20, https only. An empty list turns the roundup off.
+- **Matched against what LifeHub already knows:** artists and authors of releases you own, titles of games and books you own, and everything on your wishlist. A name only counts as a whole word or phrase, names under four letters and ones like "Various Artists" are ignored, and the longest name wins.
+- **Read on your server.** Feeds are fetched two minutes after start, then every six hours, or with **Check for new stories**. Each read has a 20-second limit and a 2 MB cap, DTDs and external entities are off, and only https links are kept or shown. Titles and summaries are stored as plain text. Matching happens on the server, so the sites never see your collections. Stories are kept three weeks (`in_roundup_items`). Not in the demo.
+- **Not done yet:** a short write-up by your local model. Follow-ups from your email come next, on the shared Gmail link (decision 080).
+
+## 089 · Learning: explain it again, and what to study next
+
+- **Why:** retelling a lesson from memory some days later is what makes it stick, and you asked for recommendations on what to learn next.
+- **Explain it again.** A week after you learn a built-in lesson, the Learn tab asks you to explain it again from memory, with only its title showing. Your model checks it against the lesson where it's set up; otherwise you compare. You say how it went: **I remembered it well** moves it on to a month, then three months, and after three good ones in a row it's done. **It was shaky** starts it over at a week and brings that lesson's cards back tomorrow. **Later** leaves it for another day. Lessons learned before the FreeRTOS path still count.
+- **Stored as a review in the learning log** (`LearningKind.Review`, with the lesson's key in a new `SkillKey` column), so the minutes count toward your week and the explanation is kept for next time. Nothing else is scheduled or stored.
+- **Up next for you.** A card on the Learn tab with up to three tips from fixed rules, each with its reason and a link: a lesson ready to explain again; the area whose track cards you miss most (3 misses or more); an area you haven't started once you've covered something; a nudge after 3 days without learning; and study sessions if they're off. The same history always gives the same tips.
+- The lesson's text is one shared component now, so the day's lesson and a review show it the same way.
