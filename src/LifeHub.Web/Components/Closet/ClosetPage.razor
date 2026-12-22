@@ -33,6 +33,7 @@
                         <h2 class="card-title" id="cl-queue-title"><Icon Path="@Icons.Material.Rounded.AddAPhoto" />New pieces</h2>
                         @if (_uploading) { <p>Adding @_uploaded of @_uploadTotal photos…</p> }
                         @if (reading > 0) { <p>Reading @Phrases.Count(reading, "piece"), one at a time. You can leave this page.</p> }
+                        @if (Options.Value.Demo) { <p class="muted">In this demo a sample reader stands in. It never looks at the photo.</p> }
                         @if (toCheck.Count > 0) { <p>@Phrases.Count(toCheck.Count, "piece") to check. Fix anything that's off and add the size.</p> }
                     </div>
                     @if (toCheck.Count > 0)
