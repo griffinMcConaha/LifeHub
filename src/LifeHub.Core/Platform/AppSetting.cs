@@ -15,6 +15,8 @@ public static class SettingKeys
     public const string PriceRefreshLastRun = "mediavault.priceRefreshLastRun";
     public const string PriceRefreshStatus = "mediavault.priceRefreshStatus";
     public const string BackupRequestedAt = "platform.backupRequestedAt";
+    /// <summary>Where the weather forecast is for, rounded to a tenth of a degree.</summary>
+    public const string WeatherArea = "closet.weatherArea";
 
     // Spotify and Steam (decision 041). The refresh token is encrypted with ASP.NET Data Protection.
     public const string SpotifyRefreshToken = "streaming.spotify.refreshToken";

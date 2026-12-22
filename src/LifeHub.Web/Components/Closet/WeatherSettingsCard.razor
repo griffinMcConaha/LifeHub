@@ -1,0 +1,67 @@
+@* Settings › Weather: the rough area the forecast is for (decision 093). Only the rounded numbers are kept. *@
+@inject WeatherForecast Weather
+
+<article class="card settings-card" id="weather" aria-labelledby="weather-title">
+    <h2 class="card-title" id="weather-title"><Icon Path="@Icons.Material.Rounded.Thermostat" />Weather</h2>
+    @if (Weather.IsSample)
+    {
+        <p class="card-note">This demo uses a sample forecast, so there's no area to set and nothing is sent.</p>
+    }
+    else
+    {
+        <form class="settings-inline" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <label for="weather-area">Your area, as latitude and longitude</label>
+            <div class="row">
+                <input id="weather-area" class="input num" type="text" @bind="_typed" placeholder="@(_saved ?? "40.0, -100.0")" autocomplete="off" aria-describedby="weather-help" />
+                <button type="submit" class="btn btn-sm" disabled="@_busy">@(_busy ? "Checking…" : "Save")</button>
+                @if (_saved is not null) { <button type="button" class="btn btn-sm btn-ghost" @onclick="RemoveAsync" disabled="@_busy">Remove</button> }
+            </div>
+            <span id="weather-help" class="subtle">In Google Maps, press and hold on your town; the two numbers show at the top. In the US only.</span>
+            @if (_saved is not null) { <span>Saved area: <span class="num">@_saved</span></span> }
+            <span class="subtle" role="status">@_status</span>
+        </form>
+        @if (_problem is not null) { <p class="inline-problem" role="alert"><Icon Path="@Icons.Material.Rounded.ErrorOutline" />@_problem</p> }
+        <p class="subtle card-note">
+            LifeHub rounds it to about 6 miles before saving. Your server asks the National Weather Service, a free public service,
+            for that area's forecast when you open Closet › Outfits. Nothing about you or your clothes is sent. Without an area you pick the weather yourself.
+        </p>
+    }
+</article>
+
+@code {
+    private string? _typed, _saved, _status, _problem;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() => _saved = (await Weather.AreaAsync())?.ToString();
+
+    private async Task SaveAsync()
+    {
+        (_status, _problem) = (null, null);
+        if (!await Weather.SetAreaAsync(_typed))
+        {
+            _problem = "That isn't a latitude and longitude. It looks like two numbers with a comma, such as 40.0, -100.0.";
+            return;
+        }
+        _saved = (await Weather.AreaAsync())?.ToString();
+        _typed = null;
+        _busy = true;
+        try
+        {
+            var today = DateOnly.FromDateTime(Clock.GetLocalNow().DateTime);
+            var forecast = await Weather.ForDayAsync(today.AddDays(1));
+            _status = forecast is { } f ? $"Saved. Tomorrow: {f.Text}." : "Saved, but no forecast came back. Check that it's in the US, or try again later.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveAsync()
+    {
+        await Weather.RemoveAreaAsync();
+        (_saved, _status, _problem) = (null, "Removed. You pick the weather yourself now.", null);
+    }
+
+    [Inject] private TimeProvider Clock { get; set; } = null!;
+}

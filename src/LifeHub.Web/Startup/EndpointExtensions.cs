@@ -134,9 +134,9 @@ public static class EndpointExtensions
             return Results.File(bytes, "text/csv; charset=utf-8", $"tasks-{Stamp(clock)}.csv");
         }).ExcludeFromDescription();
 
-        endpoints.MapGet("/export/closet.csv", async (HttpContext http, [FromServices] LifeHub.Infrastructure.Closet.ClosetService closet, [FromServices] TimeProvider clock, CancellationToken ct) =>
+        endpoints.MapGet("/export/closet.csv", async (HttpContext http, [FromServices] LifeHub.Infrastructure.Closet.ClosetService closet, [FromServices] LifeHub.Infrastructure.Closet.OutfitPlanner planner, [FromServices] TimeProvider clock, CancellationToken ct) =>
         {
-            var csv = LifeHub.Core.Closet.ClosetCsv.Write(await closet.AllAsync(ct));
+            var csv = LifeHub.Core.Closet.ClosetCsv.Write(await closet.AllAsync(ct), await planner.LastWornAsync(DateOnly.MaxValue, ct));
             http.Response.Headers.CacheControl = "no-store";
             var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray();
             return Results.File(bytes, "text/csv; charset=utf-8", $"closet-{Stamp(clock)}.csv");

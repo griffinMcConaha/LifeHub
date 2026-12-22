@@ -64,6 +64,7 @@ public sealed partial class DemoReset(
             await lifeOsSample.ClearAsync(db, cancellationToken);
             await db.CavsEvents.ExecuteDeleteAsync(cancellationToken);
             await db.CavsGames.ExecuteDeleteAsync(cancellationToken);
+            await db.ClothingWears.ExecuteDeleteAsync(cancellationToken);
             await db.ClothingItems.ExecuteDeleteAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }

@@ -278,6 +278,28 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.ToTable("cl_items", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.Closet.ClothingWear", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("ItemId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("cl_wears", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.Insights.DismissedInsight", b =>
                 {
                     b.Property<string>("Key")
@@ -2438,6 +2460,17 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .IsRequired();
 
                     b.Navigation("Calendar");
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Closet.ClothingWear", b =>
+                {
+                    b.HasOne("LifeHub.Core.Closet.ClothingItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
                 });
 
             modelBuilder.Entity("LifeHub.Core.LifeOs.Goal", b =>

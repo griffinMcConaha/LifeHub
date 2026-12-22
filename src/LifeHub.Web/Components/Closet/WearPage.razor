@@ -1,0 +1,196 @@
+@page "/closet/wear"
+@inject ClosetService Closet
+@inject OutfitPlanner Planner
+@inject WeatherForecast Weather
+@inject TimeProvider Clock
+
+@* What to wear (decision 093): outfits put together by fixed rules from checked pieces, for the day's weather and
+   what's on it. "Wear this" logs the outfit, so the same shirt doesn't come up again tomorrow. *@
+<PageFrame Title="What to wear" Class="closet" Lead="@LeadLine">
+    @if (_items is not { } items)
+    {
+        <PageLoading Label="Looking through your closet…" />
+    }
+    else
+    {
+        <section class="card cl-day" aria-label="The day">
+            <div class="chips" role="group" aria-label="Day">
+                @foreach (var day in new[] { _today, _today.AddDays(1) })
+                {
+                    <button type="button" class="chip" aria-pressed="@Pressed(day == _day)" @onclick="() => PickDayAsync(day)">@(day == _today ? "Today" : "Tomorrow")</button>
+                }
+            </div>
+            <div class="cl-pick">
+                <h2 class="cl-pick-title" id="cl-weather">Weather</h2>
+                <div class="chips" role="group" aria-labelledby="cl-weather">
+                    @foreach (var band in Enum.GetValues<WeatherBand>())
+                    {
+                        <button type="button" class="chip" aria-pressed="@Pressed(band == _weather)" @onclick="() => PickWeather(band)">@band<span class="visually-hidden">, @WearDays.Label(band)</span></button>
+                    }
+                </div>
+                <p class="muted">@WeatherLine @if (_noArea) { <a href="/settings/weather">Set your area</a> }</p>
+            </div>
+            <div class="cl-pick">
+                <h2 class="cl-pick-title" id="cl-occasion">Dressing for</h2>
+                <div class="chips" role="group" aria-labelledby="cl-occasion">
+                    @foreach (var occasion in Enum.GetValues<Occasion>())
+                    {
+                        <button type="button" class="chip" aria-pressed="@Pressed(occasion == _occasion)" @onclick="() => PickOccasion(occasion)">@WearDays.Label(occasion)</button>
+                    }
+                </div>
+                @if (_plan is { Because: { } because } && _occasion == _plan.Occasion) { <p class="muted">Because of @because.</p> }
+                @if (_plan is { CavsGame: true }) { <p class="muted">You're going to the Cavs game.</p> }
+            </div>
+        </section>
+
+        @if (_wearing.Count > 0)
+        {
+            <section class="card cl-outfit" aria-labelledby="cl-wearing">
+                <h2 class="card-title" id="cl-wearing"><Icon Path="@Icons.Material.Rounded.CheckCircle" />@(_day == _today ? "You're wearing" : "Picked for tomorrow")</h2>
+                <OutfitPieces Pieces="_wearing" />
+                <div class="row"><button type="button" class="btn btn-sm" @onclick="ClearAsync">Pick something else</button></div>
+            </section>
+        }
+        else if (_ideas.Outfits.Count == 0)
+        {
+            <EmptyState Icon="@Icons.Material.Rounded.Checkroom" Title="No outfit yet" Text="@NoOutfitText">
+                <a class="btn btn-primary" href="/closet">Open your closet</a>
+            </EmptyState>
+        }
+        else
+        {
+            @if (_ideas.Missing.Count > 0)
+            {
+                <p class="muted">Your closet has nothing yet that fits this day for: @Phrases.Join([.. _ideas.Missing.Select(WearDays.Label)]).</p>
+            }
+            @foreach (var (outfit, i) in _ideas.Outfits.Select((o, i) => (o, i)))
+            {
+                <section class="card cl-outfit" aria-labelledby="@($"cl-idea-{i}")" @key="outfit.Pieces[0].Id">
+                    <h2 class="card-title" id="@($"cl-idea-{i}")">Idea @(i + 1)</h2>
+                    @if (outfit.Why is { } why) { <p class="muted">@why</p> }
+                    <OutfitPieces Pieces="outfit.Pieces" />
+                    <div class="row">
+                        <button type="button" class="btn" @onclick="() => WearAsync(outfit)">Wear this<span class="visually-hidden">: @Names(outfit.Pieces)</span></button>
+                    </div>
+                </section>
+            }
+            @if (_ideas.Outfits.Count == _count)
+            {
+                <div class="row"><button type="button" class="btn btn-ghost" @onclick="More">More ideas</button></div>
+            }
+        }
+    }
+    <p class="visually-hidden" role="status">@_said</p>
+</PageFrame>
+
+@code {
+    private const int IdeasAtOnce = 3;
+
+    /// <summary>From this hour the day is mostly over, so the page opens on tomorrow.</summary>
+    private const int TomorrowFrom = 20;
+
+    private IReadOnlyList<ClothingItem>? _items;
+    private DateOnly _today, _day;
+    private DayToDress? _plan;
+    private DayForecast? _forecast;
+    private bool _noArea, _weatherPicked;
+    private WeatherBand _weather;
+    private Occasion _occasion;
+    private IReadOnlyDictionary<int, DateOnly> _lastWorn = new Dictionary<int, DateOnly>();
+    private IReadOnlyList<ClothingItem> _wearing = [];
+    private OutfitIdeas _ideas = new([], []);
+    private int _count = IdeasAtOnce;
+    private string? _said;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var now = Clock.GetLocalNow();
+        _today = DateOnly.FromDateTime(now.DateTime);
+        _day = now.Hour >= TomorrowFrom ? _today.AddDays(1) : _today;
+        // The first, static render leaves the forecast to the live one, so the page never waits on another server to show.
+        if (RendererInfo.IsInteractive || Weather.IsSample) await LoadDayAsync();
+    }
+
+    private async Task LoadDayAsync()
+    {
+        var items = await Closet.AllAsync();
+        (_plan, _lastWorn) = (await Planner.DayAsync(_day), await Planner.LastWornAsync(_day));
+        _noArea = !Weather.IsSample && await Weather.AreaAsync() is null;
+        _forecast = await Weather.ForDayAsync(_day);
+        _weatherPicked = false;
+        _weather = _forecast?.Band ?? WearDays.UsualFor(_day);
+        _occasion = _plan.Occasion;
+        _count = IdeasAtOnce;
+        _items = items;
+        await LoadWearingAsync();
+        Think();
+    }
+
+    private async Task LoadWearingAsync()
+    {
+        var worn = await Planner.WornOnAsync(_day);
+        _wearing = [.. _items!.Where(i => worn.Contains(i.Id)).OrderBy(i => ClosetViews.GroupOf(i.Kind))];
+    }
+
+    private void Think() =>
+        _ideas = Outfits.Suggest(_items!, _lastWorn, new(_day, _weather, _occasion, _plan!.CavsGame, _forecast?.Wet == true && !_weatherPicked), _count);
+
+    private async Task PickDayAsync(DateOnly day)
+    {
+        _day = day;
+        await LoadDayAsync();
+        _said = Said;
+    }
+
+    private void PickWeather(WeatherBand band)
+    {
+        (_weather, _weatherPicked, _count) = (band, true, IdeasAtOnce);
+        Think();
+        _said = Said;
+    }
+
+    private void PickOccasion(Occasion occasion)
+    {
+        (_occasion, _count) = (occasion, IdeasAtOnce);
+        Think();
+        _said = Said;
+    }
+
+    private void More()
+    {
+        _count += IdeasAtOnce;
+        Think();
+        _said = Said;
+    }
+
+    private async Task WearAsync(Outfit outfit)
+    {
+        await Planner.WearAsync([.. outfit.Pieces.Select(p => p.Id)], _day);
+        await LoadWearingAsync();
+        _said = "Saved. These pieces rest a few days before they come up again.";
+    }
+
+    private async Task ClearAsync()
+    {
+        await Planner.WearAsync([], _day);
+        _wearing = [];
+        _said = Said;
+    }
+
+    private string Said => _ideas.Outfits.Count == 0 ? "No outfit for that." : $"{Phrases.Count(_ideas.Outfits.Count, "idea")}.";
+
+    private string LeadLine => "Put together from the pieces you've checked, for the weather and your day.";
+
+    private string WeatherLine =>
+        _weatherPicked ? $"You picked {_weather.ToString().ToLowerInvariant()}: {WearDays.Label(_weather)}."
+        : _forecast is { } f ? $"{f.Text}. {(Weather.IsSample ? "A sample forecast, for this demo." : "From the National Weather Service.")}"
+        : _noArea ? "Going by the usual for the month. Tap what fits, or get the forecast."
+        : "No forecast right now, so this is the usual for the month. Tap what fits.";
+
+    private string NoOutfitText => _items!.Count(i => i.Checked) == 0
+        ? "Outfits come from pieces you've checked. Photograph a few and check them first."
+        : $"Nothing you've checked fits this day for: {Phrases.Join([.. _ideas.Missing.Where(p => p is OutfitPart.Top or OutfitPart.Bottom).Select(WearDays.Label)])}. Try another weather or occasion.";
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+    private static string Names(IEnumerable<ClothingItem> pieces) => Phrases.Join([.. pieces.Select(ClosetViews.NameOf)]);
+}

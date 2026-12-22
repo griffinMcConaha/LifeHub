@@ -1,0 +1,14 @@
+@* The pieces of one outfit, side by side. *@
+<ul class="tile-grid cl-grid cl-pieces">
+    @foreach (var piece in Pieces)
+    {
+        <li @key="piece.Id">
+            <ClothingPicture Item="piece" />
+            <span class="cl-tile-name">@ClosetViews.NameOf(piece)</span>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ClothingItem> Pieces { get; set; } = [];
+}

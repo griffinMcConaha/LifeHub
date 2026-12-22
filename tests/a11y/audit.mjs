@@ -96,6 +96,16 @@ const screens = [
   } },
   { name: 'Closet, check a piece', path: '/closet', then: async p => { await p.locator('.cl-tile', { hasText: 'To check' }).first().click(); await p.locator('[role=dialog]').waitFor(); await p.locator('.cl-more summary').click(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'Closet, new piece', path: '/closet', then: async p => { await p.getByRole('button', { name: 'Type one in' }).click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
+  { name: 'What to wear', path: '/closet/wear', then: async p => { await p.getByRole('button', { name: 'Today', exact: true }).click(); await p.getByRole('button', { name: /^Wear this/ }).first().waitFor(); await settle(p); } },
+  { name: 'What to wear, picked', path: '/closet/wear', then: async p => {
+    // Tomorrow, so today's ideas stay there for the other passes. From 8 PM the page opens on tomorrow by itself.
+    await p.getByRole('button', { name: 'Tomorrow', exact: true }).click(); await settle(p);
+    const clear = p.getByRole('button', { name: 'Pick something else' });
+    if (!await clear.isVisible()) await p.getByRole('button', { name: /^Wear this/ }).first().click();
+    await clear.waitFor(); await settle(p);
+  } },
+  { name: 'What to wear, dressed up', path: '/closet/wear', then: async p => { await p.getByRole('button', { name: 'Today', exact: true }).click(); await settle(p); await p.getByRole('button', { name: /^Mild/ }).click(); await p.getByRole('button', { name: 'Dressed up' }).click(); await settle(p); } },
+  { name: 'Closet gaps', path: '/closet/gaps' },
   { name: 'Insights overview', path: '/insights' },
   { name: 'Reminders', path: '/insights/reminders' },
   { name: 'Ask', path: '/insights/ask' },
