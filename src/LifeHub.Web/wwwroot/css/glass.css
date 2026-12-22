@@ -15,12 +15,16 @@
 
 /* ---------- 1. Colour behind the page ---------- */
 /* The page's own colour comes from <html> (the canvas), so <body> is clear and the fixed wash below can sit
-   between them; the glows scroll with the page, over the wash. */
+   between them; the glows scroll with the page, over the wash.
+   Decision 095: below the glow, the page shifts slowly through soft bands of colour from top to bottom (red,
+   then purple, then blue), as Health's background does from section to section, so the colour behind the
+   cards changes as you scroll. The bands span the page's whole height and scroll with it. */
 body { background: transparent; }
 .shell-main {
   background:
     radial-gradient(140% 760px at 10% -260px, var(--page-glow), transparent 68%) no-repeat,
-    radial-gradient(110% 640px at 100% -200px, var(--page-glow-2), transparent 68%) no-repeat;
+    radial-gradient(110% 640px at 100% -200px, var(--page-glow-2), transparent 68%) no-repeat,
+    linear-gradient(180deg, transparent 0, transparent 420px, var(--page-band-1) 30%, var(--page-band-2) 58%, var(--page-band-3) 86%, var(--page-band-3) 100%) no-repeat;
 }
 .shell-content { background: transparent; }
 /* A faint wash fixed behind the lower half of the screen, so the tab bar and glass cards always have some
@@ -206,4 +210,30 @@ body { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .tabbar[data-lens="moving"]::before, .tabbar[data-lens="dragging"]::before { transition: none; }
   .tabbar[data-lens="dragging"]::before { transform: translate(var(--lens-x), var(--lens-y)); }
+}
+
+
+/* ---------- 6. Panels that open from the top bar blur what's behind them (decision 095) ---------- */
+/* A backdrop filter only blurs what lies inside its nearest "backdrop root", and any element with a backdrop
+   filter of its own is one. The notifications panel opens inside the top bar's button capsule (on a phone)
+   and inside the top bar (on a computer), both of which were glass, so the panel could only blur the capsule
+   or the bar, and the page showed through it sharp. Safari and Chrome both do this. The capsule's and the bar's
+   glass now sit on a ::before behind them, which is not an ancestor of the panel, so the panel blurs the page. */
+@media (max-width: 859.98px) {
+  .topbar-actions { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; z-index: 0; }
+  .topbar-actions::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: var(--glass-sheen), var(--glass-fill);
+    backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-rim), 0 6px 18px rgb(0 0 0 / .28);
+  }
+}
+@media (min-width: 860px) {
+  .topbar { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
+  .topbar::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: var(--glass-sheen), var(--glass-fill-thick);
+    backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: inset 0 -1px 0 var(--shell-glass-border);
+  }
 }

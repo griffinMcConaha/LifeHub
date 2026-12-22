@@ -880,3 +880,16 @@ on the bottom bar.
   tab to open it. A press that barely moves (under 8px) is an ordinary tap. Tabs stay links, so keyboards and
   screen readers use them as before.
 - Reduce motion keeps the colours and drops the movement.
+
+## 095 · Panels blur what's behind them, and the page shifts colour as you scroll
+- **Blur.** On Griffin's iPhone the notifications panel let the page show through sharp. A backdrop filter only
+  blurs what's inside its nearest backdrop root, and any element with a backdrop filter is one. The panel opens
+  inside the top bar's glass button capsule (phone) or the glass top bar (computer), so it could only blur
+  those. Their glass now sits on a `::before` behind them instead, which isn't an ancestor of the panel, so the
+  panel blurs the page. Safari and Chrome behave the same way here. Sheets, the command palette, menus and
+  dialogs open outside any glass element, so they already blurred.
+- **Colour down the page.** As Health's background shifts from section to section, LifeHub's page now moves
+  through soft bands below the top glow: red, then purple, then blue, spanning the page's height and scrolling
+  with it, so the colour behind the cards changes as you scroll. Cards stay solid. The bands are faint (11% in
+  dark mode, 6% in light), so text on the page keeps its contrast, and nothing moves on its own, so Reduce
+  motion has nothing to stop.
