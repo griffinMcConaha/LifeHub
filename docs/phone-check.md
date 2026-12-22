@@ -40,6 +40,9 @@ Set up at least one channel first ([Reminders on your phone or by email](../depl
 - [ ] **Closet.** Tap **Add photos** and take one of a shirt on a plain background, then pick two or three more from your library. They show as "Reading…" and, a minute or two each, move to "To check".
   - *Expect:* the type and main color are right most of the time. Navy against black, and brands, are worth a look.
 - [ ] **A clothing tag.** Open a piece, tap **Photograph the tag** and hold the phone close. When it's back to check, the size is filled in as the tag prints it.
+- [ ] **Closet › What to wear.** Set your area in Settings › Weather first. The temperatures match your phone's weather app within a few degrees, and the ideas suit the day.
+  - *Expect:* after **Wear this**, that top doesn't come up again for a week unless there's little else.
+- [ ] **Closet › Gaps.** With ten or more checked pieces, each count matches what's in your closet.
 - [ ] **Finance › Spending and Cash flow.** The numbers match your sheet: this month's spending against your own sense of it, and today's checking balance as the starting point.
 
 ## When something is off

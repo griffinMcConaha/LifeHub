@@ -18,6 +18,16 @@ public static class ClosetServices
         services.AddSingleton<ClosetSampleData>();
         services.AddSingleton<ClosetPhotoReader>();
         services.AddHostedService<ClosetPhotoReadingService>();
+        services.AddHttpClient(WeatherForecast.ClientName, http =>
+        {
+            http.BaseAddress = new Uri(WeatherForecast.BaseUrl);
+            http.Timeout = TimeSpan.FromSeconds(10);
+            // The service asks every app to name itself. This names the app and nobody in particular.
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("LifeHub/1.0 (self-hosted)");
+            http.DefaultRequestHeaders.Accept.ParseAdd("application/geo+json");
+        });
+        services.AddSingleton<WeatherForecast>();
+        services.AddSingleton<OutfitPlanner>();
         return services;
     }
 }

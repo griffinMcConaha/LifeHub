@@ -31,6 +31,9 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
 - **Closet** keeps what you own to wear. Photograph a stack of clothes, one piece to a photo; the
   local photo model works out each one's type, color and pattern in the background, you check it and
   add the size (typed, or read off a photo of the tag), and then you can browse and search it.
+  **What to wear** puts outfits together from it for the day's weather and what's on your calendar, and
+  leaves out what you wore lately. **Gaps** counts what it runs short of. The weather is the US National
+  Weather Service's, for the rough area you set in Settings › Weather; without one you pick it yourself.
 - **Insights** holds reminders (one-off or repeating, with snooze) that show in the bell, on
   Today and on the Calendar, and can go out by ntfy push, email or iPhone Shortcuts. Insight cards
   point out patterns across modules (sleep and tasks done, spending pace, habits, records you

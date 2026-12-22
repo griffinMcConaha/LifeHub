@@ -87,6 +87,7 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
 
     // Closet
     public DbSet<ClothingItem> ClothingItems => Set<ClothingItem>();
+    public DbSet<ClothingWear> ClothingWears => Set<ClothingWear>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

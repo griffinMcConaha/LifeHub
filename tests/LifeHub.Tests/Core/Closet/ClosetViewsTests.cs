@@ -73,6 +73,6 @@ public class ClosetViewsTests
         var csv = ClosetCsv.Write([new ClothingItem { Kind = ClothingKind.Shirt, Color = ClothingColor.Red, Size = "M", Material = "98% cotton, 2% elastane", Checked = true, CreatedAt = new DateTime(2026, 12, 22) }]);
         var lines = csv.Split("\r\n");
         Assert.StartsWith("Name,Type,Color", lines[0], StringComparison.Ordinal);
-        Assert.Equal("Red button-up shirt,Button-up shirt,Red,,,,M,\"98% cotton, 2% elastane\",,yes,2026-12-22", lines[1]);
+        Assert.Equal("Red button-up shirt,Button-up shirt,Red,,,,M,\"98% cotton, 2% elastane\",,yes,2026-12-22,", lines[1]);
     }
 }

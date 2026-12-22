@@ -293,6 +293,30 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.ToTable("cl_items", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.Closet.ClothingWear", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("ItemId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("cl_wears", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.Insights.DismissedInsight", b =>
                 {
                     b.Property<string>("Key")
@@ -2539,6 +2563,17 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                         .IsRequired();
 
                     b.Navigation("Calendar");
+                });
+
+            modelBuilder.Entity("LifeHub.Core.Closet.ClothingWear", b =>
+                {
+                    b.HasOne("LifeHub.Core.Closet.ClothingItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
                 });
 
             modelBuilder.Entity("LifeHub.Core.LifeOs.Goal", b =>

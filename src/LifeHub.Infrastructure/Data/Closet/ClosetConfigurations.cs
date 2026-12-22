@@ -28,3 +28,14 @@ internal sealed class ClothingItemConfiguration : IEntityTypeConfiguration<Cloth
         b.Ignore(x => x.Reading);
     }
 }
+
+internal sealed class ClothingWearConfiguration : IEntityTypeConfiguration<ClothingWear>
+{
+    public void Configure(EntityTypeBuilder<ClothingWear> b)
+    {
+        b.ToTable("cl_wears");
+        b.HasOne(x => x.Item).WithMany().HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.ItemId, x.Date }).IsUnique();
+        b.HasIndex(x => x.Date);
+    }
+}

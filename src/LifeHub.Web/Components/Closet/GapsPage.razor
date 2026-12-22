@@ -1,0 +1,84 @@
+@page "/closet/gaps"
+@inject ClosetService Closet
+@inject OutfitPlanner Planner
+
+@* Gaps (decision 093): counted from checked pieces, with the count shown. Never a product or a shop. *@
+<PageFrame Title="Closet gaps" Class="closet" Lead="What your closet runs short of, counted from the pieces you've checked.">
+    @if (_items is not { } items)
+    {
+        <PageLoading Label="Counting your closet…" />
+    }
+    else if (items.Count(i => i.Checked) is var ready && ready < ClosetGaps.MinPieces)
+    {
+        <EmptyState Icon="@Icons.Material.Rounded.Checkroom" Title="Too early to tell"
+                    Text="@($"You have {Phrases.Count(ready, "checked piece")}. Gaps show from {ClosetGaps.MinPieces} up, since until then most of them are clothes you haven't photographed.")">
+            <a class="btn btn-primary" href="/closet">Open your closet</a>
+        </EmptyState>
+    }
+    else
+    {
+        @if (_gaps.Count == 0)
+        {
+            <EmptyState Icon="@Icons.Material.Rounded.CheckCircle" Title="@(_putAway > 0 ? "Nothing else to fill" : "No gaps")" Text="@($"Counted from {ready} checked pieces.")" />
+        }
+        else
+        {
+            <p class="muted">From @ready checked pieces. If something here is in your closet already, it still needs its photo.</p>
+            <ul class="cl-gaps">
+                @foreach (var gap in _gaps)
+                {
+                    <li class="card" @key="gap.Key">
+                        <h2 class="cl-gap-title">@gap.Title</h2>
+                        <p>@gap.Detail</p>
+                        <div class="row">
+                            <button type="button" class="btn btn-sm" @onclick="() => TaskAsync(gap)">Add to my tasks<span class="visually-hidden">: @gap.Task</span></button>
+                            <button type="button" class="btn btn-sm btn-ghost" @onclick="() => PutAwayAsync(gap)">Not for me<span class="visually-hidden">: @gap.Title</span></button>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+        @if (_putAway > 0)
+        {
+            <p class="muted">@Phrases.Count(_putAway, "gap") put away. <button type="button" class="link-button cl-clear" @onclick="BringBackAsync">Show @(_putAway == 1 ? "it" : "them") again</button></p>
+        }
+    }
+    <p class="visually-hidden" role="status">@_said</p>
+</PageFrame>
+
+@code {
+    private IReadOnlyList<ClothingItem>? _items;
+    private IReadOnlyList<ClosetGap> _gaps = [];
+    private int _putAway;
+    private string? _said;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var items = await Closet.AllAsync();
+        (_gaps, _putAway) = await Planner.GapsAsync(items);
+        _items = items;
+    }
+
+    private async Task TaskAsync(ClosetGap gap)
+    {
+        await Planner.AddTaskAsync(gap);
+        await LoadAsync();
+        _said = $"Added “{gap.Task}” to your tasks.";
+    }
+
+    private async Task PutAwayAsync(ClosetGap gap)
+    {
+        await Planner.PutAwayAsync(gap);
+        await LoadAsync();
+        _said = "Put away.";
+    }
+
+    private async Task BringBackAsync()
+    {
+        await Planner.BringBackAsync(_items!);
+        await LoadAsync();
+        _said = $"{Phrases.Count(_gaps.Count, "gap")}.";
+    }
+}
