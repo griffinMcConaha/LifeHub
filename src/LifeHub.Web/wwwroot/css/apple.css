@@ -27,7 +27,8 @@ h2, .home-h { font-size: 1.375rem; font-weight: 700; letter-spacing: -.005em; }
 .btn-primary:hover { background: color-mix(in srgb, var(--button-primary-bg) 88%, white); }
 /* A plain button is tinted text, like "Show All" or "Edit" on iOS. */
 .btn-ghost { background: transparent; color: var(--accent-text); }
-.btn-ghost:hover { border-color: transparent; background: var(--fill-control); }
+/* Hover underlines rather than filling, so tinted text never sits on a gray it can't be read on. */
+.btn-ghost:hover { border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 .btn-danger { border-color: transparent; background: var(--fill-control); color: var(--status-danger); }
 
 /* ---------- Segmented controls: a gray track and a raised selected segment ---------- */
@@ -41,6 +42,11 @@ h2, .home-h { font-size: 1.375rem; font-weight: 700; letter-spacing: -.005em; }
 .shelf-controls .segmented .btn[aria-current="page"], .lo-review-form .btn[aria-pressed="true"] {
   background: var(--segment-selected); color: var(--text-primary); border-color: transparent; font-weight: 750;
   box-shadow: 0 1px 3px rgb(0 0 0 / .25), var(--glass-rim);
+}
+/* The raised segment's shadow would hide the focus ring: draw both. */
+.fin-seg .btn:focus-visible, .cv-seg .btn:focus-visible, .segmented .btn:focus-visible,
+.shelf-controls .segmented .btn:focus-visible, .lo-review-form .btn:focus-visible {
+  box-shadow: var(--focus-ring), 0 1px 3px rgb(0 0 0 / .25);
 }
 
 /* ---------- Filter chips: gray capsules, the chosen ones filled ---------- */
