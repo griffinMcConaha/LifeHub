@@ -99,6 +99,17 @@ public partial class TokenContrastTests
     }
 
     [Fact]
+    public void Apple_style_controls_stay_readable()
+    {
+        Assert.True(Contrast("#FFFFFF", "#D70015") >= 4.5, "white count on the red badge");
+        Assert.True(Contrast("#FFFFFF", "#636366") >= 4.5, "white text on the selected segment (dark theme)");
+        Assert.True(Contrast("#30D158", "#1C1C1E") >= 3, "a switch that's on, against a dark card");
+        Assert.True(Contrast("#248A3D", "#FFFFFF") >= 3, "a switch that's on, against a light card");
+        Assert.True(Contrast("#7C7C84", "#1C1C1E") >= 3, "a switch that's off keeps a 3:1 outline (dark)");
+        Assert.True(Contrast("#717A87", "#FFFFFF") >= 3, "a switch that's off keeps a 3:1 outline (light)");
+    }
+
+    [Fact]
     public void Problem_strips_keep_their_heading_readable()
     {
         Assert.True(Contrast("#0F1217", "#F26D6D") >= 4.5, "dark text on the red strip (dark theme)");

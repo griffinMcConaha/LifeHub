@@ -217,7 +217,7 @@
   .breadcrumbs li:not(:last-child) { display: none; }
   .breadcrumbs li + li::before { content: none; }
   /* Room for the floating tab bar, its gap to the screen's edge, and a little air above it. */
-  .shell-content { padding-bottom: calc(var(--shell-tabbar-height) + var(--shell-tabbar-inset) + var(--space-4) + env(safe-area-inset-bottom)); }
+  .shell-content { padding-bottom: calc(var(--shell-tabbar-clearance) + var(--space-4)); }
 
   .tabbar {
     /* One column per tab plus Quick add, however many tabs NavRegistry.PhoneTabs has (decisions 060 and 071).
@@ -226,7 +226,7 @@
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center;
     position: fixed; z-index: 800;
     left: var(--shell-tabbar-inset); right: var(--shell-tabbar-inset);
-    bottom: calc(var(--shell-tabbar-inset) + env(safe-area-inset-bottom));
+    bottom: var(--shell-tabbar-bottom);
     height: var(--shell-tabbar-height);
     padding: 0 var(--space-1);
     background: var(--shell-glass);
@@ -401,12 +401,12 @@
   }
   .shell::after {
     content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; pointer-events: none;
-    height: calc(var(--shell-tabbar-height) + var(--shell-tabbar-inset) + 28px + env(safe-area-inset-bottom));
+    height: calc(var(--shell-tabbar-clearance) + 28px);
     background: linear-gradient(transparent, var(--scroll-edge));
   }
   /* Sheets float too: inset from the edges with every corner rounded, as iOS 26 draws a partial sheet. */
   .sheet {
-    left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom));
+    left: 8px; right: 8px; bottom: var(--shell-tabbar-bottom);
     border-radius: var(--sheet-radius); max-height: calc(92dvh - 8px);
     padding-bottom: var(--space-6);
   }

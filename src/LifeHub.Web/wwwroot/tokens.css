@@ -74,7 +74,10 @@
   --teal-700: #0B6A4A;
   --purple-700: #6545CF;
 
-  --font-family-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The device's own typeface: San Francisco on Apple devices, as Apple Health uses, and Segoe UI or Roboto
+     elsewhere (decision 088). Atkinson Hyperlegible Next, chosen in decision 036, stays loaded as the last
+     fallback, so it's one line to bring back. */
+  --font-family-sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Atkinson Hyperlegible Next", sans-serif;
   /* Headlines are the body face at heavy weight, like Apple Health's bold titles (decision 079). */
   --font-family-display: var(--font-family-sans);
 
@@ -121,6 +124,8 @@
   --status-warning-fill: var(--amber); /* banners, badges and alert strips filled amber; carry --text-on-accent */
   --status-danger-fill: var(--red);    /* the problem alert's strip (decision 079) */
   --status-danger-on: #0F1217;         /* text and icon on that strip */
+  --badge-bg: #D70015;                 /* a count on an icon: Apple's red, the shade white text reads on (5:1) */
+  --badge-on: #FFFFFF;
 
   /* Default accent for pages outside a module (Overview, Settings). */
   --accent: var(--blue-500);
@@ -191,7 +196,12 @@
   --shell-sidebar-collapsed-width: 72px;
   --shell-topbar-height: 60px;
   --shell-tabbar-height: 64px;
-  --shell-tabbar-inset: 12px;  /* gap between the floating tab bar and the screen's edges */
+  --shell-tabbar-inset: 12px;  /* gap between the floating tab bar and the screen's sides */
+  /* Its gap to the bottom edge. On an iPhone the bar sits inside the home-indicator area, about 26pt up, as
+     Apple Health's does, rather than above all of it; elsewhere it keeps a small gap. */
+  --shell-tabbar-bottom: max(10px, calc(env(safe-area-inset-bottom) - 8px));
+  /* From the screen's bottom edge to the top of the tab bar: what content and floating things clear. */
+  --shell-tabbar-clearance: calc(var(--shell-tabbar-height) + var(--shell-tabbar-bottom));
 
   /* Cards: big rounded corners, a hairline instead of a border, and soft depth (decision 079). */
   --card-radius: 22px;
@@ -203,6 +213,10 @@
   --control-height: 44px;     /* minimum touch target */
   --control-radius: var(--radius-md);
   --control-border: var(--border-interactive);
+  --fill-control: rgb(255 255 255 / .12); /* iOS's tertiary fill: buttons and segmented tracks */
+  --segment-selected: #636366;  /* the raised segment in a segmented control, iOS's dark shade */
+  --switch-off: #39393D;
+  --switch-on: #30D158;         /* iOS's green */
   --input-bg: var(--gray-800);  /* a gray well, as iOS draws a text field */
 
 
@@ -245,6 +259,10 @@
   --text-subtle: var(--graphite-600);
   --text-link: var(--blue-700);
   /* --text-on-accent stays dark: the accent fills are mid-tone in both themes. */
+  --fill-control: rgb(0 0 0 / .06); /* a button's or segmented track's gray fill */
+  --segment-selected: #FFFFFF;
+  --switch-off: #E9E9EA;
+  --switch-on: #248A3D;         /* Apple's darker green, so the "on" track still stands out on white (3:1 or more) */
 
   --status-success: var(--green-700);
   --status-danger: var(--red-700);
