@@ -1,4 +1,5 @@
 using LifeHub.Core.Calendar;
+using LifeHub.Core.Common;
 using LifeHub.Infrastructure.Insights.Delivery;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -83,7 +84,7 @@ public sealed partial class GoogleCalendarWriter(
             var to = today.AddDays(GoogleCalendarSync.DaysAhead);
             var desired = GoogleCalendarSync.Desired(await entries.EntriesAsync(from, to, ct), zone, delivery.Value.PublicUrl);
             var existing = await client!.ListOwnAsync(calendarId,
-                CalendarFeed.LocalToUtc(from, TimeOnly.MinValue, zone), CalendarFeed.LocalToUtc(to.AddDays(1), TimeOnly.MinValue, zone), ct);
+                LocalTime.ToUtc(from.ToDateTime(TimeOnly.MinValue), zone), LocalTime.ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue), zone), ct);
             var plan = GoogleCalendarSync.Plan(desired, existing);
 
             var zoneId = ZoneId(zone);

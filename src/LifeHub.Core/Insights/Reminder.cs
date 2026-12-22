@@ -1,3 +1,5 @@
+using LifeHub.Core.Common;
+
 namespace LifeHub.Core.Insights;
 
 public enum ReminderRepeat { None, Daily, Weekdays, Weekly, Monthly, Yearly }
@@ -128,12 +130,10 @@ public static class ReminderRules
         ReminderRepeat.Daily => "Every day",
         ReminderRepeat.Weekdays => "Weekdays",
         ReminderRepeat.Weekly => "Every " + anchor.DayOfWeek,
-        ReminderRepeat.Monthly => "Monthly on the " + Ordinal(anchor.Day),
+        ReminderRepeat.Monthly => "Monthly on the " + Phrases.Ordinal(anchor.Day),
         ReminderRepeat.Yearly => "Every year on " + anchor.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture),
         _ => repeat.ToString(),
     };
-
-    public static string Ordinal(int n) => n + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 
     /// <summary>A link is either a LifeHub path or an https address; anything else is refused.</summary>
     public static bool IsSafeLink(string? link) =>

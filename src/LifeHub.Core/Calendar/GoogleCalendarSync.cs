@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Core.Calendar;
 
@@ -62,8 +63,8 @@ public static class GoogleCalendarSync
             var url = root is null ? null : new Uri(root, e.Href).ToString();
             if (e.Start is { } start)
             {
-                var from = CalendarFeed.LocalToUtc(e.Date, start, zone);
-                var to = e.End is { } end && end > start ? CalendarFeed.LocalToUtc(e.Date, end, zone) : from + CalendarFeed.ReminderLength;
+                var from = LocalTime.ToUtc(e.Date.ToDateTime(start), zone);
+                var to = e.End is { } end && end > start ? LocalTime.ToUtc(e.Date.ToDateTime(end), zone) : from + CalendarFeed.ReminderLength;
                 result.Add(new SyncEvent(id, summary, null, from, to, url));
             }
             else

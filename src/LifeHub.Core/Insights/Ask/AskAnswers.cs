@@ -1,5 +1,6 @@
 using System.Globalization;
 using LifeHub.Core.Calendar;
+using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.LifeOs;
 using LifeHub.Core.MediaVault;
@@ -136,12 +137,12 @@ public static partial class AskAnswers
                 last is null ? href : "/finance/transactions" + Query(("q", SearchFor(merchant, [last]))), "Transactions");
         }
 
-        var text = $"{lead}You spent {Money(total)} {what} {Span(range)}, across {Count(spending.Count, "transaction")}.";
+        var text = $"{lead}You spent {Money(total)} {what} {Span(range)}, across {Phrases.Count(spending.Count, "transaction")}.";
         if (compare && !range.IsWholeMonth)
         {
             var prior = range.Previous();
             var prev = s.Transactions.Where(t => prior.Contains(t.Date) && t.NetSpending is > 0 or < 0 && Mine(t)).Sum(t => t.NetSpending!.Value);
-            text += $" {Cap(Span(prior))} it was {Money(prev)}, so {Diff(total - prev, Money)} {(total >= prev ? "more" : "less")}.";
+            text += $" {Phrases.Capitalize(Span(prior))} it was {Money(prev)}, so {Diff(total - prev, Money)} {(total >= prev ? "more" : "less")}.";
         }
         else if (range.IsWholeMonth)
         {
@@ -188,8 +189,8 @@ public static partial class AskAnswers
         var late = all.Where(b => b.DueDate < data.Today).ToList();
         var inRange = all.Where(b => b.DueDate is { } d && d >= data.Today && range.Contains(d)).ToList();
         var total = inRange.Sum(b => b.Amount ?? 0);
-        var text = inRange.Count == 0 ? $"No unpaid bills due {Span(range)}." : $"{Count(inRange.Count, "bill")} due {Span(range)}, {Money(total)} in all.";
-        if (late.Count > 0) text += $" {Count(late.Count, "bill")} {(late.Count == 1 ? "is" : "are")} past due.";
+        var text = inRange.Count == 0 ? $"No unpaid bills due {Span(range)}." : $"{Phrases.Count(inRange.Count, "bill")} due {Span(range)}, {Money(total)} in all.";
+        if (late.Count > 0) text += $" {Phrases.Count(late.Count, "bill")} {(late.Count == 1 ? "is" : "are")} past due.";
         var details = late.Concat(inRange).Take(MaxDetails)
             .Select(b => $"{b.Name}: {(b.Amount is { } a ? Money(a) : "amount not set")}, {(b.DueDate < data.Today ? "was due" : "due")} {b.DueDate!.Value.ToString("ddd MMM d", Us)}").ToList();
         return new(text, details, "/finance/recurring", "Recurring and bills");
@@ -206,9 +207,9 @@ public static partial class AskAnswers
         var planned = open.Where(t => t.PlannedFor is { } p && range.Contains(p) && !due.Contains(t) && !overdue.Contains(t)).ToList();
 
         var parts = new List<string>();
-        if (due.Count > 0) parts.Add($"{Count(due.Count, "task")} due");
+        if (due.Count > 0) parts.Add($"{Phrases.Count(due.Count, "task")} due");
         if (planned.Count > 0) parts.Add($"{planned.Count} planned");
-        var text = parts.Count == 0 ? $"Nothing due or planned {Span(range)}." : $"{Join(parts)} {Span(range)}.";
+        var text = parts.Count == 0 ? $"Nothing due or planned {Span(range)}." : $"{Phrases.Join(parts)} {Span(range)}.";
         if (overdue.Count > 0) text += $" {overdue.Count} {(overdue.Count == 1 ? "is" : "are")} overdue.";
 
         string Due(LifeTask t) => t.DueDate!.Value < data.Today ? $"overdue since {t.DueDate.Value.ToString("MMM d", Us)}" : $"due {Day(t.DueDate.Value, data.Today)}";
@@ -228,13 +229,13 @@ public static partial class AskAnswers
             var prior = range.Previous();
             var before = (data.CheckIns ?? []).Where(c => c.SleepHours is not null && prior.Contains(c.Date)).ToList();
             var now = nights.Average(c => c.SleepHours!.Value);
-            var said = $"You averaged {Hours(now)} of sleep over {Count(nights.Count, "night")} logged {Span(range)}.";
+            var said = $"You averaged {Hours(now)} of sleep over {Phrases.Count(nights.Count, "night")} logged {Span(range)}.";
             if (before.Count == 0) said += $" No sleep was logged {Span(prior)} to compare with.";
             else
             {
                 var then = before.Average(c => c.SleepHours!.Value);
                 var diff = Math.Round(now - then, 1);
-                said += $" {Cap(Span(prior))} it was {Hours(then)} over {Count(before.Count, "night")}, " + (diff == 0 ? "about the same." : $"so {Hours(Math.Abs(diff))} {(diff > 0 ? "more" : "less")} a night.");
+                said += $" {Phrases.Capitalize(Span(prior))} it was {Hours(then)} over {Phrases.Count(before.Count, "night")}, " + (diff == 0 ? "about the same." : $"so {Hours(Math.Abs(diff))} {(diff > 0 ? "more" : "less")} a night.");
             }
             var under = $"Nights under 7 hours: {nights.Count(c => c.SleepHours < 7)} of {nights.Count} {Span(range)}"
                 + (before.Count == 0 ? "" : $", {before.Count(c => c.SleepHours < 7)} of {before.Count} {Span(prior)}");
@@ -244,7 +245,7 @@ public static partial class AskAnswers
         var avg = nights.Average(c => c.SleepHours!.Value);
         var low = nights.MinBy(c => c.SleepHours)!;
         var high = nights.MaxBy(c => c.SleepHours)!;
-        var text = $"You averaged {Hours(avg)} of sleep over {Count(nights.Count, "night")} logged {Span(range)}.";
+        var text = $"You averaged {Hours(avg)} of sleep over {Phrases.Count(nights.Count, "night")} logged {Span(range)}.";
         if (nights.Count >= 3) text += $" Shortest: {Hours(low.SleepHours!.Value)} on {low.Date.ToString("ddd MMM d", Us)}; longest: {Hours(high.SleepHours!.Value)} on {high.Date.ToString("ddd MMM d", Us)}.";
         var under7 = nights.Count(c => c.SleepHours < 7);
         var details = new List<string> { $"Nights under 7 hours: {under7} of {nights.Count}" };
@@ -262,10 +263,10 @@ public static partial class AskAnswers
         var coming = open.SelectMany(r => ReminderRules.Occurrences(r, Max(range.From, data.Today), range.To).Take(3).Select(d => (Reminder: r, Day: d)))
             .Where(x => !(due.Contains(x.Reminder) && x.Day == x.Reminder.Date))
             .OrderBy(x => x.Day).ThenBy(x => x.Reminder.Time ?? TimeOnly.MinValue).ToList();
-        var text = coming.Count == 0 ? $"No reminders {Span(range)}." : $"{Count(coming.Count, "reminder")} {Span(range)}.";
-        if (due.Count > 0) text = $"{Count(due.Count, "reminder")} due now. " + text;
+        var text = coming.Count == 0 ? $"No reminders {Span(range)}." : $"{Phrases.Count(coming.Count, "reminder")} {Span(range)}.";
+        if (due.Count > 0) text = $"{Phrases.Count(due.Count, "reminder")} due now. " + text;
         var details = due.Select(r => $"{r.Title}: due now")
-            .Concat(coming.Select(x => $"{x.Reminder.Title}: {Day(x.Day, data.Today)}{(x.Reminder.Time is { } t ? " at " + t.ToString("h:mm tt", Us) : "")}"))
+            .Concat(coming.Select(x => $"{x.Reminder.Title}: {Day(x.Day, data.Today)}{(x.Reminder.Time is { } t ? " at " + Clocks.Time(t) : "")}"))
             .Take(MaxDetails).ToList();
         return new(text, details, "/insights/reminders", "Reminders");
     }
@@ -279,11 +280,11 @@ public static partial class AskAnswers
             var now = Plays(data, range, artist);
             int Count2(AskRange r) => PlayDays(data).Count(x => r.Contains(x.Day) && (artist is null || x.Artist.Contains(artist, StringComparison.OrdinalIgnoreCase)));
             int a = Count2(range), b = Count2(range.Previous());
-            var line = $" {Cap(Span(range.Previous()))}: {Count(b, "play")}, " + (a == b ? "the same." : $"so {Math.Abs(a - b)} {(a > b ? "more" : "fewer")}.");
+            var line = $" {Phrases.Capitalize(Span(range.Previous()))}: {Phrases.Count(b, "play")}, " + (a == b ? "the same." : $"so {Math.Abs(a - b)} {(a > b ? "more" : "fewer")}.");
             return now with { Text = now.Text + line };
         }
         var plays = (data.Library ?? [])
-            .SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p => (Tile: t, Day: DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.PlayedAt, DateTimeKind.Utc), data.Zone)))))
+            .SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p => (Tile: t, Day: LocalTime.DateOf(p.PlayedAt, data.Zone))))
             .Where(x => range is null || range.Contains(x.Day))
             .ToList();
         var span = range is null ? "so far" : Span(range);
@@ -292,24 +293,24 @@ public static partial class AskAnswers
             var mine = plays.Where(x => x.Tile.Primary.ArtistDisplay.Contains(artist, StringComparison.OrdinalIgnoreCase)).ToList();
             var owned = (data.Library ?? []).Count(t => t.Primary.ArtistDisplay.Contains(artist, StringComparison.OrdinalIgnoreCase));
             if (mine.Count == 0)
-                return AskAnswer.Plain(owned == 0 ? $"There's nothing by {artist} in your library." : $"No plays of {artist} logged {span}. You own {Count(owned, "record")} by them.",
+                return AskAnswer.Plain(owned == 0 ? $"There's nothing by {artist} in your library." : $"No plays of {artist} logged {span}. You own {Phrases.Count(owned, "record")} by them.",
                     "/media", "Library");
             var name = mine[0].Tile.Primary.ArtistDisplay;
             var top = mine.GroupBy(x => x.Tile.Primary.Title).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
-            return new($"You've played {name} {Times(mine.Count)} {span}, most often {top[0].Key}.",
-                [.. top.Take(MaxDetails).Select(g => $"{g.Key}: {Times(g.Count())}")], "/media/played", "Played");
+            return new($"You've played {name} {Phrases.Times(mine.Count)} {span}, most often {top[0].Key}.",
+                [.. top.Take(MaxDetails).Select(g => $"{g.Key}: {Phrases.Times(g.Count())}")], "/media/played", "Played");
         }
         if (plays.Count == 0) return AskAnswer.Plain($"No plays logged {span}.", "/media/played", "Played");
         var artists = plays.GroupBy(x => x.Tile.Primary.ArtistDisplay, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
         var records = plays.Select(x => x.Tile.GroupKey).Distinct().Count();
-        return new($"{Count(plays.Count, "play")} logged {span}, across {Count(records, "record")}. Most played: {artists[0].Key} ({Times(artists[0].Count())}).",
-            [.. artists.Take(MaxDetails).Select(g => $"{g.Key}: {Times(g.Count())}")], "/media/played", "Played");
+        return new($"{Phrases.Count(plays.Count, "play")} logged {span}, across {Phrases.Count(records, "record")}. Most played: {artists[0].Key} ({Phrases.Times(artists[0].Count())}).",
+            [.. artists.Take(MaxDetails).Select(g => $"{g.Key}: {Phrases.Times(g.Count())}")], "/media/played", "Played");
     }
 
     private static IEnumerable<(DateOnly Day, string Artist)> PlayDays(AskData data) =>
         (data.Library ?? []).SelectMany(t => t.Releases.SelectMany(r => r.Plays).Select(p =>
-            (DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(p.PlayedAt, DateTimeKind.Utc), data.Zone)), t.Primary.ArtistDisplay)));
+            (LocalTime.DateOf(p.PlayedAt, data.Zone), t.Primary.ArtistDisplay)));
 
     // ---------- habits and goals ----------
 
@@ -324,18 +325,18 @@ public static partial class AskAnswers
             var done = h.Logs.Select(l => l.Date).Distinct().Count(d => d >= range.From && d <= to);
             return (h, done, (int)Math.Ceiling(h.TargetPerWeek * days / 7.0));
         }
-        string Line((Habit Habit, int Done, int Target) x) => $"{x.Habit.Name}: {Count(x.Done, "day")} of {x.Target} aimed for";
+        string Line((Habit Habit, int Done, int Target) x) => $"{x.Habit.Name}: {Phrases.Count(x.Done, "day")} of {x.Target} aimed for";
 
         if (name is not null && habits.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase)) is { } one)
         {
             var x = Score(one);
             var verdict = x.Done >= x.Target ? "on target" : $"{x.Target - x.Done} short of the target";
-            return new($"You did {one.Name} on {Count(x.Done, "day")} {Span(range)}, {verdict} ({one.TargetPerWeek} a week).",
+            return new($"You did {one.Name} on {Phrases.Count(x.Done, "day")} {Span(range)}, {verdict} ({one.TargetPerWeek} a week).",
                 [Line(x)], "/lifeos/habits", "Habits");
         }
         var all = habits.Select(Score).ToList();
         var met = all.Count(x => x.Done >= x.Target);
-        var text = $"{met} of {Count(all.Count, "habit")} on target {Span(range)}.";
+        var text = $"{met} of {Phrases.Count(all.Count, "habit")} on target {Span(range)}.";
         var best = all.Where(x => x.Target > 0).MaxBy(x => (double)x.Done / x.Target);
         var worst = all.Where(x => x.Done < x.Target).MinBy(x => (double)x.Done / Math.Max(1, x.Target));
         if (worst is { } w && best is { } b && w.Habit != b.Habit) text += $" Strongest: {b.Habit.Name}. Furthest behind: {w.Habit.Name}.";
@@ -362,7 +363,7 @@ public static partial class AskAnswers
             {
                 var left = r.P.Target - r.P.Current;
                 var weeks = Math.Max(1, (d.DayNumber - data.Today.DayNumber + 6) / 7);
-                text += $" {Num(left)} to go in {Count(weeks, "week")}, about {Num(Math.Ceiling(left / weeks * 10) / 10)} a week.";
+                text += $" {Num(left)} to go in {Phrases.Count(weeks, "week")}, about {Num(Math.Ceiling(left / weeks * 10) / 10)} a week.";
             }
             else if (r.P.Ratio >= 1) text += " Done.";
             return new(text, [], "/lifeos/goals", "Goals");
@@ -370,7 +371,7 @@ public static partial class AskAnswers
         var all = goals.Select(Read).ToList();
         var done = all.Count(x => x.P.Ratio >= 1);
         var late = all.Count(x => x.P.Ratio < 1 && x.Goal.DueDate is { } d && d < data.Today);
-        var summaryText = $"{Count(all.Count, "goal")}: {done} reached, {all.Count - done} in progress.";
+        var summaryText = $"{Phrases.Count(all.Count, "goal")}: {done} reached, {all.Count - done} in progress.";
         if (late > 0) summaryText += $" {late} {(late == 1 ? "is" : "are")} past {(late == 1 ? "its" : "their")} date.";
         return new(summaryText, [.. all.OrderBy(x => x.P.Ratio).Take(MaxDetails).Select(x => x.Line)], "/lifeos/goals", "Goals");
     }
@@ -391,12 +392,12 @@ public static partial class AskAnswers
         {
             var cheap = wanted.Where(x => x.Low <= cap).OrderBy(x => x.Low).ToList();
             var text = cheap.Count == 0
-                ? $"Nothing on your wishlist is listed under {Money(cap)} right now ({Count(wanted.Count(x => x.Low is not null), "record")} with prices)."
-                : $"{Count(cheap.Count, "record")} on your wishlist {(cheap.Count == 1 ? "is" : "are")} listed under {Money(cap)}.";
+                ? $"Nothing on your wishlist is listed under {Money(cap)} right now ({Phrases.Count(wanted.Count(x => x.Low is not null), "record")} with prices)."
+                : $"{Phrases.Count(cheap.Count, "record")} on your wishlist {(cheap.Count == 1 ? "is" : "are")} listed under {Money(cap)}.";
             return new(text, [.. cheap.Take(MaxDetails).Select(Line)], "/media/wishlist", "Wishlist");
         }
         var high = wanted.Count(x => x.Entry!.Priority == WishlistPriority.High);
-        var all = $"{Count(wanted.Count, "record")} on your wishlist" + (high > 0 ? $", {high} marked high priority." : ".");
+        var all = $"{Phrases.Count(wanted.Count, "record")} on your wishlist" + (high > 0 ? $", {high} marked high priority." : ".");
         if (wanted.Where(x => x.Low is not null).MinBy(x => x.Low) is { Low: { } low } c) all += $" Cheapest listing: {c.Release.Title} from {Money(low)}.";
         return new(all, [.. wanted.OrderByDescending(x => x.Entry!.Priority).ThenBy(x => x.Low ?? decimal.MaxValue).Take(MaxDetails).Select(Line)], "/media/wishlist", "Wishlist");
     }
@@ -423,11 +424,11 @@ public static partial class AskAnswers
         if (groups.Count == 0) return AskAnswer.Plain("You're not waiting on anyone right now.", "/lifeos/people", "People");
         var tasks = groups.Sum(g => g.Tasks.Count);
         var text = groups.Count == 1
-            ? $"You're waiting on {groups[0].Person} for {Count(tasks, "thing")}."
-            : $"You're waiting on {Count(groups.Count, "person").Replace("persons", "people", StringComparison.Ordinal)} for {Count(tasks, "thing")}.";
+            ? $"You're waiting on {groups[0].Person} for {Phrases.Count(tasks, "thing")}."
+            : $"You're waiting on {Phrases.Count(groups.Count, "person").Replace("persons", "people", StringComparison.Ordinal)} for {Phrases.Count(tasks, "thing")}.";
         var oldest = groups.SelectMany(g => g.Tasks).Min(t => t.CreatedAt);
         var days = data.Today.DayNumber - DateOnly.FromDateTime(oldest).DayNumber;
-        if (days >= 7) text += $" The oldest has waited {Count(days, "day")}.";
+        if (days >= 7) text += $" The oldest has waited {Phrases.Count(days, "day")}.";
         var details = groups.SelectMany(g => g.Tasks.Select(t => (g.Person, Task: t)))
             .OrderBy(x => x.Task.CreatedAt)
             .Select(x => $"{x.Person}: {x.Task.Title}" + (x.Task.DueDate is { } d ? $" (expected {Day(d, data.Today)})" : ""))
@@ -443,10 +444,10 @@ public static partial class AskAnswers
         var due = views.Where(v => v.IsDue).ToList();
         var text = due.Count == 0
             ? "Nobody is due a catch-up right now."
-            : due.Count == 1 ? $"Time to reach out to {due[0].Connection.Name}." : $"Time to reach out to {Join([.. due.Take(4).Select(v => v.Connection.Name)])}{(due.Count > 4 ? " and others" : "")}.";
+            : due.Count == 1 ? $"Time to reach out to {due[0].Connection.Name}." : $"Time to reach out to {Phrases.Join([.. due.Take(4).Select(v => v.Connection.Name)])}{(due.Count > 4 ? " and others" : "")}.";
         var next = views.Where(v => !v.IsDue && v.DueInDays is not null).OrderBy(v => v.DueInDays).FirstOrDefault();
-        if (next is not null) text += $" Next up: {next.Connection.Name}, in {Count(next.DueInDays!.Value, "day")}.";
-        var details = due.Select(v => v.DaysSince is { } s ? $"{v.Connection.Name}: last talked {Count(s, "day")} ago" : $"{v.Connection.Name}: not talked yet")
+        if (next is not null) text += $" Next up: {next.Connection.Name}, in {Phrases.Count(next.DueInDays!.Value, "day")}.";
+        var details = due.Select(v => v.DaysSince is { } s ? $"{v.Connection.Name}: last talked {Phrases.Count(s, "day")} ago" : $"{v.Connection.Name}: not talked yet")
             .Take(MaxDetails).ToList();
         return new(text, details, "/lifeos/people", "People");
     }
@@ -455,10 +456,10 @@ public static partial class AskAnswers
     {
         var wins = (data.Logs ?? LifeOsLogData.Empty).Wins.Where(w => range.Contains(w.Date)).OrderByDescending(w => w.Date).ThenByDescending(w => w.Id).ToList();
         if (wins.Count == 0) return AskAnswer.Plain($"No work wins logged {Span(range)}.", "/lifeos/journal?tab=wins", "Work wins");
-        var text = $"You logged {Count(wins.Count, "win")} {Span(range)}.";
+        var text = $"You logged {Phrases.Count(wins.Count, "win")} {Span(range)}.";
         var tags = wins.Where(w => !string.IsNullOrWhiteSpace(w.Tag)).GroupBy(w => w.Tag!.Trim(), StringComparer.CurrentCultureIgnoreCase)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Take(3).Select(g => g.Key).ToList();
-        if (tags.Count > 0) text += $" Mostly {Join(tags)}.";
+        if (tags.Count > 0) text += $" Mostly {Phrases.Join(tags)}.";
         var details = wins.Select(w => $"{w.Date.ToString("MMM d", Us)}: {w.Title}" + (string.IsNullOrWhiteSpace(w.Impact) ? "" : $" ({w.Impact})")).Take(MaxDetails).ToList();
         return new(text, details, "/lifeos/journal?tab=wins", "Work wins");
     }
@@ -471,7 +472,7 @@ public static partial class AskAnswers
         var reviewed = all.Where(d => d.Verdict is not null).ToList();
         var text = due.Count switch
         {
-            0 => $"{Count(all.Count, "decision")} logged, none waiting to be looked back on.",
+            0 => $"{Phrases.Count(all.Count, "decision")} logged, none waiting to be looked back on.",
             1 => $"1 decision is ready to look back on: {due[0].Title}.",
             _ => $"{due.Count} decisions are ready to look back on.",
         };
@@ -481,10 +482,10 @@ public static partial class AskAnswers
             var mixed = reviewed.Count(d => d.Verdict == DecisionVerdict.Mixed);
             var poor = reviewed.Count(d => d.Verdict == DecisionVerdict.Poor);
             var parts = new List<string>();
-            if (good > 0) parts.Add(Count(good, "good call"));
+            if (good > 0) parts.Add(Phrases.Count(good, "good call"));
             if (mixed > 0) parts.Add($"{mixed} mixed");
             if (poor > 0) parts.Add($"{poor} not");
-            text += $" Of {Count(reviewed.Count, "decision")} looked back on: {Join(parts)}.";
+            text += $" Of {Phrases.Count(reviewed.Count, "decision")} looked back on: {Phrases.Join(parts)}.";
         }
         var upcoming = all.Where(d => d.ReviewedAt is null && d.ReviewOn is { } r && r > data.Today).OrderBy(d => d.ReviewOn);
         var details = due.Select(d => $"{d.Title}: decided {d.Date.ToString("MMM d", Us)}, ready now")
@@ -504,7 +505,7 @@ public static partial class AskAnswers
             return AskAnswer.Plain($"No cards due today. The next is due {Day(next, data.Today)}.", "/lifeos/study", "Study");
         }
         var decks = LifeOsLogs.DueByDeck(due);
-        var text = $"{Count(due.Count, "card")} due today" + (decks.Count == 1 ? $" in {decks[0].Deck}." : $": {Join([.. decks.Select(d => $"{d.Deck} ({d.Count})")])}.");
+        var text = $"{Phrases.Count(due.Count, "card")} due today" + (decks.Count == 1 ? $" in {decks[0].Deck}." : $": {Phrases.Join([.. decks.Select(d => $"{d.Deck} ({d.Count})")])}.");
         var learned = cards.Count(c => c.Box >= LifeOsLogs.MaxBox);
         if (learned > 0) text += $" {learned} of {cards.Count} are in the last box.";
         return new(text, [], "/lifeos/study", "Study now");
@@ -519,7 +520,7 @@ public static partial class AskAnswers
         var who = loans.Select(v => v.Borrower).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
         var text = loans.Count == 1
             ? $"{loans[0].Borrower} has {loans[0].Title}, since {loans[0].LentOn.ToString("MMM d", Us)}."
-            : $"{loans.Count} records are lent out, to {Join([.. who.Take(4)])}{(who.Count > 4 ? " and others" : "")}.";
+            : $"{loans.Count} records are lent out, to {Phrases.Join([.. who.Take(4)])}{(who.Count > 4 ? " and others" : "")}.";
         var late = loans.Count(v => v.Overdue);
         if (late > 0 && loans.Count > 1) text += late == 1 ? " 1 is past its back-by day." : $" {late} are past their back-by day.";
         else if (late == 1) text += " It's past its back-by day.";
@@ -543,14 +544,10 @@ public static partial class AskAnswers
         : d > today && d <= today.AddDays(6) ? d.ToString("dddd", Us) : d.ToString("ddd MMM d", Us);
 
     private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
-    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
     private static string Diff(decimal d, Func<decimal, string> format) => format(Math.Abs(d));
     private static string Num(decimal n) => n.ToString("#,0.##", Us);
-    private static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
-    private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
     private static string Hours(decimal h) => $"{h.ToString("0.#", Us)} hours";
-    private static string Join(List<string> parts) => parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " and " + parts[^1];
-    public static string Money(decimal value) => (value < 0 ? "−$" : "$") + Math.Abs(value).ToString("N2", Us);
+    public static string Money(decimal value) => Dollars.Exact(value);
 
     private static string Query(params (string Key, string? Value)[] pairs)
     {

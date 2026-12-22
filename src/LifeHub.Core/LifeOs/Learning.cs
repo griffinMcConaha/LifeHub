@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Core.LifeOs;
 
@@ -341,5 +342,5 @@ public static class Learning
 
     private static string Normalize(string s) => string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
 
-    public static string Plural(int n, string word) => n == 1 ? $"1 {word}" : $"{n.ToString(CultureInfo.InvariantCulture)} {word}s";
+    public static string Plural(int n, string word) => Phrases.Count(n, word);
 }

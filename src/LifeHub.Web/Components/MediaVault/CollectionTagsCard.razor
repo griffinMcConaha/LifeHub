@@ -171,7 +171,7 @@
     private string LastTapped(CollectionTag tag)
     {
         if (tag.LastTappedAt is not { } at) return "Not tapped yet";
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), Clock.LocalTimeZone);
+        var local = LocalTime.From(at, Clock.LocalTimeZone);
         return "Last tapped " + local.ToString("MMM d, h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
     }
 }

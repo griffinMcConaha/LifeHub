@@ -171,19 +171,12 @@
         finally { _saving = false; }
     }
 
-    private const long MaxPhotoBytes = 6 * 1024 * 1024;
-
     private async Task UploadAsync(PhotoKind kind, InputFileChangeEventArgs e)
     {
         _photoError = null;
         try
         {
-            // Resized in the browser, so a 12 MP phone photo arrives as a few hundred KB.
-            var resized = await e.File.RequestImageFileAsync("image/jpeg", 1600, 1600);
-            await using var stream = resized.OpenReadStream(MaxPhotoBytes);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            var path = await Editor.SetCopyPhotoAsync(Copy.Id, kind, new StoredImage(buffer.ToArray(), "image/jpeg"));
+            var path = await Editor.SetCopyPhotoAsync(Copy.Id, kind, await PhotoUpload.ReadAsync(e.File, maxMegabytes: 6));
             switch (kind)
             {
                 case PhotoKind.Sleeve: Copy.SleevePhotoPath = path; break;

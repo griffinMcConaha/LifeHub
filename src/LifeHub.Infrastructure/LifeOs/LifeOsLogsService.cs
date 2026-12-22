@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.LifeOs;
 using LifeHub.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +11,6 @@ public sealed class LifeOsLogsService(IDbContextFactory<LifeHubDbContext> dbFact
     public DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
     private DateTime NowUtc => clock.GetUtcNow().UtcDateTime;
 
-    private static string Text(string value, int max) { var t = value.Trim(); return t.Length <= max ? t : t[..max]; }
-    private static string? Optional(string? value, int max) => string.IsNullOrWhiteSpace(value) ? null : Text(value, max);
 
     /// <summary>People, waiting tasks, decisions, wins and cards in one read, for Today, the bell, the digest and Ask.</summary>
     public async Task<LifeOsLogData> DataAsync(CancellationToken ct = default) => new(
@@ -43,7 +42,7 @@ public sealed class LifeOsLogsService(IDbContextFactory<LifeHubDbContext> dbFact
     public async Task<Connection> AddConnectionAsync(string name, string? context, int? everyDays, DateOnly? lastContact, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var c = new Connection { Name = Text(name, 200), Context = Optional(context, 300), EveryDays = everyDays is > 0 ? everyDays : null, LastContact = lastContact, CreatedAt = NowUtc };
+        var c = new Connection { Name = TypedText.Trimmed(name, 200), Context = TypedText.OrNull(context, 300), EveryDays = everyDays is > 0 ? everyDays : null, LastContact = lastContact, CreatedAt = NowUtc };
         db.Connections.Add(c);
         await db.SaveChangesAsync(ct);
         return c;
@@ -76,7 +75,7 @@ public sealed class LifeOsLogsService(IDbContextFactory<LifeHubDbContext> dbFact
         var who = string.IsNullOrWhiteSpace(waiting.WaitingOn) ? "them" : waiting.WaitingOn.Trim();
         var task = new LifeTask
         {
-            Title = Text($"Follow up with {who}: {waiting.Title}", 300), State = TaskState.Next, PlannedFor = Today,
+            Title = TypedText.Trimmed($"Follow up with {who}: {waiting.Title}", 300), State = TaskState.Next, PlannedFor = Today,
             EstimateMinutes = 5, Area = waiting.Area, CreatedAt = NowUtc,
         };
         db.LifeTasks.Add(task);
@@ -95,7 +94,7 @@ public sealed class LifeOsLogsService(IDbContextFactory<LifeHubDbContext> dbFact
     public async Task<DecisionEntry> AddDecisionAsync(string title, string? why, string? expected, DateOnly? reviewOn, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var d = new DecisionEntry { Date = Today, Title = Text(title, 300), Why = Optional(why, 4000), Expected = Optional(expected, 2000), ReviewOn = reviewOn, CreatedAt = NowUtc };
+        var d = new DecisionEntry { Date = Today, Title = TypedText.Trimmed(title, 300), Why = TypedText.OrNull(why, 4000), Expected = TypedText.OrNull(expected, 2000), ReviewOn = reviewOn, CreatedAt = NowUtc };
         db.Decisions.Add(d);
         await db.SaveChangesAsync(ct);
         return d;
@@ -106,7 +105,7 @@ public sealed class LifeOsLogsService(IDbContextFactory<LifeHubDbContext> dbFact
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var d = await db.Decisions.FindAsync([id], ct) ?? throw new InvalidOperationException($"Decision {id} does not exist.");
         d.Verdict = verdict;
-        d.Outcome = Optional(outcome, 4000);
+        d.Outcome = TypedText.OrNull(outcome, 4000);
         d.ReviewedAt = NowUtc;
         await db.SaveChangesAsync(ct);
     }
@@ -129,7 +128,7 @@ public sealed class LifeOsLogsService(IDbContextFactory<LifeHubDbContext> dbFact
     public async Task<WorkWin> AddWinAsync(string title, string? impact, string? tag, DateOnly? date, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var w = new WorkWin { Date = date ?? Today, Title = Text(title, 500), Impact = Optional(impact, 2000), Tag = Optional(tag, 100), CreatedAt = NowUtc };
+        var w = new WorkWin { Date = date ?? Today, Title = TypedText.Trimmed(title, 500), Impact = TypedText.OrNull(impact, 2000), Tag = TypedText.OrNull(tag, 100), CreatedAt = NowUtc };
         db.WorkWins.Add(w);
         await db.SaveChangesAsync(ct);
         return w;
@@ -153,7 +152,7 @@ public sealed class LifeOsLogsService(IDbContextFactory<LifeHubDbContext> dbFact
     public async Task<StudyCard> AddCardAsync(string deck, string front, string back, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var c = new StudyCard { Deck = Text(deck, 100), Front = Text(front, 2000), Back = Text(back, 4000), Box = 1, DueOn = Today, CreatedAt = NowUtc };
+        var c = new StudyCard { Deck = TypedText.Trimmed(deck, 100), Front = TypedText.Trimmed(front, 2000), Back = TypedText.Trimmed(back, 4000), Box = 1, DueOn = Today, CreatedAt = NowUtc };
         db.StudyCards.Add(c);
         await db.SaveChangesAsync(ct);
         return c;

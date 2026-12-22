@@ -60,7 +60,7 @@
                             @foreach (var item in day.Schedule)
                             {
                                 <li class="@(item.Past ? "lo-past" : null) @(item.RoutineId is null ? null : "lo-routine-item") @(item.Linked ? "lo-linked-item" : null)">
-                                    <span class="num lo-time">@item.StartLocal.ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
+                                    <span class="num lo-time">@Clocks.Time(item.StartLocal)</span>
                                     <span>@item.Title<span class="subtle">, @(item.Linked ? item.Calendar : item.RoutineId is null ? item.Kind : "every week")</span></span>
                                 </li>
                             }
@@ -192,7 +192,7 @@
                         <li class="lo-routine-row">
                             <span class="lo-task-text">
                                 <span class="lo-task-title">@r.Title</span>
-                                <span class="subtle num">@r.Days.Label(), @Clock(r.Start) to @Clock(r.End)</span>
+                                <span class="subtle num">@r.Days.Label(), @Clocks.Time(r.Start) to @Clocks.Time(r.End)</span>
                             </span>
                             <button type="button" class="btn btn-sm btn-ghost" @onclick="() => OpenRoutine(r)">Edit<span class="visually-hidden">: @r.Title</span></button>
                         </li>
@@ -465,8 +465,6 @@
         return s + (_plan.Unplanned.Count > 0 ? $", {_plan.Unplanned.Count} with no day yet." : ".");
     }
 
-    private static string Clock(TimeOnly t) => t.ToString("h:mm tt", Us);
-
     private void OpenEditor(int? id, DateOnly? day)
     {
         _editId = id;
@@ -567,7 +565,7 @@
             {
                 Id = _routineId, Title = _rTitle ?? "", Days = _rDays, Start = _rStart, End = _rEnd, Kind = _rKind, Notes = _rNotes,
             });
-            _status = $"{(_routineId == 0 ? "Added" : "Saved")} {saved.Title}: {saved.Days.Label()}, {Clock(saved.Start)} to {Clock(saved.End)}.";
+            _status = $"{(_routineId == 0 ? "Added" : "Saved")} {saved.Title}: {saved.Days.Label()}, {Clocks.Time(saved.Start)} to {Clocks.Time(saved.End)}.";
             CloseRoutine();
             Shell.NotifyDataChanged();
         }
@@ -599,7 +597,7 @@
 
     private static string When(Suggestion s)
     {
-        var time = s.Start is { } a && s.End is { } b ? $"{Clock(a)} to {Clock(b)}" : null;
+        var time = s.Start is { } a && s.End is { } b ? $"{Clocks.Time(a)} to {Clocks.Time(b)}" : null;
         if (s.Weekly) return $"{s.Days.Label()}, {time}";
         var day = s.Date?.ToString("ddd, MMM d", Us) ?? "";
         return time is null ? day : $"{day}, {time}";

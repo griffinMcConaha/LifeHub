@@ -1,5 +1,4 @@
 using LifeHub.Core.MediaVault;
-using LifeHub.Core.MediaVault.Entities;
 using LifeHub.Core.MediaVault.Services;
 
 namespace LifeHub.Tests.Core.MediaVault;

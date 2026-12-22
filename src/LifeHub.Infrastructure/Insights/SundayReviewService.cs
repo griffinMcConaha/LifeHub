@@ -1,3 +1,4 @@
+using LifeHub.Core.Common;
 using LifeHub.Core.Finance;
 using LifeHub.Core.Insights;
 using LifeHub.Core.LifeOs;
@@ -51,7 +52,7 @@ public sealed class SundayReviewService(
 
         bool InWeek(DateTime utc)
         {
-            var d = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), life.Zone));
+            var d = LocalTime.DateOf(utc, life.Zone);
             return d >= weekOf && d <= end && d <= today;
         }
 

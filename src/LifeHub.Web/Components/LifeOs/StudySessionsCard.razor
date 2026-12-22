@@ -9,7 +9,7 @@
     }
     else if (prefs.Enabled && !_editing)
     {
-        <p class="subtle">@prefs.Days.Label() at @WeekSuggestions.Clock(prefs.Start), @prefs.Minutes minutes. @WhereTheyShow</p>
+        <p class="subtle">@prefs.Days.Label() at @Clocks.Time(prefs.Start), @prefs.Minutes minutes. @WhereTheyShow</p>
         @if (_upcoming.Count == 0)
         {
             <p class="muted">Nothing in the next week. A day gets one session, so one you moved or deleted isn't put back.</p>
@@ -19,7 +19,7 @@
             <ul class="lo-session-list">
                 @foreach (var s in _upcoming)
                 {
-                    <li><span class="num">@s.Date.ToString("ddd d MMM", Culture), @WeekSuggestions.Clock(s.Start) to @WeekSuggestions.Clock(s.End)</span> <span>@s.Title</span></li>
+                    <li><span class="num">@s.Date.ToString("ddd d MMM", Culture), @Clocks.Time(s.Start) to @Clocks.Time(s.End)</span> <span>@s.Title</span></li>
                 }
             </ul>
         }
@@ -114,7 +114,7 @@
         var saved = await Planner.SaveAsync(new StudySessionPrefs { Enabled = true, Days = _days, Start = _start, Minutes = _minutes });
         _editing = false;
         await LoadAsync();
-        _status = $"Study sessions are on: {saved.Days.Label()} at {WeekSuggestions.Clock(saved.Start)}.";
+        _status = $"Study sessions are on: {saved.Days.Label()} at {Clocks.Time(saved.Start)}.";
     }
 
     private async Task TurnOffAsync()

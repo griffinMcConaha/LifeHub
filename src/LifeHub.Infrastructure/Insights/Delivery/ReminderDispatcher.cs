@@ -1,4 +1,3 @@
-using System.Globalization;
 using LifeHub.Core.Common;
 using LifeHub.Core.Insights;
 using Microsoft.Extensions.Hosting;

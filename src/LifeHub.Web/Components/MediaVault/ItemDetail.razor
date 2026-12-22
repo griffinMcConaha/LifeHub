@@ -107,7 +107,7 @@
                         {
                             <button type="button" class="chip" aria-pressed="@(r.Id == _primary.Id ? "true" : "false")" @onclick="() => _primary = r">
                                 @if (r.Id == _primary.Id) { <Icon Path="@Icons.Material.Rounded.Check" /> }
-                                @PressingLabel(r)
+                                @CopyText.Pressing(r)
                             </button>
                         }
                     </div>
@@ -301,9 +301,6 @@
         MediaType.Movie => "Movie",
         _ => r.Media.Count > 1 ? $"{r.Media.Count} × {LibraryView.FormatLabel(r.Format)}" : LibraryView.FormatLabel(r.Format),
     };
-
-    private static string PressingLabel(Release r) =>
-        string.Join(", ", new[] { r.Country, r.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture), r.CatalogNumber }.Where(x => x is not null));
 
     public async ValueTask DisposeAsync()
     {

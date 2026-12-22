@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using LifeHub.Core.Insights.Ask;
@@ -28,8 +27,7 @@ public sealed class AskOptions
     /// <summary>How long Ollama keeps the model after a question; "-1" keeps it loaded (see <see cref="OllamaRequest.KeepAlive"/>).</summary>
     public string? KeepAlive { get; set; } = OllamaRequest.DefaultKeepAlive;
 
-    public Uri? OllamaUri =>
-        Uri.TryCreate(OllamaUrl?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) ? u : null;
+    public Uri? OllamaUri => OllamaRequest.ServerUri(OllamaUrl);
 }
 
 public enum ModelState { Off, Unreachable, ModelMissing, Ready }
@@ -59,33 +57,8 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
     private static readonly string[] Periods = ["none", "today", "yesterday", "tomorrow", "this_week", "last_week", "next_week", "this_month", "last_month", "this_year", "last_year", "last_7_days", "last_30_days", "next_7_days", "next_30_days", "month"];
 
     /// <summary>Checks the server answers and the configured model has been pulled.</summary>
-    public async Task<ModelStatus> StatusAsync(CancellationToken ct)
-    {
-        var model = options.Value.Model;
-        if (options.Value.OllamaUri is not { } root) return new(ModelState.Off, model, []);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
-        try
-        {
-            using var response = await http.CreateClient(ClientName).GetAsync(new Uri(root, "/api/tags"), timeout.Token);
-            if (!response.IsSuccessStatusCode) return new(ModelState.Unreachable, model, [], $"The server answered {(int)response.StatusCode}.");
-            var tags = await response.Content.ReadFromJsonAsync<JsonObject>(timeout.Token);
-            var names = (tags?["models"] as JsonArray ?? [])
-                .Select(m => m?["name"]?.GetValue<string>()).OfType<string>().Order(StringComparer.Ordinal).ToList();
-            var wanted = model.Contains(':', StringComparison.Ordinal) ? model : model + ":latest";
-            return names.Contains(wanted, StringComparer.OrdinalIgnoreCase) || names.Contains(model, StringComparer.OrdinalIgnoreCase)
-                ? new(ModelState.Ready, model, names)
-                : new(ModelState.ModelMissing, model, names);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return new(ModelState.Unreachable, model, [], "No answer within 10 seconds.");
-        }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or NotSupportedException)
-        {
-            return new(ModelState.Unreachable, model, [], ex is HttpRequestException ? "The address didn't answer." : "The answer wasn't Ollama's.");
-        }
-    }
+    public Task<ModelStatus> StatusAsync(CancellationToken ct) =>
+        OllamaRequest.StatusAsync(http.CreateClient(ClientName), options.Value.OllamaUri, options.Value.Model, ct);
 
     public async Task<AskRequest?> InterpretAsync(string question, AskContext context, CancellationToken ct)
     {
@@ -94,38 +67,17 @@ public sealed class OllamaInterpreter(IHttpClientFactory http, IOptions<AskOptio
         timeout.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.TimeoutSeconds, 3, 300)));
         try
         {
-            var body = new JsonObject
-            {
-                ["model"] = options.Value.Model,
-                ["stream"] = false,
-                // Thinking models (Qwen3.5) think first unless told not to, which costs hundreds of
-                // tokens; models that can't think accept false.
-                ["think"] = false,
-                ["format"] = Schema(),
-                ["options"] = new JsonObject
-                {
-                    ["temperature"] = 0,
-                    // A reply is "tool" plus the few fields that apply, 15 to 40 tokens. The cap
-                    // ends a looping model in seconds; cut-off JSON fails to read and the rules answer.
-                    ["num_predict"] = MaxReplyTokens,
-                },
-                ["messages"] = new JsonArray
-                {
-                    new JsonObject { ["role"] = "system", ["content"] = SystemPrompt(context) },
-                    new JsonObject { ["role"] = "user", ["content"] = question },
-                },
-            };
-            if (OllamaRequest.KeepAlive(options.Value.KeepAlive) is { } keepAlive) body["keep_alive"] = keepAlive;
-            // A sized body rather than a chunked stream, which some proxies in front of Ollama refuse.
-            using var payload = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
-            using var response = await http.CreateClient(ClientName).PostAsync(new Uri(root, "/api/chat"), payload, timeout.Token);
+            // A reply is "tool" plus the few fields that apply, 15 to 40 tokens. The cap ends a looping
+            // model in seconds; cut-off JSON fails to read and the rules answer.
+            var body = OllamaRequest.Chat(options.Value.Model, Schema(), new JsonObject { ["temperature"] = 0, ["num_predict"] = MaxReplyTokens },
+                SystemPrompt(context), OllamaRequest.UserMessage(question));
+            using var response = await OllamaRequest.PostAsync(http.CreateClient(ClientName), root, "/api/chat", body, options.Value.KeepAlive, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Ask: the local model answered {Status}; using the built-in rules.", (int)response.StatusCode);
                 return null;
             }
-            var reply = await response.Content.ReadFromJsonAsync<JsonObject>(timeout.Token);
-            var content = reply?["message"]?["content"]?.GetValue<string>();
+            var content = await OllamaRequest.AnswerAsync(response, timeout.Token);
             return content is null ? null : Read(content, context);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)

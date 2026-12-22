@@ -1,4 +1,3 @@
-using LifeHub.Core.MediaVault;
 using LifeHub.Infrastructure.MediaVault.Library;
 using LifeHub.Infrastructure.MediaVault.Seed;
 using LifeHub.Infrastructure.Options;

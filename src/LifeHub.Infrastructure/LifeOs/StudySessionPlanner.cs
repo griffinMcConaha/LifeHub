@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LifeHub.Core.Common;
 using LifeHub.Core.LifeOs;
 using LifeHub.Infrastructure.Calendar;
 using LifeHub.Infrastructure.Data;
@@ -32,7 +33,7 @@ public sealed class StudySessionPlanner(
 
     private DateOnly Today => life.Today;
 
-    private TimeOnly Now => TimeOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, life.Zone));
+    private TimeOnly Now => TimeOnly.FromDateTime(LocalTime.From(clock.GetUtcNow().UtcDateTime, life.Zone));
 
     /// <summary>True when a Google calendar is connected, so the page can say where sessions show.</summary>
     public bool GoogleConnected => calendar.Available;
@@ -77,8 +78,8 @@ public sealed class StudySessionPlanner(
         return [.. blocks.Where(b => StudySessions.IsStudyKey(b.ImportKey) && !b.Skipped && b.EndUtc > nowUtc)
             .Select(b =>
             {
-                var start = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.StartUtc, DateTimeKind.Utc), life.Zone);
-                var end = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.EndUtc, DateTimeKind.Utc), life.Zone);
+                var start = LocalTime.From(b.StartUtc, life.Zone);
+                var end = LocalTime.From(b.EndUtc, life.Zone);
                 return new UpcomingStudySession(b.Id, DateOnly.FromDateTime(start), TimeOnly.FromDateTime(start), TimeOnly.FromDateTime(end), b.Title);
             })];
     }
@@ -145,8 +146,8 @@ public sealed class StudySessionPlanner(
 
     private BusyTime Local(ScheduleBlock b)
     {
-        var start = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.StartUtc, DateTimeKind.Utc), life.Zone);
-        var end = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(b.EndUtc, DateTimeKind.Utc), life.Zone);
+        var start = LocalTime.From(b.StartUtc, life.Zone);
+        var end = LocalTime.From(b.EndUtc, life.Zone);
         var day = DateOnly.FromDateTime(start);
         // A block that runs past midnight is busy until the end of its first day.
         var endTime = DateOnly.FromDateTime(end) == day ? TimeOnly.FromDateTime(end) : TimeOnly.MaxValue;

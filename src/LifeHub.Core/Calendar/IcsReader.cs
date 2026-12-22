@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using LifeHub.Core.Common;
 
 namespace LifeHub.Core.Calendar;
 
@@ -24,8 +25,8 @@ public static class IcsReader
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(zone);
         var events = Parse(text, zone);
-        var windowStart = ToUtc(from.ToDateTime(TimeOnly.MinValue), zone);
-        var windowEnd = ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
+        var windowStart = LocalTime.ToUtc(from.ToDateTime(TimeOnly.MinValue), zone);
+        var windowEnd = LocalTime.ToUtc(to.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
 
         // A moved or cancelled copy of a repeating event takes the place of the copy it names.
         var overridden = events.Where(e => e.RecurrenceId is not null)
@@ -65,8 +66,8 @@ public static class IcsReader
             var days = Math.Max(1, (int)Math.Round(length.TotalDays));
             var startDate = DateOnly.FromDateTime(start.Local);
             var endDate = startDate.AddDays(days);
-            var s = ToUtc(startDate.ToDateTime(TimeOnly.MinValue), zone);
-            var en = ToUtc(endDate.ToDateTime(TimeOnly.MinValue), zone);
+            var s = LocalTime.ToUtc(startDate.ToDateTime(TimeOnly.MinValue), zone);
+            var en = LocalTime.ToUtc(endDate.ToDateTime(TimeOnly.MinValue), zone);
             if (en <= windowStart || s >= windowEnd) return;
             // An all-day event never takes up hours of the day.
             list.Add(new(uid, e.Title, s, en, true, startDate, endDate, false));
@@ -74,12 +75,12 @@ public static class IcsReader
         }
         var startUtc = start.Utc;
         // Durations are kept in wall-clock time across a clock change, as calendar apps do.
-        var endUtc = start.Zone is { } z ? ToUtc(start.Local + length, z) : startUtc + length;
+        var endUtc = start.Zone is { } z ? LocalTime.ToUtc(start.Local + length, z) : startUtc + length;
         if (endUtc < startUtc) endUtc = startUtc;
         if (endUtc <= windowStart && !(endUtc == startUtc && startUtc >= windowStart)) return;
         if (startUtc >= windowEnd) return;
-        var localStart = TimeZoneInfo.ConvertTimeFromUtc(startUtc, zone);
-        var localEnd = TimeZoneInfo.ConvertTimeFromUtc(endUtc, zone);
+        var localStart = LocalTime.From(startUtc, zone);
+        var localEnd = LocalTime.From(endUtc, zone);
         var sd = DateOnly.FromDateTime(localStart);
         var ed = DateOnly.FromDateTime(localEnd);
         if (localEnd.TimeOfDay > TimeSpan.Zero || ed == sd) ed = ed.AddDays(1);
@@ -234,7 +235,7 @@ public static class IcsReader
     /// </summary>
     private sealed record Moment(DateTime Local, TimeZoneInfo? Zone, bool AllDay)
     {
-        public DateTime Utc => Zone is null ? DateTime.SpecifyKind(Local, DateTimeKind.Utc) : ToUtc(Local, Zone);
+        public DateTime Utc => Zone is null ? DateTime.SpecifyKind(Local, DateTimeKind.Utc) : LocalTime.ToUtc(Local, Zone);
 
         public string Key => AllDay ? Local.ToString("yyyyMMdd", Inv) : Utc.ToString("yyyyMMdd'T'HHmmss'Z'", Inv);
 
@@ -490,11 +491,4 @@ public static class IcsReader
         .Replace("\\;", ";", StringComparison.Ordinal)
         .Replace("\\\\", "\\", StringComparison.Ordinal)
         .Split('\n')[0];
-
-    private static DateTime ToUtc(DateTime local, TimeZoneInfo zone)
-    {
-        var l = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
-        if (zone.IsInvalidTime(l)) l = l.AddHours(1);
-        return TimeZoneInfo.ConvertTimeToUtc(l, zone);
-    }
 }

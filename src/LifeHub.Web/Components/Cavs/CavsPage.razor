@@ -310,7 +310,7 @@
     private string SyncLine()
     {
         if (_lastSync is not { } at) return "The NBA schedule hasn't been read yet.";
-        var local = CavsViews.ToLocal(at, Cavs.Zone);
+        var local = LocalTime.From(at, Cavs.Zone);
         return $"Schedule from the NBA, read {local.ToString("MMM d", CultureInfo.InvariantCulture)} at {Clocks.Time(local)}. {_status}";
     }
 }

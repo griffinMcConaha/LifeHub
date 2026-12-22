@@ -12,7 +12,7 @@
         var cmp = MoneyPatterns.SpendingVsUsual(s, today);
         var unusual = MoneyPatterns.UnusualCharges(s, today);
         var monthName = cmp.Month.ToString("MMMM", Us);
-        var ordinal = Ordinal(cmp.Day);
+        var ordinal = Phrases.Ordinal(cmp.Day);
 
         <header class="fin-lead">
             @if (cmp.MonthsCompared == 0)
@@ -128,7 +128,6 @@
 
     private static string Pct(decimal rate) => Math.Round(rate * 100).ToString("0", Us) + "%";
 
-    private static string Ordinal(int day) => day + (day % 100 is 11 or 12 or 13 ? "th" : (day % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 
     /// <summary>"Higher: Car ($286 more, the biggest HARBOR AUTO REPAIR)."</summary>
     private static string Drivers(SpendingComparison cmp)

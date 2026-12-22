@@ -1,4 +1,5 @@
 using LifeHub.Core.Cavs;
+using LifeHub.Core.Common;
 using LifeHub.Core.Insights;
 using LifeHub.Infrastructure.Data;
 using LifeHub.Infrastructure.Insights;
@@ -32,7 +33,7 @@ public sealed partial class CavsService(
 
     public TimeZoneInfo Zone => clock.LocalTimeZone;
     public DateTime NowUtc => clock.GetUtcNow().UtcDateTime;
-    public DateTime NowLocal => CavsViews.ToLocal(NowUtc, Zone);
+    public DateTime NowLocal => LocalTime.From(NowUtc, Zone);
 
     public async Task<CavsHub> HubAsync(CancellationToken ct = default)
     {
@@ -148,7 +149,7 @@ public sealed partial class CavsService(
         ArgumentException.ThrowIfNullOrWhiteSpace(opponent);
         var g = new CavsGame
         {
-            TipOffUtc = CavsViews.ToUtc(tipOffLocal, Zone), Opponent = opponent.Trim()[..Math.Min(opponent.Trim().Length, 60)],
+            TipOffUtc = LocalTime.ToUtc(tipOffLocal, Zone), Opponent = opponent.Trim()[..Math.Min(opponent.Trim().Length, 60)],
             InPlan = true, UpdatedAt = NowUtc,
         };
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -168,8 +169,8 @@ public sealed partial class CavsService(
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentException.ThrowIfNullOrWhiteSpace(input.Title);
-        var start = CavsViews.ToUtc(input.StartsLocal, Zone);
-        DateTime? end = input.EndsLocal is { } e ? CavsViews.ToUtc(e, Zone) : null;
+        var start = LocalTime.ToUtc(input.StartsLocal, Zone);
+        DateTime? end = input.EndsLocal is { } e ? LocalTime.ToUtc(e, Zone) : null;
         if (end <= start) end = null;
         var ev = new CavsEvent
         {

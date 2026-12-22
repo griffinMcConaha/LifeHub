@@ -1,4 +1,5 @@
 using System.Globalization;
+using LifeHub.Core.Common;
 using LifeHub.Core.Insights;
 using LifeHub.Infrastructure.Insights;
 using LifeHub.Web.Shell;
@@ -38,7 +39,7 @@ public sealed class InsightsPaletteProvider(ReminderService reminders) : IPalett
     {
         var status = ReminderRules.Status(r, nowLocal);
         var day = r.Date == DateOnly.FromDateTime(nowLocal) ? "today" : r.Date.ToString("ddd MMM d", Us);
-        var time = r.Time is { } t ? " at " + t.ToString("h:mm tt", Us) : "";
+        var time = r.Time is { } t ? " at " + Clocks.Time(t) : "";
         return status switch
         {
             ReminderStatus.Due => "Due now",
