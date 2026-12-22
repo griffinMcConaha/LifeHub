@@ -93,6 +93,7 @@ touch secrets/finance_key                                     # filled in below,
 touch secrets/ntfy_token secrets/smtp_password                # reminders by push or email, or left empty
 touch secrets/tmdb_token                                      # film and TV lookups, or left empty
 touch secrets/spotify_client_secret secrets/steam_api_key     # Spotify / Steam sync, or left empty
+touch secrets/itad_api_key secrets/ebay_client_secret         # price watch (docs/price-watch.md), or left empty
 chmod 600 secrets/*
 ```
 

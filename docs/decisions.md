@@ -802,6 +802,17 @@ Asked and answered with the owner:
 - **Up next for you.** A card on the Learn tab with up to three tips from fixed rules, each with its reason and a link: a lesson ready to explain again; the area whose track cards you miss most (3 misses or more); an area you haven't started once you've covered something; a nudge after 3 days without learning; and study sessions if they're off. The same history always gives the same tips.
 - The lesson's text is one shared component now, so the day's lesson and a review show it the same way.
 
+## 084 · Price watch: the most you'd pay, and an alert when it's reached
+
+- **What:** MediaVault → Price watch (`/media/price-watch`, also a button on the Wishlist). Each item has the most you'd pay. LifeHub checks every 6 hours and, the first time an item's price is at or under that, sends one alert through the reminder channels (ntfy, email) and shows it in the notifications panel. A further drop alerts again; a rise above the target re-arms it. Its link opens the page in LifeHub, which links on to the listing. **Nothing is ever bought.**
+- **Where prices come from**, official APIs only:
+  - **Records and CDs:** the lowest Discogs listing that the 6-hourly price check already stores for the wishlist (decision 050). No extra calls; only wishlist records with a Discogs pressing can be watched.
+  - **Steam games:** IsThereAnyDeal's free API (a key from an app registered on isthereanydeal.com), the cheapest of Steam and the authorised PC stores it follows. Its terms ask for caching and staying well under the rate limit: the game lookup is cached for a week, prices are asked every 6 hours.
+  - **LEGO sets and Switch 2 or other console games:** the cheapest new Buy It Now listing on eBay, shipping included, through the Browse API (a free eBay developer production keyset). It searches the LEGO Complete Sets and Video Games categories; a listing counts only when its title has every search word and isn't instructions, an empty box or a case; prices under a fifth of the target are skipped as parts. eBay's API license asks that listing prices shown be at most 6 hours old and kept apart from other sites' offers: each watch shows one source's price.
+- **Not used, and why:** store pages (LEGO.com, Nintendo eShop, Amazon, Target, Walmart, Best Buy's site) aren't scraped: their terms forbid automated access. Nintendo has no public price API. Best Buy's API refuses keys for free email addresses. Amazon's needs an affiliate account with sales. BrickLink and Brickset don't give current shop prices for a sealed set.
+- **Newest price only.** Each check replaces the last; a failed check clears the price (an old one can't be shown as current) but keeps the alert state, so the same price isn't pushed twice. Watches live in `mv_price_watches`; removing a record removes its watch.
+- **Off until set up.** Each source says on the page when its key is missing. The demo and tests never call IsThereAnyDeal or eBay. Setup: [`docs/price-watch.md`](price-watch.md).
+
 ## 092 · A closet, scanned one piece at a time
 
 - **Why:** Griffin wants to scan his closet, see what he owns and in which sizes, get ideas for what to wear and see what's missing. This is the first part: photograph, check, save, browse.

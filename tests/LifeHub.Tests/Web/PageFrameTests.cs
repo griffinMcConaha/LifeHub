@@ -17,7 +17,7 @@ public sealed partial class WebSecurityTests
         "/lifeos/review", "/lifeos/study", "/lifeos/timeline", "/lifeos/week",
         "/media/add", "/media/bulk", "/media/bulk/discogs", "/media/bulk/paste", "/media/bulk/shelf",
         "/media/discover", "/media/loans", "/media/match-later", "/media/played", "/media/shelves",
-        "/media/stats", "/media/streaming", "/media", "/media/wishlist", "/media/tags", "/media/item/not-a-record",
+        "/media/stats", "/media/streaming", "/media", "/media/wishlist", "/media/price-watch", "/media/tags", "/media/item/not-a-record",
     ];
 
     [Fact]
