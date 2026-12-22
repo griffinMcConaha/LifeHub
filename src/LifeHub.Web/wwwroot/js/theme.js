@@ -42,6 +42,26 @@
   window.lifehubTheme = { get: read, set: set, apply: apply };
   apply();
 
+  // Decision 090: cards are solid (the default, as Apple's guidance has it) or glass. Stored per browser as
+  // "lifehub.cards"; glass.css reads data-cards on <html>.
+  var CARDS = "lifehub.cards";
+  function readCards() {
+    try { return localStorage.getItem(CARDS) === "glass" ? "glass" : "solid"; } catch (e) { return "solid"; }
+  }
+  function applyCards() {
+    if (readCards() === "glass") root.setAttribute("data-cards", "glass"); else root.removeAttribute("data-cards");
+  }
+  function setCards(choice) {
+    try {
+      if (choice === "glass") localStorage.setItem(CARDS, "glass"); else localStorage.removeItem(CARDS);
+    } catch (e) { /* private mode: applies for this page only */ }
+    if (choice === "glass") root.setAttribute("data-cards", "glass"); else root.removeAttribute("data-cards");
+    return choice === "glass" ? "glass" : "solid";
+  }
+  window.addEventListener("storage", function (e) { if (e.key === CARDS) applyCards(); });
+  window.lifehubCards = { get: readCards, set: setCards };
+  applyCards();
+
   // Decision 088: like an iPhone navigation bar, the phone's top bar shows the page's small title only once
   // the big title has scrolled up under it. CSS reads data-scrolled; nothing else changes on scroll.
   var scrolled = false;

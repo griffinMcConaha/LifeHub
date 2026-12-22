@@ -125,6 +125,51 @@ public partial class TokenContrastTests
         Assert.True(Contrast("#75A9FF", "#2C2C2E") >= 3, "the selected tab's icon on the frosted bar");
     }
 
+    // Decision 090: the coloured glow at the top of every page. Page text starts no higher than where the glow
+    // is at about 35% of its peak (the peak sits above the screen; see glass.css), so the subtle text colour
+    // must still reach 4.5:1 there, for every module's colour, over both glows at once.
+    [Theory]
+    [InlineData("--blue-500")]
+    [InlineData("--teal-500")]
+    [InlineData("--purple-400")]
+    public void Page_glow_keeps_subtle_text_readable(string accent)
+    {
+        var css = ReadTokens();
+        var glows = PageGlow().Matches(css);
+        var pinks = PageGlow2().Matches(css);
+        Assert.True(glows.Count >= 2 && pinks.Count >= 2, "a dark and a light --page-glow and --page-glow-2");
+        const double whereTextStarts = 0.35;
+        string Behind(string surface, int glowIndex)
+        {
+            var a = double.Parse(glows[glowIndex].Groups[1].Value, CultureInfo.InvariantCulture) / 100 * whereTextStarts;
+            var p = double.Parse(pinks[glowIndex].Groups[1].Value, CultureInfo.InvariantCulture) / 100 * whereTextStarts;
+            return Mix(Primitives[accent], a, Mix(Primitives["--pink-glow"], p, surface));
+        }
+        Assert.True(Contrast(Primitives["--gray-400"], Behind("#000000", 0)) >= 4.5, $"dark subtle text on the {accent} glow");
+        Assert.True(Contrast(Primitives["--graphite-600"], Behind(Primitives["--paper-50"], 1)) >= 4.5, $"light subtle text on the {accent} glow");
+        Assert.True(Contrast(Primitives["--graphite-600"], Behind(Primitives["--paper-75"], 1)) >= 4.5, $"light subtle text on the {accent} glow (MediaVault's paper)");
+    }
+
+    private static string Mix(string top, double amount, string bottom)
+    {
+        int C(string hex, int i) => int.Parse(hex.AsSpan(1 + i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        var parts = Enumerable.Range(0, 3).Select(i => (int)Math.Round(C(top, i * 2) * amount + C(bottom, i * 2) * (1 - amount)));
+        return "#" + string.Concat(parts.Select(v => v.ToString("X2", CultureInfo.InvariantCulture)));
+    }
+
+    private static string ReadTokens()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "LifeHub.sln"))) dir = Path.GetDirectoryName(dir);
+        return File.ReadAllText(Path.Combine(dir!, "src", "LifeHub.Web", "wwwroot", "tokens.css"));
+    }
+
+    [GeneratedRegex(@"--page-glow:\s*color-mix\(in srgb, var\(--accent\) (\d+)%")]
+    private static partial Regex PageGlow();
+
+    [GeneratedRegex(@"--page-glow-2:\s*color-mix\(in srgb, var\(--pink-glow\) (\d+)%")]
+    private static partial Regex PageGlow2();
+
     private static Dictionary<string, string> LoadPrimitives()
     {
         var dir = AppContext.BaseDirectory;
