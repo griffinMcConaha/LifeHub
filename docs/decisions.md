@@ -785,6 +785,27 @@ Asked and answered with the owner:
 - **Buttons:** gray capsules with no outline; plain buttons ("Open Today", "Calendar") are tinted text. **Segmented controls:** a gray track with a raised selected segment. **Filter chips:** gray capsules, filled when chosen. **Switches:** the on/off rows in Settings are iOS switches. **Checkboxes:** round, as in Reminders. **Coming up** on Home is a grouped list in a rounded card. **Search:** Home's Ask field is a capsule with a magnifier. **Summary chips** are more compact. **Badges** are Apple's red with a white count. **Empty states** are centered. **Progress bars and charts:** rounded bars without an outline, and a light dashed grid.
 - **Left different from Health, on purpose.** Text fields keep a visible outline, and a switch that's off keeps a faint one: WCAG 1.4.11 asks for 3:1 edges on controls that have no words, and Apple's gray-on-gray fields don't meet it. Buttons can drop theirs, since their words show they're there. The green of a switch that's on is Apple's darker green in the light theme, so it still stands out on white.
 
+## 090 · More Liquid Glass, with glass cards to try
+Griffin asked for the design to be more Liquid Glass than 087 and 088 made it.
+- **Clearer glass.** The bars and controls let more of the page through (less gray fill, a stronger blur that
+  lifts the colour behind) and catch the light on every edge, not only the top.
+- **Colour behind the glass.** Each page has the module's colour and a warm pink glowing at the top, as Health
+  tints the top of its pages, and a faint wash lower down, so the tab bar always has colour to pick up. On a
+  plain black page there was nothing for the glass to show.
+- **Glass controls.** Buttons, segmented controls, chips, the Ask field and Quick add get the glass sheen and
+  edges. They sit on the page, so they don't blur.
+- **Motion.** The selected tab's lens slides to the next tab (js/glass.js measures it), controls swell a little
+  when pressed, and the phone's tab bar shrinks while you scroll down and comes back when you scroll up or
+  move focus into it, as iOS 26's does. Every tab stays a 44px target. Reduce motion keeps the states and
+  drops the movement.
+- **Glass cards are a choice, not the default.** Apple keeps glass for the controls that float over content,
+  so cards stay solid. Settings > Appearance > Cards: Glass makes cards see-through too, for anyone who likes
+  it. A card inside a card stays plain so glass never stacks.
+- **Accessibility settings still win.** Reduce transparency, Increase contrast and a browser that can't blur
+  all turn the glass, glass cards included, back into solid fills.
+- **Pictures.** Chromium draws backdrop blur in CI screenshots; Playwright's Linux WebKit doesn't, so review
+  pictures come from Chromium, and nothing here has been checked in Safari on an iPhone by the test run.
+
 ## 086 · A hobby roundup, matched to your collections
 
 - **Why:** you asked for a curated roundup of fun things around your hobbies, as automatic as possible.
