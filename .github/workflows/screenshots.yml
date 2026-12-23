@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: tests/a11y/package-lock.json
       - name: Build before (main at the merge of pull request 41) and after
         run: |
-          git worktree add "$RUNNER_TEMP/before" 44315a09664bb06fda97a72badfe65549549ef77
+          git worktree add "$RUNNER_TEMP/before" origin/main
           dotnet build "$RUNNER_TEMP/before/src/LifeHub.Web" -c Release
           dotnet build src/LifeHub.Web -c Release
       - name: Start both demos (sample data, shared sign-in)
