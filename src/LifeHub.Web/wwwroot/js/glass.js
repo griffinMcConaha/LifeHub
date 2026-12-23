@@ -7,6 +7,7 @@
 //  3. Decision 094: the tab bar's lens takes the selected tab's colour, and a finger can drag it to a tab.
 //  4. Decision 097: after the iPhone's keyboard closes, the page is put back inside its own end, so the fixed
 //     bars come back to the top and bottom of the screen.
+//  5. Decision 098: a sheet with a handle closes when it's pulled down.
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -196,6 +197,66 @@
   window.addEventListener("pageshow", function () { settleSoon(); });
   window.addEventListener("orientationchange", function () { settleSoon(400); });
   window.lifehubViewport = { settle: settleViewport };
+  // Decision 098: pull a sheet down to close it, as on an iPhone. Every sheet comes from Shared/Sheet.razor and
+  // shows a handle, but none had the swipe. Pulling down on the handle or the title moves the sheet with the
+  // finger, and so does pulling down on the content once the sheet is scrolled to its top; otherwise the content
+  // scrolls as usual. Let go far enough down, or with a quick flick, and the sheet slides away and closes
+  // through its own Close button, so focus goes back where it came from; let go early and it springs back.
+  // Touch only: a mouse or a keyboard still uses the X, the backdrop or Escape.
+  var pull = null;
+  function sheetOf(t) { return t && t.closest ? t.closest(".sheet") : null; }
+  // True when everything that could scroll between the finger and the sheet is at its top.
+  function atTop(el, sheet) {
+    for (; el && el !== sheet.parentElement; el = el.parentElement) {
+      if (el.scrollTop > 0) return false;
+      if (el === sheet) break;
+    }
+    return true;
+  }
+  document.addEventListener("touchstart", function (e) {
+    if (e.touches.length !== 1) { pull = null; return; }
+    var sheet = sheetOf(e.target);
+    if (!sheet || !sheet.querySelector(".sheet-handle") || getComputedStyle(sheet.querySelector(".sheet-handle")).display === "none") return;
+    var onTop = !!(e.target.closest(".sheet-handle, .sheet-header") && !e.target.closest("button, a, input, textarea, select"));
+    // A field or a sideways scroller inside the sheet keeps its own gestures.
+    if (!onTop && e.target.closest("input, textarea, select, [contenteditable]")) return;
+    var t = e.touches[0];
+    pull = { sheet: sheet, target: e.target, x0: t.clientX, y0: t.clientY, t0: Date.now(), onTop: onTop, dy: 0, active: false, last: t.clientY, lastT: Date.now(), v: 0 };
+  }, { passive: true });
+  document.addEventListener("touchmove", function (e) {
+    if (!pull) return;
+    var t = e.touches[0], dx = t.clientX - pull.x0, dy = t.clientY - pull.y0, now = Date.now();
+    if (!pull.active) {
+      if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+      // Only a downward pull that is mostly vertical, and on the content only from the very top.
+      if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || (!pull.onTop && !atTop(pull.target, pull.sheet))) { pull = null; return; }
+      pull.active = true; pull.y0 = t.clientY; dy = 0;
+      pull.sheet.style.transition = "none";
+      pull.sheet.setAttribute("data-pulling", "");
+    }
+    e.preventDefault(); // the page and the sheet don't scroll or bounce while it's being pulled
+    pull.dy = Math.max(0, dy);
+    var dt = Math.max(1, now - pull.lastT); pull.v = (t.clientY - pull.last) / dt; pull.last = t.clientY; pull.lastT = now;
+    pull.sheet.style.transform = "translateY(" + pull.dy + "px)";
+    var bd = pull.sheet.previousElementSibling;
+    if (bd && bd.classList.contains("sheet-backdrop")) bd.style.opacity = String(Math.max(0.2, 1 - pull.dy / (pull.sheet.offsetHeight || 1)));
+  }, { passive: false });
+  function endPull(cancel) {
+    var p = pull; pull = null;
+    if (!p || !p.active) return;
+    var sheet = p.sheet, bd = sheet.previousElementSibling;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var close = !cancel && (p.dy > Math.min(140, sheet.offsetHeight * 0.3) || (p.v > 0.6 && p.dy > 24));
+    sheet.removeAttribute("data-pulling");
+    sheet.style.transition = still ? "none" : "transform 220ms cubic-bezier(.2, .8, .2, 1)";
+    if (bd && bd.classList.contains("sheet-backdrop")) { bd.style.transition = sheet.style.transition.replace("transform", "opacity"); bd.style.opacity = close ? "0" : ""; }
+    if (!close) { sheet.style.transform = ""; return; }
+    sheet.style.transform = "translateY(" + (sheet.offsetHeight + 40) + "px)";
+    var btn = sheet.querySelector(".sheet-header button[aria-label='Close']");
+    setTimeout(function () { if (btn && document.contains(btn)) btn.click(); else { sheet.style.transform = ""; if (bd) bd.style.opacity = ""; } }, still ? 0 : 200);
+  }
+  document.addEventListener("touchend", function () { endPull(false); });
+  document.addEventListener("touchcancel", function () { endPull(true); });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
