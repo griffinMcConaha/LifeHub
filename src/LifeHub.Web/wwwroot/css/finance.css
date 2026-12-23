@@ -230,5 +230,6 @@ details.fin-acc-group .fin-acc-list { padding-bottom: var(--space-2); }
 
 .fin-inbox-item > summary { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); cursor: pointer; }
 .fin-inbox-item > summary .fin-strong { min-width: 0; overflow-wrap: anywhere; }
+.fin-inbox-item > summary .badge { flex: none; }
 .fin-inbox-item p { margin: var(--space-1) 0 0; color: var(--text-muted); overflow-wrap: anywhere; }
 .fin-mail .status { display: flex; gap: var(--space-2); align-items: flex-start; }

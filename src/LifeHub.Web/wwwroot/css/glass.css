@@ -39,6 +39,25 @@ body { background: transparent; }
   -webkit-mask-image: linear-gradient(transparent 25%, #000 65%); mask-image: linear-gradient(transparent 25%, #000 65%);
 }
 
+/* Decision 100: with js/ambient.js running, the colour comes from what's on screen instead: one fixed layer
+   behind everything with three soft glows (top, middle, bottom of the screen), each in the colour of what fills
+   that part of the screen, fading from one colour to the next as you scroll. The fixed bands and wash above
+   step aside. The layer runs under the clock and the Dynamic Island too, as the page does. */
+@property --amb-1 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --amb-2 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --amb-3 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+.ambient {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(130% 48% at 12% 0%, var(--amb-1), transparent 72%),
+    radial-gradient(95% 42% at 100% 48%, var(--amb-2), transparent 72%),
+    radial-gradient(120% 46% at 0% 100%, var(--amb-3), transparent 72%);
+  transition: --amb-1 900ms ease, --amb-2 900ms ease, --amb-3 900ms ease;
+}
+[data-ambient] .shell-main { background: none; }
+[data-ambient] .shell::before { content: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .ambient { display: none; } }
+
 /* ---------- 2. Glass controls ---------- */
 /* The bright edge of a piece of glass: a 1px ring, brightest at the top left and bottom right where the light
    catches it, fading out along the sides. Drawn as a masked ::after so it follows each shape's own corners. */

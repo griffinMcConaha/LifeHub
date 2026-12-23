@@ -266,6 +266,8 @@
   --page-band-1: rgb(255 69 58 / .11);   /* red */
   --page-band-2: rgb(191 90 242 / .11);  /* purple */
   --page-band-3: rgb(10 132 255 / .11);  /* blue */
+  /* Decision 100: how strong each of the three glows behind the page is (top, middle, bottom). */
+  --ambient-1: .42; --ambient-2: .30; --ambient-3: .26;
 }
 [data-theme="light"], [data-theme="light"] [data-module] {
   --page-glow: color-mix(in srgb, var(--accent) 30%, transparent);
@@ -275,6 +277,7 @@
   --page-band-1: rgb(255 69 58 / .06);
   --page-band-2: rgb(191 90 242 / .06);
   --page-band-3: rgb(10 132 255 / .06);
+  --ambient-1: .22; --ambient-2: .15; --ambient-3: .13;
 }
 
 /* ---------- Light theme: re-points tier 2 and the shell tokens that use primitives ---------- */

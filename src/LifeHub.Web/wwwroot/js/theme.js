@@ -21,6 +21,10 @@
     var bar = getComputedStyle(root).getPropertyValue("--shell-theme-color").trim();
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta && bar) meta.setAttribute("content", bar);
+    // Decision 100: an installed iPhone app reads this when it opens. Translucent lets the dark page run up
+    // behind the clock (its text is white); light mode keeps a plain bar so the clock stays dark and readable.
+    var status = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (status) status.setAttribute("content", theme === "light" ? "default" : "black-translucent");
     return theme;
   }
 
