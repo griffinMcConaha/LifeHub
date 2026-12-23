@@ -53,24 +53,16 @@
           var LENS_MS = 460, gone = Date.now() - c.at;
           var p = c.to ? Math.min(1, gone / LENS_MS) : 0, e = 1 - Math.pow(1 - p, 3);
           var from = c.to ? { x: c.x + (c.to.x - c.x) * e, y: c.y + (c.to.y - c.y) * e, w: c.w + (c.to.w - c.w) * e, h: c.h + (c.to.h - c.h) * e } : c;
-          s.setProperty("--lens-x", from.x + "px"); s.setProperty("--lens-y", from.y + "px");
-          s.setProperty("--lens-w", from.w + "px"); s.setProperty("--lens-h", from.h + "px");
-          track.setAttribute("data-lens", "still");
-          // Start the rest of the slide right here, before the new page is first painted, rather than a couple
-          // of frames later: a phone can be busy for a few hundred milliseconds putting the new page together,
-          // and a slide that waits for a free frame shows as a jump. Started now, it is timed from now and runs
-          // on its own while the page settles. (Reading the style once makes the starting point stick first.)
-          void getComputedStyle(track, "::before").transform;
-          var ms = p >= 1 ? 160 : Math.max(160, LENS_MS - gone);
-          s.setProperty("--lens-ms", ms + "ms");
-          track.setAttribute("data-lens", "moving");
-          s.setProperty("--lens-x", sel.offsetLeft + "px"); s.setProperty("--lens-y", sel.offsetTop + "px");
-          s.setProperty("--lens-w", sel.offsetWidth + "px"); s.setProperty("--lens-h", sel.offsetHeight + "px");
+          // Decision 102: the rest of the slide runs on the browser's own animation engine, started right here
+          // before the new page is first painted. A phone can be busy for a few hundred milliseconds putting the
+          // new page together; a slide driven from the page's script pauses for that and shows as a jump, while
+          // this one keeps moving and is timed from now.
+          var to = { x: sel.offsetLeft, y: sel.offsetTop, w: sel.offsetWidth, h: sel.offsetHeight };
+          slideLens(track, from, to, p >= 1 ? 0 : Math.max(160, LENS_MS - gone));
           var ctint = getComputedStyle(sel).getPropertyValue("--tab-color").trim();
           if (ctint) s.setProperty("--lens-tint", ctint); else s.removeProperty("--lens-tint");
           track.__shown = sel;
           revealTab(track, false);
-          (function (el, wait) { setTimeout(function () { el.style.removeProperty("--lens-ms"); }, wait + 60); })(track, ms);
           continue;
         }
         s.setProperty("--lens-x", sel.offsetLeft + "px");
@@ -82,7 +74,7 @@
         if (tint) s.setProperty("--lens-tint", tint); else s.removeProperty("--lens-tint");
         // Decision 102: a section's tab row that scrolls sideways shows its current tab, whenever a page opens
         // or the current tab changes, instead of keeping wherever the last page's row was scrolled to.
-        if (track.classList.contains("page-tabs") && track.__shown !== sel) {
+        if (track.classList.contains("page-tabs") && track.__shown !== sel && !sel.hasAttribute("data-pending")) {
           var first = !track.__shown; track.__shown = sel;
           revealTab(track, first);
         }
@@ -98,6 +90,28 @@
   // Decision 099: where a section's tab row's lens is, carried from the row a page change takes away to the row
   // the next page brings. A tap on a tab moves the lens there straight away, before the next page arrives.
   var carry = null;
+  // Slide a track's lens from one place to another with the Web Animations API, which a browser can run on its
+  // own while the page's script is busy. The lens's resting place is set straight away (data-lens "still", so
+  // the CSS transition stays out of the way); the animation shows the way there and then hands back.
+  function slideLens(track, from, to, ms) {
+    var st = track.style;
+    track.setAttribute("data-lens", "still");
+    st.setProperty("--lens-x", to.x + "px"); st.setProperty("--lens-y", to.y + "px");
+    st.setProperty("--lens-w", to.w + "px"); st.setProperty("--lens-h", to.h + "px");
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var back = function () { if (track.getAttribute("data-lens") === "still") track.setAttribute("data-lens", "moving"); };
+    if (!ms || reduce || !track.animate) { requestAnimationFrame(function () { requestAnimationFrame(back); }); return; }
+    try {
+      if (track.__slide) track.__slide.cancel();
+      var anim = track.animate([
+        { transform: "translate(" + from.x + "px, " + from.y + "px)", width: from.w + "px", height: from.h + "px" },
+        { transform: "translate(" + to.x + "px, " + to.y + "px)", width: to.w + "px", height: to.h + "px" }
+      ], { duration: ms, easing: "cubic-bezier(.32, 1.32, .44, 1)", pseudoElement: "::before" });
+      track.__slide = anim;
+      anim.onfinish = function () { if (track.__slide === anim) { track.__slide = null; back(); } };
+      anim.oncancel = function () { if (track.__slide === anim) track.__slide = null; };
+    } catch (e) { back(); }
+  }
   function keyOf(track) { return track.className.split(" ")[0] + "|" + (track.getAttribute("aria-label") || ""); }
   function lensOf(track) {
     var st = track.style;
@@ -126,10 +140,7 @@
     carry.to = { x: tab.offsetLeft, y: tab.offsetTop, w: tab.offsetWidth, h: tab.offsetHeight };
     var old = track.querySelector(":scope > [data-pending]"); if (old) old.removeAttribute("data-pending");
     tab.setAttribute("data-pending", "");
-    track.setAttribute("data-lens", "moving");
-    var st = track.style;
-    st.setProperty("--lens-x", tab.offsetLeft + "px"); st.setProperty("--lens-y", tab.offsetTop + "px");
-    st.setProperty("--lens-w", tab.offsetWidth + "px"); st.setProperty("--lens-h", tab.offsetHeight + "px");
+    slideLens(track, { x: carry.x, y: carry.y, w: carry.w, h: carry.h }, carry.to, 460);
   }, true);
 
   var queued = false;
