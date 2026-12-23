@@ -126,7 +126,7 @@ body { background: transparent; }
   background: var(--glass-sheen), var(--glass-lens); box-shadow: var(--glass-rim);
 }
 [data-lens="moving"]::before {
-  transition: transform 460ms cubic-bezier(.32, 1.32, .44, 1), width 460ms cubic-bezier(.32, 1.32, .44, 1), height 300ms ease;
+  transition: transform var(--lens-ms, 460ms) cubic-bezier(.32, 1.32, .44, 1), width var(--lens-ms, 460ms) cubic-bezier(.32, 1.32, .44, 1), height 300ms ease;
 }
 [data-lens] > * { position: relative; z-index: 1; }
 /* The selected item hands its own lens to the sliding one; heavier text still marks it, not colour alone. */

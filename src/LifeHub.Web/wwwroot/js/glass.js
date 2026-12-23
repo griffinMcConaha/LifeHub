@@ -47,11 +47,23 @@
         if (!track.hasAttribute("data-lens") && carry && carry.key === keyOf(track) && Date.now() - carry.at < 4000) {
           var c = carry; carry = null;
           track.scrollLeft = c.scroll;
-          s.setProperty("--lens-x", c.x + "px"); s.setProperty("--lens-y", c.y + "px");
-          s.setProperty("--lens-w", c.w + "px"); s.setProperty("--lens-h", c.h + "px");
+          // Decision 102: on a phone talking to a real server the next page can take a few hundred
+          // milliseconds, while the old row's lens was already sliding. So the new row picks the slide up
+          // where it had got to by now, and finishes it in the time that's left, instead of starting again
+          // from the old tab or jumping straight to the new one.
+          var LENS_MS = 460, gone = Date.now() - c.at;
+          var p = c.to ? Math.min(1, gone / LENS_MS) : 0, e = 1 - Math.pow(1 - p, 3);
+          var from = c.to ? { x: c.x + (c.to.x - c.x) * e, y: c.y + (c.to.y - c.y) * e, w: c.w + (c.to.w - c.w) * e, h: c.h + (c.to.h - c.h) * e } : c;
+          s.setProperty("--lens-x", from.x + "px"); s.setProperty("--lens-y", from.y + "px");
+          s.setProperty("--lens-w", from.w + "px"); s.setProperty("--lens-h", from.h + "px");
           track.setAttribute("data-lens", "still");
           track.__carrying = true;
-          (function (el) { requestAnimationFrame(function () { requestAnimationFrame(function () { el.__carrying = false; el.setAttribute("data-lens", "moving"); schedule(); revealTab(el); }); }); })(track);
+          var left = Math.max(160, LENS_MS - gone);
+          (function (el, ms) { requestAnimationFrame(function () { requestAnimationFrame(function () {
+            el.style.setProperty("--lens-ms", ms + "ms");
+            el.__carrying = false; el.setAttribute("data-lens", "moving"); schedule(); revealTab(el);
+            setTimeout(function () { el.style.removeProperty("--lens-ms"); }, ms + 60);
+          }); }); })(track, p >= 1 ? 160 : left);
           continue;
         }
         s.setProperty("--lens-x", sel.offsetLeft + "px");
@@ -101,17 +113,16 @@
     if (!tab || tab.getAttribute("aria-current") === "page") return;
     var track = tab.parentElement;
     if (!track.hasAttribute("data-lens")) return;
-    // The row the next page brings starts from here, where the lens was before the tap.
+    // The row the next page brings starts from here, where the lens was before the tap, and knows where it
+    // was going and since when, so it can carry on from the same point of the slide.
     carry = lensOf(track);
+    carry.to = { x: tab.offsetLeft, y: tab.offsetTop, w: tab.offsetWidth, h: tab.offsetHeight };
     var old = track.querySelector(":scope > [data-pending]"); if (old) old.removeAttribute("data-pending");
     tab.setAttribute("data-pending", "");
     track.setAttribute("data-lens", "moving");
     var st = track.style;
     st.setProperty("--lens-x", tab.offsetLeft + "px"); st.setProperty("--lens-y", tab.offsetTop + "px");
     st.setProperty("--lens-w", tab.offsetWidth + "px"); st.setProperty("--lens-h", tab.offsetHeight + "px");
-    // If the next page's row comes almost at once, it slides from the old spot; if this row had time to slide,
-    // the next one starts at the tapped tab instead of sliding a second time.
-    setTimeout(function () { if (carry) { var n = lensOf(track); n.at = carry.at; n.x = tab.offsetLeft; n.w = tab.offsetWidth; carry = n; } }, 140);
   }, true);
 
   var queued = false;

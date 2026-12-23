@@ -52,6 +52,7 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+          timeout 480 npx playwright install --with-deps webkit || echo "webkit did not install"
       - name: Screenshots
         working-directory: tests/a11y
         run: node rowshots.mjs http://localhost:5250 http://localhost:5249
