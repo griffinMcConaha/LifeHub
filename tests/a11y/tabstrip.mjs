@@ -7,9 +7,11 @@ const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gp
 for (const [who, BASE] of BASES) for (const slow of [false, true]) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, colorScheme: 'dark' });
   const page = await context.newPage();
+  page.on('pageerror', e => console.error(`PAGEERROR ${who} ${e.message}`)); page.on('console', m => { if (m.type() === 'error') console.error(`CONSOLE ${who} ${m.text().slice(0, 200)}`); });
   await page.goto(BASE + '/account/login'); await page.fill('#email', 'demo@lifehub.example'); await page.fill('#password', 'vinyl-demo-2026');
   await page.click('button[type=submit]'); await page.waitForURL(u => !u.pathname.startsWith('/account/login'), { timeout: 20000 });
   await page.goto(BASE + '/media'); await page.waitForTimeout(2500);
+  console.error(`LENS ${who} ${slow} ` + await page.evaluate(() => { const t = document.querySelector('.page-tabs'); return t ? (t.getAttribute('data-lens') + ' ' + t.getAttribute('style') + ' glass=' + !!window.lifehubViewport) : 'no tabs'; }));
   if (slow) { const cdp = await context.newCDPSession(page); await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 200000, uploadThroughput: 100000 }); }
   const tag = who + '-' + (slow ? 'slow' : 'fast');
   // Per-frame log in the page.

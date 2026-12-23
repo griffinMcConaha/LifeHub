@@ -35,7 +35,9 @@
       for (var i = 0; i < tracks.length; i++) {
         var track = tracks[i];
         watch(track);
-        var sel = track.querySelector(":scope > " + TRACKS[t][1].split(", ").join(", :scope > "));
+        if (track.__carrying) continue;
+        // A tapped section tab whose page is still on its way keeps the lens.
+        var sel = track.querySelector(":scope > .page-tab[data-pending]") || track.querySelector(":scope > " + TRACKS[t][1].split(", ").join(", :scope > "));
         if (sel) watch(sel);
         if (!sel || sel.offsetWidth === 0) { track.removeAttribute("data-lens"); continue; }
         if (track.getAttribute("data-lens") === "dragging") continue;
@@ -48,7 +50,8 @@
           s.setProperty("--lens-x", c.x + "px"); s.setProperty("--lens-y", c.y + "px");
           s.setProperty("--lens-w", c.w + "px"); s.setProperty("--lens-h", c.h + "px");
           track.setAttribute("data-lens", "still");
-          (function (el) { requestAnimationFrame(function () { requestAnimationFrame(function () { el.setAttribute("data-lens", "moving"); schedule(); revealTab(el); }); }); })(track);
+          track.__carrying = true;
+          (function (el) { requestAnimationFrame(function () { requestAnimationFrame(function () { el.__carrying = false; el.setAttribute("data-lens", "moving"); schedule(); revealTab(el); }); }); })(track);
           continue;
         }
         s.setProperty("--lens-x", sel.offsetLeft + "px");
