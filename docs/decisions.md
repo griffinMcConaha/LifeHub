@@ -963,3 +963,16 @@ tab, the icons, the labels and Quick add all change size together on the same 32
 changes size the highlight is measured on every frame and follows it exactly, then slides as usual once the bar
 has settled. It stays a pill with the highlight inside at every size, every tab stays at least 44px tall, and
 Reduce motion still switches between the two sizes with no animation.
+
+## 102 · A section's tab row that scrolls sideways
+On an iPhone, LifeOS's row (Today, Week, Timeline, Board, Habits, Goals) is wider than the screen. Scrolled
+sideways, its bright edge, drawn as ::after inside the row, scrolled with the tabs and showed as a curved line
+through a tab; the row now keeps only its fixed rim. A touch screen keeps :hover on whatever was last tapped, which
+left a second tab tinted as if selected, so the hover tint is for a mouse or trackpad only. When a page opens, or
+its current tab changes, the row brings that tab to the middle if it isn't fully in view.
+Griffin saw the highlight jump instead of slide on his iPhone (Reduce motion off). With a slow connection, and in
+WebKit, the next page's row took over part way through the slide and either started it again or stood still
+while the phone put the new page together. Now the slide runs on the Web Animations API, which the browser keeps
+moving while the page's script is busy; the new row picks it up at the point it had reached by then and finishes
+it in the time left, and the old row no longer scrolls while its page is on the way. Reduce motion still moves
+the highlight with no slide. A desktop WebKit can't show an iPhone's timing, so the iPhone is the final check.
