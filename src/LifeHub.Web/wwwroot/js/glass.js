@@ -5,6 +5,8 @@
 //     that slides when the selection moves. Blazor re-renders these, so a MutationObserver re-measures.
 //  2. The phone's tab bar shrinks while scrolling down and grows back on scrolling up (data-tabbar="small").
 //  3. Decision 094: the tab bar's lens takes the selected tab's colour, and a finger can drag it to a tab.
+//  6. Decision 099: a section's tab row carries over from page to page, so its lens slides to the tapped tab at
+//     once instead of the row appearing again with the lens already in place.
 //  4. Decision 097: after the iPhone's keyboard closes, the page is put back inside its own end, so the fixed
 //     bars come back to the top and bottom of the screen.
 //  5. Decision 098: a sheet with a handle closes when it's pulled down.
@@ -33,11 +35,25 @@
       for (var i = 0; i < tracks.length; i++) {
         var track = tracks[i];
         watch(track);
-        var sel = track.querySelector(":scope > " + TRACKS[t][1].split(", ").join(", :scope > "));
+        if (track.__carrying) continue;
+        // A tapped section tab whose page is still on its way keeps the lens.
+        var sel = track.querySelector(":scope > .page-tab[data-pending]") || track.querySelector(":scope > " + TRACKS[t][1].split(", ").join(", :scope > "));
         if (sel) watch(sel);
         if (!sel || sel.offsetWidth === 0) { track.removeAttribute("data-lens"); continue; }
         if (track.getAttribute("data-lens") === "dragging") continue;
         var s = track.style;
+        // Decision 099: each page draws its own tab row, so a page change brings a new row. It starts where the
+        // last row's lens was, and from the same sideways scroll, and then slides to the new tab.
+        if (!track.hasAttribute("data-lens") && carry && carry.key === keyOf(track) && Date.now() - carry.at < 4000) {
+          var c = carry; carry = null;
+          track.scrollLeft = c.scroll;
+          s.setProperty("--lens-x", c.x + "px"); s.setProperty("--lens-y", c.y + "px");
+          s.setProperty("--lens-w", c.w + "px"); s.setProperty("--lens-h", c.h + "px");
+          track.setAttribute("data-lens", "still");
+          track.__carrying = true;
+          (function (el) { requestAnimationFrame(function () { requestAnimationFrame(function () { el.__carrying = false; el.setAttribute("data-lens", "moving"); schedule(); revealTab(el); }); }); })(track);
+          continue;
+        }
         s.setProperty("--lens-x", sel.offsetLeft + "px");
         s.setProperty("--lens-y", sel.offsetTop + "px");
         s.setProperty("--lens-w", sel.offsetWidth + "px");
@@ -54,6 +70,41 @@
     }
   }
 
+  // Decision 099: where a section's tab row's lens is, carried from the row a page change takes away to the row
+  // the next page brings. A tap on a tab moves the lens there straight away, before the next page arrives.
+  var carry = null;
+  function keyOf(track) { return track.className.split(" ")[0] + "|" + (track.getAttribute("aria-label") || ""); }
+  function lensOf(track) {
+    var st = track.style;
+    return { key: keyOf(track), x: parseFloat(st.getPropertyValue("--lens-x")) || 0, y: parseFloat(st.getPropertyValue("--lens-y")) || 0,
+             w: parseFloat(st.getPropertyValue("--lens-w")) || 0, h: parseFloat(st.getPropertyValue("--lens-h")) || 0, scroll: track.scrollLeft, at: Date.now() };
+  }
+  function revealTab(track) {
+    var sel = track.querySelector(':scope > .page-tab[aria-current="page"]');
+    if (!sel || track.scrollWidth <= track.clientWidth) return;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var left = sel.offsetLeft - (track.clientWidth - sel.offsetWidth) / 2;
+    track.scrollTo({ left: Math.max(0, left), behavior: still ? "auto" : "smooth" });
+  }
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var tab = e.target.closest && e.target.closest(".page-tabs > .page-tab");
+    if (!tab || tab.getAttribute("aria-current") === "page") return;
+    var track = tab.parentElement;
+    if (!track.hasAttribute("data-lens")) return;
+    // The row the next page brings starts from here, where the lens was before the tap.
+    carry = lensOf(track);
+    var old = track.querySelector(":scope > [data-pending]"); if (old) old.removeAttribute("data-pending");
+    tab.setAttribute("data-pending", "");
+    track.setAttribute("data-lens", "moving");
+    var st = track.style;
+    st.setProperty("--lens-x", tab.offsetLeft + "px"); st.setProperty("--lens-y", tab.offsetTop + "px");
+    st.setProperty("--lens-w", tab.offsetWidth + "px"); st.setProperty("--lens-h", tab.offsetHeight + "px");
+    // If the next page's row comes almost at once, it slides from the old spot; if this row had time to slide,
+    // the next one starts at the tapped tab instead of sliding a second time.
+    setTimeout(function () { if (carry) { var n = lensOf(track); n.at = carry.at; n.x = tab.offsetLeft; n.w = tab.offsetWidth; carry = n; } }, 140);
+  }, true);
+
   var queued = false;
   function schedule() {
     if (queued) return;
@@ -68,6 +119,9 @@
         var m = list[i];
         // Only our own style changes on a track are ignored, so measuring never triggers itself.
         if (m.type === "attributes" && (m.attributeName === "style" || m.attributeName === "data-lens")) continue;
+        // Decision 099: a page change's new tab row is placed before it is first painted, so it never shows
+        // the lens on the new tab for a frame before sliding there.
+        if (carry) { place(); return; }
         schedule();
         return;
       }

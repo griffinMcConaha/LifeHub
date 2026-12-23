@@ -253,3 +253,14 @@ body { background: transparent; }
   .tab-add:focus-visible { border-radius: var(--radius-pill); }
   [data-tabbar="small"] .tab-add { width: 52px; height: 44px; }
 }
+
+/* ---------- 6. Moving between pages (decision 099) ---------- */
+/* The tapped section tab takes the bold label at once, while the next page is on its way (js/glass.js moves
+   the lens there too), and the tab it leaves goes back to normal. */
+.page-tabs > .page-tab[data-pending] { color: var(--text-primary); font-weight: 800; }
+.page-tabs:has(> [data-pending]) > .page-tab[aria-current="page"]:not([data-pending]) { font-weight: inherit; color: inherit; }
+/* Only what's under the title and the tabs fades in when a page arrives: the header and tabs stay put. Opacity
+   only, so nothing moves, and under Reduce motion it simply appears. */
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
+.page-frame > :not(.page-header):not(.page-tabs) { animation: page-in 180ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .page-frame > :not(.page-header):not(.page-tabs) { animation: none; } }

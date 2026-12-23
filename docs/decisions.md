@@ -924,3 +924,15 @@ the content scrolls as usual. Let go past about a third of the sheet, or with a 
 and closes through its own Close button, so focus goes back to what opened it; let go early and it springs back.
 Touch only: a mouse and the keyboard still use the X, the backdrop and Escape. Reduce motion drops the slide.
 tests/a11y/sheets.mjs sends touch events to check all of this.
+
+## 099 · Moving between a section's tabs
+Tapping Library then Discover in Media (and the same in LifeOS and Finance) felt like a reload. Measured from the
+tap, the next page arrives in about a tenth of a second and never shows a blank screen, even on a slow
+connection, but each page draws its own tab row: the new row appeared with the highlight already on the new tab
+(it never slid), scrolled back to its start sideways, and the content swapped in one frame, sometimes with a
+frame of grey loading lines. Now a tap moves the highlight to the tapped tab at once and bolds its label, the
+next page's row starts from where the highlight and the sideways scroll were and slides to the tab (placed
+before it is first painted, so it never shows a frame in the wrong place), and only what's under the title and
+the tabs fades in, by opacity alone. Reduce motion keeps the same states without the slide or the fade. Back,
+scroll position and focus are left to the router as before. The tab row still sits under each page's own title
+and buttons, so it can move up or down between pages whose headers differ, such as Library's two buttons.
