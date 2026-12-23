@@ -18,6 +18,7 @@ const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gp
 for (const [tag, base] of [['before', BEFORE], ['after', AFTER]]) for (const theme of ['dark', 'light']) try {
   const context = await browser.newContext({ ...phone, colorScheme: theme, reducedMotion: 'reduce' });
   const page = await context.newPage();
+  page.on('pageerror', e => console.error(`PAGEERROR ${tag} ${e.message}`));
   await page.goto(base + '/account/login'); await page.fill('#email', EMAIL); await page.fill('#password', PASSWORD);
   await page.click('button[type=submit]'); await page.waitForURL(u => !u.pathname.startsWith('/account/login'), { timeout: 20000 });
   const shots = [['home-top', '/', 0], ['home-mid', '/', 0.45], ['home-end', '/', 1], ['media', '/media', 0.12], ['lifeos', '/lifeos', 0], ['finance', '/finance', 0], ['finance-inbox', '/finance', 1]];
@@ -25,6 +26,7 @@ for (const [tag, base] of [['before', BEFORE], ['after', AFTER]]) for (const the
     await page.goto(base + path); await page.waitForTimeout(1800); await iphone(page);
     await page.evaluate(f => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * f), at);
     await page.waitForTimeout(1600);
+    console.error(`AMB ${tag} ${theme} ${name} ` + await page.evaluate(() => { const a = document.querySelector('.ambient'); return a ? [1,2,3].map(n => getComputedStyle(a).getPropertyValue('--amb-' + n)).join(' ') + ' attr=' + document.documentElement.hasAttribute('data-ambient') : 'no layer; scripts=' + [...document.scripts].map(s => s.src.split('/').pop()).join(','); }));
     emit(`${tag}--${theme}-${name}`, await page.screenshot({ type: 'jpeg', quality: 80 }));
   }
   await context.close();

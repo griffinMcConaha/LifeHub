@@ -137,14 +137,15 @@
     layer = document.createElement("div");
     layer.className = "ambient";
     layer.setAttribute("aria-hidden", "true");
-    document.body.insertBefore(layer, document.body.firstChild);
+    // At the end of <body>, after the scripts, outside anything Blazor renders, so a page change never drops it.
+    document.body.appendChild(layer);
     root.setAttribute("data-ambient", "");
     paint();
     window.addEventListener("scroll", soon, { passive: true });
     window.addEventListener("resize", soon);
     // Covers arriving, and page changes.
     document.addEventListener("load", function (e) { if (e.target && e.target.tagName === "IMG") soon(); }, true);
-    new MutationObserver(function () { last = last && last; soon(); }).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(function () { if (!layer.isConnected) document.body.appendChild(layer); soon(); }).observe(document.body, { childList: true, subtree: true });
     // A theme change changes how strong the glows are.
     new MutationObserver(function () { last = ""; parsed.clear(); soon(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   }
