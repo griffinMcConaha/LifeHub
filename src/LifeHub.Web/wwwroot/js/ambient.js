@@ -87,27 +87,30 @@
   }
   function measure() {
     var vh = window.innerHeight, vw = window.innerWidth;
-    var best = REGIONS.map(function () { return { w: 0, c: null }; });
+    // Two choices per part of the screen: the biggest cover in it, and the biggest other coloured thing. A
+    // cover wins whenever there is one, since it's the most colourful thing on the page and usually sits
+    // inside a card of its own.
+    var best = REGIONS.map(function () { return { cover: { w: 0, c: null }, other: { w: 0, c: null } }; });
     var els = document.querySelectorAll(SOURCES);
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
       if (el.closest(".sheet, .sheet-backdrop, .tabbar, .topbar, [hidden]")) continue;
       var r = el.getBoundingClientRect();
       if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw || !r.width) continue;
+      var kind = el.tagName === "IMG" ? "cover" : "other";
       var c = null, got = false;
       for (var j = 0; j < REGIONS.length; j++) {
         var top = Math.max(r.top, REGIONS[j][0] * vh), bottom = Math.min(r.bottom, REGIONS[j][1] * vh);
         if (bottom <= top) continue;
-        // Covers count double: they are the most colourful thing on a page.
-        var w = (bottom - top) * (Math.min(r.right, vw) - Math.max(r.left, 0)) * (el.tagName === "IMG" ? 2 : 1);
-        if (w <= best[j].w) continue;
+        var w = (bottom - top) * (Math.min(r.right, vw) - Math.max(r.left, 0));
+        if (w <= best[j][kind].w) continue;
         if (!got) { c = colourOf(el); got = true; }
-        if (c) best[j] = { w: w, c: c };
+        if (c) best[j][kind] = { w: w, c: c };
       }
     }
     var base = pageAccent();
     // An empty part takes its neighbour's colour, or the page's accent.
-    var cols = best.map(function (b) { return b.c; });
+    var cols = best.map(function (b) { return b.cover.c || b.other.c; });
     if (!cols[1]) cols[1] = cols[0] || cols[2];
     if (!cols[0]) cols[0] = cols[1] || base;
     if (!cols[2]) cols[2] = cols[1] || base;
