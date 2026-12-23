@@ -61,6 +61,12 @@
         // Decision 094: the lens takes the selected tab's own colour, and blends to the next as it slides.
         var tint = getComputedStyle(sel).getPropertyValue("--tab-color").trim();
         if (tint) s.setProperty("--lens-tint", tint); else s.removeProperty("--lens-tint");
+        // Decision 102: a section's tab row that scrolls sideways shows its current tab, whenever a page opens
+        // or the current tab changes, instead of keeping wherever the last page's row was scrolled to.
+        if (track.classList.contains("page-tabs") && track.__shown !== sel) {
+          var first = !track.__shown; track.__shown = sel;
+          revealTab(track, first);
+        }
         // Placed without a slide the first time, then it slides on every change after.
         if (!track.hasAttribute("data-lens")) {
           track.setAttribute("data-lens", "still");
@@ -79,12 +85,15 @@
     return { key: keyOf(track), x: parseFloat(st.getPropertyValue("--lens-x")) || 0, y: parseFloat(st.getPropertyValue("--lens-y")) || 0,
              w: parseFloat(st.getPropertyValue("--lens-w")) || 0, h: parseFloat(st.getPropertyValue("--lens-h")) || 0, scroll: track.scrollLeft, at: Date.now() };
   }
-  function revealTab(track) {
-    var sel = track.querySelector(':scope > .page-tab[aria-current="page"]');
+  function revealTab(track, now) {
+    var sel = track.querySelector(':scope > .page-tab[data-pending]') || track.querySelector(':scope > .page-tab[aria-current="page"]');
     if (!sel || track.scrollWidth <= track.clientWidth) return;
-    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Only when the tab isn't fully in view already: then it is brought to the middle of the row.
+    var pad = 12, x = sel.offsetLeft - track.scrollLeft;
+    if (x >= pad && x + sel.offsetWidth <= track.clientWidth - pad) return;
+    var still = now || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     var left = sel.offsetLeft - (track.clientWidth - sel.offsetWidth) / 2;
-    track.scrollTo({ left: Math.max(0, left), behavior: still ? "auto" : "smooth" });
+    track.scrollTo({ left: Math.max(0, Math.min(track.scrollWidth - track.clientWidth, left)), behavior: still ? "auto" : "smooth" });
   }
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
