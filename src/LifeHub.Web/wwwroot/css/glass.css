@@ -61,7 +61,7 @@ body { background: transparent; }
 /* ---------- 2. Glass controls ---------- */
 /* The bright edge of a piece of glass: a 1px ring, brightest at the top left and bottom right where the light
    catches it, fading out along the sides. Drawn as a masked ::after so it follows each shape's own corners. */
-.tabbar::after, .page-tabs::after, .fin-seg::after, .cv-seg::after, .segmented::after, .tab-add::after {
+.tabbar::after, .fin-seg::after, .cv-seg::after, .segmented::after, .tab-add::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 2;
   background: linear-gradient(135deg, var(--glass-edge) 0%, transparent 32%, transparent 68%, var(--glass-edge-2) 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -292,3 +292,11 @@ body { background: transparent; }
 @keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
 .page-frame > :not(.page-header):not(.page-tabs) { animation: page-in 180ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .page-frame > :not(.page-header):not(.page-tabs) { animation: none; } }
+
+/* ---------- 8. A section's tab row that scrolls sideways (decision 102) ---------- */
+/* The row is its own sideways scroller, so anything drawn inside it at full size scrolls with the tabs. The
+   bright edge drawn as ::after did, and showed as a curved line through a tab once the row was scrolled; the
+   row keeps its fixed rim (a box-shadow on the row itself) instead. A touch screen keeps :hover on whatever was
+   last tapped, which left a second tab looking selected, so the hover tint is for a mouse or trackpad only. */
+.page-tabs { scroll-padding-inline: 12px; }
+@media (hover: none) { .page-tab:hover { background: transparent; } }

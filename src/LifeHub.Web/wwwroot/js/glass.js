@@ -35,7 +35,6 @@
       for (var i = 0; i < tracks.length; i++) {
         var track = tracks[i];
         watch(track);
-        if (track.__carrying) continue;
         // A tapped section tab whose page is still on its way keeps the lens.
         var sel = track.querySelector(":scope > .page-tab[data-pending]") || track.querySelector(":scope > " + TRACKS[t][1].split(", ").join(", :scope > "));
         if (sel) watch(sel);
@@ -47,11 +46,23 @@
         if (!track.hasAttribute("data-lens") && carry && carry.key === keyOf(track) && Date.now() - carry.at < 4000) {
           var c = carry; carry = null;
           track.scrollLeft = c.scroll;
-          s.setProperty("--lens-x", c.x + "px"); s.setProperty("--lens-y", c.y + "px");
-          s.setProperty("--lens-w", c.w + "px"); s.setProperty("--lens-h", c.h + "px");
-          track.setAttribute("data-lens", "still");
-          track.__carrying = true;
-          (function (el) { requestAnimationFrame(function () { requestAnimationFrame(function () { el.__carrying = false; el.setAttribute("data-lens", "moving"); schedule(); revealTab(el); }); }); })(track);
+          // Decision 102: on a phone talking to a real server the next page can take a few hundred
+          // milliseconds, while the old row's lens was already sliding. So the new row picks the slide up
+          // where it had got to by now, and finishes it in the time that's left, instead of starting again
+          // from the old tab or jumping straight to the new one.
+          var LENS_MS = 460, gone = Date.now() - c.at;
+          var p = c.to ? Math.min(1, gone / LENS_MS) : 0, e = 1 - Math.pow(1 - p, 3);
+          var from = c.to ? { x: c.x + (c.to.x - c.x) * e, y: c.y + (c.to.y - c.y) * e, w: c.w + (c.to.w - c.w) * e, h: c.h + (c.to.h - c.h) * e } : c;
+          // Decision 102: the rest of the slide runs on the browser's own animation engine, started right here
+          // before the new page is first painted. A phone can be busy for a few hundred milliseconds putting the
+          // new page together; a slide driven from the page's script pauses for that and shows as a jump, while
+          // this one keeps moving and is timed from now.
+          var to = { x: sel.offsetLeft, y: sel.offsetTop, w: sel.offsetWidth, h: sel.offsetHeight };
+          slideLens(track, from, to, p >= 1 ? 0 : Math.max(160, LENS_MS - gone));
+          var ctint = getComputedStyle(sel).getPropertyValue("--tab-color").trim();
+          if (ctint) s.setProperty("--lens-tint", ctint); else s.removeProperty("--lens-tint");
+          track.__shown = sel;
+          revealTab(track, false);
           continue;
         }
         s.setProperty("--lens-x", sel.offsetLeft + "px");
@@ -61,6 +72,12 @@
         // Decision 094: the lens takes the selected tab's own colour, and blends to the next as it slides.
         var tint = getComputedStyle(sel).getPropertyValue("--tab-color").trim();
         if (tint) s.setProperty("--lens-tint", tint); else s.removeProperty("--lens-tint");
+        // Decision 102: a section's tab row that scrolls sideways shows its current tab, whenever a page opens
+        // or the current tab changes, instead of keeping wherever the last page's row was scrolled to.
+        if (track.classList.contains("page-tabs") && track.__shown !== sel && !sel.hasAttribute("data-pending")) {
+          var first = !track.__shown; track.__shown = sel;
+          revealTab(track, first);
+        }
         // Placed without a slide the first time, then it slides on every change after.
         if (!track.hasAttribute("data-lens")) {
           track.setAttribute("data-lens", "still");
@@ -73,18 +90,43 @@
   // Decision 099: where a section's tab row's lens is, carried from the row a page change takes away to the row
   // the next page brings. A tap on a tab moves the lens there straight away, before the next page arrives.
   var carry = null;
+  // Slide a track's lens from one place to another with the Web Animations API, which a browser can run on its
+  // own while the page's script is busy. The lens's resting place is set straight away (data-lens "still", so
+  // the CSS transition stays out of the way); the animation shows the way there and then hands back.
+  function slideLens(track, from, to, ms) {
+    var st = track.style;
+    track.setAttribute("data-lens", "still");
+    st.setProperty("--lens-x", to.x + "px"); st.setProperty("--lens-y", to.y + "px");
+    st.setProperty("--lens-w", to.w + "px"); st.setProperty("--lens-h", to.h + "px");
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var back = function () { if (track.getAttribute("data-lens") === "still") track.setAttribute("data-lens", "moving"); };
+    if (!ms || reduce || !track.animate) { requestAnimationFrame(function () { requestAnimationFrame(back); }); return; }
+    try {
+      if (track.__slide) track.__slide.cancel();
+      var anim = track.animate([
+        { transform: "translate(" + from.x + "px, " + from.y + "px)", width: from.w + "px", height: from.h + "px" },
+        { transform: "translate(" + to.x + "px, " + to.y + "px)", width: to.w + "px", height: to.h + "px" }
+      ], { duration: ms, easing: "cubic-bezier(.32, 1.32, .44, 1)", pseudoElement: "::before" });
+      track.__slide = anim;
+      anim.onfinish = function () { if (track.__slide === anim) { track.__slide = null; back(); } };
+      anim.oncancel = function () { if (track.__slide === anim) track.__slide = null; };
+    } catch (e) { back(); }
+  }
   function keyOf(track) { return track.className.split(" ")[0] + "|" + (track.getAttribute("aria-label") || ""); }
   function lensOf(track) {
     var st = track.style;
     return { key: keyOf(track), x: parseFloat(st.getPropertyValue("--lens-x")) || 0, y: parseFloat(st.getPropertyValue("--lens-y")) || 0,
              w: parseFloat(st.getPropertyValue("--lens-w")) || 0, h: parseFloat(st.getPropertyValue("--lens-h")) || 0, scroll: track.scrollLeft, at: Date.now() };
   }
-  function revealTab(track) {
-    var sel = track.querySelector(':scope > .page-tab[aria-current="page"]');
+  function revealTab(track, now) {
+    var sel = track.querySelector(':scope > .page-tab[data-pending]') || track.querySelector(':scope > .page-tab[aria-current="page"]');
     if (!sel || track.scrollWidth <= track.clientWidth) return;
-    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Only when the tab isn't fully in view already: then it is brought to the middle of the row.
+    var pad = 12, x = sel.offsetLeft - track.scrollLeft;
+    if (x >= pad && x + sel.offsetWidth <= track.clientWidth - pad) return;
+    var still = now || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     var left = sel.offsetLeft - (track.clientWidth - sel.offsetWidth) / 2;
-    track.scrollTo({ left: Math.max(0, left), behavior: still ? "auto" : "smooth" });
+    track.scrollTo({ left: Math.max(0, Math.min(track.scrollWidth - track.clientWidth, left)), behavior: still ? "auto" : "smooth" });
   }
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -92,17 +134,13 @@
     if (!tab || tab.getAttribute("aria-current") === "page") return;
     var track = tab.parentElement;
     if (!track.hasAttribute("data-lens")) return;
-    // The row the next page brings starts from here, where the lens was before the tap.
+    // The row the next page brings starts from here, where the lens was before the tap, and knows where it
+    // was going and since when, so it can carry on from the same point of the slide.
     carry = lensOf(track);
+    carry.to = { x: tab.offsetLeft, y: tab.offsetTop, w: tab.offsetWidth, h: tab.offsetHeight };
     var old = track.querySelector(":scope > [data-pending]"); if (old) old.removeAttribute("data-pending");
     tab.setAttribute("data-pending", "");
-    track.setAttribute("data-lens", "moving");
-    var st = track.style;
-    st.setProperty("--lens-x", tab.offsetLeft + "px"); st.setProperty("--lens-y", tab.offsetTop + "px");
-    st.setProperty("--lens-w", tab.offsetWidth + "px"); st.setProperty("--lens-h", tab.offsetHeight + "px");
-    // If the next page's row comes almost at once, it slides from the old spot; if this row had time to slide,
-    // the next one starts at the tapped tab instead of sliding a second time.
-    setTimeout(function () { if (carry) { var n = lensOf(track); n.at = carry.at; n.x = tab.offsetLeft; n.w = tab.offsetWidth; carry = n; } }, 140);
+    slideLens(track, { x: carry.x, y: carry.y, w: carry.w, h: carry.h }, carry.to, 460);
   }, true);
 
   var queued = false;
