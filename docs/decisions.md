@@ -954,3 +954,12 @@ of stopping at a black strip; the top bar already leaves room for the safe area.
 ("default"), because the clock's text is white over a translucent bar. js/theme.js picks between the two, and
 an installed app reads it when it opens.
 Badges such as "Needs input" use the control fill instead of the page's black and stay on one line.
+
+## 101 · The tab bar shrinks and grows as one piece
+Griffin asked for the bottom bar to scale when it gets bigger and smaller. Frame by frame, it didn't change as
+one thing: Quick add snapped to its new size at once, the labels were gone before the bar had moved far, and the
+selected tab's highlight slid on its own slower curve, so it lagged the bar. Now the bar's ends and height, every
+tab, the icons, the labels and Quick add all change size together on the same 320ms curve, and while the bar
+changes size the highlight is measured on every frame and follows it exactly, then slides as usual once the bar
+has settled. It stays a pill with the highlight inside at every size, every tab stays at least 44px tall, and
+Reduce motion still switches between the two sizes with no animation.
