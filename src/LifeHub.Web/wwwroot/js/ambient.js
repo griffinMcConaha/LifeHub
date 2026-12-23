@@ -10,7 +10,8 @@
   var root = document.documentElement;
   var layer = null, probe = null;
   var REGIONS = [[0, 0.42], [0.3, 0.72], [0.6, 1]];
-  var SOURCES = "[data-ambient], .cover img, .card[data-module], section[data-module], .glance[data-module], li[data-module]";
+  // A card takes its own accent, which is its module's (Finance blue, LifeOS green) unless it names another.
+  var SOURCES = "body [data-ambient], .cover img, .card, body [data-module]:not(main)";
 
   // ---- Cover colours, once per cover ----
   var covers = new Map();
@@ -139,7 +140,7 @@
     layer.setAttribute("aria-hidden", "true");
     // At the end of <body>, after the scripts, outside anything Blazor renders, so a page change never drops it.
     document.body.appendChild(layer);
-    root.setAttribute("data-ambient", "");
+    root.setAttribute("data-ambient-on", "");
     paint();
     window.addEventListener("scroll", soon, { passive: true });
     window.addEventListener("resize", soon);
