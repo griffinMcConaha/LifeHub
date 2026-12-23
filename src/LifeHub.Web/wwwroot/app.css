@@ -182,8 +182,9 @@ a.status { min-height: 44px; }
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 8px; border-radius: var(--radius-pill);
   font-size: var(--font-size-xs); font-weight: 700;
-  background: var(--surface-base); color: var(--text-primary);
-  border: 1px solid var(--border-interactive);
+  /* A soft fill that suits the card it sits on, not the page's black (it read harsh on gray cards). */
+  background: var(--fill-control); color: var(--text-primary);
+  border: 1px solid transparent; white-space: nowrap;
 }
 .badge-accent { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }
 

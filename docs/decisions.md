@@ -936,3 +936,21 @@ before it is first painted, so it never shows a frame in the wrong place), and o
 the tabs fades in, by opacity alone. Reduce motion keeps the same states without the slide or the fade. Back,
 scroll position and focus are left to the router as before. The tab row still sits under each page's own title
 and buttons, so it can move up or down between pages whose headers differ, such as Library's two buttons.
+
+## 100 · The background takes its colour from what's on screen
+Decision 095's bands were the same red, purple and blue on every page, painted once, so the background looked
+static. Now js/ambient.js keeps one fixed layer behind everything with three soft glows, near the top, the
+middle and the bottom of the screen. Each glow takes the colour of what fills that part of the screen: a cover
+first (its main colour, picked from the picture by hue and saturation once per cover and remembered on the
+device), otherwise a card's own accent (Today green, Finance blue, Media purple) or anything marked
+data-ambient (Home's reminders are amber). An empty part takes its neighbour's colour or the page's accent. The
+colours fade into each other over 0.9 s as you scroll or change page. It looks again only after the page moves,
+at most about eight times a second, and changes nothing when the colours stay the same. Cards stay solid, so the
+colour shows around and between them. Reduce transparency and Increase contrast turn the layer off; Reduce
+motion keeps the fade, since nothing moves. Without the script, decision 095's bands stay.
+In dark mode the installed iPhone app now draws under the clock and the Dynamic Island
+(apple-mobile-web-app-status-bar-style black-translucent), so the colour runs to the top of the screen instead
+of stopping at a black strip; the top bar already leaves room for the safe area. Light mode keeps a plain bar
+("default"), because the clock's text is white over a translucent bar. js/theme.js picks between the two, and
+an installed app reads it when it opens.
+Badges such as "Needs input" use the control fill instead of the page's black and stay on one line.
