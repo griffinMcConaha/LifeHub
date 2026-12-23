@@ -17,10 +17,21 @@ for (const [tag, base] of [['before', BEFORE], ['after', AFTER]]) for (const the
     // Get to the state before the change, let it settle.
     if (dir === 'shrink') { await page.evaluate(() => scrollTo(0, 0)); } else { for (let i = 1; i <= 6; i++) { await page.evaluate(v => scrollTo(0, v), 200 + i * 80); await page.waitForTimeout(60); } }
     await page.waitForTimeout(900);
-    // Trigger it with one scroll step, then freeze every transition at its start.
-    await page.evaluate(d => { if (d === 'shrink') { scrollTo(0, 120); } }, dir);
-    if (dir === 'shrink') { await page.waitForTimeout(60); await page.evaluate(() => scrollTo(0, 260)); } else { await page.evaluate(() => scrollTo(0, scrollY - 120)); }
-    await page.evaluate(() => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 0; } });
+    // Trigger it with one scroll step, wait for the bar to change state, force the styles so the transitions
+    // start, and freeze every one of them at its start.
+    if (dir === 'shrink') { await page.evaluate(() => scrollTo(0, 120)); await page.waitForTimeout(80); }
+    const n = await page.evaluate(d => new Promise(done => {
+      const root = document.documentElement;
+      const mo = new MutationObserver(() => {
+        mo.disconnect();
+        document.querySelectorAll('.tabbar, .tabbar *').forEach(el => getComputedStyle(el).width);
+        const all = document.getAnimations(); for (const a of all) { a.pause(); a.currentTime = 0; }
+        done(all.length);
+      });
+      mo.observe(root, { attributes: true, attributeFilter: ['data-tabbar'] });
+      scrollTo(0, d === 'shrink' ? 260 : scrollY - 120);
+    }), dir);
+    console.error(`FROZE ${tag} ${theme} ${dir} ${n} transitions`);
     for (const t of STEPS) {
       await page.evaluate(t => { for (const a of document.getAnimations()) { const d = a.effect.getTiming().duration; a.currentTime = Math.min(t, typeof d === 'number' ? d : t); } }, t);
       await page.waitForTimeout(120);
