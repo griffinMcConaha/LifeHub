@@ -119,6 +119,9 @@
         var m = list[i];
         // Only our own style changes on a track are ignored, so measuring never triggers itself.
         if (m.type === "attributes" && (m.attributeName === "style" || m.attributeName === "data-lens")) continue;
+        // Decision 099: a page change's new tab row is placed before it is first painted, so it never shows
+        // the lens on the new tab for a frame before sliding there.
+        if (carry) { place(); return; }
         schedule();
         return;
       }
