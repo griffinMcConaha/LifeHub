@@ -197,6 +197,18 @@
   document.addEventListener("pointercancel", function (e) { endDrag(e, true); });
   document.addEventListener("dragstart", function (e) { if (e.target.closest && e.target.closest(".tabbar")) e.preventDefault(); });
 
+  // Decision 101: while the bar shrinks or grows, its highlight follows it frame by frame (the size watcher
+  // measures it again on every frame) instead of sliding on its own slower curve, so the bar, the tabs and the
+  // highlight change size as one piece. It slides as usual again once the bar has settled.
+  var settle = 0;
+  function resizing() {
+    var bar = document.querySelector(".tabbar");
+    if (!bar || !bar.hasAttribute("data-lens") || bar.getAttribute("data-lens") === "dragging") return;
+    bar.setAttribute("data-lens", "still");
+    clearTimeout(settle);
+    settle = setTimeout(function () { if (bar.getAttribute("data-lens") === "still") bar.setAttribute("data-lens", "moving"); schedule(); }, 380);
+  }
+
   // Tab bar size on scroll. Small once you've scrolled down a little way; full size on any scroll up, near
   // the top, or when focus moves into the bar (so a keyboard user always sees the labels).
   var lastY = window.scrollY;
@@ -205,6 +217,7 @@
     if (Math.abs(dy) < 6) return;
     var small = y > 160 && dy > 0;
     if (small !== (root.getAttribute("data-tabbar") === "small")) {
+      resizing();
       if (small) root.setAttribute("data-tabbar", "small"); else root.removeAttribute("data-tabbar");
       schedule();
     }
@@ -212,7 +225,7 @@
   }
   window.addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("focusin", function (e) {
-    if (e.target.closest && e.target.closest(".tabbar") && root.hasAttribute("data-tabbar")) { root.removeAttribute("data-tabbar"); schedule(); }
+    if (e.target.closest && e.target.closest(".tabbar") && root.hasAttribute("data-tabbar")) { resizing(); root.removeAttribute("data-tabbar"); schedule(); }
   });
 
   // Decision 097: the keyboard leaves the bars partway up the screen. While the keyboard is open the page can

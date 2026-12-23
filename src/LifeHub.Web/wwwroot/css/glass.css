@@ -150,8 +150,17 @@ body { background: transparent; }
 /* The phone's tab bar shrinks while you scroll down (js/glass.js sets data-tabbar="small") and grows back
    when you scroll up, as iOS 26's does. The labels fold away; every tab stays a 44px target. */
 @media (max-width: 859.98px) {
-  .tabbar { transition: left 320ms cubic-bezier(.3, 1.2, .5, 1), right 320ms cubic-bezier(.3, 1.2, .5, 1), height 320ms cubic-bezier(.3, 1.2, .5, 1); }
-  .tab-link > span { transition: opacity 180ms ease, font-size 260ms ease; }
+  /* Decision 101: the bar shrinks and grows as one piece. The pill, the tabs, the labels, Quick add and the
+     highlight all change size together, on the same 320ms curve, so nothing jumps ahead or lags behind (Quick
+     add used to snap to its new size, and the labels left before the bar moved). js/glass.js makes the
+     highlight follow the bar frame by frame while it changes size. */
+  :root { --tabbar-resize: 320ms cubic-bezier(.3, 1.2, .5, 1); }
+  .tabbar { transition: left var(--tabbar-resize), right var(--tabbar-resize), height var(--tabbar-resize); }
+  .tab-link > span { transition: opacity var(--tabbar-resize), font-size var(--tabbar-resize); }
+  .tab-link { transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1), filter 160ms ease, background-color var(--duration-fast), min-height var(--tabbar-resize); }
+  .tab-add { transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1), filter 160ms ease, background-color var(--duration-fast), width var(--tabbar-resize), height var(--tabbar-resize); }
+  .tab-link svg { transition: width var(--tabbar-resize), height var(--tabbar-resize); }
+  [data-tabbar="small"] .tab-link svg { width: 22px; height: 22px; }
   [data-tabbar="small"] .tabbar { left: 11%; right: 11%; height: 52px; }
   [data-tabbar="small"] .tab-link { min-height: 44px; }
   [data-tabbar="small"] .tab-link > span { opacity: 0; font-size: 0; }
@@ -159,7 +168,7 @@ body { background: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-lens="moving"]::before, .tabbar, .tab-link > span, .btn, .chip, .tab-link, .page-tab, .tab-add { transition: none; }
+  [data-lens="moving"]::before, .tabbar, .tab-link > span, .tab-link svg, .btn, .chip, .tab-link, .page-tab, .tab-add { transition: none; }
   .btn:active, .chip:active, .page-tab:active, .tab-link:active, .tab-add:active { transform: none; }
 }
 
