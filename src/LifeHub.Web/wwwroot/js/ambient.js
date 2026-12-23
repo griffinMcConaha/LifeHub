@@ -153,6 +153,5 @@
     // A theme change changes how strong the glows are.
     new MutationObserver(function () { last = ""; parsed.clear(); soon(); }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   }
-  window.lifehubAmbient = { measure: measure, colourOf: colourOf };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

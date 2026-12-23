@@ -27,7 +27,6 @@ for (const [tag, base] of [['before', BEFORE], ['after', AFTER]]) for (const the
     await page.evaluate(f => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * f), at);
     await page.waitForTimeout(1600);
     console.error(`AMB ${tag} ${theme} ${name} ` + await page.evaluate(() => { const a = document.querySelector('.ambient'); return a ? [1,2,3].map(n => getComputedStyle(a).getPropertyValue('--amb-' + n)).join(' ') + ' attr=' + document.documentElement.hasAttribute('data-ambient-on') : 'no layer; scripts=' + [...document.scripts].map(s => s.src.split('/').pop()).join(','); }));
-    if (tag === 'after' && theme === 'dark') console.error(`SRC ${name} ` + await page.evaluate(() => { const out = []; document.querySelectorAll("body [data-ambient], .cover img, .card, body [data-module]:not(main)").forEach((el, i) => { if (i < 8) { const r = el.getBoundingClientRect(); out.push(el.tagName + '.' + (el.className || '').toString().slice(0, 20) + ' top=' + Math.round(r.top) + ' h=' + Math.round(r.height) + ' acc=' + getComputedStyle(el).getPropertyValue('--accent').trim() + ' amb=' + el.getAttribute('data-ambient') + ' c=' + JSON.stringify(window.lifehubAmbient.colourOf(el))); } }); return out.join(' || ') + ' MEASURE=' + JSON.stringify(window.lifehubAmbient.measure()); }));
     emit(`${tag}--${theme}-${name}`, await page.screenshot({ type: 'jpeg', quality: 80 }));
   }
   await context.close();
