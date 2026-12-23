@@ -35,7 +35,6 @@
       for (var i = 0; i < tracks.length; i++) {
         var track = tracks[i];
         watch(track);
-        if (track.__carrying) continue;
         // A tapped section tab whose page is still on its way keeps the lens.
         var sel = track.querySelector(":scope > .page-tab[data-pending]") || track.querySelector(":scope > " + TRACKS[t][1].split(", ").join(", :scope > "));
         if (sel) watch(sel);
@@ -57,13 +56,21 @@
           s.setProperty("--lens-x", from.x + "px"); s.setProperty("--lens-y", from.y + "px");
           s.setProperty("--lens-w", from.w + "px"); s.setProperty("--lens-h", from.h + "px");
           track.setAttribute("data-lens", "still");
-          track.__carrying = true;
-          var left = Math.max(160, LENS_MS - gone);
-          (function (el, ms) { requestAnimationFrame(function () { requestAnimationFrame(function () {
-            el.style.setProperty("--lens-ms", ms + "ms");
-            el.__carrying = false; el.setAttribute("data-lens", "moving"); schedule(); revealTab(el);
-            setTimeout(function () { el.style.removeProperty("--lens-ms"); }, ms + 60);
-          }); }); })(track, p >= 1 ? 160 : left);
+          // Start the rest of the slide right here, before the new page is first painted, rather than a couple
+          // of frames later: a phone can be busy for a few hundred milliseconds putting the new page together,
+          // and a slide that waits for a free frame shows as a jump. Started now, it is timed from now and runs
+          // on its own while the page settles. (Reading the style once makes the starting point stick first.)
+          void getComputedStyle(track, "::before").transform;
+          var ms = p >= 1 ? 160 : Math.max(160, LENS_MS - gone);
+          s.setProperty("--lens-ms", ms + "ms");
+          track.setAttribute("data-lens", "moving");
+          s.setProperty("--lens-x", sel.offsetLeft + "px"); s.setProperty("--lens-y", sel.offsetTop + "px");
+          s.setProperty("--lens-w", sel.offsetWidth + "px"); s.setProperty("--lens-h", sel.offsetHeight + "px");
+          var ctint = getComputedStyle(sel).getPropertyValue("--tab-color").trim();
+          if (ctint) s.setProperty("--lens-tint", ctint); else s.removeProperty("--lens-tint");
+          track.__shown = sel;
+          revealTab(track, false);
+          (function (el, wait) { setTimeout(function () { el.style.removeProperty("--lens-ms"); }, wait + 60); })(track, ms);
           continue;
         }
         s.setProperty("--lens-x", sel.offsetLeft + "px");

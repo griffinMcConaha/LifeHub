@@ -26,7 +26,8 @@ async function trace(page, name) {
     };
     requestAnimationFrame(tick);
   });
-  await tabLink(page, name).tap();
+  // A tap where the tab is, without the test tool scrolling the row first (a finger doesn't).
+  await tabLink(page, name).evaluate(el => { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); el.click(); });
   await page.waitForTimeout(1700);
   const log = await page.evaluate(() => window.__lens);
   let maxStep = 0, prev = null, path = [];
