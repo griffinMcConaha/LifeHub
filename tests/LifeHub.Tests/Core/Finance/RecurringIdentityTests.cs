@@ -20,7 +20,12 @@ public sealed class RecurringIdentityTests
             Accounts = [new("Checking", "Bank", "Checking", BalanceClass.Asset, 1000, today, null), new("Other checking", "Bank", "Checking", BalanceClass.Asset, 1000, today, null)],
             RecurringCharges = [new("Cloud storage", first, "Monthly", "Inactive", first, today.AddDays(14))],
         };
-        Assert.Equal(remaining, MoneyPatterns.RepeatingCharges(snapshot, today).Count);
+        var inferred = MoneyPatterns.RepeatingCharges(snapshot, today);
+        Assert.Equal(remaining, inferred.Count);
+        Assert.All(inferred, charge => Assert.True(charge.Untracked));
+        var actions = FinanceReview.Actions(snapshot, today).Where(a => a.Key.StartsWith("recurring:", StringComparison.Ordinal)).ToList();
+        Assert.Equal(remaining, actions.Count);
+        Assert.Equal(remaining, actions.Select(a => a.Key).Distinct().Count());
         var forecast = MoneyPatterns.Forecast(snapshot, today, 30);
         Assert.Equal(remaining, forecast.Events.Count);
         Assert.Contains(forecast.Events, e => e.Amount == -second);

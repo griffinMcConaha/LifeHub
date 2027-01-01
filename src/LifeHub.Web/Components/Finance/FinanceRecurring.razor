@@ -117,14 +117,14 @@
                         {
                             <li>
                                 <span class="fin-grow"><span class="fin-strong">@f.Name</span>
-                                    <span class="subtle">@f.Cadence, @Cash.Whole(f.YearlyCost) a year, next about @Cash.Date(f.NextExpected, today)</span>
+                                    <span class="subtle">@f.Account · @f.Cadence, @Cash.Whole(f.YearlyCost) a year, next about @Cash.Date(f.NextExpected, today)</span>
                                     @if (f.PriceChanged)
                                     {
                                         <span class="fin-soon"><Icon Path="@Icons.Material.Rounded.TrendingUp" />@(f.Amount > f.PreviousAmount ? "Up" : "Down") from @Cash.Amount(f.PreviousAmount!.Value)</span>
                                     }
                                     @if (f.Untracked)
                                     {
-                                        <span class="subtle">Not on your recurring table or bill calendar</span>
+                                        <span class="subtle">No active match on your recurring table or bill calendar</span>
                                     }
                                 </span>
                                 <span class="num">@Cash.Amount(f.Amount)</span>

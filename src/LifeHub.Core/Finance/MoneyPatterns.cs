@@ -143,12 +143,13 @@ public static class MoneyPatterns
     }
 
     /// <summary>The sheet's name for a charge (recurring table or bill calendar) that shares a word of four or more letters with it.</summary>
-    public static string? TrackedName(FinanceSnapshot snapshot, string merchantKey)
+    public static string? TrackedName(FinanceSnapshot snapshot, string merchantKey, string? account = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var words = merchantKey.Split(' ').Where(w => w.Length >= 4).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return snapshot.RecurringCharges.Select(r => r.Name)
-            .Concat(snapshot.Bills.Select(b => b.Name))
+        return snapshot.RecurringCharges.Where(r => !string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase)
+                && (string.IsNullOrWhiteSpace(r.Account) || string.Equals(r.Account.Trim(), account?.Trim(), StringComparison.OrdinalIgnoreCase))).Select(r => r.Name)
+            .Concat(snapshot.Bills.Where(b => !string.Equals(b.Status, "Inactive", StringComparison.OrdinalIgnoreCase)).Select(b => b.Name))
             .FirstOrDefault(name => MerchantKey(name).Split(' ').Any(words.Contains)
                 || string.Equals(MerchantKey(name), merchantKey, StringComparison.OrdinalIgnoreCase));
     }
@@ -183,7 +184,7 @@ public static class MoneyPatterns
 
             found.Add(new RepeatingCharge(
                 last.Description, g.Key.Key, last.Category, last.Account, cadence.Value, last.Amount, changed,
-                last.Date, Next(last.Date, cadence.Value), list.Count, TrackedName(snapshot, g.Key.Key)));
+                last.Date, Next(last.Date, cadence.Value), list.Count, TrackedName(snapshot, g.Key.Key, last.Account)));
         }
         // A merchant word alone cannot identify a product/account. An unscoped sheet row can
         // suppress only one exact-name, amount and cadence candidate; ambiguous rows stay visible.
