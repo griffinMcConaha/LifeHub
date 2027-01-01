@@ -151,6 +151,14 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             db.LifeTasks.Add(task);
         }
 
+        ApplyTaskEdit(task, edit);
+        await db.SaveChangesAsync(ct);
+        return task;
+    }
+
+    /// <summary>Shared by single-task editing and an atomic, validated home pack add.</summary>
+    internal void ApplyTaskEdit(LifeTask task, TaskEdit edit)
+    {
         var dueChanged = task.DueDate != edit.DueDate;
         task.Title = edit.Title.Trim();
         task.Notes = TypedText.OrNull(edit.Notes);
@@ -158,7 +166,6 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         task.HomeRoom = TypedText.OrNull(edit.HomeRoom);
         task.Responsibility = TypedText.OrNull(edit.Responsibility);
         task.HomeEffort = edit.HomeEffort;
-        if (edit.RepeatUnit != RepeatUnit.None) task.RepeatStoppedAt = null;
         task.Priority = edit.Priority;
         task.EstimateMinutes = edit.EstimateMinutes;
         task.DueDate = edit.DueDate;
@@ -178,7 +185,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         task.RepeatUnit = edit.RepeatUnit;
         task.RepeatEvery = edit.RepeatUnit == RepeatUnit.None ? 1 : Math.Clamp(edit.RepeatEvery, 1, TaskRepeats.MaxEvery);
         task.RepeatFrom = edit.RepeatFrom;
-        if (task.Repeats)
+        if (task.RepeatUnit != RepeatUnit.None)
         {
             // A repeat needs a date to count from: the due date, else the planned day, else today.
             task.DueDate ??= task.PlannedFor ?? Today;
@@ -188,8 +195,6 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         {
             task.RepeatAnchor = null;
         }
-        await db.SaveChangesAsync(ct);
-        return task;
     }
 
     /// <summary>Stops a series and its already-created successor, retaining completed history.</summary>

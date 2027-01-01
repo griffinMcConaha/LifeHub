@@ -33,8 +33,8 @@ public static class FinanceReview
                 "/finance/transactions?q=" + Uri.EscapeDataString(charge.Transaction.Description),
                 "Review charge: " + charge.Transaction.Description));
         foreach (var charge in MoneyPatterns.RepeatingCharges(s, today).Where(r => r.Untracked || r.PriceChanged).Take(5))
-            actions.Add(new("recurring:" + charge.Key, "Review " + charge.Name,
-                $"{Dollars.Exact(charge.Amount)}, {charge.Cadence.ToString().ToLowerInvariant()}. " + (charge.Untracked ? "Missing from the recurring table or bill calendar." : "The latest amount changed."),
+            actions.Add(new("recurring:" + charge.Key + ":" + charge.Account, "Review " + charge.Name,
+                $"{Dollars.Exact(charge.Amount)}, {charge.Cadence.ToString().ToLowerInvariant()}. " + (charge.Untracked ? "No active match in the recurring table or bill calendar; review existing stopped or other-account entries before adding." : "The latest amount changed."),
                 "/finance/recurring", "Review recurring charge: " + charge.Name));
         return actions;
     }

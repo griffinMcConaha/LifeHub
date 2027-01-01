@@ -48,7 +48,7 @@ public sealed class ReminderService(IDbContextFactory<LifeHubDbContext> dbFactor
         var r = await db.Reminders.FindAsync([id], ct) ?? throw new KeyNotFoundException();
         Apply(r, input);
         r.SnoozedUntil = null;
-        r.SentFor = null;
+        if (r.StoppedAt is null) r.SentFor = null;
         await db.SaveChangesAsync(ct);
     }
 
@@ -138,7 +138,6 @@ public sealed class ReminderService(IDbContextFactory<LifeHubDbContext> dbFactor
         if (!ReminderRules.IsSafeLink(link)) throw new ArgumentException("Links must be a LifeHub page or an https address.", nameof(input));
         r.Title = title.Length > 300 ? title[..300] : title;
         if (r.Date != input.Date || r.Repeat != input.Repeat || r.RepeatAnchor is null) r.RepeatAnchor = input.Date;
-        r.StoppedAt = null;
         r.Date = input.Date;
         r.Time = input.Time;
         r.Repeat = input.Repeat;

@@ -1,0 +1,166 @@
+@inject HomeCareService Home
+@inject LifeOsService Life
+
+<Sheet Open="Open" Title="Choose home tasks" OnClose="CloseAsync" Class="home-pack-sheet">
+    @if (_loading) { <PageLoading /> }
+    else if (_context is { } context)
+    {
+        <p>Preview a pack, choose only missing work, and adjust each task before adding. Nothing is selected automatically.</p>
+        <label class="field"><span>Task pack</span><select class="input" id="home-pack-picker" value="@_pack" @onchange="ChangePack" disabled="@_saving" autofocus>
+            @foreach (var pack in HomeTaskPacks.All) { <option value="@pack.Key">@pack.Name</option> }
+        </select></label>
+        <p class="subtle">@CurrentPack.Description</p>
+        <details class="home-pack-coverage">
+            <summary>What was checked</summary>
+            <p>Saved LifeOS tasks and linked-calendar occurrences from @context.From.ToString("MMM d, yyyy", Us) through @context.Through.ToString("MMM d, yyyy", Us). Names and known template aliases are compared; matching intervals are shown when enough occurrences are available.</p>
+            @if (context.Calendars.Count == 0) { <p>No linked calendars are configured. Check any other upkeep calendar yourself before adding cleaning chores.</p> }
+            else
+            {
+                <ul>@foreach (var calendar in context.Calendars) { <li>@calendar.Name: @(calendar.ReadAt is { } read ? "last read " + LocalTime.From(read, Life.Zone).ToString("MMM d, yyyy h:mm tt", Us) : "not read yet")@(calendar.NeedsRefresh ? " · needs refresh" : "")</li> }</ul>
+            }
+            <p>Calendar entries remain unchanged. A name check cannot detect every differently named chore or an occurrence outside this window. Keep an existing maintenance calendar until you deliberately choose to move its work.</p>
+            <a class="btn btn-ghost" href="/calendar">Open calendar</a>
+        </details>
+        @if (context.Calendars.Any(c => c.NeedsRefresh)) { <p class="home-pack-notice">Some linked calendars need refreshing. Possible overlaps below include their older saved readings.</p> }
+        <div class="home-pack-items">
+        @foreach (var choice in _choices)
+        {
+            var matches = Matches(choice);
+            var tracked = matches.FirstOrDefault(m => m.BlocksAddition);
+            <section class="home-pack-item" @key="choice.Template.Key" aria-labelledby="pack-title-@choice.Template.Key">
+                <label class="check-row" id="pack-title-@choice.Template.Key"><input type="checkbox" class="checkbox home-pack-select" @bind="choice.Selected" disabled="@(_saving || tracked is not null)" />@choice.Title</label>
+                <p class="subtle">@choice.Room · @(choice.Minutes ?? 10) min · @TaskRepeats.Describe(choice.Unit, choice.Every, choice.From, choice.Due ?? Life.Today)</p>
+                @if (matches.Count > 0)
+                {
+                    <ul class="home-pack-matches" aria-label="Possible existing work for @choice.Title">
+                        @foreach (var match in matches)
+                        {
+                            <li><strong>@match.Source: @match.Title</strong><span>@match.Cadence@(match.SameCadence is { } same ? same ? " · same interval" : " · different cadence" : "")</span>
+                                @if (match.TaskId is { } id) { <button type="button" class="btn btn-ghost btn-sm" disabled="@_saving" @onclick="() => EditExistingAsync(id)">Open existing task<span class="visually-hidden">: @match.Title</span></button> }
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (tracked is not null)
+                {
+                    <p class="subtle">Already added from a pack. Completed and stopped work stays in its history. Use Add chore if you want a separate copy.</p>
+                }
+                else
+                {
+                    @if (choice.Selected && matches.Count > 0)
+                    {
+                        <label class="check-row home-pack-ack"><input type="checkbox" class="checkbox" @bind="choice.AllowSimilar" disabled="@_saving" />Add a separate task despite these possible overlaps</label>
+                    }
+                    <details class="home-pack-edit">
+                        <summary>Adjust task<span class="visually-hidden">: @choice.Title</span></summary>
+                        <fieldset disabled="@_saving"><legend class="visually-hidden">Adjust @choice.Title</legend>
+                            <label class="field"><span>Name</span><input class="input" maxlength="500" @bind="choice.Title" @bind:event="oninput" /></label>
+                            <div class="lo-editor-pair">
+                                <label class="field"><span>Room</span><input class="input" maxlength="80" @bind="choice.Room" /></label>
+                                <label class="field"><span>Minutes</span><input type="number" class="input" min="1" max="1440" @bind="choice.Minutes" /></label>
+                            </div>
+                            <div class="lo-editor-pair">
+                                <label class="field"><span>Comes back</span><select class="input" @bind="choice.Unit">@foreach (var unit in Enum.GetValues<RepeatUnit>()) { <option value="@unit">@(unit == RepeatUnit.None ? "One time" : unit.ToString())</option> }</select></label>
+                                @if (choice.Unit != RepeatUnit.None) { <label class="field"><span>Every how many</span><input class="input" type="number" min="1" max="@TaskRepeats.MaxEvery" @bind="choice.Every" /></label> }
+                            </div>
+                            @if (choice.Unit != RepeatUnit.None)
+                            {
+                                <label class="field"><span>Counted from</span><select class="input" @bind="choice.From"><option value="@RepeatFrom.Schedule">The calendar</option><option value="@RepeatFrom.Completion">The day it is done</option></select></label>
+                            }
+                            <label class="field"><span>@(choice.Unit == RepeatUnit.None ? "Due date (optional)" : "First due date")</span><input class="input" type="date" @bind="choice.Due" /></label>
+                            @if (choice.Unit != RepeatUnit.None) { <p class="subtle">Leave the first due date blank to start today.</p> }
+                            <label class="field"><span>Effort</span><select class="input" @bind="choice.Effort">@foreach (var effort in Enum.GetValues<HomeEffort>()) { <option value="@effort">@effort</option> }</select></label>
+                            <label class="field"><span>Responsibility label (optional)</span><input class="input" maxlength="80" @bind="choice.Responsibility" /></label>
+                            <label class="field"><span>Notes</span><textarea class="input" rows="3" maxlength="4000" @bind="choice.Notes"></textarea></label>
+                        </fieldset>
+                    </details>
+                }
+            </section>
+        }
+        </div>
+        @if (SelectionError is { } error) { <p class="inline-problem" role="alert">@error</p> }
+        @if (_error is not null) { <p class="inline-problem" role="alert">@_error</p> }
+        @if (_message is not null) { <p role="status">@_message</p> }
+        <p class="subtle">@Selected.Count selected · @Selected.Sum(c => c.Minutes ?? 10) estimated minutes per first pass. No supplies are purchased and no existing task or calendar entry is changed.</p>
+        <div class="row"><button type="button" class="btn btn-primary" disabled="@(!CanAdd)" @onclick="AddAsync">@(_saving ? "Adding…" : "Add selected tasks")</button><button type="button" class="btn btn-ghost" disabled="@_saving" @onclick="CloseAsync">Cancel</button></div>
+    }
+    else if (_error is not null) { <p class="inline-problem" role="alert">@_error</p> }
+</Sheet>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    [Parameter] public EventCallback<int> OnEditExisting { get; set; }
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+    private bool _wasOpen, _loading, _saving;
+    private string _pack = "organization";
+    private HomePackContext? _context;
+    private List<Choice> _choices = [];
+    private string? _error, _message;
+    private HomeTaskPack CurrentPack => HomeTaskPacks.All.Single(p => p.Key == _pack);
+    private List<Choice> Selected => _choices.Where(c => c.Selected && !Matches(c).Any(m => m.BlocksAddition)).ToList();
+    private IReadOnlyList<HomePackMatch> Matches(Choice choice) => _context is { } context ? HomeTaskPacks.Matches(choice.Template, choice.Edit, context) : [];
+    private string? SelectionError => Selected.SelectMany(c => c.Edit.Validate()).FirstOrDefault()
+        ?? (Selected.Any(c => string.IsNullOrWhiteSpace(c.Room)) ? "Give each selected task a room." : HomeTaskPacks.SelectionProblem(Selections()));
+    private bool CanAdd => !_saving && Selected.Count > 0 && SelectionError is null && Selected.All(c => Matches(c).Count == 0 || c.AllowSimilar);
+    private List<HomePackSelection> Selections() => Selected.Select(c => new HomePackSelection(c.Template.Key, c.Edit,
+        c.AllowSimilar ? Matches(c).Where(m => !m.BlocksAddition).Select(m => m.Key).ToList() : [])).ToList();
+    protected override async Task OnParametersSetAsync()
+    {
+        var opening = Open && !_wasOpen;
+        _wasOpen = Open;
+        if (opening)
+        {
+            _loading = true; _error = _message = null;
+            try { _context = await Home.PackContextAsync(); ResetChoices(); }
+            catch (Exception e) when (e is not OperationCanceledException) { _context = null; _error = "The pack preview couldn't load. Close it and try again."; }
+            finally { _loading = false; }
+        }
+    }
+    private void ResetChoices() => _choices = CurrentPack.Tasks.Select(t => new Choice(t, Life.Today)).ToList();
+    private void ChangePack(ChangeEventArgs e) { if (_saving) return; var key = e.Value?.ToString(); if (HomeTaskPacks.All.Any(p => p.Key == key)) { _pack = key!; _error = _message = null; ResetChoices(); } }
+    private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
+    private async Task EditExistingAsync(int id) { if (_saving) return; await OnClose.InvokeAsync(); await OnEditExisting.InvokeAsync(id); }
+    private async Task AddAsync()
+    {
+        if (!CanAdd) return;
+        _saving = true; _error = _message = null;
+        try
+        {
+            var result = await Home.AddPackAsync(Selections());
+            if (result.ReviewContext is { } context)
+            {
+                _context = context;
+                foreach (var choice in _choices) { choice.AllowSimilar = false; if (Matches(choice).Any(m => m.BlocksAddition)) choice.Selected = false; }
+                _message = "Existing work changed. Nothing was added; review the refreshed matches before adding.";
+            }
+            else
+            {
+                await OnSaved.InvokeAsync($"Added {result.Added} home {(result.Added == 1 ? "task" : "tasks")}." + (result.AlreadyAdded > 0 ? $" {result.AlreadyAdded} already-added pack items were skipped." : ""));
+                _saving = false; await OnClose.InvokeAsync();
+            }
+        }
+        catch (ArgumentException e) { _error = e.Message.Split(" (Parameter", 2)[0]; }
+        catch (Exception e) when (e is not OperationCanceledException) { _error = "The add couldn't be confirmed. Close and reopen the pack to check saved work before retrying."; }
+        finally { _saving = false; }
+    }
+    private sealed class Choice(HomeTaskTemplate template, DateOnly today)
+    {
+        public HomeTaskTemplate Template { get; } = template;
+        public TaskEdit Edit { get; private set; } = template.Draft(today);
+        public bool Selected { get; set; }
+        public bool AllowSimilar { get; set; }
+        private void Update(TaskEdit edit) { Edit = edit; AllowSimilar = false; }
+        public string Title { get => Edit.Title; set => Update(Edit with { Title = value }); }
+        public string? Room { get => Edit.HomeRoom; set => Update(Edit with { HomeRoom = value }); }
+        public int? Minutes { get => Edit.EstimateMinutes; set => Update(Edit with { EstimateMinutes = value }); }
+        public RepeatUnit Unit { get => Edit.RepeatUnit; set => Update(Edit with { RepeatUnit = value }); }
+        public int Every { get => Edit.RepeatEvery; set => Update(Edit with { RepeatEvery = value }); }
+        public RepeatFrom From { get => Edit.RepeatFrom; set => Update(Edit with { RepeatFrom = value }); }
+        public DateOnly? Due { get => Edit.DueDate; set => Update(Edit with { DueDate = value }); }
+        public HomeEffort Effort { get => Edit.HomeEffort; set => Update(Edit with { HomeEffort = value }); }
+        public string? Responsibility { get => Edit.Responsibility; set => Update(Edit with { Responsibility = value }); }
+        public string? Notes { get => Edit.Notes; set => Update(Edit with { Notes = value }); }
+    }
+}

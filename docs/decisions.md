@@ -1001,3 +1001,17 @@ Phone chrome uses the navy shell color instead of black. Notifications dismiss o
 The Dashboard's selected month is now read from its explicit Month label. A successful read in a new month does not establish the reporting period. Closed-month headings say complete, suppress a today pace marker and per-day allowances, and use that same month for category totals and transaction links. If the summary's month cannot be established, the app uses current dated transactions without a plan comparison and explains the missing period.
 
 The sheet's Left to spend tile measures the discretionary budget, while Spent so far and its plan note cover overall spending. These are displayed separately. Overall remaining/overspend comes only from the overall plan note. A plan inferred from a rounded note is approximate and is no longer presented as an exact total alongside the headline. Unit and rendered-page tests cover year rollover, a missing period and conflicting discretionary/overall measures. The workbook is read only for this correction.
+
+## 106 · Previewable home packs with existing-work checks
+
+Home care now offers organization, everyday care and one-time room-reset packs. They start unselected; drafts can be adjusted before adding. Repeating tasks reuse the task engine and one-time resets have no default deadline. The Home room filter clears after adding a pack so its newly added work is visible.
+
+Existing open/stopped LifeOS tasks and saved linked-calendar occurrences are matched by normalized names and known aliases. Room labels distinguish separate rooms when both are known. Calendar intervals are inferred only from at least three regular saved occurrences; bounded coverage, stale readings and unknown cadence are explicit. Existing upkeep calendars are read only. Possible overlaps require acknowledgement, and a changed overlap refreshes the preview without a partial add.
+
+Pack markers reuse the task ImportKey namespace and persist through home-task successors, renames, completion and stopping. Replays skip existing markers instead of reviving work; the owner uses Add chore for an intentional extra copy. PCC successor behavior is unchanged. New packs use an atomic serializable transaction and share field application with the existing task editor, with no model migration.
+
+## 107 · Stopped recurrence survives ordinary edits; financial writes use source identity
+
+A stop timestamp is lifecycle history, not a side effect of the repeat selector. Task/reminder edits preserve it and its recurrence/delivery history; a new item is the explicit way to start separately. Stopped recurrence and roomless Home effort remain exportable.
+
+Card-bill display projection keeps the raw nullable source amount for stale-row checks. Inactive recurring definitions suppress only one exact product/amount/cadence/account match; ambiguous matches stay visible. An optional Account column belongs to the recurring table, never its neighboring accounts table. Existing Sheets reads and positional writes still cannot isolate concurrent external editors. See [recurring lifecycle quality](recurring-lifecycle-quality.md).
