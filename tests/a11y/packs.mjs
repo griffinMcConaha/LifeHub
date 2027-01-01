@@ -11,12 +11,12 @@ try{
   const index=(engine==='webkit'?2:0)+(width===1280?1:0);
   const context=await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:true,colorScheme:width<600?'dark':'light',reducedMotion:'reduce'});
   const page=await context.newPage();
-  await page.goto(base+'/account/login');await page.fill('#email','demo@lifehub.example');await page.fill('#password','vinyl-demo-2026');await page.click('button[type=submit]');await page.waitForURL(u=>!u.pathname.startsWith('/account/login'));await page.waitForLoadState('networkidle');
+  await page.goto(base+'/account/login');await page.waitForLoadState('networkidle');await page.fill('#email','demo@lifehub.example');await page.fill('#password','vinyl-demo-2026');await page.click('button[type=submit]');await page.waitForURL(u=>!u.pathname.startsWith('/account/login'));await page.waitForLoadState('networkidle');
   const open=async(pack)=>{await page.getByRole('button',{name:'Choose task pack',exact:true}).click();await page.locator('#home-pack-picker').waitFor();await page.selectOption('#home-pack-picker',pack);};
   const item=key=>page.locator(`[aria-labelledby="pack-title-${key}"]`);
   const heading=key=>page.locator(`#pack-title-${key}`);
   await page.goto(base+'/lifeos/home');await page.waitForLoadState('networkidle');
-  await page.locator('.home-controls').getByLabel('Room',{exact:true}).selectOption('Kitchen');
+  await page.locator('.home-controls').getByRole('combobox',{name:/^Room/}).selectOption('Kitchen');
   await open('reset');
   const reset=item(resetKeys[index]);await reset.waitFor();
   assert.equal(await page.locator('.home-pack-select:checked').count(),0,'nothing preselected');
@@ -28,7 +28,7 @@ try{
   await reset.getByLabel('Minutes',{exact:true}).fill('25');await reset.locator('.home-pack-select').check();
   await page.getByRole('button',{name:'Add selected tasks',exact:true}).click();await page.locator('#home-pack-picker').waitFor({state:'hidden'});
   const created=page.locator('.home-list li',{hasText:title});await created.waitFor();
-  assert.equal(await page.locator('.home-controls').getByLabel('Room',{exact:true}).inputValue(),'','new pack work is visible across rooms');
+  assert.equal(await page.locator('.home-controls').getByRole('combobox',{name:/^Room/}).inputValue(),'','new pack work is visible across rooms');
   assert.match(await created.innerText(),/No due date/);assert.equal(await created.count(),1);
   await open('reset');await item(resetKeys[index]).waitFor();
   assert.equal(await item(resetKeys[index]).locator('.home-pack-select').isDisabled(),true,'renamed pack item stays tracked');

@@ -133,7 +133,7 @@ const screens = [
     const item = p.locator('[aria-labelledby="pack-title-reset-closet"]');
     await item.locator('.home-pack-edit summary').click();
     await item.locator('.home-pack-select').check();
-    await item.getByLabel('Comes back', { exact: true }).selectOption('Month');
+    await item.getByRole('combobox', { name: /^Comes back/ }).selectOption('Month');
     await settle(p, 300);
   } },
   { name: 'Home care, chore editor', path: '/lifeos/home', then: async p => { await p.getByRole('button', { name: 'Add chore', exact: true }).click(); await settle(p, 300); } },
