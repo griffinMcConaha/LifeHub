@@ -89,7 +89,7 @@
                         var inactive = string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase);
                         <li class="@(inactive ? "fin-inactive" : null)">
                             <span class="fin-grow"><span class="fin-strong">@r.Name</span>
-                                <span class="subtle">@string.Join(", ", new[] { r.Cadence, inactive ? "Stopped" : r.Status, !inactive && r.NextDate is { } nd ? "next " + Cash.Date(nd, today) : null }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
+                                <span class="subtle">@string.Join(", ", new[] { r.Account, r.Cadence, inactive ? "Stopped" : r.Status, !inactive && r.NextDate is { } nd ? "next " + Cash.Date(nd, today) : null }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
                             <span class="num">@Cash.Amount(r.Amount)</span>
                             @if (!inactive && Store.Source.CanWrite && r.StatusColumn is not null)
                             {
@@ -101,6 +101,7 @@
                 <p class="muted card-note">From the recurring table on Accounts &amp; Goals. Change a charge there.</p>
             </section>
 
+            <p class="subtle">A stopped row suppresses an inferred charge only when its name, amount, cadence and account identify one match. Ambiguous matches stay visible; clarify the row in the sheet.</p>
             @{ var found = MoneyPatterns.RepeatingCharges(s, today); }
             <section class="card" aria-labelledby="found-title">
                 <h2 class="card-title" id="found-title"><Icon Path="@Icons.Material.Rounded.ManageSearch" />Found in your transactions</h2>
@@ -116,14 +117,14 @@
                         {
                             <li>
                                 <span class="fin-grow"><span class="fin-strong">@f.Name</span>
-                                    <span class="subtle">@f.Cadence, @Cash.Whole(f.YearlyCost) a year, next about @Cash.Date(f.NextExpected, today)</span>
+                                    <span class="subtle">@f.Account · @f.Cadence, @Cash.Whole(f.YearlyCost) a year, next about @Cash.Date(f.NextExpected, today)</span>
                                     @if (f.PriceChanged)
                                     {
                                         <span class="fin-soon"><Icon Path="@Icons.Material.Rounded.TrendingUp" />@(f.Amount > f.PreviousAmount ? "Up" : "Down") from @Cash.Amount(f.PreviousAmount!.Value)</span>
                                     }
                                     @if (f.Untracked)
                                     {
-                                        <span class="subtle">Not on your recurring table or bill calendar</span>
+                                        <span class="subtle">No active match on your recurring table or bill calendar</span>
                                     }
                                 </span>
                                 <span class="num">@Cash.Amount(f.Amount)</span>

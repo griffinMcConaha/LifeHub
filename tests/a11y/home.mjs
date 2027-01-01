@@ -48,6 +48,9 @@ try {
   await page.getByRole('button', { name: 'Add chore', exact: true }).click();
   const title = `Browser chore ${width} ${Date.now()}`;
   await page.fill('#te-title', title);
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.activeElement?.id === 'te-planned');
+  assert.notEqual(await page.locator('#te-planned').evaluate(el => getComputedStyle(el).boxShadow), 'none', 'native date input has a visible keyboard focus ring');
   await page.getByRole('button', { name: 'Weekly', exact: true }).click();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.locator('#te-title').waitFor({ state: 'hidden' });
@@ -104,7 +107,14 @@ try {
   await rem.getByRole('button', { name: /^Stop recurring/ }).click();
   await rem.getByRole('button', { name: 'Stop this reminder', exact: true }).click();
   await page.locator('.rem-stopped', { hasText: reminder }).waitFor();
-  console.log(`${width}: stop recurring reminder passed`);
+  await rem.getByRole('button', { name: /^Edit/ }).click();
+  await page.waitForFunction(() => document.activeElement?.id === 'rem-title');
+  await page.fill('#rem-title', reminder + ' edited');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.locator('#rem-title').waitFor({ state: 'hidden' });
+  await page.locator('.rem-stopped', { hasText: reminder + ' edited' }).waitFor();
+  assert.equal(await rem.getByRole('button', { name: /^Stop recurring/ }).count(), 0);
+  console.log(`${width}: stop recurring reminder and edit-without-restart passed`);
   await page.goto(base + '/finance/recurring');
   await page.waitForLoadState('networkidle');
   const stop = page.getByRole('button', { name: /^Mark stopped/ }).first();

@@ -104,6 +104,48 @@ public sealed class SheetsFinanceSourceTests
     }
 
     [Fact]
+    public async Task A_recurring_account_is_read_from_its_own_table_and_protects_the_stop_write()
+    {
+        var (source, google, _) = Create();
+        var grid = google.Tabs["Accounts & Goals"];
+        grid[8].Add("Account");
+        grid[9].Add("Checking");
+        var charge = (await source.ReadAsync(default)).RecurringCharges.Single(r => r.Name == "Music streaming");
+        Assert.Equal("Checking", charge.Account);
+        grid[9][^1] = "Other checking";
+        Assert.Equal(WriteOutcome.RowChanged, (await source.StopRecurringAsync(charge, default)).Outcome);
+        Assert.DoesNotContain(google.Calls, c => c.Method == "PUT");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stopping_a_projected_card_bill_checks_its_raw_amount_and_writes_only_status(bool changed)
+    {
+        var (source, google, _) = Create();
+        var grid = google.Tabs["Recurring Bills"];
+        var header = grid.FindIndex(r => r.Contains("Name") && r.Contains("Paid"));
+        var columns = grid[header];
+        var cells = Enumerable.Repeat("", columns.Count).ToList();
+        cells[columns.IndexOf("Name")] = "Sample card";
+        cells[columns.IndexOf("Amount")] = "$25.00";
+        cells[columns.IndexOf("Due date")] = "1/15/2027";
+        cells[columns.IndexOf("Type")] = "Minimum payment";
+        cells[columns.IndexOf("Status")] = "Active";
+        grid.Insert(header + 1, cells);
+        var snapshot = await source.ReadAsync(default);
+        var original = snapshot.Bills.Single(b => b.Name == "Sample card");
+        var bill = Assert.Single(BudgetSheet.CardBillsAtFullAmount([original], [], [("Sample card statement", 300m)]));
+        Assert.Equal(300m, bill.Amount);
+        if (changed) cells[columns.IndexOf("Amount")] = "$26.00";
+        var result = await source.StopBillAsync(bill, default);
+        Assert.Equal(changed ? WriteOutcome.RowChanged : WriteOutcome.Written, result.Outcome);
+        Assert.Equal(changed ? "$26.00" : "$25.00", cells[columns.IndexOf("Amount")]);
+        Assert.Equal(changed ? "Active" : "Inactive", cells[columns.IndexOf("Status")]);
+        Assert.Equal(changed ? 0 : 1, google.Calls.Count(c => c.Method == "PUT"));
+    }
+
+    [Fact]
     public async Task Reads_every_tab_in_one_call_and_reuses_the_token()
     {
         var (source, google, clock) = Create();

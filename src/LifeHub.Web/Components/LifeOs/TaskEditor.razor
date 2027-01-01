@@ -51,6 +51,7 @@
                 </div>
             </div>
 
+            @if (_stopped) { <p role="status">This series is stopped. Saving edits keeps it stopped; add a new task to start a separate series.</p> }
             <fieldset class="lo-editor-repeat">
                 <legend>Repeat</legend>
                 <div class="row" role="group" aria-label="Repeat presets">
@@ -166,6 +167,7 @@
     private HomeEffort _homeEffort;
     private bool _repeats;
     private bool _open = true;
+    private bool _stopped;
     private List<Project> _projects = [];
     private List<Goal> _goals = [];
     private List<string> _errors = [];
@@ -199,10 +201,12 @@
         _goals = await Life.GoalsAsync();
         var edit = Draft ?? new TaskEdit();
         _open = true;
+        _stopped = false;
         if (TaskId is { } id && await Life.TaskAsync(id) is { } task)
         {
             edit = Draft is { } supplied && supplied.Id == task.Id ? supplied : TaskEdit.From(task);
             _open = task.IsOpen;
+            _stopped = task.RepeatStoppedAt is not null;
             // Keep a finished or paused project or goal the task already has in the list.
             if (task.Project is { } p && _projects.All(x => x.Id != p.Id)) _projects.Add(p);
             if (task.Goal is { } g && _goals.All(x => x.Id != g.Id)) _goals.Add(g);

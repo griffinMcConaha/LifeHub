@@ -208,6 +208,10 @@ input.input::-webkit-date-and-time-value { text-align: left; }
 .form-grid > .field { min-width: 0; }
 .input::placeholder { color: var(--text-subtle); }
 .input:focus-visible { border-color: var(--focus-ring-color); }
+/* WebKit can focus a native date/time segment without matching :focus-visible on its host. */
+input.input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]):focus-within {
+  box-shadow: var(--focus-ring); border-color: var(--focus-ring-color);
+}
 .field-hint { font-size: var(--font-size-sm); color: var(--text-subtle); }
 .field-error { font-size: var(--font-size-sm); color: var(--status-danger); display: flex; gap: 4px; align-items: center; }
 
