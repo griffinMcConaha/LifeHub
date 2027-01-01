@@ -55,11 +55,13 @@ try {
     }
     await page.goto(base + '/finance/transactions?q=Sunoco');
     await page.locator('.fin-tx').waitFor();
+    await page.waitForLoadState('networkidle');
     await page.evaluate(() => Blazor.navigateTo('/finance/transactions?q=Noodle'));
     await page.waitForFunction(() => document.querySelector('input[type=search]')?.value === 'Noodle');
     await page.waitForFunction(() => document.querySelector('.fin-tx')?.textContent.includes('Noodle bar'));
     assert.doesNotMatch(await page.locator('.fin-tx').innerText(), /Sunoco/i);
     await page.goto(base + '/finance/cashflow');
+    await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: '90 days', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="Forecast horizon"] button:last-child')?.getAttribute('aria-pressed') === 'true');
     for (const path of ['/lifeos/health', '/finance/review']) {
