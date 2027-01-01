@@ -15,7 +15,7 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
 - **LifeOS**, a daily planner: Today with a capacity that follows your morning check-in, a
   Week page with your weekly routine (common blocks like work 8 to 5 are a tap away) and suggestions you can add or dismiss, a timeline, a task board, tasks you can edit and that can
   repeat (every few days, weekly, monthly, every few months or yearly), habits, goals (including Finance goals), a guided weekly review, People (waiting on and keep in
-  touch), a Journal of decisions and work wins, and Study flash cards. Home care adds room checklists, short resets and a searchable storage directory; Debugging labs adds guided embedded practice. See [Home care and labs](docs/home-care-and-labs.md). [Home task packs](docs/home-task-packs.md) add previewable room resets and organization tasks with existing-work and linked-calendar checks.
+  touch), a Journal of decisions and work wins, and Study flash cards. [Tasks](docs/task-workspace.md) adds Inbox capture, a compact editor, lists, bulk organization with guarded Undo, and previewable automatic routines for home, admin, health and learning. Home care adds room checklists, short resets and a searchable storage directory; Debugging labs adds guided embedded practice. See [Home care and labs](docs/home-care-and-labs.md). [Home task packs](docs/home-task-packs.md) add previewable room resets and organization tasks with existing-work and linked-calendar checks.
   It can import your Airtable Command Center once, from its Google Sheets backup, after you
   confirm.
 - **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and

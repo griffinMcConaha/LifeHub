@@ -337,3 +337,49 @@
 .home-pack-edit .field { margin-block: var(--space-2); }
 .home-pack-notice, .home-pack-ack { padding: var(--space-2); border-left: 3px solid var(--status-warning); }
 @media (max-width: 859.98px) { .home-pack-sheet { width: 100%; } }
+
+/* Tasks: a compact capture/edit flow and views of the same underlying records. */
+.task-composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); align-items: end; padding: var(--space-4); background: var(--surface-raised); border: 1px solid var(--border-decorative); border-radius: var(--card-radius); }
+.task-composer .field { margin: 0; min-width: 0; }
+.task-composer-options { grid-column: 1 / -1; display: flex; align-items: end; gap: var(--space-3); flex-wrap: wrap; }
+.task-composer-options .field { width: min(220px, 100%); }
+.task-composer-status { grid-column: 1 / -1; margin: 0; }
+.task-composer-status:empty { display: none; }
+.task-views { display: flex; align-items: end; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-4) 0; }
+.task-views .field { min-width: 145px; max-width: 200px; margin: 0; }
+.task-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 240px); gap: var(--space-3); }
+.task-filters .field { min-width: 0; }
+.task-bulk, .task-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
+.task-bulk { padding: var(--space-3); border: 1px solid var(--border-decorative); border-radius: var(--control-radius); background: var(--surface-raised); }
+.task-list-group { margin-top: var(--space-4); }
+.task-workspace-list { list-style: none; margin: 0; padding: 0; }
+.task-workspace-row { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-decorative); }
+.task-workspace-row:last-child { border: 0; }
+.task-workspace-content { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.task-tick { display: flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; flex: none; cursor: pointer; }
+.task-title-button { display: block; text-align: left; color: var(--text-primary); font: inherit; font-weight: 650; background: none; border: 0; padding: var(--space-2); min-height: 44px; max-width: 100%; overflow-wrap: anywhere; cursor: pointer; }
+.task-title-button:hover { color: var(--accent-text); }
+.task-workspace-content > p { margin: 0 var(--space-2) var(--space-1); }
+.task-workspace-content > span { display: block; padding: 0 var(--space-2); }
+.task-row-chips { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.task-deadline { color: var(--status-danger); }
+.task-repeat-meta { margin-top: var(--space-1); }
+.task-editor-notes.input { min-height: 76px; }
+.task-editor-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.task-editor-chips > .btn { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border-radius: var(--control-radius); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.task-editor-chips small { font-weight: 400; color: var(--text-muted); }
+.task-editor-chips [aria-expanded="true"] { border-color: var(--focus-ring-color); }
+.task-editor-panel { min-width: 0; padding: var(--space-3); border: 1px solid var(--border-decorative); border-radius: var(--control-radius); margin: 0; }
+.task-editor-panel legend { font-weight: 600; }
+.task-editor-details { border-top: 1px solid var(--border-decorative); padding-top: var(--space-2); }
+.task-editor-details summary { min-height: 44px; cursor: pointer; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; padding: var(--space-2); }
+.task-editor-details summary .subtle { font-weight: 400; }
+@media (max-width: 599.98px) {
+  .task-filters { grid-template-columns: minmax(0, 1fr); }
+  .task-views .btn { flex: 1; }
+  .task-views .field { flex: 1; max-width: none; }
+  .task-composer { padding: var(--space-3); }
+  .task-editor-chips { gap: var(--space-1); }
+}
+.routine-adjust summary { min-height: 44px; padding: var(--space-2); cursor: pointer; }
+.routine-adjust fieldset { border: 0; padding: 0; min-width: 0; }

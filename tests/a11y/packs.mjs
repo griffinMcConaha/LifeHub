@@ -36,7 +36,7 @@ try{
   await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
   // A manually captured equivalent must be reviewed, even without a pack marker.
   const[key,name,room]=ordinary[index];
-  await page.getByRole('button',{name:'Add chore',exact:true}).click();await page.fill('#te-title',name);await page.fill('#te-room',room);await page.getByRole('button',{name:'Add task',exact:true}).click();await page.locator('#te-title').waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Add chore',exact:true}).click();await page.fill('#te-title',name);await page.getByRole('dialog').getByRole('button',{name:/^List/}).click();await page.fill('#te-room',room);await page.getByRole('button',{name:'Add task',exact:true}).click();await page.locator('#te-title').waitFor({state:'hidden'});
   await open('everyday');const overlapping=item(key);await overlapping.waitFor();
   await overlapping.getByText('LifeOS task:',{exact:false}).first().waitFor();
   await overlapping.locator('.home-pack-select').check();

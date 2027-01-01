@@ -172,11 +172,21 @@ jobs:
         run: |
           BASE_URL=http://localhost:5249 BROWSER=chromium node sheets.mjs
           if [ "${{ steps.webkit.outcome }}" = "success" ]; then BASE_URL=http://localhost:5249 BROWSER=webkit node sheets.mjs; fi
+      - name: Task capture, compact editing, organization and Undo
+        working-directory: tests/a11y
+        run: |
+          BASE_URL=http://localhost:5249 BROWSER=chromium node tasks.mjs
+          if [ "${{ steps.webkit.outcome }}" = "success" ]; then BASE_URL=http://localhost:5249 BROWSER=webkit node tasks.mjs; fi
       - name: Home care, labs, recurrence and outside-click notifications
         working-directory: tests/a11y
         run: |
           BASE_URL=http://localhost:5249 BROWSER=chromium node home.mjs
           if [ "${{ steps.webkit.outcome }}" = "success" ]; then BASE_URL=http://localhost:5249 BROWSER=webkit node home.mjs; fi
+      - name: Automatic routine preview, activation and stopped history
+        working-directory: tests/a11y
+        run: |
+          BASE_URL=http://localhost:5249 BROWSER=chromium node routines.mjs
+          if [ "${{ steps.webkit.outcome }}" = "success" ]; then BASE_URL=http://localhost:5249 BROWSER=webkit node routines.mjs; fi
       - name: Home packs preview, idempotency and overlap review
         working-directory: tests/a11y
         run: |

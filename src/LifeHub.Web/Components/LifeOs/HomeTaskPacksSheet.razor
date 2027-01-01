@@ -12,7 +12,7 @@
         <p class="subtle">@CurrentPack.Description</p>
         <details class="home-pack-coverage">
             <summary>What was checked</summary>
-            <p>Saved LifeOS tasks and linked-calendar occurrences from @context.From.ToString("MMM d, yyyy", Us) through @context.Through.ToString("MMM d, yyyy", Us). Names and known template aliases are compared; matching intervals are shown when enough occurrences are available.</p>
+            <p>Saved LifeOS tasks, schedule blocks, routine blocks and linked-calendar occurrences from @context.From.ToString("MMM d, yyyy", Us) through @context.Through.ToString("MMM d, yyyy", Us). Names and known template aliases are compared; matching intervals are shown when enough occurrences are available.</p>
             @if (context.Calendars.Count == 0) { <p>No linked calendars are configured. Check any other upkeep calendar yourself before adding cleaning chores.</p> }
             else
             {

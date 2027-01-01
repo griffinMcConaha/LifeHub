@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LifeHub.Infrastructure.LifeOs;
 
 /// <summary>Everything the LifeOS pages read and change. Each call is its own short unit of work.</summary>
-public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory, PlatformSettings settings, TimeProvider clock)
+public sealed partial class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory, PlatformSettings settings, TimeProvider clock)
 {
     public const string CapacityKey = "lifeos.capacityMinutes";
     public const int DefaultCapacity = 360;

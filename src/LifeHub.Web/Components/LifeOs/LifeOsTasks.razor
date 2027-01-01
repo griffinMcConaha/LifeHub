@@ -1,0 +1,185 @@
+@page "/lifeos/tasks"
+@inject LifeOsService Life
+@inject ShellState Shell
+@inject NavigationManager Nav
+
+<PageFrame Title="Tasks" Lead="Capture first. Decide when and where as you go." Class="lifeos task-workspace">
+    <Actions><button type="button" class="btn btn-primary" @onclick="() => _routinesOpen = true">Set up automatic tasks</button><a class="btn btn-ghost" href="/lifeos/board">Board view</a><button type="button" class="btn" aria-pressed="@_selecting" @onclick="ToggleSelect">@(_selecting ? "Done selecting" : "Select tasks")</button></Actions>
+    <ChildContent>
+    <TaskComposer @ref="_composer" Today="@(CurrentView == TaskWorkspaceView.Today)" Destination="@CaptureDestination" DestinationName="@CaptureName" OnAdded="AddedAsync" OnDetails="NewWithDetails" />
+    <nav class="task-views" aria-label="Task views">
+        @foreach (var view in new[] { TaskWorkspaceView.Inbox, TaskWorkspaceView.Today, TaskWorkspaceView.Lists })
+        { <a class="btn @(CurrentView == view ? "btn-primary" : "btn-ghost")" href="@ViewHref(view)" aria-current="@(CurrentView == view ? "page" : null)">@TaskWorkspace.Label(view) <span class="num">@TaskWorkspace.Filter(_tasks, view, Life.Today).Count</span></a> }
+        <label class="field"><span>More views</span><select class="input" value="@MoreView" @onchange="ChangeMore"><option value="">More…</option>@foreach (var view in new[] { TaskWorkspaceView.Upcoming, TaskWorkspaceView.Later, TaskWorkspaceView.Waiting, TaskWorkspaceView.History }) { <option value="@view">@TaskWorkspace.Label(view)</option> }</select></label>
+    </nav>
+    <div class="task-filters">
+        <label class="field"><span>Find a task</span><input type="search" class="input" @bind="_query" @bind:event="oninput" placeholder="Title, notes, list or room" /></label>
+        <label class="field"><span>List filter</span><select class="input" value="@ListKey" @onchange="ChangeList"><option value="">All lists</option>@foreach (var option in FilterDestinations) { <option value="@option.Key">@option.Label@(option.Project ? " (project)" : "")</option> }</select></label>
+    </div>
+    @if (_selecting)
+    {
+        <div class="task-bulk" role="group" aria-label="Selected task actions"><span class="num">@_selected.Count selected</span><button type="button" class="btn btn-ghost" @onclick="SelectVisible">Select visible active tasks</button><button type="button" class="btn" disabled="@(_selected.Count == 0 || _busy)" @onclick="() => OpenPlan(_selected)">Plan</button><button type="button" class="btn" disabled="@(_selected.Count == 0 || _busy)" @onclick="() => OpenMove(_selected)">Move</button><button type="button" class="btn" disabled="@(_selected.Count == 0 || _busy)" @onclick='() => ApplyAsync(_selected.ToArray(), new(TaskWorkspaceAction.Complete), "Completed selected tasks.")'>Complete</button></div>
+    }
+    <div class="task-feedback"><span role="status">@_status</span>@if (_undo is not null) { <button type="button" class="btn btn-ghost" disabled="@_busy" @onclick="UndoAsync">Undo</button> }</div>
+    @if (_error is not null) { <p role="alert" class="inline-problem">@_error</p> }
+    @if (_loading) { <PageLoading /> }
+    else
+    {
+        <p class="subtle">@ViewHelp</p>
+        var groups = TaskWorkspace.Groups(Visible, CurrentView, Life.Today);
+        @if (Visible.Count == 0) { <p class="card task-empty">@EmptyText</p> }
+        @foreach (var group in groups.Where(g => g.Tasks.Count > 0))
+        {
+            <section class="card task-list-group" aria-label="@group.Title">
+                <h2 class="card-title">@group.Title <span class="badge num">@group.Tasks.Count</span></h2>
+                <ul class="task-workspace-list">
+                @foreach (var task in group.Tasks)
+                {
+                    <li class="task-workspace-row" @key="task.Id" data-task-id="@task.Id">
+                        @if (_selecting && TaskWorkspace.Actionable(task))
+                        { <label class="task-tick"><input type="checkbox" class="checkbox" checked="@_selected.Contains(task.Id)" @onchange="e => Select(task.Id, e.Value is true)" /><span class="visually-hidden">Select @task.Title</span></label> }
+                        else if (TaskWorkspace.Actionable(task))
+                        { <label class="task-tick"><input type="checkbox" class="checkbox" disabled="@_busy" @onchange='() => ApplyAsync([task.Id], new(TaskWorkspaceAction.Complete), "Completed " + task.Title + ".")' /><span class="visually-hidden">Complete @task.Title</span></label> }
+                        <div class="task-workspace-content">
+                            <button type="button" class="task-title-button" @onclick="() => Edit(task.Id)">@task.Title</button>
+                            <p class="subtle">@TaskWorkspace.DestinationLabel(task)@(task.HomeRoom is { } room ? " · " + room : "")@(task.State is TaskState.Waiting or TaskState.Someday or TaskState.Doing ? " · " + LifeOsViews.StateLabel(task.State) : "")@(!task.IsOpen ? task.RepeatStoppedAt is not null ? " · Stopped" : task.State == TaskState.Done ? " · Completed" : " · Closed" : "")</p>
+                            @if (TaskWorkspace.Actionable(task))
+                            {
+                                <div class="task-row-chips"><button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="() => OpenPlan([task.Id])">@PlanLabel(task)<span class="visually-hidden">: @task.Title</span></button><button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="() => OpenMove([task.Id])">Move<span class="visually-hidden">: @task.Title</span></button>@if (task.State is TaskState.Waiting or TaskState.Someday) { <button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick='() => ApplyAsync([task.Id], new(TaskWorkspaceAction.Ready), "Made " + task.Title + " ready.")'>Make ready<span class="visually-hidden">: @task.Title</span></button> }</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(task.Link) && LifeHub.Core.Insights.ReminderRules.IsSafeLink(task.Link)) { <a class="btn btn-sm btn-ghost" href="@task.Link">Open activity<span class="visually-hidden">: @task.Title</span></a> }
+                            @if (task.DueDate is { } due) { <span class="@(due < Life.Today && task.IsOpen ? "task-deadline" : "subtle")">@(due < Life.Today && task.IsOpen ? "Overdue · " : "")@(task.RepeatUnit == RepeatUnit.None ? "Deadline" : "Due") @due.ToString("MMM d, yyyy", Us)</span> }
+                            @if (task.RepeatUnit != RepeatUnit.None) { <span class="subtle task-repeat-meta">@TaskRepeats.Describe(task)</span> }
+                        </div>
+                    </li>
+                }
+                </ul>
+            </section>
+        }
+    }
+    </ChildContent>
+</PageFrame>
+
+<TaskRoutinesSheet Open="_routinesOpen" OnClose="() => _routinesOpen = false" OnSaved="RoutinesSavedAsync" OnEditExisting="Edit" />
+<TaskEditor Open="_editing" TaskId="_editId" Draft="_draft" OnClose="() => _editing = false" OnSaved="SavedAsync" />
+<Sheet Open="_planOpen" Title="Plan tasks" OnClose="() => _planOpen = false">
+    <p>@_actionIds.Length @(_actionIds.Length == 1 ? "task" : "tasks"). Planning changes the day you intend to work; deadlines and repeat anchors stay the same.</p>
+    <div class="row"><button class="btn" type="button" disabled="@_busy" @onclick="() => PlanAsync(Life.Today)">Today</button><button class="btn" type="button" disabled="@_busy" @onclick="() => PlanAsync(Life.Today.AddDays(1))">Tomorrow</button><button class="btn btn-ghost" type="button" disabled="@_busy" @onclick="() => PlanAsync(null)">Remove plan</button></div>
+    <label class="field"><span>Choose a day</span><input type="date" class="input" @bind="_planDay" /></label><button type="button" class="btn btn-primary" disabled="@(_busy || _planDay is null)" @onclick="() => PlanAsync(_planDay)">Use this day</button>
+    <p class="subtle">Waiting tasks remain waiting until you choose Make ready.</p>
+    @if (_error is not null) { <p role="alert" class="inline-problem">@_error</p> }
+</Sheet>
+<Sheet Open="_moveOpen" Title="Move tasks" OnClose="() => _moveOpen = false">
+    <p>Move @_actionIds.Length @(_actionIds.Length == 1 ? "task" : "tasks") to a list.</p>
+    <label class="field"><span>Destination</span><select class="input" @bind="_moveKey"><optgroup label="Areas">@foreach (var option in _destinations.Where(d => !d.Project)) { <option value="@option.Key">@option.Label</option> }</optgroup><optgroup label="Projects">@foreach (var option in _destinations.Where(d => d.Project)) { <option value="@option.Key">@option.Label</option> }</optgroup><option value="new">New area list…</option></select></label>
+    @if (_moveKey == "new") { <label class="field"><span>New list name</span><input class="input" @bind="_newArea" maxlength="80" /></label> }
+    <p class="subtle">Choosing an area removes the project assignment. Choosing a project keeps the area label. Goals, notes, deadlines and repeat settings stay linked.</p>
+    <button type="button" class="btn btn-primary" disabled="@(_busy || (_moveKey == "new" && string.IsNullOrWhiteSpace(_newArea)))" @onclick="MoveAsync">Move tasks</button>
+    @if (_error is not null) { <p role="alert" class="inline-problem">@_error</p> }
+</Sheet>
+
+@code {
+    [SupplyParameterFromQuery(Name = "view")] public string? ViewQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "list")] public string? ListKey { get; set; }
+    [SupplyParameterFromQuery(Name = "add")] public string? AddQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "minutes")] public int? MinutesQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "when")] public string? WhenQuery { get; set; }
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+    private TaskWorkspaceView CurrentView => TaskWorkspace.View(ViewQuery);
+    private List<LifeTask> _tasks = [];
+    private List<Project> _projects = [];
+    private IReadOnlyList<TaskDestinationOption> _destinations = [];
+    private IReadOnlyList<LifeTask> Visible => TaskWorkspace.Filter(_tasks, CurrentView, Life.Today, _query, ValidList);
+    private string? ValidList => FilterDestinations.Any(d => d.Key == ListKey) ? ListKey : null;
+    private IEnumerable<TaskDestinationOption> FilterDestinations => _destinations.Concat(_tasks.Where(t => t.ProjectId is not null)
+        .Select(t => new TaskDestinationOption(TaskDestination.Of(t).Key, TaskWorkspace.DestinationLabel(t), true))).DistinctBy(d => d.Key);
+    private TaskDestination? CaptureDestination => CurrentView == TaskWorkspaceView.Lists && ValidList is { } key && _destinations.Any(d => d.Key == key) ? TaskDestination.Parse(key) : null;
+    private string? CaptureName => CaptureDestination is { } d ? _destinations.FirstOrDefault(o => o.Key == d.Key)?.Label : null;
+    private string MoreView => CurrentView is TaskWorkspaceView.Inbox or TaskWorkspaceView.Today or TaskWorkspaceView.Lists ? "" : CurrentView.ToString();
+    private readonly HashSet<int> _selected = [];
+    private bool _removeCaptureQuery, _routinesOpen;
+    private bool _loading = true, _selecting, _busy, _editing, _planOpen, _moveOpen;
+    private int? _editId;
+    private TaskEdit? _draft;
+    private TaskComposer? _composer;
+    private TaskWorkspaceUndo? _undo;
+    private string? _query, _status, _error, _handledAdd, _lastView;
+    private int[] _actionIds = [];
+    private DateOnly? _planDay;
+    private string _moveKey = "none", _newArea = "";
+    private string ViewHelp => CurrentView switch
+    {
+        TaskWorkspaceView.Inbox => "Captured tasks waiting to be organized. Move one to a list or choose when to do it.",
+        TaskWorkspaceView.Today => "Chosen work, real due dates, and earlier plans shown separately. Capturing to Inbox never adds a deadline.",
+        TaskWorkspaceView.Lists => "Active, organized work. Later and Waiting have their own views.",
+        TaskWorkspaceView.History => "Completed or stopped in the last 35 days. Settings → Export keeps the full history.",
+        _ => "These are views of the same tasks; moving between views creates no copies.",
+    };
+    private string EmptyText => string.IsNullOrWhiteSpace(_query) && string.IsNullOrWhiteSpace(ValidList)
+        ? CurrentView == TaskWorkspaceView.Inbox ? "Inbox is clear. Capture a task above whenever it comes to mind." : "Nothing here. Choose another view or capture something new."
+        : "No matching tasks. Clear the search or choose All lists.";
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override void OnParametersSet()
+    {
+        var view = ViewQuery + ":" + ListKey;
+        if (_lastView != view) { _selected.Clear(); _selecting = false; _lastView = view; }
+        if (AddQuery is null) _handledAdd = null;
+        if (AddQuery is not null && _handledAdd != AddQuery + ":" + MinutesQuery + ":" + WhenQuery)
+        {
+            _removeCaptureQuery = true;
+            _handledAdd = AddQuery + ":" + MinutesQuery + ":" + WhenQuery;
+            NewWithDetails(new() { Title = AddQuery.Trim(), EstimateMinutes = MinutesQuery, PlannedFor = WhenQuery == "today" ? Life.Today : null });
+        }
+    }
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_removeCaptureQuery) { _removeCaptureQuery = false; Nav.NavigateTo(ViewHref(CurrentView), replace: true); }
+        return Task.CompletedTask;
+    }
+    private async Task LoadAsync()
+    {
+        _tasks = await Life.WorkspaceTasksAsync(); _projects = await Life.ProjectsAsync();
+        _destinations = TaskWorkspace.Destinations(_tasks, _projects); _loading = false;
+        _selected.RemoveWhere(id => !_tasks.Any(t => t.Id == id && TaskWorkspace.Actionable(t)));
+    }
+    private string ViewHref(TaskWorkspaceView view) => "/lifeos/tasks?view=" + view.ToString().ToLowerInvariant();
+    private void ChangeMore(ChangeEventArgs e) { if (!string.IsNullOrWhiteSpace(e.Value?.ToString())) Nav.NavigateTo(ViewHref(TaskWorkspace.View(e.Value?.ToString()))); }
+    private void ChangeList(ChangeEventArgs e) => Nav.NavigateTo(ViewHref(CurrentView) + (string.IsNullOrEmpty(e.Value?.ToString()) ? "" : "&list=" + Uri.EscapeDataString(e.Value!.ToString()!)));
+    private void ToggleSelect() { _selecting = !_selecting; _selected.Clear(); }
+    private void Select(int id, bool selected) { if (selected) _selected.Add(id); else _selected.Remove(id); }
+    private void SelectVisible() { foreach (var t in Visible.Where(TaskWorkspace.Actionable).Take(100)) _selected.Add(t.Id); }
+    private void Edit(int id) { _editId = id; _draft = null; _editing = true; }
+    private void NewWithDetails(TaskEdit draft) { _editId = null; _draft = draft; _editing = true; }
+    private async Task RoutinesSavedAsync(string status) { _status = status; _undo = null; await LoadAsync(); Shell.NotifyDataChanged(); Nav.NavigateTo(ViewHref(TaskWorkspaceView.Lists)); }
+    private async Task AddedAsync(LifeTask task) { _undo = null; await LoadAsync(); Shell.NotifyDataChanged(); }
+    private async Task SavedAsync(string status) { _status = status; _undo = null; if (_editId is null) _composer?.Clear(); await LoadAsync(); Shell.NotifyDataChanged(); }
+    private static string PlanLabel(LifeTask task) => task.PlannedFor is { } day ? "Do " + day.ToString("MMM d", Us) : "Plan";
+    private void OpenPlan(IEnumerable<int> ids) { _actionIds = ids.ToArray(); _planDay = null; _error = null; _planOpen = true; }
+    private void OpenMove(IEnumerable<int> ids) { _actionIds = ids.ToArray(); _moveKey = "none"; _newArea = ""; _error = null; _moveOpen = true; }
+    private async Task PlanAsync(DateOnly? day)
+    {
+        if (await ApplyAsync(_actionIds, new(TaskWorkspaceAction.Plan, day), day is { } d ? "Planned for " + d.ToString("MMM d", Us) + "." : "Removed the plan; deadlines are unchanged.")) _planOpen = false;
+    }
+    private async Task MoveAsync()
+    {
+        var destination = _moveKey == "new" ? new TaskDestination(_newArea.Trim()) : TaskDestination.Parse(_moveKey);
+        if (await ApplyAsync(_actionIds, new(TaskWorkspaceAction.Move, Destination: destination), "Moved selected tasks.")) _moveOpen = false;
+    }
+    private async Task<bool> ApplyAsync(IReadOnlyList<int> ids, TaskWorkspaceCommand command, string message)
+    {
+        if (_busy) return false;
+        _busy = true; _error = null;
+        try { _undo = await Life.OrganizeTasksAsync(ids, command); _status = message; _selected.Clear(); await LoadAsync(); Shell.NotifyDataChanged(); return true; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { _error = e.Message.Split(" (Parameter", 2)[0]; return false; }
+        catch (Exception e) when (e is not OperationCanceledException) { _undo = null; _error = "The change could not be confirmed. Refresh before retrying."; return false; }
+        finally { _busy = false; }
+    }
+    private async Task UndoAsync()
+    {
+        if (_busy || _undo is null) return;
+        _busy = true; _error = null;
+        try { _status = await Life.UndoOrganizeTasksAsync(_undo) ? "Undone." : "A task changed since that action. Nothing was undone."; _undo = null; await LoadAsync(); Shell.NotifyDataChanged(); }
+        catch (Exception e) when (e is not OperationCanceledException) { _undo = null; _error = "Undo could not be confirmed. Refresh before retrying."; }
+        finally { _busy = false; }
+    }
+}

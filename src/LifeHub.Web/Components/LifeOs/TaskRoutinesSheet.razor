@@ -1,0 +1,115 @@
+@inject TaskRoutinesService Routines
+@inject LifeOsService Life
+
+<Sheet Open="Open" Title="Set up automatic tasks" OnClose="CloseAsync" Class="home-pack-sheet routine-setup">
+    @if (_loading) { <PageLoading /> }
+    else if (_context is { } context)
+    {
+        <p>Choose ready-made routines for your lists. Each creates its next occurrence when completed or skipped. Missed periods create no pile of copies, and Stop recurring keeps the history.</p>
+        <div class="row"><button class="btn" type="button" disabled="@_saving" @onclick="() => SelectAvailable(true)">Select recommended</button><button class="btn btn-ghost" type="button" disabled="@_saving" @onclick="() => SelectAvailable(false)">Select all available</button><button class="btn btn-ghost" type="button" disabled="@_saving" @onclick="Clear">Clear selection</button></div>
+        <label class="field"><span>Routine group</span><select id="routine-group" class="input" @bind="_group" disabled="@_saving">@foreach (var group in TaskRoutines.Groups) { <option value="@group.Key">@group.Name (@group.Routines.Count)</option> }</select></label>
+        <p class="subtle">@TaskRoutines.Groups.Single(g => g.Key == _group).Description</p>
+        <details class="home-pack-coverage"><summary>What was checked</summary>
+            <p>Saved tasks, active habits, LifeOS schedule/routine blocks and linked-calendar readings from @context.Existing.From.ToString("MMM d, yyyy", Us) through @context.Existing.Through.ToString("MMM d, yyyy", Us). Names and known aliases are compared; differently named work can still overlap.</p>
+            @if (context.Existing.Calendars.Count == 0) { <p>No linked calendars are configured. Check other upkeep and personal schedules before adding routines.</p> }
+            else { <ul>@foreach (var calendar in context.Existing.Calendars) { <li>@calendar.Name: @(calendar.ReadAt is { } read ? "last read " + LocalTime.From(read, Life.Zone).ToString("MMM d, h:mm tt", Us) : "not read yet")@(calendar.NeedsRefresh ? " · needs refresh" : "")</li> }</ul> }
+            <p>Existing events, habits, balances and payments stay unchanged. This creates tasks, not calendar events, payments, subscription changes or medical targets.</p>
+        </details>
+        @if (context.Existing.Calendars.Any(c => c.NeedsRefresh)) { <p class="home-pack-notice">Some linked calendars need refreshing. The preview uses their last saved readings.</p> }
+        <div class="home-pack-items">
+        @foreach (var choice in _choices.Where(c => TaskRoutines.Groups.Single(g => g.Key == _group).Routines.Any(t => t.Key == c.Rule.Key)))
+        {
+            var matches = TaskRoutines.Matches(choice.Rule, choice.Edit, context);
+            var tracked = matches.Any(m => m.BlocksAddition);
+            <section class="home-pack-item" @key="choice.Rule.Key" aria-labelledby="routine-title-@choice.Rule.Key">
+                <label class="check-row" id="routine-title-@choice.Rule.Key"><input class="checkbox routine-select" type="checkbox" @bind="choice.Selected" disabled="@(_saving || tracked)" />@choice.Rule.Title</label>
+                <p class="subtle">@choice.Rule.Area · @choice.Edit.EstimateMinutes min · first due @(choice.Edit.DueDate?.ToString("MMM d, yyyy", Us) ?? "today")</p>
+                <p>@TaskRepeats.Describe(choice.Edit.RepeatUnit, choice.Edit.RepeatEvery, choice.Edit.RepeatFrom, choice.Edit.DueDate)</p>
+                <p class="subtle">@choice.Rule.Notes</p>
+                @if (matches.Count > 0)
+                {
+                    <ul class="home-pack-matches">@foreach (var match in matches) { <li><strong>@match.Source: @match.Title</strong><span>@match.Cadence</span>@if (match.TaskId is { } id) { <button class="btn btn-ghost btn-sm" type="button" disabled="@_saving" @onclick="() => EditExistingAsync(id)">Open existing task<span class="visually-hidden">: @match.Title</span></button> }</li> }</ul>
+                }
+                @if (tracked) { <p class="subtle">Already set up. Renamed, completed and stopped series are kept in history; setup will not restart them.</p> }
+                else
+                {
+                    @if (choice.Selected && matches.Count > 0) { <label class="check-row routine-ack"><input type="checkbox" class="checkbox" @bind="choice.AllowSimilar" disabled="@_saving" />Create a separate routine despite these possible overlaps</label> }
+                    <details class="routine-adjust"><summary>Adjust schedule<span class="visually-hidden">: @choice.Rule.Title</span></summary>
+                        <fieldset disabled="@_saving"><legend class="visually-hidden">Schedule for @choice.Rule.Title</legend>
+                            <label class="field"><span>First due date</span><input type="date" class="input" @bind="choice.Due" /></label>
+                            <div class="lo-editor-pair"><label class="field"><span>Repeat unit</span><select class="input" @bind="choice.Unit">@foreach (var unit in Enum.GetValues<RepeatUnit>()) { <option value="@unit">@(unit == RepeatUnit.None ? "One time" : unit.ToString())</option> }</select></label><label class="field"><span>Every how many</span><input type="number" class="input" min="1" max="@TaskRepeats.MaxEvery" @bind="choice.Every" /></label></div>
+                            <label class="field"><span>Counted from</span><select class="input" @bind="choice.From"><option value="@RepeatFrom.Schedule">The calendar</option><option value="@RepeatFrom.Completion">The day it is done</option></select></label>
+                            <p class="subtle">A blank first date starts today. Future copies use the same title and list; edit the task later to adjust its other details.</p>
+                        </fieldset>
+                    </details>
+                }
+            </section>
+        }
+        </div>
+        <p class="subtle">@Selected.Count selected across all groups · @Selected.Sum(c => c.Edit.EstimateMinutes ?? 10) estimated minutes across their first occurrences. Only one occurrence per routine is created now.</p>
+        @if (_message is not null) { <p role="status">@_message</p> }
+        @if (_error is not null) { <p class="inline-problem" role="alert">@_error</p> }
+        <div class="row"><button type="button" class="btn btn-primary" disabled="@(!CanAdd)" @onclick="AddAsync">@(_saving ? "Creating…" : "Create selected routines")</button><button type="button" class="btn btn-ghost" disabled="@_saving" @onclick="CloseAsync">Cancel</button></div>
+    }
+    else if (_error is not null) { <p role="alert" class="inline-problem">@_error</p> }
+</Sheet>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<int> OnEditExisting { get; set; }
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
+    private bool _wasOpen, _loading, _saving;
+    private string _group = "home";
+    private string? _error, _message;
+    private RoutineContext? _context;
+    private List<Choice> _choices = [];
+    private IReadOnlyList<HomePackMatch> Matches(Choice choice) => _context is { } context ? TaskRoutines.Matches(choice.Rule, choice.Edit, context) : [];
+    private List<Choice> Selected => _choices.Where(c => c.Selected && !Matches(c).Any(m => m.BlocksAddition)).ToList();
+    private bool CanAdd => !_saving && Selected.Count > 0 && Selected.All(c => c.Edit.Validate().Count == 0 && (Matches(c).Count == 0 || c.AllowSimilar));
+    protected override async Task OnParametersSetAsync()
+    {
+        var opening = Open && !_wasOpen; _wasOpen = Open;
+        if (!opening) return;
+        _loading = true; _error = _message = null;
+        try { _context = await Routines.PreviewAsync(); _choices = TaskRoutines.Groups.SelectMany(g => g.Routines).Select(r => new Choice(r, Life.Today)).ToList(); }
+        catch (Exception e) when (e is not OperationCanceledException) { _context = null; _error = "Routine setup could not load. Close and try again."; }
+        finally { _loading = false; }
+    }
+    private void SelectAvailable(bool recommendedOnly)
+    {
+        foreach (var choice in _choices) if ((!recommendedOnly || choice.Rule.Recommended) && Matches(choice).Count == 0) choice.Selected = true;
+        _message = "Possible overlaps and previously added routines were left unselected. Review them individually if you want a separate task.";
+    }
+    private void Clear() { foreach (var choice in _choices) { choice.Selected = false; choice.AllowSimilar = false; } }
+    private Task CloseAsync() => _saving ? Task.CompletedTask : OnClose.InvokeAsync();
+    private async Task EditExistingAsync(int id) { if (_saving) return; await OnClose.InvokeAsync(); await OnEditExisting.InvokeAsync(id); }
+    private async Task AddAsync()
+    {
+        if (!CanAdd) return;
+        _saving = true; _error = _message = null;
+        try
+        {
+            var selections = Selected.Select(c => new RoutineSelection(c.Rule.Key, c.Edit, c.AllowSimilar ? Matches(c).Select(m => m.Key).ToList() : [])).ToList();
+            var result = await Routines.AddAsync(selections);
+            if (result.Review is { } context) { _context = context; foreach (var c in _choices) { c.AllowSimilar = false; if (Matches(c).Any(m => m.BlocksAddition)) c.Selected = false; } _message = "Existing work changed. Nothing was created; review the refreshed matches."; }
+            else { await OnSaved.InvokeAsync($"Created {result.Added} routines in their lists. {result.AlreadyAdded} already-added items skipped."); _saving = false; await OnClose.InvokeAsync(); }
+        }
+        catch (ArgumentException e) { _error = e.Message.Split(" (Parameter", 2)[0]; }
+        catch (Exception e) when (e is not OperationCanceledException) { _error = "Creation could not be confirmed. Close and reopen to check saved routines before retrying."; }
+        finally { _saving = false; }
+    }
+    private sealed class Choice(TaskRoutine rule, DateOnly today)
+    {
+        public TaskRoutine Rule { get; } = rule;
+        public TaskEdit Edit { get; private set; } = rule.Draft(today);
+        public bool Selected { get; set; }
+        public bool AllowSimilar { get; set; }
+        private void Update(TaskEdit edit) { Edit = edit; AllowSimilar = false; }
+        public DateOnly? Due { get => Edit.DueDate; set => Update(Edit with { DueDate = value }); }
+        public RepeatUnit Unit { get => Edit.RepeatUnit; set => Update(Edit with { RepeatUnit = value }); }
+        public int Every { get => Edit.RepeatEvery; set => Update(Edit with { RepeatEvery = value }); }
+        public RepeatFrom From { get => Edit.RepeatFrom; set => Update(Edit with { RepeatFrom = value }); }
+    }
+}

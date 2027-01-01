@@ -10,6 +10,7 @@ public static class LifeOsServices
         services.Configure<LifeOsOptions>(configuration.GetSection(LifeOsOptions.SectionName));
         services.AddSingleton<LifeOsService>();
         services.AddSingleton<HomeCareService>();
+        services.AddSingleton<TaskRoutinesService>();
         services.AddSingleton<LifeOsLogsService>();
         services.AddSingleton<LearningService>();
         services.AddSingleton<CardDrafter>();

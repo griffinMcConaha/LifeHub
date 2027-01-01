@@ -99,7 +99,8 @@ public class NavRegistryTests
     [InlineData("media/bulk/shelf", "Bulk add")]
     [InlineData("media/tap/3", "Log a play")]
     [InlineData("lifeos", "Today")]
-    [InlineData("lifeos/board", "Board")]
+    [InlineData("lifeos/board", "Tasks")]
+    [InlineData("lifeos/tasks", "Tasks")]
     [InlineData("finance", "Dashboard")]
     [InlineData("finance/recurring", "Recurring")]
     public void Exactly_one_sub_page_is_current(string path, string expected)

@@ -1015,3 +1015,9 @@ Pack markers reuse the task ImportKey namespace and persist through home-task su
 A stop timestamp is lifecycle history, not a side effect of the repeat selector. Task/reminder edits preserve it and its recurrence/delivery history; a new item is the explicit way to start separately. Stopped recurrence and roomless Home effort remain exportable.
 
 Card-bill display projection keeps the raw nullable source amount for stale-row checks. Inactive recurring definitions suppress only one exact product/amount/cadence/account match; ambiguous matches stay visible. An optional Account column belongs to the recurring table, never its neighboring accounts table. Existing Sheets reads and positional writes still cannot isolate concurrent external editors. See [recurring lifecycle quality](recurring-lifecycle-quality.md).
+
+## 108 · Inbox capture, simpler task editing and owner-selected automatic routines
+
+Tasks gains Inbox, Today and Lists over the existing area/project fields. Title-only capture defaults to Inbox; dates stay optional. The shared editor exposes When, List and Repeat progressively and preserves unopened fields. Plan, move and complete can act on a selected batch under a serializable transaction. A full-scalar comparison guards temporary Undo, including any generated recurring successor. Later edits or stopped series prevent Undo from erasing newer work.
+
+Automatic setup offers 24 routines across home, admin, health and learning. Selection and activation are explicit; no startup seeding or new background worker is introduced. Existing recurrence maintains one next occurrence. The preview reads saved tasks, habits, Study preferences, internal schedule/routine blocks and bounded linked-calendar readings, then rechecks advisory matches before atomic activation. Stable markers survive rename, completion and stopping; Home routines share pack identity. See [Tasks and automatic routines](task-workspace.md).
