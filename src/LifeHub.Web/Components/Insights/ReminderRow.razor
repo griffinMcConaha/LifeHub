@@ -15,7 +15,7 @@
         {
             <span class="rem-title">@Reminder.Title</span>
         }
-        <span class="subtle">@StatusText(status), @When()@(Reminder.Repeat != ReminderRepeat.None ? ", " + ReminderRules.RepeatLabel(Reminder.Repeat, Reminder.Date) : "")</span>
+        <span class="subtle">@StatusText(status), @When()@(Reminder.Repeat != ReminderRepeat.None ? ", " + ReminderRules.RepeatLabel(Reminder.Repeat, Reminder.RepeatAnchor ?? Reminder.Date) : "")</span>
         @if (ShowNotes && Reminder.Notes is { } notes) { <span class="subtle rem-notes">@notes</span> }
     </span>
     <span class="row rem-actions">
@@ -23,8 +23,9 @@
         {
             <button type="button" class="btn btn-sm btn-ghost" @onclick="ReopenAsync">Reopen<span class="visually-hidden">: @Reminder.Title</span></button>
         }
-        else
+        else if (status != ReminderStatus.Stopped)
         {
+            @if (Reminder.Repeat != ReminderRepeat.None) { <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmStop = !_confirmStop">Stop recurring<span class="visually-hidden">: @Reminder.Title</span></button> }
             <button type="button" class="btn btn-sm" @onclick="DoneAsync">@(Reminder.Repeat == ReminderRepeat.None ? "Done" : "Done for now")<span class="visually-hidden">: @Reminder.Title</span></button>
             @if (status == ReminderStatus.Due)
             {
@@ -36,6 +37,10 @@
             <button type="button" class="btn btn-sm btn-ghost" @onclick="() => OnEdit.InvokeAsync(Reminder)">Edit<span class="visually-hidden">: @Reminder.Title</span></button>
         }
     </span>
+    @if (_confirmStop)
+    {
+        <span class="row"><span>Stop future occurrences and keep the history?</span><button type="button" class="btn" @onclick="StopAsync">Stop this reminder</button><button type="button" class="btn btn-ghost" @onclick="() => _confirmStop = false">Keep recurring</button></span>
+    }
     @if (_snoozing && status == ReminderStatus.Due)
     {
         <span class="row rem-snooze" role="group" aria-label="Snooze @Reminder.Title until">
@@ -66,6 +71,14 @@
     }
 
     private bool _snoozing;
+    private bool _confirmStop;
+
+    private async Task StopAsync()
+    {
+        _confirmStop = false;
+        await Reminders.StopAsync(Reminder.Id);
+        await OnChanged.InvokeAsync($"Stopped {Reminder.Title}. History kept.");
+    }
 
     private async Task SnoozeAsync(SnoozeFor snooze)
     {
@@ -93,6 +106,7 @@
         ReminderStatus.Due => "Due",
         ReminderStatus.Snoozed => "Snoozed",
         ReminderStatus.Done => "Done",
+        ReminderStatus.Stopped => "Stopped",
         _ => "Upcoming",
     };
 

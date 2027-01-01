@@ -118,7 +118,7 @@ public static class CalendarViews
         {
             foreach (var d in ReminderRules.Occurrences(r, from, to))
             {
-                var repeat = r.Repeat == ReminderRepeat.None ? null : ReminderRules.RepeatLabel(r.Repeat, r.Date);
+                var repeat = r.Repeat == ReminderRepeat.None ? null : ReminderRules.RepeatLabel(r.Repeat, r.RepeatAnchor ?? r.Date);
                 list.Add(new(d, r.Time, r.Time, r.Title, EntryKind.Reminder, Insights, repeat,
                     r.Link is { } l && l.StartsWith('/') ? l : "/insights/reminders", false));
             }

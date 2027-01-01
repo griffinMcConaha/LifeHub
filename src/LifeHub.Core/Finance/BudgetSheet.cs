@@ -75,7 +75,7 @@ public static class BudgetSheet
 
         var recurring = Table(AccountsTab, ["Recurring charge", "Cadence", "Monthly equivalent"], "Recurring charge")
             .Select(r => new RecurringCharge(r["Recurring charge"]!, SheetValues.Money(r["Amount"]) ?? 0, r["Cadence"], r["Status"],
-                SheetValues.Money(r["Monthly equivalent"]), SheetValues.Date(r["Next date"])))
+                SheetValues.Money(r["Monthly equivalent"]), SheetValues.Date(r["Next date"])) { SheetRow = r.SheetRow, StatusColumn = r.ColumnLetter("Status") })
             .ToList();
 
         var goals = Table(AccountsTab, ["Goal", "Target", "Allocated / YTD"], "Goal")
@@ -85,7 +85,7 @@ public static class BudgetSheet
 
         var bills = Table(BillsTab, ["Name", "Due date", "Paid"], "Name")
             .Select(r => new UpcomingBill(r.SheetRow, r["Name"]!, SheetValues.Money(r["Amount"]), SheetValues.Date(r["Due date"]), r["Type"], r["Status"],
-                SheetValues.Bool(r["Paid"]), r.ColumnLetter("Paid")))
+                SheetValues.Bool(r["Paid"]), r.ColumnLetter("Paid")) { StatusColumn = r.ColumnLetter("Status") })
             .ToList();
         bills = CardBillsAtFullAmount(bills, accounts,
             Table(BillsTab, ["Day", "Bill"], "Bill")
@@ -114,7 +114,26 @@ public static class BudgetSheet
         return new FinanceSnapshot(transactions, accounts, recurring, goals, bills, netWorth, review, rules, readAt, sourceName, problems)
         {
             Figures = tabs.TryGetValue(DashboardTab, out var dashboard) ? Figures(dashboard) : [],
+            DashboardMonth = dashboard is not null ? ReportingMonth(dashboard) : null,
         };
+    }
+
+    /// <summary>Read the selected month beside its label; never infer it from an as-of date.</summary>
+    public static DateOnly? ReportingMonth(IReadOnlyList<IReadOnlyList<string>> grid)
+    {
+        foreach (var row in grid)
+            for (var c = 0; c + 1 < row.Count; c++)
+            {
+                var label = row[c].Trim().TrimEnd('▸', '▶', ':', ' ').Trim();
+                if (label.Equals("Month", StringComparison.OrdinalIgnoreCase)
+                    || label.Equals("Reporting month", StringComparison.OrdinalIgnoreCase)
+                    || label.Equals("Budget month", StringComparison.OrdinalIgnoreCase))
+                {
+                    var date = SheetValues.Month(row[c + 1]) ?? SheetValues.Date(row[c + 1]);
+                    return date is { } d ? new DateOnly(d.Year, d.Month, 1) : null;
+                }
+            }
+        return null;
     }
 
     /// <summary>

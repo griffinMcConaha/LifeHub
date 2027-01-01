@@ -17,6 +17,8 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
     private Dictionary<string, string> _sectionByCategory = new(StringComparer.OrdinalIgnoreCase);
     private const string BudgetSectionColumn = "Budget section";
     private Dictionary<string, string> _billColumns = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _recurringColumns = new(StringComparer.OrdinalIgnoreCase);
+    private int? _recurringHeaderRow;
     private int? _txHeaderRow;
     private int? _billHeaderRow;
 
@@ -71,9 +73,20 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
                 _billHeaderRow = SheetTable.HeaderRow(bills, ["Name", "Due date", "Paid"])?.Index + 1;
                 var first = SheetTable.Read(bills, ["Name", "Due date", "Paid"], "Name").FirstOrDefault();
                 if (first is not null)
-                    _billColumns = new[] { "Name", "Amount", "Due date", "Paid" }
+                    _billColumns = new[] { "Name", "Amount", "Due date", "Paid", "Status" }
                         .Select(c => (c, letter: first.ColumnLetter(c)))
                         .Where(x => x.letter is not null)
+                        .ToDictionary(x => x.c, x => x.letter!, StringComparer.OrdinalIgnoreCase);
+            }
+            _recurringColumns = new(StringComparer.OrdinalIgnoreCase);
+            _recurringHeaderRow = null;
+            if (tabs.TryGetValue(BudgetSheet.AccountsTab, out var accountsGrid))
+            {
+                _recurringHeaderRow = SheetTable.HeaderRow(accountsGrid, ["Recurring charge", "Cadence", "Monthly equivalent"])?.Index + 1;
+                var first = SheetTable.Read(accountsGrid, ["Recurring charge", "Cadence", "Monthly equivalent"], "Recurring charge").FirstOrDefault();
+                if (first is not null)
+                    _recurringColumns = new[] { "Recurring charge", "Amount", "Cadence", "Status" }
+                        .Select(c => (c, letter: first.ColumnLetter(c))).Where(x => x.letter is not null)
                         .ToDictionary(x => x.c, x => x.letter!, StringComparer.OrdinalIgnoreCase);
             }
             return snapshot;
@@ -170,6 +183,63 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             LogWriteFailed(logger, "mark paid", (e as SheetsException)?.Status ?? 0);
             return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't confirm the Google Sheets update. Read the sheet again before retrying; some cells may have changed.");
         }
+    }
+
+    public async Task<WriteResult> StopRecurringAsync(RecurringCharge charge, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(charge);
+        if (!CanWrite) return new(WriteOutcome.ReadOnly, "Writing to the sheet is turned off.");
+        if (charge.SheetRow <= 0 || charge.StatusColumn is null || !_recurringColumns.TryGetValue("Status", out var status)
+            || status != charge.StatusColumn || !_recurringColumns.TryGetValue("Recurring charge", out var name)
+            || !_recurringColumns.TryGetValue("Amount", out var amount) || !_recurringColumns.TryGetValue("Cadence", out var cadence))
+            return new(WriteOutcome.Failed, "The recurring Status column wasn't found. Read the sheet again first.");
+        var tab = Quote(BudgetSheet.AccountsTab);
+        try
+        {
+            if (!await HeadersMatchAsync(tab, _recurringHeaderRow, _recurringColumns, cancellationToken)
+                || !string.Equals((await CellAsync($"{tab}!{name}{charge.SheetRow}", false, cancellationToken))?.Trim(), charge.Name, StringComparison.Ordinal)
+                || SheetValues.Money(await CellAsync($"{tab}!{amount}{charge.SheetRow}", false, cancellationToken)) != charge.Amount
+                || !string.Equals((await CellAsync($"{tab}!{cadence}{charge.SheetRow}", false, cancellationToken))?.Trim(), charge.Cadence, StringComparison.OrdinalIgnoreCase))
+                return new(WriteOutcome.RowChanged, "That recurring row changed. Read the sheet again; nothing was written.");
+            return await SetInactiveAsync($"{tab}!{status}{charge.SheetRow}", charge.Name, cancellationToken);
+        }
+        catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
+        {
+            LogWriteFailed(logger, "stop recurring", (e as SheetsException)?.Status ?? 0);
+            return new(WriteOutcome.Failed, "The status update couldn't be confirmed. Read the sheet again before retrying.");
+        }
+    }
+
+    public async Task<WriteResult> StopBillAsync(UpcomingBill bill, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(bill);
+        if (!CanWrite) return new(WriteOutcome.ReadOnly, "Writing to the sheet is turned off.");
+        if (bill.StatusColumn is null || !_billColumns.TryGetValue("Status", out var status) || status != bill.StatusColumn
+            || !_billColumns.TryGetValue("Name", out var name) || !_billColumns.TryGetValue("Amount", out var amount) || !_billColumns.TryGetValue("Due date", out var due))
+            return new(WriteOutcome.Failed, "The bill Status column wasn't found. Read the sheet again first.");
+        var tab = Quote(BudgetSheet.BillsTab);
+        try
+        {
+            if (!await HeadersMatchAsync(tab, _billHeaderRow, _billColumns, cancellationToken)
+                || !string.Equals((await CellAsync($"{tab}!{name}{bill.SheetRow}", false, cancellationToken))?.Trim(), bill.Name, StringComparison.Ordinal)
+                || SheetValues.Money(await CellAsync($"{tab}!{amount}{bill.SheetRow}", false, cancellationToken)) != bill.Amount
+                || SheetValues.Date(await CellAsync($"{tab}!{due}{bill.SheetRow}", false, cancellationToken)) != bill.DueDate)
+                return new(WriteOutcome.RowChanged, "That bill occurrence changed. Read the sheet again; nothing was written.");
+            return await SetInactiveAsync($"{tab}!{status}{bill.SheetRow}", bill.Name, cancellationToken);
+        }
+        catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
+        {
+            LogWriteFailed(logger, "stop bill", (e as SheetsException)?.Status ?? 0);
+            return new(WriteOutcome.Failed, "The status update couldn't be confirmed. Read the sheet again before retrying.");
+        }
+    }
+
+    private async Task<WriteResult> SetInactiveAsync(string cell, string name, CancellationToken ct)
+    {
+        if ((await CellAsync(cell, true, ct))?.StartsWith('=') == true)
+            return new(WriteOutcome.FormulaCell, "Status is a formula, so LifeHub left it alone. Edit its source in the sheet.");
+        await client.UpdateAsync(_id, cell, [["Inactive"]], ct);
+        return new(WriteOutcome.Written, name + " marked stopped. No service was cancelled.");
     }
 
     public async Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken)

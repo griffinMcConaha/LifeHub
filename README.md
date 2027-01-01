@@ -9,13 +9,13 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   when you ask, lists your artists' other studio albums from MusicBrainz.
 - **Finance**, a new view of your Google Sheets budget. The sheet stays the master copy; LifeHub
   reads it, shows net worth, spending, bills and goals, and writes back only a category or a
-  bill's Paid box after you confirm. It also works out, from your own history: spending against
+  bill's Paid box or a recurring row's stopped status after you confirm. It also works out, from your own history: spending against
   your usual by this day of the month, your savings rate, charges that stand out, repeating
-  charges (with price rises and ones missing from the sheet) and a 30-day checking forecast.
+  charges (with price rises and ones missing from the sheet) and a 30/60/90-day checking forecast.
 - **LifeOS**, a daily planner: Today with a capacity that follows your morning check-in, a
   Week page with your weekly routine (common blocks like work 8 to 5 are a tap away) and suggestions you can add or dismiss, a timeline, a task board, tasks you can edit and that can
   repeat (every few days, weekly, monthly, every few months or yearly), habits, goals (including Finance goals), a guided weekly review, People (waiting on and keep in
-  touch), a Journal of decisions and work wins, and Study flash cards.
+  touch), a Journal of decisions and work wins, and Study flash cards. Home care adds room checklists, short resets and a searchable storage directory; Debugging labs adds guided embedded practice. See [Home care and labs](docs/home-care-and-labs.md).
   It can import your Airtable Command Center once, from its Google Sheets backup, after you
   confirm.
 - **Calendar** puts everything with a date in one place: LifeOS schedule blocks, planned and

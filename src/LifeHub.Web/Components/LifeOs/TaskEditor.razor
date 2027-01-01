@@ -8,6 +8,11 @@
         <div class="skeleton skeleton-line" style="width:60%"></div>
         <div class="skeleton" style="height:180px;margin-top:12px"></div>
     }
+    else if (_confirmStop)
+    {
+        <p>Stop <strong>@_title</strong> and its pending repeats? Completed history stays. Open occurrences in this series will be marked stopped.</p>
+        <div class="row"><button type="button" class="btn" @onclick="StopAsync">Stop this series</button><button type="button" class="btn btn-ghost" @onclick="() => _confirmStop = false">Keep recurring</button></div>
+    }
     else if (_confirmDelete)
     {
         <p><strong>@_title</strong> is deleted for good, with its notes.@(_repeats ? " Copies already made stay; this one won't make another." : "")</p>
@@ -48,6 +53,12 @@
 
             <fieldset class="lo-editor-repeat">
                 <legend>Repeat</legend>
+                <div class="row" role="group" aria-label="Repeat presets">
+                    <button type="button" class="btn btn-sm" @onclick="() => Preset(RepeatUnit.Day)">Daily</button>
+                    <button type="button" class="btn btn-sm" @onclick="() => Preset(RepeatUnit.Week)">Weekly</button>
+                    <button type="button" class="btn btn-sm" @onclick="() => Preset(RepeatUnit.Month)">Monthly</button>
+                    <button type="button" class="btn btn-sm" @onclick="() => { if (_unit == RepeatUnit.None) _unit = RepeatUnit.Week; _from = RepeatFrom.Completion; _due ??= Life.Today; }">After completion</button>
+                </div>
                 <div class="lo-editor-pair">
                     <div class="field">
                         <label for="te-repeat">Comes back</label>
@@ -100,6 +111,14 @@
                 <label for="te-area">Area</label>
                 <input id="te-area" class="input" @bind="_area" maxlength="80" placeholder="e.g. Home, Work, Health" autocomplete="off" />
             </div>
+            @if (string.Equals(_area, HomeCare.Area, StringComparison.OrdinalIgnoreCase))
+            {
+                <div class="lo-editor-pair">
+                    <label class="field"><span>Room</span><input id="te-room" class="input" @bind="_homeRoom" maxlength="80" /></label>
+                    <label class="field"><span>Responsibility label</span><input id="te-responsibility" class="input" @bind="_responsibility" maxlength="80" placeholder="e.g. Me or Shared" /></label>
+                </div>
+                <label class="field"><span>Effort</span><select id="te-effort" class="input" @bind="_homeEffort">@foreach (var effort in Enum.GetValues<HomeEffort>()) { <option value="@effort">@effort</option> }</select></label>
+            }
             <div class="field">
                 <label for="te-notes">Notes</label>
                 <textarea id="te-notes" class="input lo-notes" @bind="_notes" maxlength="4000" rows="3"></textarea>
@@ -118,6 +137,7 @@
                     @if (_repeats && _open)
                     {
                         <button type="button" class="btn btn-ghost" @onclick="SkipAsync">Skip this time</button>
+                        <button type="button" class="btn btn-ghost" @onclick="() => _confirmStop = true">Stop recurring…</button>
                     }
                     <button type="button" class="btn btn-ghost lo-danger-text" @onclick="() => _confirmDelete = true">Delete…</button>
                 }
@@ -140,6 +160,10 @@
     private bool _loading;
     private bool _saving;
     private bool _confirmDelete;
+    private bool _confirmStop;
+    private string? _homeRoom;
+    private string? _responsibility;
+    private HomeEffort _homeEffort;
     private bool _repeats;
     private bool _open = true;
     private List<Project> _projects = [];
@@ -169,6 +193,7 @@
     {
         _loading = true;
         _confirmDelete = false;
+        _confirmStop = false;
         _errors = [];
         _projects = [.. (await Life.ProjectsAsync()).Where(p => p.State is ProjectState.Active or ProjectState.Paused)];
         _goals = await Life.GoalsAsync();
@@ -176,7 +201,7 @@
         _open = true;
         if (TaskId is { } id && await Life.TaskAsync(id) is { } task)
         {
-            edit = TaskEdit.From(task);
+            edit = Draft is { } supplied && supplied.Id == task.Id ? supplied : TaskEdit.From(task);
             _open = task.IsOpen;
             // Keep a finished or paused project or goal the task already has in the list.
             if (task.Project is { } p && _projects.All(x => x.Id != p.Id)) _projects.Add(p);
@@ -194,6 +219,9 @@
         _goalId = edit.GoalId;
         _area = edit.Area;
         _notes = edit.Notes;
+        _homeRoom = edit.HomeRoom;
+        _responsibility = edit.Responsibility;
+        _homeEffort = edit.HomeEffort;
         _repeats = edit.RepeatUnit != RepeatUnit.None;
         _loading = false;
     }
@@ -212,8 +240,13 @@
         ProjectId = _projectId,
         GoalId = _goalId,
         Area = _area,
+        HomeRoom = _homeRoom,
+        Responsibility = _responsibility,
+        HomeEffort = _homeEffort,
         Notes = _notes,
     };
+
+    private void Preset(RepeatUnit unit) { _unit = unit; _every = 1; _from = RepeatFrom.Schedule; _due ??= Life.Today; }
 
     private async Task SaveAsync()
     {
@@ -247,6 +280,14 @@
         await CloseAsync();
     }
 
+    private async Task StopAsync()
+    {
+        if (TaskId is not { } id) return;
+        await Life.StopRepeatingTaskAsync(id);
+        await OnSaved.InvokeAsync($"Stopped {_title}. Completed history was kept.");
+        await CloseAsync();
+    }
+
     private async Task DeleteAsync()
     {
         if (TaskId is not { } id) return;
@@ -258,6 +299,7 @@
     private Task CloseAsync()
     {
         _confirmDelete = false;
+        _confirmStop = false;
         return OnClose.InvokeAsync();
     }
 }

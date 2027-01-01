@@ -164,7 +164,7 @@
   --shell-accent-on: var(--black); /* text and icons on a --shell-accent fill */
   --shell-active-bg: var(--gray-800);
   --shell-avatar-bg: var(--gray-700);
-  --shell-theme-color: #000000; /* browser toolbar; js/theme.js copies it to <meta name="theme-color"> */
+  --shell-theme-color: #10213B; /* browser toolbar; js/theme.js copies it to <meta name="theme-color"> */
   /*
     Liquid Glass (decision 087). Only the navigation and control layer is glass: the tab bar, top bar, sidebar,
     a section's tab row, sheets, menus and dialogs. Content (cards, chips) stays solid, as Apple's guidance asks.

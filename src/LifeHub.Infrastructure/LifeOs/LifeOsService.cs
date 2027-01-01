@@ -45,6 +45,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
             await db.WeeklyReviews.AsNoTracking().ToListAsync(ct),
             await db.Reminders.AsNoTracking().ToListAsync(ct))
         {
+            HomeStorage = await db.HomeStorage.AsNoTracking().ToListAsync(ct),
             Connections = await db.Connections.AsNoTracking().ToListAsync(ct),
             Decisions = await db.Decisions.AsNoTracking().ToListAsync(ct),
             Wins = await db.WorkWins.AsNoTracking().ToListAsync(ct),
@@ -154,6 +155,10 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         task.Title = edit.Title.Trim();
         task.Notes = TypedText.OrNull(edit.Notes);
         task.Area = TypedText.OrNull(edit.Area);
+        task.HomeRoom = TypedText.OrNull(edit.HomeRoom);
+        task.Responsibility = TypedText.OrNull(edit.Responsibility);
+        task.HomeEffort = edit.HomeEffort;
+        if (edit.RepeatUnit != RepeatUnit.None) task.RepeatStoppedAt = null;
         task.Priority = edit.Priority;
         task.EstimateMinutes = edit.EstimateMinutes;
         task.DueDate = edit.DueDate;
@@ -185,6 +190,30 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         }
         await db.SaveChangesAsync(ct);
         return task;
+    }
+
+    /// <summary>Stops a series and its already-created successor, retaining completed history.</summary>
+    public async Task StopRepeatingTaskAsync(int id, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var row = await db.LifeTasks.FindAsync([id], ct) ?? throw new KeyNotFoundException();
+        var pending = new List<LifeTask> { row };
+        var seen = new HashSet<int>();
+        while (pending.Count > 0)
+        {
+            var ids = new List<int>();
+            foreach (var task in pending.Where(t => seen.Add(t.Id)))
+            {
+                ids.Add(task.Id);
+                task.RepeatStoppedAt ??= NowUtc;
+                if (task.IsOpen) { task.State = TaskState.Dropped; task.CompletedAt = null; }
+            }
+            if (ids.Count == 0) break;
+            pending = await db.LifeTasks.Where(t => t.RepeatedFromId != null && ids.Contains(t.RepeatedFromId.Value)).ToListAsync(ct);
+        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     /// <summary>Deletes a task for good (the editor asks first). A copy it made forgets where it came from.</summary>

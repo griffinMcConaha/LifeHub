@@ -7,6 +7,9 @@ public sealed record TaskEdit
     public string Title { get; init; } = "";
     public string? Notes { get; init; }
     public string? Area { get; init; }
+    public string? HomeRoom { get; init; }
+    public string? Responsibility { get; init; }
+    public HomeEffort HomeEffort { get; init; } = HomeEffort.Normal;
     public TaskPriority Priority { get; init; } = TaskPriority.Normal;
     public int? EstimateMinutes { get; init; }
     public DateOnly? DueDate { get; init; }
@@ -27,13 +30,16 @@ public sealed record TaskEdit
             Title = task.Title,
             Notes = task.Notes,
             Area = task.Area,
+            HomeRoom = task.HomeRoom,
+            Responsibility = task.Responsibility,
+            HomeEffort = task.HomeEffort,
             Priority = task.Priority,
             EstimateMinutes = task.EstimateMinutes,
             DueDate = task.DueDate,
             PlannedFor = task.PlannedFor,
             ProjectId = task.ProjectId,
             GoalId = task.GoalId,
-            RepeatUnit = task.RepeatUnit,
+            RepeatUnit = task.Repeats ? task.RepeatUnit : RepeatUnit.None,
             RepeatEvery = task.RepeatEvery,
             RepeatFrom = task.RepeatFrom,
         };
@@ -47,6 +53,8 @@ public sealed record TaskEdit
         else if (Title.Trim().Length > 500) errors.Add("Keep the name under 500 characters.");
         if (Notes?.Length > 4000) errors.Add("Keep the notes under 4,000 characters.");
         if (Area?.Trim().Length > 80) errors.Add("Keep the area under 80 characters.");
+        if (HomeRoom?.Trim().Length > 80 || Responsibility?.Trim().Length > 80) errors.Add("Keep room and responsibility labels under 80 characters.");
+        if (!Enum.IsDefined(HomeEffort)) errors.Add("Choose a valid effort level.");
         if (EstimateMinutes is < 1 or > 24 * 60) errors.Add("The estimate has to be between 1 minute and 24 hours.");
         if (RepeatUnit != RepeatUnit.None && RepeatEvery is < 1 or > TaskRepeats.MaxEvery) errors.Add($"Repeat every 1 to {TaskRepeats.MaxEvery}.");
         return errors;

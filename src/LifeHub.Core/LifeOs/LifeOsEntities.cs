@@ -24,6 +24,10 @@ public class LifeTask
     public string? Notes { get; set; }
     public string? Link { get; set; }
     public string? WaitingOn { get; set; }
+    public string? HomeRoom { get; set; }
+    public string? Responsibility { get; set; }
+    public HomeEffort HomeEffort { get; set; } = HomeEffort.Normal;
+    public DateTime? RepeatStoppedAt { get; set; }
     public int? ProjectId { get; set; }
     public Project? Project { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -44,7 +48,7 @@ public class LifeTask
     public int? RepeatedFromId { get; set; }
 
     public bool IsOpen => State is not (TaskState.Done or TaskState.Dropped);
-    public bool Repeats => RepeatUnit != RepeatUnit.None;
+    public bool Repeats => RepeatUnit != RepeatUnit.None && RepeatStoppedAt is null;
 }
 
 public enum RepeatUnit { None, Day, Week, Month, Year }

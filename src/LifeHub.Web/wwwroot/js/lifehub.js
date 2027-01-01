@@ -20,6 +20,15 @@ function closeNotifications(e, dotnetRef) {
 }
 
 export function registerHotkeys(dotnetRef) {
+  let closingNotifications = false;
+  const outsideNotifications = (e) => {
+    const panel = document.getElementById("notifications-panel");
+    const bell = document.querySelector('[aria-controls="notifications-panel"]');
+    if (!panel || closingNotifications || panel.contains(e.target) || bell?.contains(e.target)) return;
+    // Do not prevent the outside action or move focus: a tap on another control still activates it.
+    closingNotifications = true;
+    dotnetRef.invokeMethodAsync("CloseNotifications").catch(() => {}).finally(() => { closingNotifications = false; });
+  };
   const handler = (e) => {
     if (e.defaultPrevented) return;
     if (e.key === "Escape") return closeNotifications(e, dotnetRef);
@@ -40,7 +49,13 @@ export function registerHotkeys(dotnetRef) {
     }
   };
   document.addEventListener("keydown", handler);
-  return { dispose: () => document.removeEventListener("keydown", handler) };
+  document.addEventListener("pointerdown", outsideNotifications, true);
+  document.addEventListener("click", outsideNotifications, true);
+  return { dispose: () => {
+    document.removeEventListener("keydown", handler);
+    document.removeEventListener("pointerdown", outsideNotifications, true);
+    document.removeEventListener("click", outsideNotifications, true);
+  } };
 }
 
 /** Keeps a chat scrolled to its newest message. */

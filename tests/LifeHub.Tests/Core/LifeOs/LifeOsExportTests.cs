@@ -47,7 +47,7 @@ public sealed class LifeOsExportTests
         var lines = LifeOsExport.TasksCsv(Sample().Tasks).Split("\r\n");
         Assert.Equal(string.Join(',', LifeOsExport.TaskHeader), lines[0]);
         Assert.StartsWith("\"'=HYPERLINK(\"\"x\"\")\",Inbox,Normal,,Herb garden,2026-12-11,", lines[1], StringComparison.Ordinal);
-        Assert.EndsWith(",2026-11-01,,\"line one, \"\"two\"\"\",", lines[1], StringComparison.Ordinal);
+        Assert.EndsWith(",2026-11-01,,\"line one, \"\"two\"\"\",,,,,", lines[1], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class LifeOsExportTests
         Assert.Equal("16:00:00", gym.GetProperty("start").GetString());
 
         var csv = LifeOsExport.TasksCsv([rent]).Split("\r\n");
-        Assert.EndsWith(",Every month on the 1st", csv[1], StringComparison.Ordinal);
+        Assert.EndsWith(",Every month on the 1st,,,,", csv[1], StringComparison.Ordinal);
     }
 
     [Fact]

@@ -70,6 +70,9 @@ public static class TaskRepeats
         {
             Title = task.Title,
             Area = task.Area,
+            HomeRoom = task.HomeRoom,
+            Responsibility = task.Responsibility,
+            HomeEffort = task.HomeEffort,
             Priority = task.Priority,
             EstimateMinutes = task.EstimateMinutes,
             Notes = task.Notes,

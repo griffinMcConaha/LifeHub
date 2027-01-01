@@ -19,6 +19,9 @@ internal sealed class LifeTaskConfiguration : IEntityTypeConfiguration<LifeTask>
         b.Property(x => x.Notes).HasMaxLength(4000);
         b.Property(x => x.Link).HasMaxLength(1000);
         b.Property(x => x.WaitingOn).HasMaxLength(300);
+        b.Property(x => x.HomeRoom).HasMaxLength(80);
+        b.Property(x => x.Responsibility).HasMaxLength(80);
+        b.Property(x => x.HomeEffort).HasConversion<string>().HasMaxLength(12);
         b.Property(x => x.ImportKey).HasMaxLength(40);
         b.Ignore(x => x.IsOpen);
         b.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.SetNull);
@@ -263,5 +266,18 @@ internal sealed class LearningSessionConfiguration : IEntityTypeConfiguration<Le
         b.Property(x => x.Note).HasMaxLength(4000);
         b.Property(x => x.SkillKey).HasMaxLength(80);
         b.HasIndex(x => x.Date);
+    }
+}
+
+internal sealed class HomeStorageConfiguration : IEntityTypeConfiguration<HomeStorage>
+{
+    public void Configure(EntityTypeBuilder<HomeStorage> b)
+    {
+        b.ToTable("lo_home_storage");
+        b.Property(x => x.Item).HasMaxLength(140).IsRequired();
+        b.Property(x => x.Room).HasMaxLength(80).IsRequired();
+        b.Property(x => x.Spot).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Notes).HasMaxLength(2000);
+        b.HasIndex(x => x.Room);
     }
 }

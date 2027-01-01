@@ -172,6 +172,11 @@ jobs:
         run: |
           BASE_URL=http://localhost:5249 BROWSER=chromium node sheets.mjs
           if [ "${{ steps.webkit.outcome }}" = "success" ]; then BASE_URL=http://localhost:5249 BROWSER=webkit node sheets.mjs; fi
+      - name: Home care, labs, recurrence and outside-click notifications
+        working-directory: tests/a11y
+        run: |
+          BASE_URL=http://localhost:5249 BROWSER=chromium node home.mjs
+          if [ "${{ steps.webkit.outcome }}" = "success" ]; then BASE_URL=http://localhost:5249 BROWSER=webkit node home.mjs; fi
       - name: Audit every screen, desktop and phone
         working-directory: tests/a11y
         run: BASE_URL=http://localhost:5249 npm run audit

@@ -11,6 +11,7 @@ public sealed class SampleFinanceSource(TimeProvider clock) : IFinanceSource
     private readonly Lock _gate = new();
     private List<FinanceTransaction>? _transactions;
     private List<UpcomingBill>? _bills;
+    private List<RecurringCharge>? _recurring;
 
     public string Name => "Sample data";
     public bool IsSample => true;
@@ -22,11 +23,12 @@ public sealed class SampleFinanceSource(TimeProvider clock) : IFinanceSource
         lock (_gate)
         {
             _transactions ??= Transactions(today);
-            _bills ??= Bills(today);
+            _bills ??= Bills(today).Select(b => b with { StatusColumn = "F" }).ToList();
+            _recurring ??= Recurring(today).Select((r, i) => r with { SheetRow = i + 1, StatusColumn = "D" }).ToList();
             var snapshot = new FinanceSnapshot(
-                [.. _transactions], Accounts(today), Recurring(today), Goals(), [.. _bills], NetWorth(today), Review(), Rules(),
+                [.. _transactions], Accounts(today), [.. _recurring], Goals(), [.. _bills], NetWorth(today), Review(), Rules(),
                 clock.GetUtcNow(), Name, []);
-            return Task.FromResult(snapshot with { Figures = Figures(snapshot, today) });
+            return Task.FromResult(snapshot with { Figures = Figures(snapshot, today), DashboardMonth = new DateOnly(today.Year, today.Month, 1) });
         }
     }
 
@@ -53,6 +55,28 @@ public sealed class SampleFinanceSource(TimeProvider clock) : IFinanceSource
             _bills![i] = _bills[i] with { Paid = true };
         }
         return Task.FromResult(new WriteResult(WriteOutcome.Written, $"{bill.Name} marked paid"));
+    }
+
+    public Task<WriteResult> StopRecurringAsync(RecurringCharge charge, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var i = _recurring?.FindIndex(r => r.SheetRow == charge.SheetRow && r.Name == charge.Name) ?? -1;
+            if (i < 0) return Task.FromResult(new WriteResult(WriteOutcome.RowChanged, "That recurring row changed."));
+            _recurring![i] = _recurring[i] with { Status = "Inactive" };
+        }
+        return Task.FromResult(new WriteResult(WriteOutcome.Written, charge.Name + " marked stopped."));
+    }
+
+    public Task<WriteResult> StopBillAsync(UpcomingBill bill, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var i = _bills?.FindIndex(b => b.SheetRow == bill.SheetRow && b.Name == bill.Name && b.DueDate == bill.DueDate) ?? -1;
+            if (i < 0) return Task.FromResult(new WriteResult(WriteOutcome.RowChanged, "That bill changed."));
+            _bills![i] = _bills[i] with { Status = "Inactive" };
+        }
+        return Task.FromResult(new WriteResult(WriteOutcome.Written, bill.Name + " marked stopped."));
     }
 
     public Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken)

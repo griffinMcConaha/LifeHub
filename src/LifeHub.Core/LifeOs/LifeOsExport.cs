@@ -26,6 +26,7 @@ public sealed record LifeOsExportData(
     public IReadOnlyList<DailySkill> DailySkills { get; init; } = [];
     public IReadOnlyList<LearningSession> LearningSessions { get; init; } = [];
     public IReadOnlyList<RoutineBlock> Routine { get; init; } = [];
+    public IReadOnlyList<HomeStorage> HomeStorage { get; init; } = [];
 }
 
 /// <summary>
@@ -54,7 +55,8 @@ public static class LifeOsExport
                 t.EstimateMinutes, t.WaitingOn, t.Link, t.Notes, t.CreatedAt, t.CompletedAt)
                 {
                     GoalId = t.GoalId,
-                    Repeat = t.Repeats ? new RepeatDto(t.RepeatUnit, t.RepeatEvery, t.RepeatFrom, t.RepeatAnchor) : null,
+                    HomeRoom = t.HomeRoom, Responsibility = t.Responsibility, HomeEffort = t.HomeRoom is null ? null : t.HomeEffort, RepeatStoppedAt = t.RepeatStoppedAt,
+                    Repeat = t.RepeatUnit != RepeatUnit.None ? new RepeatDto(t.RepeatUnit, t.RepeatEvery, t.RepeatFrom, t.RepeatAnchor) : null,
                     RepeatedFromId = t.RepeatedFromId,
                 })],
             [.. data.Projects.OrderBy(p => p.Id).Select(p => new ProjectDto(p.Id, p.Name, p.State, p.Priority, p.Area, p.ProjectType, p.Outcome,
@@ -69,7 +71,7 @@ public static class LifeOsExport
             [.. data.CheckIns.OrderBy(c => c.Date).Select(c => new CheckInDto(c.Date, c.SleepHours, c.SleepQuality, c.Energy, c.Mood, c.MovementMinutes, c.Notes))],
             [.. data.Reviews.OrderBy(r => r.WeekOf).Select(r => new ReviewDto(r.WeekOf, r.FinishedAt, r.Skipped ? true : null,
                 [.. new[] { r.Priority1, r.Priority2, r.Priority3 }.OfType<string>()], r.Notes))],
-            [.. data.Reminders.OrderBy(r => r.Date).Select(r => new ReminderDto(r.Title, r.Date, r.Time, r.Repeat, r.Link, r.Notes, r.SnoozedUntil, r.CreatedAt, r.DoneAt))],
+            [.. data.Reminders.OrderBy(r => r.Date).Select(r => new ReminderDto(r.Title, r.Date, r.Time, r.Repeat, r.Link, r.Notes, r.SnoozedUntil, r.CreatedAt, r.DoneAt) { RepeatAnchor = r.RepeatAnchor, StoppedAt = r.StoppedAt })],
             [.. data.Connections.OrderBy(c => c.Name).Select(c => new ConnectionDto(c.Name, c.Context, c.EveryDays, c.LastContact, c.Notes, c.Archived ? true : null, c.CreatedAt))],
             [.. data.Decisions.OrderBy(d => d.Date).ThenBy(d => d.Id).Select(d => new DecisionDto(d.Date, d.Title, d.Why, d.Expected, d.ReviewOn, d.Outcome, d.Verdict, d.ReviewedAt, d.CreatedAt))],
             [.. data.Wins.OrderBy(w => w.Date).ThenBy(w => w.Id).Select(w => new WinDto(w.Date, w.Title, w.Impact, w.Tag, w.CreatedAt))],
@@ -78,13 +80,14 @@ public static class LifeOsExport
             [.. data.DailySkills.OrderBy(d => d.Date).ThenBy(d => d.Id).Select(d => new DailySkillDto(d.Date, d.SkillKey, d.TopicId, d.Title, d.Area, d.Status, d.AnsweredAt, d.Explanation, d.FromCheck ? true : null))],
             [.. data.LearningSessions.OrderBy(l => l.Date).ThenBy(l => l.Id).Select(l => new LearningSessionDto(l.Date, l.Kind, l.Topic, l.Area, l.Minutes, l.Note, l.Right, l.Total, l.CreatedAt, l.SkillKey))])
         {
+            HomeStorage = data.HomeStorage,
             Routine = [.. data.Routine.OrderBy(r => r.Start).ThenBy(r => r.Id).Select(r => new RoutineDto(r.Title, r.Days.ToString(), r.Start, r.End, r.Kind, r.Area, r.Notes, r.Archived ? true : null, r.CreatedAt))],
         };
         return JsonSerializer.Serialize(doc, Options);
     }
 
     public static readonly string[] TaskHeader =
-        ["Title", "State", "Priority", "Area", "Project", "Due", "Planned for", "Estimate (min)", "Waiting on", "Created", "Completed", "Notes", "Repeats"];
+        ["Title", "State", "Priority", "Area", "Project", "Due", "Planned for", "Estimate (min)", "Waiting on", "Created", "Completed", "Notes", "Repeats", "Room", "Responsibility", "Effort", "Repeat stopped"];
 
     /// <summary>One row per task, RFC 4180 quoting, formula-safe, like the collection CSV.</summary>
     public static string TasksCsv(IEnumerable<LifeTask> tasks)
@@ -101,6 +104,8 @@ public static class LifeOsExport
                 t.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 t.CompletedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", t.Notes ?? "",
                 t.Repeats ? TaskRepeats.Describe(t) : "",
+                t.HomeRoom ?? "", t.Responsibility ?? "", t.HomeRoom is null ? "" : t.HomeEffort.ToString(),
+                t.RepeatStoppedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
             ]);
         }
         return sb.ToString();
@@ -126,6 +131,7 @@ public static class LifeOsExport
     {
         /// <summary>The weekly routine (decision 061). Days is a list such as "Monday, Wednesday".</summary>
         public IReadOnlyList<RoutineDto> Routine { get; init; } = [];
+        public IReadOnlyList<HomeStorage> HomeStorage { get; init; } = [];
     }
     public sealed record RoutineDto(string Title, string Days, TimeOnly Start, TimeOnly End, BlockKind Kind, string? Area, string? Notes, bool? Archived, DateTime CreatedAt);
     /// <summary>How a task comes back: every <c>Every</c> units, counted from the calendar (Anchor) or from when it's done.</summary>
@@ -142,6 +148,10 @@ public static class LifeOsExport
         int? EstimateMinutes, string? WaitingOn, string? Link, string? Notes, DateTime CreatedAt, DateTime? CompletedAt)
     {
         public int? GoalId { get; init; }
+        public string? HomeRoom { get; init; }
+        public string? Responsibility { get; init; }
+        public HomeEffort? HomeEffort { get; init; }
+        public DateTime? RepeatStoppedAt { get; init; }
         public RepeatDto? Repeat { get; init; }
         /// <summary>The finished or skipped occurrence this one was made from.</summary>
         public int? RepeatedFromId { get; init; }
@@ -156,5 +166,5 @@ public static class LifeOsExport
     public sealed record BlockDto(string Title, DateTime StartUtc, DateTime EndUtc, BlockKind Kind, string? Area, string? Focus, EnergyLevel? Energy, bool? Skipped);
     public sealed record CheckInDto(DateOnly Date, decimal? SleepHours, int? SleepQuality, int? Energy, int? Mood, int? MovementMinutes, string? Notes);
     public sealed record ReviewDto(DateOnly WeekOf, DateTime FinishedAt, bool? Skipped, IReadOnlyList<string> Priorities, string? Notes);
-    public sealed record ReminderDto(string Title, DateOnly Date, TimeOnly? Time, ReminderRepeat Repeat, string? Link, string? Notes, DateTime? SnoozedUntil, DateTime CreatedAt, DateTime? DoneAt);
+    public sealed record ReminderDto(string Title, DateOnly Date, TimeOnly? Time, ReminderRepeat Repeat, string? Link, string? Notes, DateTime? SnoozedUntil, DateTime CreatedAt, DateTime? DoneAt) { public DateOnly? RepeatAnchor { get; init; } public DateTime? StoppedAt { get; init; } }
 }

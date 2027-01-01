@@ -125,6 +125,15 @@ const screens = [
   { name: 'Finance cash flow', path: '/finance/cashflow' },
   { name: 'Finance recurring', path: '/finance/recurring' },
   { name: 'Finance money review', path: '/finance/review' },
+  { name: 'Home care', path: '/lifeos/home' },
+  { name: 'Home care, starter chooser', path: '/lifeos/home', then: async p => { await p.getByRole('button', { name: 'Choose starter chores', exact: true }).click(); await settle(p, 300); } },
+  { name: 'Home care, chore editor', path: '/lifeos/home', then: async p => { await p.getByRole('button', { name: 'Add chore', exact: true }).click(); await settle(p, 300); } },
+  { name: 'Home care, storage note', path: '/lifeos/home', then: async p => { await p.getByRole('button', { name: 'Add storage note', exact: true }).click(); await settle(p, 300); } },
+  { name: 'Debugging labs', path: '/lifeos/study/labs' },
+  { name: 'Debugging labs, repaired', path: '/lifeos/study/labs', then: async p => {
+    await p.locator('input[name=lab-prediction]').first().check(); await p.getByRole('button', { name: 'Run the simulation', exact: true }).click();
+    await p.locator('input[name=lab-repair]').nth(1).check(); await p.getByRole('button', { name: 'Test this repair', exact: true }).click(); await settle(p, 300);
+  } },
   { name: 'Health trends', path: '/lifeos/health' },
   { name: 'Finance bill calendar', path: '/finance/recurring', then: async p => { await p.getByRole('button', { name: 'Calendar', exact: true }).click(); await settle(p); } },
   { name: 'Mark paid dialog', path: '/finance/recurring', then: async p => { await p.getByRole('button', { name: /^Mark paid/ }).first().click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },

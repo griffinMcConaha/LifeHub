@@ -47,7 +47,11 @@ public enum BalanceClass { Asset, Liability }
 
 public sealed record FinanceAccount(string Name, string? Institution, string? AccountType, BalanceClass Class, decimal Balance, DateOnly? AsOf, string? Notes);
 
-public sealed record RecurringCharge(string Name, decimal Amount, string? Cadence, string? Status, decimal? MonthlyEquivalent, DateOnly? NextDate);
+public sealed record RecurringCharge(string Name, decimal Amount, string? Cadence, string? Status, decimal? MonthlyEquivalent, DateOnly? NextDate)
+{
+    public int SheetRow { get; init; }
+    public string? StatusColumn { get; init; }
+}
 
 public sealed record FinanceGoal(string Name, decimal Target, decimal Allocated, decimal? MonthlyPlan, string? Status, string? Notes)
 {
@@ -55,7 +59,10 @@ public sealed record FinanceGoal(string Name, decimal Target, decimal Allocated,
 }
 
 /// <summary>A row of the Recurring Bills "Upcoming calendar" table. <see cref="SheetRow"/> is where Paid is written.</summary>
-public sealed record UpcomingBill(int SheetRow, string Name, decimal? Amount, DateOnly? DueDate, string? Type, string? Status, bool Paid, string? PaidColumn);
+public sealed record UpcomingBill(int SheetRow, string Name, decimal? Amount, DateOnly? DueDate, string? Type, string? Status, bool Paid, string? PaidColumn)
+{
+    public string? StatusColumn { get; init; }
+}
 
 public sealed record NetWorthSnapshot(DateOnly Month, decimal Assets, decimal Liabilities, decimal NetWorth, string? Notes);
 
@@ -85,6 +92,9 @@ public sealed record FinanceSnapshot(
     /// Empty when the sheet has no Dashboard tab.
     /// </summary>
     public IReadOnlyList<SheetFigure> Figures { get; init; } = [];
+
+    /// <summary>The Dashboard's explicitly selected month. Read time is not a reporting period.</summary>
+    public DateOnly? DashboardMonth { get; init; }
 
     /// <summary>A Dashboard figure by its label, ignoring case ("Left to spend").</summary>
     public SheetFigure? Figure(string label) =>

@@ -71,6 +71,7 @@
                     @if (paid.Count == 0) { <p class="muted">None yet.</p> }
                     else { <ul class="fin-list">@foreach (var b in paid) { @BillRow(b, today) }</ul> }
                 }
+                <details class="fin-details"><summary>Stopped bill records</summary><ul class="fin-list">@foreach (var stopped in s.Bills.Where(b => string.Equals(b.Status, "Inactive", StringComparison.OrdinalIgnoreCase))) { <li><span class="fin-grow"><strong>@stopped.Name</strong><span class="subtle">Stopped · @(stopped.DueDate?.ToString("MMM d, yyyy", CultureInfo.InvariantCulture))</span></span><span class="num">@(stopped.Amount is { } value ? Cash.Amount(value) : "—")</span></li> }</ul></details>
                 <p class="visually-hidden" role="status">@_status</p>
                 @if (_problem is not null)
                 {
@@ -88,8 +89,12 @@
                         var inactive = string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase);
                         <li class="@(inactive ? "fin-inactive" : null)">
                             <span class="fin-grow"><span class="fin-strong">@r.Name</span>
-                                <span class="subtle">@string.Join(", ", new[] { r.Cadence, r.Status, r.NextDate is { } nd ? "next " + Cash.Date(nd, today) : null }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
+                                <span class="subtle">@string.Join(", ", new[] { r.Cadence, inactive ? "Stopped" : r.Status, !inactive && r.NextDate is { } nd ? "next " + Cash.Date(nd, today) : null }.Where(x => !string.IsNullOrEmpty(x)))</span></span>
                             <span class="num">@Cash.Amount(r.Amount)</span>
+                            @if (!inactive && Store.Source.CanWrite && r.StatusColumn is not null)
+                            {
+                                <button type="button" class="btn btn-sm" @onclick="() => { _stopCharge = r; _stopBill = null; }">Mark stopped<span class="visually-hidden">: @r.Name</span></button>
+                            }
                         </li>
                     }
                 </ul>
@@ -143,6 +148,12 @@
     }
 </Sheet>
 
+<Sheet Open="_stopCharge is not null || _stopBill is not null" Title="Mark stopped?" OnClose="CloseStop">
+    <p>Stop tracking <strong>@(_stopCharge?.Name ?? _stopBill?.Name)</strong>? This marks this row inactive in your tracker and keeps its history. It doesn't cancel a service, move money or mark an unpaid bill paid.</p>
+    <p>Related bill records are separate. Review those individually if they should also stop.</p>
+    <div class="row"><button type="button" class="btn btn-primary" disabled="@_writing" @onclick="StopAsync">Mark stopped in the tracker</button><button type="button" class="btn btn-ghost" @onclick="CloseStop">Keep active</button></div>
+</Sheet>
+
 @code {
     private FinanceSnapshot? _snapshot;
     private bool _busy;
@@ -151,6 +162,8 @@
     private DateOnly _month;
     private DateOnly _day;
     private UpcomingBill? _confirm;
+    private UpcomingBill? _stopBill;
+    private RecurringCharge? _stopCharge;
     private string? _status;
     private string? _problem;
 
@@ -184,12 +197,35 @@
                 }
             </span>
             <span class="num fin-bill-amount">@(b.Amount is { } amt ? Cash.Amount(amt) : "—")</span>
+            <span class="row fin-bill-actions">
             @if (!b.Paid && Store.Source.CanWrite && b.PaidColumn is not null)
             {
                 <button type="button" class="btn btn-sm" @onclick="() => { _confirm = b; _problem = null; }">Mark paid<span class="visually-hidden">: @b.Name</span></button>
             }
+            @if (Store.Source.CanWrite && b.StatusColumn is not null)
+            {
+                <button type="button" class="btn btn-sm btn-ghost" @onclick="() => { _stopBill = b; _stopCharge = null; }">Stop…<span class="visually-hidden"> tracking @b.Name</span></button>
+            }
+            </span>
         </li>
     };
+
+    private void CloseStop() { if (_writing) return; _stopBill = null; _stopCharge = null; }
+    private async Task StopAsync()
+    {
+        if (_writing) return;
+        _writing = true;
+        try
+        {
+            var result = _stopCharge is { } charge ? await Store.StopRecurringAsync(charge, default)
+                : _stopBill is { } bill ? await Store.StopBillAsync(bill, default) : null;
+            if (result is null) return;
+            if (result.Ok) _status = result.Message; else _problem = result.Message;
+            _stopCharge = null; _stopBill = null;
+            await LoadAsync(false);
+        }
+        finally { _writing = false; }
+    }
 
     private async Task MarkPaidAsync()
     {

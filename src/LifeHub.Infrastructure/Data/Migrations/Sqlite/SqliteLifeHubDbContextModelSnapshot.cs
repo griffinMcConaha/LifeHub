@@ -342,10 +342,16 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("RepeatAnchor")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("SentFor")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("SnoozedUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("StoppedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<TimeOnly?>("Time")
@@ -748,6 +754,41 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.ToTable("lo_habit_logs", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.LifeOs.HomeStorage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Item")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Room")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Spot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Room");
+
+                    b.ToTable("lo_home_storage", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.LifeOs.LearningSession", b =>
                 {
                     b.Property<int>("Id")
@@ -853,6 +894,15 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                     b.Property<int?>("GoalId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("HomeEffort")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HomeRoom")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ImportKey")
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
@@ -887,6 +937,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
                         .HasMaxLength(12)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("RepeatStoppedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("RepeatUnit")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -894,6 +947,10 @@ namespace LifeHub.Infrastructure.Data.Migrations.Sqlite
 
                     b.Property<int?>("RepeatedFromId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Responsibility")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("State")
                         .IsRequired()

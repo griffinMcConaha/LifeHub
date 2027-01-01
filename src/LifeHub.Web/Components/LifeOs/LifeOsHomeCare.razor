@@ -1,0 +1,132 @@
+@page "/lifeos/home"
+@inject HomeCareService Home
+@inject LifeOsService Life
+@using LifeHub.Core.Common
+
+<PageFrame Title="Home care" Lead="A place for each thing, and a manageable reset for each room." Class="lifeos home-care">
+    <Actions>
+        <button type="button" class="btn btn-primary" @onclick="NewChore">Add chore</button>
+        <button type="button" class="btn" @onclick="() => _startersOpen = true">Choose starter chores</button>
+    </Actions>
+    <ChildContent>
+    <p role="status">@_status</p>
+    @if (_error is not null) { <p class="inline-problem" role="alert">@_error</p> }
+    @if (_tasks is null) { <PageLoading /> }
+    else
+    {
+        <section class="card" aria-labelledby="reset-title">
+            <h2 class="card-title" id="reset-title">A short reset</h2>
+            <div class="home-controls">
+                <label class="field"><span>Time available</span><select class="input" @bind="_minutes"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></label>
+                <label class="field"><span>Room</span><select class="input" @bind="_room"><option value="">All rooms</option>@foreach (var room in Rooms) { <option value="@room">@room</option> }</select></label>
+                <label class="check-row"><input class="checkbox" type="checkbox" @bind="_easy" />Low effort only</label>
+            </div>
+            @{ var reset = HomeCare.Reset(_tasks, Life.Today, _minutes, _easy, _room); }
+            @if (reset.Count == 0) { <p class="muted">No due chores fit this reset. Choose another room or time, or add a chore.</p> }
+            else
+            {
+                <ul class="home-list">@foreach (var task in reset) { <li><strong>@task.Title</strong><span class="subtle">@task.HomeRoom · @(task.EstimateMinutes ?? 10) min</span></li> }</ul>
+                <button type="button" class="btn" disabled="@_busy" @onclick="() => PlanResetAsync(reset)">Plan this reset for today</button>
+            }
+            <p class="subtle card-note">Oldest due chores come first, within your time budget. Future and postponed chores stay out. Planning changes no completion history.</p>
+        </section>
+        <section class="card" aria-labelledby="chores-title">
+            <h2 class="card-title" id="chores-title">Room checklists</h2>
+            @{ var open = _tasks.Where(t => t.IsOpen && (string.IsNullOrEmpty(_room) || t.HomeRoom == _room)).ToList(); }
+            @if (open.Count == 0) { <p class="muted">No open chores here. Add your own or choose a starter checklist.</p> }
+            @foreach (var group in open.GroupBy(t => t.HomeRoom ?? "Other").OrderBy(g => g.Key))
+            {
+                <h3>@group.Key</h3>
+                <ul class="home-list">
+                    @foreach (var task in group.OrderBy(t => t.DueDate))
+                    {
+                        var last = _tasks.Where(t => t.Title == task.Title && t.HomeRoom == task.HomeRoom && t.CompletedAt != null).Max(t => t.CompletedAt);
+                        <li @key="task.Id">
+                            <strong>@task.Title</strong>
+                            <span class="subtle">@(task.DueDate is { } due ? $"Due {due:MMM d}" : "No due date") · @(task.EstimateMinutes ?? 10) min · @task.HomeEffort effort@(string.IsNullOrWhiteSpace(task.Responsibility) ? "" : " · " + task.Responsibility)</span>
+                            @if (task.Repeats) { <span class="subtle">@TaskRepeats.Describe(task)</span> }
+                            @if (last is { } completed) { <span class="subtle">Last completed @LocalTime.From(completed, Life.Zone).ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</span> }
+                            @if (!string.IsNullOrWhiteSpace(task.Notes)) { <p>@task.Notes</p> }
+                            <div class="row">
+                                <button type="button" class="btn" disabled="@_busy" @onclick="() => DoneAsync(task)">Done<span class="visually-hidden">: @task.Title</span></button>
+                                <button type="button" class="btn btn-ghost" disabled="@_busy" @onclick="() => LaterAsync(task)">Tomorrow<span class="visually-hidden">: @task.Title</span></button>
+                                <button type="button" class="btn btn-ghost" @onclick="() => Edit(task.Id)">Edit<span class="visually-hidden">: @task.Title</span></button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="subtle card-note">Responsibility is a label for your household, not a separate sign-in. Edit a repeating task to skip one occurrence or stop its series.</p>
+        </section>
+        <section class="card" aria-labelledby="storage-title">
+            <div class="row-between"><h2 class="card-title" id="storage-title">Where it belongs</h2><button type="button" class="btn" @onclick="() => EditStorage(null)">Add storage note</button></div>
+            <label class="field"><span>Find an item, room or spot</span><input type="search" class="input" @bind="_storageQuery" @bind:event="oninput" /></label>
+            <ul class="home-list">
+                @foreach (var entry in _storage.Where(s => string.IsNullOrWhiteSpace(_storageQuery) || (s.Item + " " + s.Room + " " + s.Spot + " " + s.Notes).Contains(_storageQuery, StringComparison.OrdinalIgnoreCase)))
+                {
+                    <li><strong>@entry.Item</strong><span>@entry.Room · @entry.Spot</span>@if (entry.Notes is { } note) { <p class="subtle">@note</p> }<button type="button" class="btn btn-ghost" @onclick="() => EditStorage(entry)">Edit storage note<span class="visually-hidden">: @entry.Item</span></button></li>
+                }
+            </ul>
+            @if (_storage.Count == 0) { <p class="muted">Start with things you often look for. Use the storage you already have.</p> }
+        </section>
+        <details class="card home-history"><summary>Completed and stopped chores</summary>
+            <ul class="home-list">@foreach (var task in _tasks.Where(t => !t.IsOpen).OrderByDescending(t => t.RepeatStoppedAt ?? t.CompletedAt ?? t.CreatedAt).Take(50)) { <li><strong>@task.Title</strong><span class="subtle">@task.HomeRoom · @(task.RepeatStoppedAt is { } stopped ? $"Stopped {LocalTime.From(stopped, Life.Zone):MMM d}" : task.CompletedAt is { } done ? $"Completed {LocalTime.From(done, Life.Zone):MMM d}" : "Skipped")</span></li> }</ul>
+            <p class="subtle">The latest 50 are shown. Settings → Export keeps the complete history.</p>
+        </details>
+    }
+    </ChildContent>
+</PageFrame>
+
+<TaskEditor Open="_editing" TaskId="_taskId" Draft="_draft" OnClose="() => _editing = false" OnSaved="SavedAsync" />
+<Sheet Open="_startersOpen" Title="Choose starter chores" OnClose="() => _startersOpen = false">
+    <p>Choose only what fits your home. These repeat from completion and start today.</p>
+    @foreach (var starter in HomeCare.Starters)
+    {
+        <label class="check-row"><input class="checkbox" type="checkbox" checked="@_selected.Contains(starter.Key)" @onchange="e => SelectStarter(starter.Key, e.Value is true)" />@starter.Title · @starter.Room · @starter.Minutes min</label>
+    }
+    <div class="row"><button type="button" class="btn btn-primary" disabled="@(_busy || _selected.Count == 0)" @onclick="AddStartersAsync">Add selected chores</button><button type="button" class="btn btn-ghost" @onclick="() => _startersOpen = false">Cancel</button></div>
+</Sheet>
+<Sheet Open="_storageOpen" Title="Storage note" OnClose="() => _storageOpen = false">
+    <form @onsubmit="SaveStorageAsync" @onsubmit:preventDefault>
+        <label class="field"><span>Item or category</span><input class="input" id="home-item" maxlength="140" @bind="_item" required /></label>
+        <label class="field"><span>Room</span><input class="input" id="home-room" maxlength="80" @bind="_storageRoom" required /></label>
+        <label class="field"><span>Storage spot</span><input class="input" id="home-spot" maxlength="200" @bind="_spot" required /></label>
+        <label class="field"><span>Notes</span><textarea class="input" maxlength="2000" @bind="_storageNotes" rows="3"></textarea></label>
+        @if (_storageError is not null) { <p class="inline-problem" role="alert">@_storageError</p> }
+        <div class="row"><button type="submit" class="btn btn-primary" disabled="@_busy">Save storage note</button><button type="button" class="btn btn-ghost" @onclick="() => _storageOpen = false">Cancel</button></div>
+        @if (_storageId is not null)
+        {
+            @if (_deleteStorage) { <p>Remove this storage note?</p><button type="button" class="btn" @onclick="DeleteStorageAsync">Remove note</button> }
+            else { <button type="button" class="btn btn-ghost" @onclick="() => _deleteStorage = true">Remove…</button> }
+        }
+    </form>
+</Sheet>
+
+@code {
+    private List<LifeTask>? _tasks;
+    private List<HomeStorage> _storage = [];
+    private string? _room;
+    private int _minutes = 15;
+    private bool _easy, _busy, _editing, _startersOpen, _storageOpen, _deleteStorage;
+    private string? _status, _error, _storageQuery, _storageError;
+    private int? _taskId, _storageId;
+    private TaskEdit? _draft;
+    private string _item = "", _storageRoom = "", _spot = "";
+    private string? _storageNotes;
+    private readonly HashSet<string> _selected = [];
+    private IEnumerable<string> Rooms => HomeCare.Rooms.Concat(_tasks?.Select(t => t.HomeRoom).OfType<string>() ?? []).Distinct().Order();
+    protected override async Task OnInitializedAsync() { await LoadAsync(); _easy = (await Life.CheckInAsync(Life.Today))?.Energy is <= 2; }
+    private async Task LoadAsync() { _tasks = await Home.TasksAsync(); _storage = await Home.StorageAsync(); }
+    private void NewChore() { _taskId = null; _draft = new TaskEdit { Area = HomeCare.Area, HomeRoom = string.IsNullOrEmpty(_room) ? "Kitchen" : _room, EstimateMinutes = 10, DueDate = Life.Today, RepeatUnit = RepeatUnit.Week, RepeatFrom = RepeatFrom.Completion }; _editing = true; }
+    private void Edit(int id) { _taskId = id; _draft = null; _editing = true; }
+    private async Task SavedAsync(string status) { _status = status; await LoadAsync(); }
+    private async Task RunAsync(Func<Task> action, string status) { if (_busy) return; _busy = true; _error = null; try { await action(); _status = status; await LoadAsync(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { _error = "That change couldn't be completed. Refresh and try again."; } finally { _busy = false; } }
+    private Task DoneAsync(LifeTask task) => RunAsync(() => Life.SetTaskStateAsync(task.Id, TaskState.Done), task.Title + " completed.");
+    private Task LaterAsync(LifeTask task) => RunAsync(() => Life.PlanTaskAsync(task.Id, Life.Today.AddDays(1)), task.Title + " planned for tomorrow.");
+    private Task PlanResetAsync(IReadOnlyList<LifeTask> reset) => RunAsync(async () => { foreach (var task in reset) await Life.PlanTaskAsync(task.Id, Life.Today); }, "Reset planned for today.");
+    private void SelectStarter(string key, bool selected) { if (selected) _selected.Add(key); else _selected.Remove(key); }
+    private Task AddStartersAsync() => RunAsync(async () => { await Home.AddStartersAsync(_selected); _startersOpen = false; _selected.Clear(); }, "Selected chores added.");
+    private void EditStorage(HomeStorage? s) { _storageId = s?.Id; _item = s?.Item ?? ""; _storageRoom = s?.Room ?? ""; _spot = s?.Spot ?? ""; _storageNotes = s?.Notes; _storageError = null; _deleteStorage = false; _storageOpen = true; }
+    private async Task SaveStorageAsync() { if (_busy) return; _busy = true; try { await Home.SaveStorageAsync(_storageId, _item, _storageRoom, _spot, _storageNotes); _storageOpen = false; _status = "Storage note saved."; await LoadAsync(); } catch (ArgumentException e) { _storageError = e.Message; } finally { _busy = false; } }
+    private Task DeleteStorageAsync() => RunAsync(async () => { if (_storageId is { } id) await Home.DeleteStorageAsync(id); _storageOpen = false; }, "Storage note removed.");
+}

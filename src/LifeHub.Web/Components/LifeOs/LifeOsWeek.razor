@@ -131,6 +131,7 @@
                                 </span>
                                 <span class="row lo-suggestion-actions">
                                     <button type="button" class="btn btn-sm" disabled="@_busy" @onclick="() => AddSuggestionAsync(s)">@AddLabel(s)<span class="visually-hidden">: @s.Title, @When(s)</span></button>
+                                    <button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="() => RecurringSuggestion(s)">Make recurring…<span class="visually-hidden">: @s.Title</span></button>
                                     <button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="() => DismissSuggestionAsync(s)">Dismiss<span class="visually-hidden">: @s.Title</span></button>
                                 </span>
                             </li>
@@ -463,6 +464,16 @@
         var s = open == 1 ? "1 open task" : $"{open} open tasks";
         if (repeats > 0) s += repeats == 1 ? ", 1 repeat coming" : $", {repeats} repeats coming";
         return s + (_plan.Unplanned.Count > 0 ? $", {_plan.Unplanned.Count} with no day yet." : ".");
+    }
+
+    private async Task RecurringSuggestion(Suggestion suggestion)
+    {
+        var task = suggestion.TaskId is { } id ? await Life.TaskAsync(id) : null;
+        _editId = task?.Id;
+        var start = suggestion.Date ?? Life.Today;
+        _draft = (task is null ? new TaskEdit { Title = suggestion.Title, Area = "Personal", EstimateMinutes = 15, Notes = suggestion.Reason } : TaskEdit.From(task))
+            with { DueDate = start, RepeatUnit = RepeatUnit.Week, RepeatEvery = 1, RepeatFrom = RepeatFrom.Schedule };
+        _editorOpen = true;
     }
 
     private void OpenEditor(int? id, DateOnly? day)

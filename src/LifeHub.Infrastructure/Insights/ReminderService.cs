@@ -28,7 +28,7 @@ public sealed class ReminderService(IDbContextFactory<LifeHubDbContext> dbFactor
     public async Task<List<Reminder>> OpenAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.Reminders.AsNoTracking().Where(r => r.DoneAt == null)
+        return await db.Reminders.AsNoTracking().Where(r => r.DoneAt == null && r.StoppedAt == null)
             .OrderBy(r => r.Date).ThenBy(r => r.Time).ThenBy(r => r.Id).ToListAsync(ct);
     }
 
@@ -65,7 +65,8 @@ public sealed class ReminderService(IDbContextFactory<LifeHubDbContext> dbFactor
         else
         {
             var after = r.Date > Today ? r.Date : Today;
-            r.Date = ReminderRules.Next(r.Date, r.Repeat, after);
+            r.RepeatAnchor ??= r.Date;
+            r.Date = ReminderRules.Next(r.RepeatAnchor.Value, r.Repeat, after);
         }
         r.SnoozedUntil = null;
         await db.SaveChangesAsync(ct);
@@ -98,6 +99,17 @@ public sealed class ReminderService(IDbContextFactory<LifeHubDbContext> dbFactor
         await db.Reminders.Where(r => r.Id == id).ExecuteUpdateAsync(u => u.SetProperty(r => r.SentFor, whenLocal), ct);
     }
 
+    /// <summary>Stops future occurrences without deleting the reminder's history or its repeat settings.</summary>
+    public async Task StopAsync(int id, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var row = await db.Reminders.FindAsync([id], ct);
+        if (row is null || row.StoppedAt is not null) return;
+        row.StoppedAt = clock.GetUtcNow().UtcDateTime;
+        row.SnoozedUntil = null;
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -125,6 +137,8 @@ public sealed class ReminderService(IDbContextFactory<LifeHubDbContext> dbFactor
         var link = string.IsNullOrWhiteSpace(input.Link) ? null : input.Link.Trim();
         if (!ReminderRules.IsSafeLink(link)) throw new ArgumentException("Links must be a LifeHub page or an https address.", nameof(input));
         r.Title = title.Length > 300 ? title[..300] : title;
+        if (r.Date != input.Date || r.Repeat != input.Repeat || r.RepeatAnchor is null) r.RepeatAnchor = input.Date;
+        r.StoppedAt = null;
         r.Date = input.Date;
         r.Time = input.Time;
         r.Repeat = input.Repeat;
