@@ -37,6 +37,7 @@ try {
   await page.waitForLoadState('networkidle');
   const suggestion = page.getByRole('button', { name: /^Make recurring/ }).first();
   await suggestion.waitFor(); await suggestion.click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Repeat/ }).click();
   await page.locator('#te-repeat').waitFor();
   assert.equal(await page.locator('#te-repeat').inputValue(), 'Week', 'suggestion preselects weekly recurrence');
   assert.ok((await page.locator('#te-title').inputValue()).length > 0, 'suggestion keeps its title');
@@ -48,9 +49,10 @@ try {
   await page.getByRole('button', { name: 'Add chore', exact: true }).click();
   const title = `Browser chore ${width} ${Date.now()}`;
   await page.fill('#te-title', title);
-  await page.keyboard.press('Tab');
-  await page.waitForFunction(() => document.activeElement?.id === 'te-planned');
+  await page.getByRole('dialog').getByRole('button', { name: /^When/ }).click();
+  await page.locator('#te-planned').focus();
   assert.notEqual(await page.locator('#te-planned').evaluate(el => getComputedStyle(el).boxShadow), 'none', 'native date input has a visible keyboard focus ring');
+  await page.getByRole('dialog').getByRole('button', { name: /^Repeat/ }).click();
   await page.getByRole('button', { name: 'Weekly', exact: true }).click();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.locator('#te-title').waitFor({ state: 'hidden' });
@@ -59,6 +61,7 @@ try {
   await page.waitForTimeout(300);
   row = page.locator('.home-list li', { hasText: title }).filter({ has: page.getByRole('button', { name: /^Edit/ }) });
   await row.getByRole('button', { name: /^Edit/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Repeat/ }).click();
   await page.getByRole('button', { name: 'Stop recurring…', exact: true }).click();
   await page.getByRole('button', { name: 'Stop this series', exact: true }).click();
   await page.getByRole('button', { name: 'Stop this series', exact: true }).waitFor({ state: 'hidden' });

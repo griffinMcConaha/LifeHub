@@ -1,5 +1,6 @@
 using System.Data;
 using LifeHub.Core.Calendar;
+using LifeHub.Core.Common;
 using LifeHub.Core.LifeOs;
 using LifeHub.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ public sealed partial class HomeCareService
         return await PackContextAsync(db, ct);
     }
 
-    private async Task<HomePackContext> PackContextAsync(LifeHubDbContext db, CancellationToken ct)
+    internal async Task<HomePackContext> PackContextAsync(LifeHubDbContext db, CancellationToken ct)
     {
         var from = life.Today.AddDays(-LinkedCalendarRules.DaysBack);
         var through = life.Today.AddDays(LinkedCalendarRules.DaysAhead);
@@ -29,12 +30,21 @@ public sealed partial class HomeCareService
         // Read only the matching fields. Calendar URLs, notes, guests and places never enter the preview.
         var tasks = await db.LifeTasks.AsNoTracking()
             .Where(t => (t.State != TaskState.Done && t.State != TaskState.Dropped) || t.RepeatStoppedAt != null
-                || (t.ImportKey != null && t.ImportKey.StartsWith(HomeTaskPacks.ImportPrefix)))
+                || (t.ImportKey != null && (t.ImportKey.StartsWith(HomeTaskPacks.ImportPrefix) || t.ImportKey.StartsWith(TaskRoutines.ImportPrefix))))
             .Select(t => new LifeTask { Id = t.Id, Title = t.Title, Area = t.Area, HomeRoom = t.HomeRoom, State = t.State,
                 ImportKey = t.ImportKey, RepeatUnit = t.RepeatUnit, RepeatEvery = t.RepeatEvery, RepeatFrom = t.RepeatFrom,
                 RepeatStoppedAt = t.RepeatStoppedAt, DueDate = t.DueDate, RepeatAnchor = t.RepeatAnchor }).ToListAsync(ct);
         var events = await db.LinkedEvents.AsNoTracking().Where(e => e.StartDate <= through && e.EndDate > from)
             .Select(e => new HomeCalendarEntry(e.CalendarId, e.Calendar!.Name, e.Title, e.StartDate)).ToListAsync(ct);
+        var startUtc = life.ToUtc(from.ToDateTime(TimeOnly.MinValue));
+        var endUtc = life.ToUtc(through.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        var blocks = await db.ScheduleBlocks.AsNoTracking().Where(b => !b.Skipped && b.StartUtc < endUtc && b.EndUtc > startUtc)
+            .Select(b => new { b.Title, b.StartUtc }).ToListAsync(ct);
+        events.AddRange(blocks.Select(b => new HomeCalendarEntry(-1, "LifeOS schedule", b.Title, LocalTime.DateOf(b.StartUtc, life.Zone))));
+        var routines = await db.RoutineBlocks.AsNoTracking().Where(r => !r.Archived).Select(r => new { r.Title, r.Days }).ToListAsync(ct);
+        for (var day = from; day <= through; day = day.AddDays(1))
+            foreach (var routine in routines.Where(r => r.Days.HasFlag(RoutineDaysExtensions.For(day.DayOfWeek))))
+                events.Add(new(-2, "LifeOS routine", routine.Title, day));
         var calendars = await db.LinkedCalendars.AsNoTracking().OrderBy(c => c.Id)
             .Select(c => new HomeCalendarStatus(c.Name, c.ReadAt, c.Problem != null || c.ReadAt == null || c.ReadAt < staleBefore)).ToListAsync(ct);
         return new(tasks, events, calendars, from, through);

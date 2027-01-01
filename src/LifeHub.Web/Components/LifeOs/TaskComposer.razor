@@ -1,0 +1,65 @@
+@inject LifeOsService Life
+
+<form class="task-composer" @onsubmit="AddAsync" @onsubmit:preventDefault>
+    <label class="field task-composer-title"><span>Capture a task</span><input id="@InputId" class="input" @ref="_input" @bind="_text" @bind:event="oninput" maxlength="500" placeholder="What needs doing?" autocomplete="off" disabled="@_saving" autofocus="@AutoFocus" /></label>
+    <button type="submit" class="btn btn-primary" disabled="@(_saving || string.IsNullOrWhiteSpace(_text))">@(_saving ? "Adding…" : "Add task")</button>
+    <div class="task-composer-options">
+        <label class="field"><span>Add to</span><select class="input" @bind="_place" disabled="@_saving"><option value="inbox">Inbox</option><option value="today">Today</option>@if (Destination is not null) { <option value="context">@DestinationName</option> }</select></label>
+        @if (OnDetails.HasDelegate) { <button type="button" class="btn btn-ghost" disabled="@_saving" @onclick="DetailsAsync">More options</button> }
+        <span class="subtle">Title is enough. An optional 15m or 1h sets the estimate.</span>
+    </div>
+    @if (_error is not null) { <p class="inline-problem" role="alert">@_error</p> }
+    <p class="task-composer-status" role="status">@_status</p>
+</form>
+
+@code {
+    [Parameter] public string InputId { get; set; } = "task-capture";
+    [Parameter] public bool AutoFocus { get; set; }
+    [Parameter] public bool Today { get; set; }
+    [Parameter] public TaskDestination? Destination { get; set; }
+    [Parameter] public string? DestinationName { get; set; }
+    [Parameter] public EventCallback<LifeTask> OnAdded { get; set; }
+    [Parameter] public EventCallback<TaskEdit> OnDetails { get; set; }
+    private ElementReference _input;
+    private string? _text, _status, _error, _context;
+    private string _place = "inbox";
+    private bool _saving, _focusAfterAdd;
+    protected override void OnParametersSet()
+    {
+        var context = Today + ":" + Destination?.Key;
+        if (_context == context) return;
+        _context = context;
+        _place = Destination is not null ? "context" : Today ? "today" : "inbox";
+    }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAfterAdd && !_saving) { _focusAfterAdd = false; await _input.FocusAsync(); }
+    }
+    private TaskEdit Draft()
+    {
+        var quick = LifeOsViews.ParseQuick(_text ?? "");
+        return new() { Title = quick.Title, EstimateMinutes = quick.Minutes,
+            PlannedFor = _place == "today" ? Life.Today : null,
+            Area = _place == "context" ? Destination?.Area : null,
+            ProjectId = _place == "context" ? Destination?.ProjectId : null,
+            State = _place == "context" ? TaskState.Next : null };
+    }
+    private Task DetailsAsync() => OnDetails.InvokeAsync(Draft());
+    public void Clear() { _text = null; _error = null; StateHasChanged(); }
+    private async Task AddAsync()
+    {
+        if (_saving || string.IsNullOrWhiteSpace(_text)) return;
+        _saving = true; _error = null;
+        try
+        {
+            var saved = await Life.SaveTaskAsync(Draft());
+            _status = $"Added {saved.Title}" + (_place == "today" ? " to Today." : _place == "context" ? $" to {DestinationName}." : " to Inbox.");
+            _text = null;
+            await OnAdded.InvokeAsync(saved);
+            _focusAfterAdd = true;
+        }
+        catch (ArgumentException e) { _error = e.Message.Split(" (Parameter", 2)[0]; }
+        catch (Exception e) when (e is not OperationCanceledException) { _error = "The add couldn't be confirmed. Check your tasks before retrying."; }
+        finally { _saving = false; }
+    }
+}

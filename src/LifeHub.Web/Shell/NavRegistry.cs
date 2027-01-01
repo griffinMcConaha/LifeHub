@@ -26,6 +26,8 @@ public static class NavRegistry
     public static readonly NavItem LifeOsWeek = new("Week", "/lifeos/week", Icons.Material.Rounded.CalendarViewWeek, LifeOsModule, Keywords: "schedule plan week days repeat routine gym");
     public static readonly NavItem LifeOsTimeline = new("Timeline", "/lifeos/timeline", Icons.Material.Rounded.Schedule, LifeOsModule, Keywords: "schedule blocks day");
     public static readonly NavItem LifeOsBoard = new("Board", "/lifeos/board", Icons.Material.Rounded.ViewKanban, LifeOsModule, Keywords: "tasks kanban in progress");
+    public static readonly NavItem LifeOsTasks = new("Tasks", "/lifeos/tasks", Icons.Material.Rounded.Checklist, LifeOsModule,
+        [LifeOsBoard], "inbox lists capture organize tasks") { AlsoUnder = ["/lifeos/board"] };
     public static readonly NavItem LifeOsHabits = new("Habits", "/lifeos/habits", Icons.Material.Rounded.Repeat, LifeOsModule, Keywords: "routines rates");
     public static readonly NavItem LifeOsGoals = new("Goals", "/lifeos/goals", Icons.Material.Rounded.Flag, LifeOsModule, Keywords: "projects milestones steps");
     public static readonly NavItem LifeOsReview = new("Weekly review", "/lifeos/review", Icons.Material.Rounded.EventNote, LifeOsModule, Keywords: "week slipped top three");
@@ -37,7 +39,7 @@ public static class NavRegistry
     public static readonly NavItem LifeOsStudy = new("Study", "/lifeos/study", Icons.Material.Rounded.School, LifeOsModule, Keywords: "flashcards cards spaced repetition learn quiz daily skill embedded progress");
 
     public static readonly NavItem LifeOs = new("LifeOS", "/lifeos", Icons.Material.Rounded.TaskAlt, LifeOsModule,
-        [LifeOsToday, LifeOsWeek, LifeOsTimeline, LifeOsBoard, LifeOsHabits, LifeOsGoals, LifeOsHome, LifeOsLabs, LifeOsHealth, LifeOsReview, LifeOsPeople, LifeOsJournal, LifeOsStudy], "tasks habits");
+        [LifeOsToday, LifeOsTasks, LifeOsWeek, LifeOsTimeline, LifeOsHabits, LifeOsGoals, LifeOsHome, LifeOsLabs, LifeOsHealth, LifeOsReview, LifeOsPeople, LifeOsJournal, LifeOsStudy], "tasks habits");
 
     public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums")
     {

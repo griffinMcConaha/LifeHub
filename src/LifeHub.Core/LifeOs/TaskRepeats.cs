@@ -87,7 +87,7 @@ public static class TaskRepeats
             // From completion, the new due date is the new anchor; on a schedule the anchor carries over.
             RepeatAnchor = task.RepeatFrom == RepeatFrom.Completion ? due : task.RepeatAnchor ?? task.DueDate ?? due,
             RepeatedFromId = task.Id,
-            ImportKey = HomeTaskPacks.IsPackKey(task.ImportKey) ? task.ImportKey : null,
+            ImportKey = HomeTaskPacks.IsPackKey(task.ImportKey) || TaskRoutines.IsRoutineKey(task.ImportKey) ? task.ImportKey : null,
             CreatedAt = nowUtc,
         };
     }

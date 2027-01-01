@@ -87,9 +87,9 @@ public static class HomeTaskPacks
     private static bool SameRoom(string? left, string? right) => string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right) || Normalize(left) == Normalize(right);
     private static string? RoomOf(LifeTask task) => task.HomeRoom ?? (task.Area?.StartsWith("Home /", StringComparison.OrdinalIgnoreCase) == true ? task.Area[6..].Trim() : null);
 
-    public static IReadOnlyList<HomePackMatch> Matches(HomeTaskTemplate template, TaskEdit edit, HomePackContext context)
+    public static IReadOnlyList<HomePackMatch> Matches(HomeTaskTemplate template, TaskEdit edit, HomePackContext context, string? stableKey = null)
     {
-        var key = ImportKey(template.Key);
+        var key = stableKey ?? ImportKey(template.Key);
         var tracked = context.Tasks.Where(t => t.ImportKey == key).OrderByDescending(t => t.IsOpen).ThenByDescending(t => t.Id).FirstOrDefault();
         if (tracked is not null) return [new("pack:" + tracked.Id, HomePackMatchKind.AlreadyAdded, tracked.Title,
             tracked.RepeatStoppedAt is not null ? "Previously stopped" : tracked.IsOpen ? "Already in LifeOS" : "Already in task history",
