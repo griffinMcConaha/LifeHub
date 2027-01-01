@@ -48,6 +48,9 @@ try {
   await page.getByRole('button', { name: 'Add chore', exact: true }).click();
   const title = `Browser chore ${width} ${Date.now()}`;
   await page.fill('#te-title', title);
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => document.activeElement?.id === 'te-planned');
+  assert.notEqual(await page.locator('#te-planned').evaluate(el => getComputedStyle(el).boxShadow), 'none', 'native date input has a visible keyboard focus ring');
   await page.getByRole('button', { name: 'Weekly', exact: true }).click();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.locator('#te-title').waitFor({ state: 'hidden' });

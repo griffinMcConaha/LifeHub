@@ -17,3 +17,7 @@ An inactive definition no longer suppresses all charges sharing a merchant word.
 When an unscoped row matches multiple accounts at the same amount, the inferred charges remain visible with their account labels. Inactive definitions do not count as active tracking, so unmatched charges remain in the existing Money review actions; those action keys distinguish accounts. Clarify the existing row's account or product name before relying on its stopped status to exclude an inferred charge. An active definition matching the same candidate also prevents a stale inactive definition from hiding it. This is deliberately conservative; inferred schedules remain estimates.
 
 Regression tests reproduce the reminder restart, erased stopped-task metadata, projected-card write rejection and cross-account/product suppression before the fixes. They also cover unchanged versus changed raw sheet amounts, optional account identity, calendar/delivery exclusions, exports and successor prevention. No database migration or private account data is required.
+
+## Native date/time focus
+
+WebKit can focus a date-field segment without matching `:focus-visible` on the input element. Date/time controls now use the shared focus ring when `:focus-within` matches, so the host remains visibly focused for keyboard users. Real-browser checks cover planned/due dates and reminder time in both themes and at phone/desktop widths.
