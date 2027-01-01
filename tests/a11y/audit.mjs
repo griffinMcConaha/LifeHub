@@ -126,7 +126,16 @@ const screens = [
   { name: 'Finance recurring', path: '/finance/recurring' },
   { name: 'Finance money review', path: '/finance/review' },
   { name: 'Home care', path: '/lifeos/home' },
-  { name: 'Home care, starter chooser', path: '/lifeos/home', then: async p => { await p.getByRole('button', { name: 'Choose starter chores', exact: true }).click(); await settle(p, 300); } },
+  { name: 'Home care, task packs', path: '/lifeos/home', then: async p => { await p.getByRole('button', { name: 'Choose task pack', exact: true }).click(); await settle(p, 300); } },
+  { name: 'Home care, adjusted pack', path: '/lifeos/home', then: async p => {
+    await p.getByRole('button', { name: 'Choose task pack', exact: true }).click();
+    await p.locator('#home-pack-picker').selectOption('reset');
+    const item = p.locator('[aria-labelledby="pack-title-reset-closet"]');
+    await item.locator('.home-pack-edit summary').click();
+    await item.locator('.home-pack-select').check();
+    await item.getByLabel('Comes back', { exact: true }).selectOption('Month');
+    await settle(p, 300);
+  } },
   { name: 'Home care, chore editor', path: '/lifeos/home', then: async p => { await p.getByRole('button', { name: 'Add chore', exact: true }).click(); await settle(p, 300); } },
   { name: 'Home care, storage note', path: '/lifeos/home', then: async p => { await p.getByRole('button', { name: 'Add storage note', exact: true }).click(); await settle(p, 300); } },
   { name: 'Debugging labs', path: '/lifeos/study/labs' },

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LifeHub.Infrastructure.LifeOs;
 
-public sealed class HomeCareService(IDbContextFactory<LifeHubDbContext> factory, LifeOsService life)
+public sealed partial class HomeCareService(IDbContextFactory<LifeHubDbContext> factory, LifeOsService life)
 {
     public async Task<List<LifeTask>> TasksAsync(CancellationToken ct = default)
     {
@@ -14,15 +14,9 @@ public sealed class HomeCareService(IDbContextFactory<LifeHubDbContext> factory,
 
     public async Task AddStartersAsync(IEnumerable<string> keys, CancellationToken ct = default)
     {
-        var existing = await TasksAsync(ct);
-        foreach (var starter in HomeCare.Starters.Where(s => keys.Contains(s.Key)))
-        {
-            // Stopped starters stay stopped; reloading the chooser doesn't bring them back.
-            if (existing.Any(t => t.Title == starter.Title && t.HomeRoom == starter.Room)) continue;
-            await life.SaveTaskAsync(new TaskEdit { Title = starter.Title, Area = HomeCare.Area, HomeRoom = starter.Room,
-                HomeEffort = starter.Effort, EstimateMinutes = starter.Minutes, DueDate = life.Today,
-                RepeatUnit = starter.Unit, RepeatEvery = starter.Every, RepeatFrom = RepeatFrom.Completion }, ct);
-        }
+        var selections = HomeTaskPacks.All.Single(p => p.Key == "everyday").Tasks.Where(t => keys.Contains(t.Key))
+            .Select(t => new HomePackSelection(t.Key, t.Draft(life.Today), [])).ToList();
+        if (selections.Count > 0) await AddPackAsync(selections, ct);
     }
 
     public async Task<List<HomeStorage>> StorageAsync(CancellationToken ct = default)
