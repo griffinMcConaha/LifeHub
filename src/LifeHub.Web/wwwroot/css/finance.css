@@ -23,7 +23,6 @@
 .fin-soon { color: var(--status-warning); }
 .fin-late { color: var(--status-danger); font-weight: 600; }
 .fin-paid { color: var(--status-success); }
-.fin-inactive { opacity: .75; }
 .fin-inactive .fin-strong { text-decoration: line-through; }
 
 /* Bills keep a usable name column even with a long date and a write action. */
