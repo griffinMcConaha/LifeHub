@@ -21,7 +21,10 @@ public sealed record FinanceTransaction(
     string? BudgetSection,
     string? Notes)
 {
-    /// <summary>Money in shows with a plus; everything else as money out (transfers included, as plain text).</summary>
+    /// <summary>A transfer has no direction in the sheet; it is displayed neutrally, outside income and outflow totals.</summary>
+    public bool IsTransfer => string.Equals(Type, "Transfer", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Income and refunds are money in. Transfers are handled separately.</summary>
     public bool IsIncome => string.Equals(Type, "Income", StringComparison.OrdinalIgnoreCase)
         || string.Equals(Type, "Refund", StringComparison.OrdinalIgnoreCase);
 

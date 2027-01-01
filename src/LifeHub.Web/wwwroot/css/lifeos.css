@@ -297,3 +297,13 @@
 .lo-review-compare summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .lo-advice { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); overflow-wrap: anywhere; }
 .lo-advice a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+/* Health trends: readable at phone widths and at enlarged text sizes. */
+.health-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--space-4); margin-bottom: var(--space-4); }
+.health-value { font-size: var(--font-size-xl); font-weight: 600; margin-block: var(--space-2); }
+.health-value .subtle { font-size: var(--font-size-sm); font-weight: 400; }
+.health-weeks { list-style: none; margin: 0; padding: 0; }
+.health-weeks li { padding-block: var(--space-3); border-top: 1px solid var(--border-decorative); }
+.health-weeks h3, .health-weeks p { margin: 0 0 var(--space-1); }
+.health-history > summary { min-height: 44px; cursor: pointer; font-weight: 600; }
+.health-history { margin-block: var(--space-4); }

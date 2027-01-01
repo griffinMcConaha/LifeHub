@@ -49,6 +49,22 @@ A self-hosted personal platform: one signed-in shell with three modules, a share
   LifeHub uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs.
 - **Propose, don't execute.** Lookups only ever *suggest* releases; you pick the pressing.
 
+### Health and money reviews
+
+**LifeOS → Health trends** compares the last seven days with the previous seven, shows four weeks
+of sleep and movement, and lists daily readings. Missing readings stay missing; a comparison needs
+at least three logged days in each week. It uses the existing Apple Health Shortcut and check-ins.
+The **Weekly summary** button opens the Sunday review.
+
+**Finance → Money review** brings together categorization, overdue bill records, dated balances,
+low checking forecasts, unusual charges and recurring-charge changes. **Add task** explicitly adds
+an item to the LifeOS inbox; reading the page changes nothing. Savings-goal timelines use only the
+sheet's monthly contribution plans. Cash flow can look 30, 60 or 90 days ahead, with exclusions shown.
+Transfers have no inferred direction and are separate from the transaction list's in/out totals.
+
+Direct native HealthKit and bank connections are explored in [docs/direct-connections.md](docs/direct-connections.md).
+They are not active integrations; the current data sources remain Shortcuts and Google Sheets.
+
 ## Stack
 
 | Layer | Choice |

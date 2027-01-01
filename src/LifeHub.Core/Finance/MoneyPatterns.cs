@@ -276,20 +276,23 @@ public static class MoneyPatterns
 
         // Unpaid bills from the bill calendar (late ones count today).
         var billsWithoutAmount = 0;
-        var billKeys = new List<string>();
         foreach (var b in snapshot.Bills.Where(b => !b.Paid && b.DueDate is { } d && d <= to
                      && !string.Equals(b.Status, "Inactive", StringComparison.OrdinalIgnoreCase)))
         {
             if (b.Amount is not { } amount) { billsWithoutAmount++; continue; }
             var due = b.DueDate!.Value < today ? today : b.DueDate.Value;
             events.Add((due, b.Name, -amount, CashFlowSource.Bill));
-            billKeys.Add(MerchantKey(b.Name));
         }
 
         // Charges seen repeating in the transactions: those on a card are paid with the card bill, not from checking.
         var repeating = RepeatingCharges(snapshot, today, includeTransfers: true);
         bool OnCard(string name) => repeating.Any(r => !names.Contains(r.Account ?? "") && SameCharge(r.Key, MerchantKey(name)));
-        bool InBills(string key) => billKeys.Any(k => SameCharge(k, key));
+        // A bill covers one occurrence, not every future month in a longer forecast.
+        // Include paid bills too: an occurrence already paid must not be projected again.
+        bool CoveredByBill(string key, DateOnly date, Cadence? cadence) => snapshot.Bills.Any(b =>
+            b.DueDate is { } due && !string.Equals(b.Status, "Inactive", StringComparison.OrdinalIgnoreCase)
+            && SameCharge(MerchantKey(b.Name), key)
+            && (cadence == Cadence.Monthly ? due.Year == date.Year && due.Month == date.Month : Math.Abs(due.DayNumber - date.DayNumber) <= 3));
 
         // The sheet's recurring table, for charges the bill calendar doesn't already cover.
         var recurringKeys = new List<string>();
@@ -297,7 +300,7 @@ public static class MoneyPatterns
         {
             var key = MerchantKey(r.Name);
             recurringKeys.Add(key);
-            if (InBills(key) || OnCard(r.Name)) continue;
+            if (OnCard(r.Name)) continue;
             var cadence = r.Cadence?.ToUpperInvariant() switch
             {
                 "WEEKLY" => Cadence.Weekly,
@@ -306,14 +309,14 @@ public static class MoneyPatterns
                 _ => null,
             };
             for (var d = r.NextDate!.Value; d <= to; d = cadence is { } c ? Next(d, c) : to.AddDays(1))
-                if (d > today) events.Add((d, r.Name, -r.Amount, CashFlowSource.Recurring));
+                if (d > today && !CoveredByBill(key, d, cadence)) events.Add((d, r.Name, -r.Amount, CashFlowSource.Recurring));
         }
 
         // Repeating payments out of checking that neither table covers.
-        foreach (var r in repeating.Where(r => names.Contains(r.Account ?? "") && !InBills(r.Key) && !recurringKeys.Any(k => SameCharge(k, r.Key))))
+        foreach (var r in repeating.Where(r => names.Contains(r.Account ?? "") && !recurringKeys.Any(k => SameCharge(k, r.Key))))
         {
             for (var d = r.NextExpected; d <= to; d = Next(d, r.Cadence))
-                if (d > today) events.Add((d, r.Name, -r.Amount, CashFlowSource.Repeating));
+                if (d > today && !CoveredByBill(r.Key, d, r.Cadence)) events.Add((d, r.Name, -r.Amount, CashFlowSource.Repeating));
         }
 
         var running = start;

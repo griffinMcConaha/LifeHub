@@ -42,7 +42,9 @@ public static class HealthImport
         var from = Utc(day.AddDays(-1).ToDateTime(new TimeOnly(12, 0)), zone);
         var to = Utc(day.ToDateTime(new TimeOnly(12, 0)), zone);
 
-        var list = samples.Where(s => s.End > s.Start).ToList();
+        // Decide whether asleep stages exist inside this night's window. A stage from another
+        // night must not suppress the in-bed fallback for an iPhone-only night.
+        var list = samples.Where(s => s.End > s.Start && s.End > from && s.Start < to).ToList();
         var asleep = list.Where(s => Kind(s.Stage) == StageKind.Asleep).ToList();
         var counted = asleep.Count > 0 ? asleep : list.Where(s => Kind(s.Stage) == StageKind.InBed).ToList();
 

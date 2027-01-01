@@ -16,7 +16,9 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
     /// <summary>The Budget section each category already uses in the sheet, for rows whose section is typed, not a formula.</summary>
     private Dictionary<string, string> _sectionByCategory = new(StringComparer.OrdinalIgnoreCase);
     private const string BudgetSectionColumn = "Budget section";
-    private string? _billNameColumn;
+    private Dictionary<string, string> _billColumns = new(StringComparer.OrdinalIgnoreCase);
+    private int? _txHeaderRow;
+    private int? _billHeaderRow;
 
     public string Name => $"{options.DisplayName} (Google Sheets)";
 
@@ -43,8 +45,11 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
                 // No Dashboard tab (or it was renamed): the pages lead with LifeHub's own sentence instead.
             }
             var snapshot = BudgetSheet.Parse(tabs, clock.GetUtcNow(), Name);
+            _txColumns = new(StringComparer.OrdinalIgnoreCase);
+            _txHeaderRow = null;
             if (tabs.TryGetValue(BudgetSheet.TransactionsTab, out var grid))
             {
+                _txHeaderRow = SheetTable.HeaderRow(grid, ["Date", "Description", "Amount", "Category"])?.Index + 1;
                 var first = SheetTable.Read(grid, ["Date", "Description", "Amount", "Category"], "Date").FirstOrDefault();
                 if (first is not null)
                 {
@@ -59,9 +64,17 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
                     && !string.Equals(section, "Uncategorized", StringComparison.OrdinalIgnoreCase))
                 .GroupBy(t => t.Category!, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.GroupBy(t => t.BudgetSection!).OrderByDescending(x => x.Count()).First().Key, StringComparer.OrdinalIgnoreCase);
+            _billColumns = new(StringComparer.OrdinalIgnoreCase);
+            _billHeaderRow = null;
             if (tabs.TryGetValue(BudgetSheet.BillsTab, out var bills))
             {
-                _billNameColumn = SheetTable.Read(bills, ["Name", "Due date", "Paid"], "Name").FirstOrDefault()?.ColumnLetter("Name");
+                _billHeaderRow = SheetTable.HeaderRow(bills, ["Name", "Due date", "Paid"])?.Index + 1;
+                var first = SheetTable.Read(bills, ["Name", "Due date", "Paid"], "Name").FirstOrDefault();
+                if (first is not null)
+                    _billColumns = new[] { "Name", "Amount", "Due date", "Paid" }
+                        .Select(c => (c, letter: first.ColumnLetter(c)))
+                        .Where(x => x.letter is not null)
+                        .ToDictionary(x => x.c, x => x.letter!, StringComparer.OrdinalIgnoreCase);
             }
             return snapshot;
         }
@@ -86,6 +99,8 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
         var row = transaction.SheetRow;
         try
         {
+            if (!await HeadersMatchAsync(tab, _txHeaderRow, _txColumns, cancellationToken))
+                return new(WriteOutcome.RowChanged, "The transaction columns changed. Nothing was written; read the sheet again.");
             // 1. Is this still the same transaction? (A sort or an inserted row would move it.)
             var date = await CellAsync($"{tab}!{dateCol}{row}", formulas: false, cancellationToken);
             var desc = await CellAsync($"{tab}!{descCol}{row}", formulas: false, cancellationToken);
@@ -114,14 +129,14 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             // 4. Write.
             foreach (var (col, value) in targets)
             {
-                await client.UpdateAsync(_id, $"{tab}!{col}{row}", [[value]], cancellationToken);
+                await client.UpdateAsync(_id, $"{tab}!{col}{row}", [[Literal(value)]], cancellationToken);
             }
             return new(WriteOutcome.Written, $"{transaction.Description}: {category}" + (needWant is null ? "" : $", {needWant}"));
         }
         catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
         {
             LogWriteFailed(logger, "categorize", (e as SheetsException)?.Status ?? 0);
-            return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't reach Google Sheets. Nothing was written.");
+            return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't confirm the Google Sheets update. Read the sheet again before retrying; some cells may have changed.");
         }
     }
 
@@ -129,12 +144,20 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
     {
         ArgumentNullException.ThrowIfNull(bill);
         if (!CanWrite) return new(WriteOutcome.ReadOnly, "Writing to the sheet is turned off (Finance:AllowWrites).");
-        if (bill.PaidColumn is null || _billNameColumn is null) return new(WriteOutcome.Failed, "The Paid column wasn't found. Read the sheet again first.");
+        if (bill.PaidColumn is null || !_billColumns.TryGetValue("Name", out var nameColumn)
+            || !_billColumns.TryGetValue("Amount", out var amountColumn) || !_billColumns.TryGetValue("Due date", out var dueColumn)
+            || !_billColumns.TryGetValue("Paid", out var paidColumn) || paidColumn != bill.PaidColumn)
+            return new(WriteOutcome.Failed, "The bill columns changed or weren't found. Read the sheet again first.");
         var tab = Quote(BudgetSheet.BillsTab);
         try
         {
-            var name = await CellAsync($"{tab}!{_billNameColumn}{bill.SheetRow}", formulas: false, cancellationToken);
-            if (!string.Equals(name?.Trim(), bill.Name, StringComparison.Ordinal))
+            if (!await HeadersMatchAsync(tab, _billHeaderRow, _billColumns, cancellationToken))
+                return new(WriteOutcome.RowChanged, "The bill columns changed. Nothing was written; read the sheet again.");
+            var name = await CellAsync($"{tab}!{nameColumn}{bill.SheetRow}", formulas: false, cancellationToken);
+            var amount = await CellAsync($"{tab}!{amountColumn}{bill.SheetRow}", formulas: false, cancellationToken);
+            var due = await CellAsync($"{tab}!{dueColumn}{bill.SheetRow}", formulas: false, cancellationToken);
+            if (!string.Equals(name?.Trim(), bill.Name, StringComparison.Ordinal)
+                || SheetValues.Money(amount) != bill.Amount || SheetValues.Date(due) != bill.DueDate)
                 return new(WriteOutcome.RowChanged, "That bill moved in the sheet since it was shown. Nothing was written; the list has been refreshed.");
             var cell = $"{tab}!{bill.PaidColumn}{bill.SheetRow}";
             if ((await CellAsync(cell, formulas: true, cancellationToken))?.StartsWith('=') == true)
@@ -145,7 +168,7 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
         catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
         {
             LogWriteFailed(logger, "mark paid", (e as SheetsException)?.Status ?? 0);
-            return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't reach Google Sheets. Nothing was written.");
+            return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't confirm the Google Sheets update. Read the sheet again before retrying; some cells may have changed.");
         }
     }
 
@@ -185,7 +208,7 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
         catch (Exception e) when (e is SheetsException or HttpRequestException or TaskCanceledException or Polly.ExecutionRejectedException)
         {
             LogWriteFailed(logger, "append", (e as SheetsException)?.Status ?? 0);
-            return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't reach Google Sheets. Nothing was written.");
+            return new(WriteOutcome.Failed, e is SheetsException s ? s.Message : "Couldn't confirm the Google Sheets update. Read the sheet again before retrying; some cells may have changed.");
         }
     }
 
@@ -213,7 +236,14 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             _ => null,
         };
         if (templateCell?.StartsWith('=') == true && value is null or "") return MoveFormula(templateCell, templateRow, newRow);
-        return value ?? "";
+        return value is string text ? Literal(text) : value ?? "";
+    }
+
+    /// <summary>Untrusted mail and typed labels are text, even when Sheets' USER_ENTERED mode could read a formula.</summary>
+    internal static string Literal(string text)
+    {
+        var trimmed = text.TrimStart();
+        return trimmed.Length > 0 && trimmed[0] is '=' or '+' or '-' or '@' ? "'" + text : text;
     }
 
     /// <summary>"=IF(A956="",…C956…)" for row 958: references to the template's own row move with it; absolute ones ($A$5) don't.</summary>
@@ -230,6 +260,20 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
     {
         var grid = await client.GetAsync(_id, range, formulas, ct);
         return grid.Count > 0 && grid[0].Count > 0 ? grid[0][0] : null;
+    }
+
+    private async Task<bool> HeadersMatchAsync(string tab, int? row, IReadOnlyDictionary<string, string> columns, CancellationToken ct)
+    {
+        if (row is null || columns.Count == 0) return false;
+        var header = (await client.GetAsync(_id, $"{tab}!A{row}:Z{row}", formulas: false, ct)).FirstOrDefault();
+        if (header is null) return false;
+        foreach (var (name, column) in columns)
+        {
+            var index = 0;
+            foreach (var c in column) index = index * 26 + c - 'A' + 1;
+            if (index > header.Count || !string.Equals(header[index - 1]?.Trim(), name, StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        return true;
     }
 
     private static string Quote(string tab) => "'" + tab.Replace("'", "''", StringComparison.Ordinal) + "'";

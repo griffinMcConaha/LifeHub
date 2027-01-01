@@ -1,0 +1,72 @@
+@page "/lifeos/health"
+@inject LifeOsService Life
+@using LifeHub.Core.Common
+
+<PageFrame Title="Health trends" Lead="The last 28 days, from Apple Health and your daily check-ins." Class="lifeos">
+    <Actions>
+        <a class="btn" href="/lifeos">Daily check-in</a>
+        <a class="btn" href="/insights/week">Weekly summary</a>
+    </Actions>
+    <ChildContent>
+        @if (_view is null)
+        {
+            <PageLoading />
+        }
+        else
+        {
+            var v = _view;
+            <p class="subtle">@(v.LastImportUtc is { } imported ? $"Last Health import: {LocalTime.From(imported, Life.Zone).ToString("MMM d, yyyy h:mm tt", Us)}." : "No Apple Health import in this window. Manual check-ins still appear here.")</p>
+            <div class="health-metrics">
+                @foreach (var m in v.Metrics)
+                {
+                    <section class="card health-metric" aria-label="@m.Label">
+                        <h2 class="card-title">@m.Label</h2>
+                        <p class="health-value num">@(m.Current is { } n ? n.ToString("0.#", Us) : "—") <span class="subtle">@m.Unit</span></p>
+                        <p class="subtle">@m.CurrentDays of 7 days logged, including today.</p>
+                        <p>@(m.Change is { } change ? $"{(change > 0 ? "+" : "")}{change.ToString("0.#", Us)} {m.Unit} versus the previous 7 days ({m.PreviousDays} logged)." : "A comparison needs at least 3 logged days in each week.")</p>
+                    </section>
+                }
+            </div>
+            <section class="card" aria-labelledby="health-week-title">
+                <h2 class="card-title" id="health-week-title">Four-week summary</h2>
+                <p class="subtle">Missing days stay missing. Movement totals cover logged days only; this week includes today so far.</p>
+                <ul class="health-weeks">
+                    @foreach (var w in v.Weeks.Reverse())
+                    {
+                        <li>
+                            <h3>@w.From.ToString("MMM d", Us) – @w.To.ToString("MMM d", Us)</h3>
+                            <p class="num">@(w.Sleep is { } sleep ? $"{sleep.ToString("0.#", Us)}h sleep/night" : "No sleep logged") · @w.Nights nights</p>
+                            <p class="num">@w.Movement minutes moving · @w.MovementDays days logged</p>
+                        </li>
+                    }
+                </ul>
+            </section>
+            <details class="card health-history">
+                <summary>Daily readings (@v.Days.Count days logged)</summary>
+                @if (v.Days.Count == 0) { <p class="muted">Log a check-in or send your first Apple Health import to start a trend.</p> }
+                <ul class="health-weeks">
+                    @foreach (var d in v.Days.Reverse())
+                    {
+                        <li>
+                            <h3>@d.Date.ToString("ddd, MMM d", Us)</h3>
+                            <p class="num">Sleep: @(d.SleepHours?.ToString("0.#", Us) ?? "—") h · Movement: @(d.MovementMinutes?.ToString(Us) ?? "—") min</p>
+                            <p class="num subtle">Resting HR: @(d.RestingHeartRate?.ToString(Us) ?? "—") bpm · HRV: @(d.HeartRateVariability?.ToString(Us) ?? "—") ms</p>
+                        </li>
+                    }
+                </ul>
+            </details>
+            <section class="card">
+                <h2 class="card-title">Connect Apple Health</h2>
+                <p>Your existing iPhone Shortcut can send sleep, exercise minutes, resting heart rate and HRV to LifeHub. Manual entries take priority. A browser cannot read your iPhone's HealthKit store directly.</p>
+                <div class="row"><a class="btn" href="/settings/tokens">Shortcuts access</a><a class="btn" href="https://github.com/griffinMcConaha/LifeHub/blob/main/docs/apple-health.md" target="_blank" rel="noopener noreferrer">Setup instructions</a></div>
+                <p class="subtle card-note">These are descriptive trends, not diagnoses. Energy is an app estimate, not an Apple score. Higher or lower heart readings are shown without judging them as better or worse.</p>
+            </section>
+        }
+    </ChildContent>
+</PageFrame>
+
+@code {
+    private static readonly CultureInfo Us = CultureInfo.InvariantCulture;
+    private HealthTrendView? _view;
+    protected override async Task OnInitializedAsync() => _view = HealthTrends.Build(await Life.RecentCheckInsAsync(HealthTrends.WindowDays), Life.Today);
+}

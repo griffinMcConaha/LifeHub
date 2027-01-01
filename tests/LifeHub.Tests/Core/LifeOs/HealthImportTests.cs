@@ -10,6 +10,16 @@ public class HealthImportTests
     private static List<SleepSample> Lines(string text) => HealthImport.ParseLines(text).Samples;
 
     [Fact]
+    public void A_stage_from_another_night_does_not_suppress_tonights_in_bed_fallback()
+    {
+        var samples = Lines("""
+            2026-12-15T23:00:00-05:00|2026-12-16T07:00:00-05:00|Core
+            2026-12-16T23:00:00-05:00|2026-12-17T07:00:00-05:00|In Bed
+            """);
+        Assert.Equal(8m, HealthImport.SleepHours(samples, Day, NewYork));
+    }
+
+    [Fact]
     public void Watch_and_phone_samples_that_overlap_count_once()
     {
         var samples = Lines("""

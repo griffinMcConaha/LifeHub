@@ -139,6 +139,8 @@ public sealed class SampleFinanceSource(TimeProvider clock) : IFinanceSource
         Add(today.AddDays(-3), "Sunoco 2231", 41.02m, "Expense", null, "Rewards card", null, "");
         Add(today.AddDays(-2), "STEAM PURCHASE", 19.99m, "Expense", null, "Rewards card", null, "");
         Add(today.AddDays(-1), "VENMO PAYMENT 1042", 25.00m, "Expense", null, "Checking", null, "");
+        rows[^1] = rows[^1] with { Notes = "Shared dinner with friends. This fictional note is intentionally long enough to exercise the expandable transaction preview on a narrow phone screen without overlapping the category and account below it." };
+        Add(today, "Wallet cashout", 45.00m, "Transfer", null, "Checking", null, "Excluded");
         return rows;
     }
 

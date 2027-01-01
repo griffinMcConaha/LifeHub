@@ -56,6 +56,11 @@ public sealed class SheetsFinanceSourceTests
                 return Json(new { });
             }
             var formulas = url.Contains("valueRenderOption=FORMULA", StringComparison.Ordinal);
+            if (range.Contains(':', StringComparison.Ordinal))
+            {
+                var (cells, column) = Locate(range[..range.IndexOf(':', StringComparison.Ordinal)]);
+                return Json(new { range, values = new[] { cells.Skip(column).ToArray() } });
+            }
             var cell = Get(range);
             if (formulas && FormulaCells.Contains(range)) cell = "=VLOOKUP(B5,Rules!A:D,4,FALSE)";
             return Json(new { range, values = new[] { new[] { cell } } });
@@ -209,6 +214,31 @@ public sealed class SheetsFinanceSourceTests
         Assert.True((await source.ReadAsync(default)).Bills.Single(b => b.Name == "Student loan").Paid);
     }
 
+    [Theory]
+    [InlineData(0, "A different bill")]
+    [InlineData(1, "$99.00")]
+    [InlineData(2, "1/11/2027")]
+    public async Task A_changed_bill_occurrence_is_not_marked_paid(int column, string replacement)
+    {
+        var (source, google, _) = Create();
+        var bill = (await source.ReadAsync(default)).Bills.Single(b => b.Name == "Student loan");
+        google.Tabs["Recurring Bills"][bill.SheetRow - 1][column] = replacement;
+        var result = await source.MarkBillPaidAsync(bill, default);
+        Assert.Equal(WriteOutcome.RowChanged, result.Outcome);
+        Assert.DoesNotContain(google.Calls, c => c.Method == "PUT");
+    }
+
+    [Fact]
+    public async Task A_reordered_category_column_cannot_receive_a_stale_write()
+    {
+        var (source, google, _) = Create();
+        var row = (await source.ReadAsync(default)).Transactions.Single(t => t.Description == "STEAM PURCHASE");
+        google.Tabs["Transactions"][3][4] = "Need / Want";
+        var result = await source.CategorizeAsync(row, "Video games", "Want", default);
+        Assert.Equal(WriteOutcome.RowChanged, result.Outcome);
+        Assert.DoesNotContain(google.Calls, c => c.Method == "PUT");
+    }
+
     [Fact]
     public async Task Access_refused_shows_how_to_share_the_sheet_and_no_numbers()
     {
@@ -269,5 +299,25 @@ public sealed class SheetsFinanceSourceTests
         var (key, problem) = FinanceServices.ReadKey(new FinanceOptions { SpreadsheetId = SheetId, ServiceAccountKeyFile = "/nowhere/key.json" });
         Assert.Null(key);
         Assert.Contains("wasn't found", problem, StringComparison.Ordinal);
+    }
+}
+
+public class SheetLiteralTests
+{
+    [Theory]
+    [InlineData("=1+1", "'=1+1")]
+    [InlineData("  =1+1", "'  =1+1")]
+    [InlineData("+label", "'+label")]
+    [InlineData("@label", "'@label")]
+    [InlineData("Groceries", "Groceries")]
+    public void Imported_text_cannot_become_a_formula(string value, string expected) =>
+        Assert.Equal(expected, SheetsFinanceSource.Literal(value));
+
+    [Fact]
+    public void A_mail_description_is_literal_but_the_existing_sheet_formula_is_carried_down()
+    {
+        var row = new NewTransaction(new DateOnly(2026, 12, 31), "=1+1", 12m, "Expense", null, null, null, null, "Mail", "");
+        Assert.Equal("'=1+1", SheetsFinanceSource.Cell("Description", row, null, 5, 6));
+        Assert.Equal("=A6", SheetsFinanceSource.Cell("Net spending", row, "=A5", 5, 6));
     }
 }

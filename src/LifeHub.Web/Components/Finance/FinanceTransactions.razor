@@ -12,7 +12,8 @@
         var accounts = s.Transactions.Select(t => t.Account).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
         var list = Sorted(FinanceViews.Filter(s, new TransactionFilter(_query, _category, _account, ParseMonth(Month), _onlyNeeds)));
         var moneyIn = list.Where(t => t.IsIncome).Sum(t => t.Amount);
-        var moneyOut = list.Where(t => !t.IsIncome).Sum(t => t.Amount);
+        var moneyOut = list.Where(t => !t.IsIncome && !t.IsTransfer).Sum(t => t.Amount);
+        var transfers = list.Where(t => t.IsTransfer).Sum(t => t.Amount);
 
         <section class="card">
             <div class="fin-tools">
@@ -52,7 +53,7 @@
                 </div>
             </div>
 
-            <p class="subtle num" role="status">@list.Count transactions, in <span class="fin-in">+@Cash.Amount(moneyIn)</span>, out @Cash.Amount(-moneyOut)</p>
+            <p class="subtle num" role="status">@list.Count transactions, in <span class="fin-in">+@Cash.Amount(moneyIn)</span>, out @Cash.Amount(-moneyOut)@if (transfers > 0) { <text>, transfers @Cash.Amount(transfers) (direction not specified)</text> }</p>
 
             @if (list.Count == 0)
             {
@@ -78,7 +79,14 @@
                                         {
                                             if (note.Length > 70)
                                             {
-                                                <details class="fin-note-more"><summary class="subtle fin-note fin-clamp1">@note</summary><span class="subtle fin-note">@note</span></details>
+                                                <details class="fin-note-more">
+                                                    <summary class="subtle fin-note">
+                                                        <span class="fin-note-preview fin-clamp">@note</span>
+                                                        <span class="fin-more-label fin-note-show">Read note<span class="visually-hidden"> for @t.Description</span></span>
+                                                        <span class="fin-more-label fin-note-hide">Hide note<span class="visually-hidden"> for @t.Description</span></span>
+                                                    </summary>
+                                                    <p class="subtle fin-note">@note</p>
+                                                </details>
                                             }
                                             else
                                             {
@@ -90,13 +98,20 @@
                                         {
                                             <a class="fin-needs" href="/finance#to-review"><Icon Path="@Icons.Material.Rounded.Schedule" />Needs a category</a>
                                         }
-                                        else
+                                        else if (!string.IsNullOrWhiteSpace(t.Category))
                                         {
                                             <span class="fin-tag">@t.Category</span>
                                         }
+                                        else
+                                        {
+                                            <span class="subtle"><span aria-hidden="true">—</span><span class="visually-hidden">No category</span></span>
+                                        }
                                     </td>
                                     <td class="subtle" data-label="Account">@t.Account</td>
-                                    <td class="n num fin-strong @(t.IsIncome ? "fin-in" : null)" data-label="Amount">@Cash.Signed(t.Amount, t.IsIncome)</td>
+                                    <td class="n num fin-strong @(t.IsIncome ? "fin-in" : null)" data-label="Amount">
+                                        @(t.IsTransfer ? Cash.Amount(t.Amount) : Cash.Signed(t.Amount, t.IsIncome))
+                                        @if (t.IsTransfer) { <span class="fin-note subtle">Transfer</span> }
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -130,13 +145,25 @@
 
     private int ActiveFilters => new[] { !string.IsNullOrEmpty(_category), !string.IsNullOrEmpty(_account), !string.IsNullOrEmpty(Month), _onlyNeeds, _sort != "new" }.Count(x => x);
 
-    protected override Task OnInitializedAsync()
+    private bool _parametersApplied;
+    private string? _lastCategory;
+    private string? _lastSearch;
+    private string? _lastMonth;
+
+    protected override Task OnInitializedAsync() => LoadAsync(false);
+
+    protected override void OnParametersSet()
     {
-        // A link from an insight card can open the list already filtered to one category.
-        if (!string.IsNullOrWhiteSpace(Category)) _category = Category;
-        if (!string.IsNullOrWhiteSpace(Search)) _query = Search;
-        _filtersOpen = ActiveFilters > 0;
-        return LoadAsync(false);
+        // Ask can navigate to another query on this same page without recreating the component.
+        if (!_parametersApplied || Category != _lastCategory) _category = Category;
+        if (!_parametersApplied || Search != _lastSearch) _query = Search;
+        if (!_parametersApplied || Category != _lastCategory || Search != _lastSearch || Month != _lastMonth)
+        {
+            _shown = 200;
+            _filtersOpen = ActiveFilters > 0;
+        }
+        (_lastCategory, _lastSearch, _lastMonth) = (Category, Search, Month);
+        _parametersApplied = true;
     }
 
     private async Task LoadAsync(bool refresh)

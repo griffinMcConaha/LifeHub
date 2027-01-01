@@ -171,7 +171,7 @@
     private RenderFragment BillRow(UpcomingBill b, DateOnly today) => __builder =>
     {
         var days = b.DueDate!.Value.DayNumber - today.DayNumber;
-        <li>
+        <li class="fin-bill">
             <span class="fin-when num">@Cash.Date(b.DueDate.Value, today)</span>
             <span class="fin-grow"><span class="fin-strong">@b.Name</span>
                 @if (b.Paid)
@@ -183,7 +183,7 @@
                     <span class="@(days < 0 ? "fin-late" : days <= 3 ? "fin-soon" : "subtle")">@if (days <= 3) { <Icon Path="@Icons.Material.Rounded.Schedule" /> }@Cash.DueIn(b.DueDate.Value, today)@(b.Type is null ? "" : ", " + b.Type)</span>
                 }
             </span>
-            <span class="num">@(b.Amount is { } amt ? Cash.Amount(amt) : "—")</span>
+            <span class="num fin-bill-amount">@(b.Amount is { } amt ? Cash.Amount(amt) : "—")</span>
             @if (!b.Paid && Store.Source.CanWrite && b.PaidColumn is not null)
             {
                 <button type="button" class="btn btn-sm" @onclick="() => { _confirm = b; _problem = null; }">Mark paid<span class="visually-hidden">: @b.Name</span></button>

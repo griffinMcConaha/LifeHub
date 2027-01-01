@@ -110,6 +110,53 @@ public sealed class FinanceStoreTests
         Assert.True((await store.GetAsync(default)).Bills.Single(b => b.SheetRow == bill.SheetRow).Paid);
     }
 
+    private sealed class PausedReadSource(IFinanceSource inner) : IFinanceSource
+    {
+        public bool Pause { get; set; }
+        public bool Writing { get; private set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public string Name => inner.Name;
+        public bool IsSample => inner.IsSample;
+        public bool CanWrite => inner.CanWrite;
+        public async Task<FinanceSnapshot> ReadAsync(CancellationToken ct)
+        {
+            var snapshot = await inner.ReadAsync(ct);
+            if (Pause)
+            {
+                Pause = false;
+                Started.TrySetResult();
+                await Release.Task.WaitAsync(ct);
+            }
+            return snapshot;
+        }
+        public Task<WriteResult> CategorizeAsync(FinanceTransaction t, string c, string? n, CancellationToken ct)
+        {
+            Writing = true;
+            return inner.CategorizeAsync(t, c, n, ct);
+        }
+        public Task<WriteResult> MarkBillPaidAsync(UpcomingBill b, CancellationToken ct) => inner.MarkBillPaidAsync(b, ct);
+    }
+
+    [Fact]
+    public async Task A_refresh_started_before_a_write_cannot_restore_a_stale_cache_after_it()
+    {
+        var clock = new FixedClock(new DateTime(2026, 12, 9, 12, 0, 0, DateTimeKind.Utc));
+        var source = new PausedReadSource(new SampleFinanceSource(clock));
+        var store = new FinanceStore(source, new FinanceOptions(), clock);
+        var transaction = (await store.GetAsync(default)).Transactions.First(t => t.NeedsCategory);
+        source.Pause = true;
+        var refresh = store.GetAsync(default, refresh: true);
+        await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var write = store.CategorizeAsync(transaction, "Groceries", "Need", default);
+        var wroteWhileReading = source.Writing;
+        source.Release.SetResult();
+        await refresh;
+        Assert.True((await write).Ok);
+        Assert.False(wroteWhileReading);
+        Assert.Equal("Groceries", (await store.GetAsync(default)).Transactions.Single(t => t.SheetRow == transaction.SheetRow).Category);
+    }
+
     [Fact]
     public async Task Sample_data_is_complete_enough_for_every_view()
     {

@@ -9,8 +9,18 @@
     @if (_snapshot is { Failed: false } s)
     {
         var today = Cash.Today(Clock);
-        var f = MoneyPatterns.Forecast(s, today);
+        var f = MoneyPatterns.Forecast(s, today, _days);
         var lowEvent = f.Events.FirstOrDefault(e => e.Date == f.LowestOn && e.BalanceAfter == f.Lowest);
+
+        <div class="fin-tools">
+            <div class="fin-seg" role="group" aria-label="Forecast horizon">
+                @foreach (var horizon in new[] { 30, 60, 90 })
+                {
+                    <button type="button" class="btn btn-sm btn-ghost" aria-pressed="@(_days == horizon ? "true" : "false")" @onclick="() => _days = horizon">@horizon days</button>
+                }
+            </div>
+            <a class="btn" href="/finance/review">Money review</a>
+        </div>
 
         @if (!f.HasChecking)
         {
@@ -43,7 +53,7 @@
                     {
                         <text>The lowest point is about <span class="num">@Cash.Whole(f.Lowest)</span> on @f.LowestOn.ToString("MMM d", Us)@(lowEvent is null ? "" : $", after {lowEvent.Name}").</text>
                     }
-                    Card purchases aren't in this until the card is paid from checking@(f.CardBalance > 0 ? $"; the card balance today is {Cash.Amount(f.CardBalance)}" : "").
+                    Everyday spending that doesn't repeat and unscheduled card payments are excluded@(f.CardBalance > 0 ? $"; the card balance today is {Cash.Amount(f.CardBalance)}" : ""). Longer forecasts carry more uncertainty.
                     @if (f.BillsWithoutAmount > 0)
                     {
                         <text> @(f.BillsWithoutAmount == 1 ? "One bill has" : $"{f.BillsWithoutAmount} bills have") no amount in the sheet and @(f.BillsWithoutAmount == 1 ? "is" : "are") left out.</text>
@@ -55,7 +65,7 @@
                 <h2 class="card-title" id="flow-title"><Icon Path="@Icons.Material.Rounded.ShowChart" />What's expected</h2>
                 @if (f.Events.Count == 0)
                 {
-                    <p class="muted">Nothing expected in or out of @string.Join(" and ", f.Accounts) in the next 30 days.</p>
+                    <p class="muted">Nothing expected in or out of @string.Join(" and ", f.Accounts) in the next @_days days.</p>
                 }
                 else
                 {
@@ -105,6 +115,7 @@
     private static readonly CultureInfo Us = CultureInfo.InvariantCulture;
     private FinanceSnapshot? _snapshot;
     private bool _busy;
+    private int _days = 30;
 
     protected override Task OnInitializedAsync() => LoadAsync(false);
 

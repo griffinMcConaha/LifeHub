@@ -26,6 +26,17 @@
 .fin-inactive { opacity: .75; }
 .fin-inactive .fin-strong { text-decoration: line-through; }
 
+/* Bills keep a usable name column even with a long date and a write action. */
+.fin-list li.fin-bill { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-2) var(--space-3); padding-block: var(--space-3); }
+.fin-bill .fin-grow { overflow-wrap: anywhere; }
+.fin-bill .fin-when { min-width: 0; }
+.fin-bill-amount, .fin-bill .btn { white-space: nowrap; }
+.fin-bill .fin-grow { grid-column: 1; grid-row: 1; }
+.fin-bill-amount { grid-column: 2; grid-row: 1; }
+.fin-bill .fin-when { grid-column: 1; grid-row: 2; align-self: center; }
+.fin-bill .btn { grid-column: 2; grid-row: 2; min-height: 44px; }
+.fin-review-list h3, .fin-review-list p { margin: 0; overflow-wrap: anywhere; }
+
 .fin-seg { display: inline-flex; border: 1px solid var(--control-border); border-radius: var(--control-radius); padding: 2px; gap: 2px; }
 .fin-seg .btn { position: relative; }
 .fin-seg .btn::after { content: ""; position: absolute; inset: -4px 0; }
@@ -57,11 +68,12 @@
 /* Phones: each transaction becomes a small card instead of a squeezed table row. */
 @media (max-width: 640px) {
   .fin-tx thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .fin-tx tr { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--border-decorative); }
-  .fin-tx td { display: block; padding: 0; border: 0; }
+  .fin-tx tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-decorative); }
+  .fin-tx td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
   .fin-tx td[data-label="Description"] { grid-column: 1; grid-row: 1; font-weight: 600; }
   .fin-tx td[data-label="Amount"] { grid-column: 2; grid-row: 1; }
-  .fin-tx td[data-label="Date"] { grid-column: 1; color: var(--text-muted); }
+  .fin-tx td[data-label="Date"] { grid-column: 1 / -1; grid-row: 3; color: var(--text-muted); }
+  .fin-tx .fin-tag { max-width: 100%; white-space: normal; box-sizing: border-box; }
   /* Grouped by day: the day is the heading, so the row drops its own date; category and account share a line. */
   .fin-tx tr.fin-day { display: block; border: 0; padding: var(--space-3) 0 0; }
   .fin-tx tr.fin-day th { display: block; padding: 0; border: 0; font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
@@ -78,12 +90,15 @@
 }
 .fin-filter-body { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; width: 100%; }
 .fin-filter-body .field { flex: 1 1 10rem; min-width: 0; }
+.fin-note-more { margin-top: var(--space-1); font-weight: 400; }
 .fin-note-more summary { list-style: none; cursor: pointer; }
-/* A folded note is something to press, so it gets a full 44px target (the note itself stays one line). */
-.fin-note-more > summary.fin-note { box-sizing: border-box; min-height: 44px; padding: 13px 0; line-height: 18px; }
+/* Clamp the preview, never the padded hit target: WebKit otherwise lets lines paint over the next row. */
+.fin-note-more > summary.fin-note { box-sizing: border-box; min-height: 44px; padding: 4px 0; line-height: 1.5; }
 .fin-note-more summary::-webkit-details-marker { display: none; }
-.fin-note-more[open] summary { display: none; }
-.fin-clamp1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.fin-note-more .fin-note-hide { display: none; }
+.fin-note-more[open] .fin-note-preview, .fin-note-more[open] .fin-note-show { display: none; }
+.fin-note-more[open] .fin-note-hide { display: inline-block; }
+.fin-note-more p { margin: 0; overflow-wrap: anywhere; }
 
 .fin-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3); }
 .fin-tools .field { margin: 0; }
