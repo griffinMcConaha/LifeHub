@@ -23,8 +23,10 @@ try {
   await bell.click(); await page.locator('#notifications-panel').waitFor();
   await page.locator('.btn-ask').click();
   await page.locator('#ask-panel-input').waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'ask-panel-input');
   assert.equal(await page.locator('#notifications-panel').count(), 0, 'outside control still opens');
   await page.keyboard.press('Escape');
+  await page.locator('#ask-panel-input').waitFor({ state: 'hidden' });
   await bell.click(); await page.locator('#notifications-panel').waitFor();
   await page.keyboard.press('Escape'); await page.locator('#notifications-panel').waitFor({ state: 'hidden' });
   assert.equal(await bell.evaluate(el => el === document.activeElement), true, 'Escape restores bell focus');
@@ -102,7 +104,14 @@ try {
   await rem.getByRole('button', { name: /^Stop recurring/ }).click();
   await rem.getByRole('button', { name: 'Stop this reminder', exact: true }).click();
   await page.locator('.rem-stopped', { hasText: reminder }).waitFor();
-  console.log(`${width}: stop recurring reminder passed`);
+  await rem.getByRole('button', { name: /^Edit/ }).click();
+  await page.waitForFunction(() => document.activeElement?.id === 'rem-title');
+  await page.fill('#rem-title', reminder + ' edited');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.locator('#rem-title').waitFor({ state: 'hidden' });
+  await page.locator('.rem-stopped', { hasText: reminder + ' edited' }).waitFor();
+  assert.equal(await rem.getByRole('button', { name: /^Stop recurring/ }).count(), 0);
+  console.log(`${width}: stop recurring reminder and edit-without-restart passed`);
   await page.goto(base + '/finance/recurring');
   await page.waitForLoadState('networkidle');
   const stop = page.getByRole('button', { name: /^Mark stopped/ }).first();
