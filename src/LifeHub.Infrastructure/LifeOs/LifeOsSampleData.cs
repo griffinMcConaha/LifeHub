@@ -24,6 +24,7 @@ public sealed class LifeOsSampleData(IDbContextFactory<LifeHubDbContext> dbFacto
     public async Task ClearAsync(LifeHubDbContext db, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(db);
+        await db.HomeStorage.ExecuteDeleteAsync(ct);
         await db.GoalEntries.ExecuteDeleteAsync(ct);
         await db.Goals.ExecuteDeleteAsync(ct);
         await db.LifeTasks.ExecuteDeleteAsync(ct);

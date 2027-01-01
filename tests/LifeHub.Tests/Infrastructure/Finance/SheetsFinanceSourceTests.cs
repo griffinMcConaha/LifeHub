@@ -240,6 +240,52 @@ public sealed class SheetsFinanceSourceTests
     }
 
     [Fact]
+    public async Task Stopping_a_recurring_charge_updates_only_status_and_keeps_the_row()
+    {
+        var (source, google, _) = Create();
+        var snapshot = await source.ReadAsync(default);
+        var charge = snapshot.RecurringCharges.Single(r => r.Name == "Music streaming");
+        Assert.NotNull(charge.StatusColumn);
+        var result = await source.StopRecurringAsync(charge, default);
+        Assert.True(result.Ok, result.Message);
+        var after = await source.ReadAsync(default);
+        Assert.Equal("Inactive", after.RecurringCharges.Single(r => r.Name == charge.Name).Status);
+        Assert.Equal(snapshot.RecurringCharges.Count, after.RecurringCharges.Count);
+        Assert.Single(google.Calls, c => c.Method == "PUT");
+    }
+
+    [Fact]
+    public async Task Stopping_a_bill_does_not_mark_it_paid_or_delete_history()
+    {
+        var (source, google, _) = Create();
+        var snapshot = await source.ReadAsync(default);
+        var bill = snapshot.Bills.Single(b => b.Name == "Student loan");
+        Assert.True((await source.StopBillAsync(bill, default)).Ok);
+        var after = await source.ReadAsync(default);
+        var stopped = after.Bills.Single(b => b.Name == bill.Name);
+        Assert.Equal("Inactive", stopped.Status); Assert.False(stopped.Paid);
+        Assert.Equal(bill.DueDate, stopped.DueDate); Assert.Equal(snapshot.Bills.Count, after.Bills.Count);
+        Assert.Single(google.Calls, c => c.Method == "PUT");
+    }
+
+    [Fact]
+    public async Task Stopping_protects_formulas_moved_rows_and_read_only_sources()
+    {
+        var (source, google, _) = Create();
+        var snapshot = await source.ReadAsync(default);
+        var charge = snapshot.RecurringCharges.Single(r => r.Name == "Music streaming");
+        google.FormulaCells.Add($"'Accounts & Goals'!{charge.StatusColumn}{charge.SheetRow}");
+        Assert.Equal(WriteOutcome.FormulaCell, (await source.StopRecurringAsync(charge, default)).Outcome);
+        google.FormulaCells.Clear();
+        google.Tabs["Accounts & Goals"][charge.SheetRow - 1][9] = "$99.00";
+        Assert.Equal(WriteOutcome.RowChanged, (await source.StopRecurringAsync(charge, default)).Outcome);
+        Assert.DoesNotContain(google.Calls, c => c.Method == "PUT");
+        var (readOnly, _, _) = Create(false);
+        Assert.Equal(WriteOutcome.ReadOnly, (await readOnly.StopRecurringAsync(charge, default)).Outcome);
+        Assert.Equal(WriteOutcome.ReadOnly, (await readOnly.StopBillAsync(snapshot.Bills[0], default)).Outcome);
+    }
+
+    [Fact]
     public async Task Access_refused_shows_how_to_share_the_sheet_and_no_numbers()
     {
         var (source, google, _) = Create();

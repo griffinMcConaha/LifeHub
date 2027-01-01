@@ -300,3 +300,9 @@ body { background: transparent; }
    last tapped, which left a second tab looking selected, so the hover tint is for a mouse or trackpad only. */
 .page-tabs { scroll-padding-inline: 12px; }
 @media (hover: none) { .page-tab:hover { background: transparent; } }
+
+/* The iPhone canvas behind the clock uses the same tinted top as the page, including overscroll. */
+@media (max-width: 859.98px) {
+  html { background: linear-gradient(to bottom, var(--shell-theme-color), var(--surface-base) 180px) fixed; }
+  .ambient { top: calc(-1 * env(safe-area-inset-top, 0px)); }
+}

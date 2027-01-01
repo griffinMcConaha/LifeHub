@@ -1,0 +1,76 @@
+@page "/lifeos/study/labs"
+@inject LearningService Learning
+
+<PageFrame Title="Debugging labs" Lead="Predict a result, inspect a trace, choose a repair, then explain what changed." Class="lifeos debug-labs">
+    <Actions><a class="btn" href="/lifeos/study">Back to Study</a></Actions>
+    <ChildContent>
+        <section class="card">
+            <label class="field"><span>Challenge</span><select class="input" value="@_key" disabled="@_saving" @onchange="ChangeLab">@foreach (var lab in DebugLabs.All) { <option value="@lab.Key">@lab.Title</option> }</select></label>
+            <p class="subtle">Built-in teaching simulations. The code illustrates each problem; it is not compiled or run on hardware.</p>
+        </section>
+        @{ var current = DebugLabs.Find(_key); }
+        <section class="card" aria-labelledby="lab-title">
+            <p class="subtle">@current.Topic</p><h2 class="card-title" id="lab-title">@current.Title</h2>
+            <p>@current.Brief</p><pre class="lab-code"><code>@current.Code</code></pre>
+            <label class="field"><span>Trace length</span><select class="input" @bind="_samples" disabled="@(_before is not null)"><option value="4">4 events</option><option value="8">8 events</option><option value="12">12 events</option></select></label>
+            <fieldset class="lab-options"><legend>1. Predict</legend>@for (var i = 0; i < current.Predictions.Count; i++) { var option = i; <label class="check-row"><input type="radio" name="lab-prediction" value="@option" checked="@(_prediction == option)" disabled="@(_before is not null)" @onchange="() => _prediction = option" />@current.Predictions[i]</label> }</fieldset>
+            <button type="button" class="btn btn-primary" disabled="@(_prediction is null || _before is not null)" @onclick="RunBug">Run the simulation</button>
+            @if (_before is { } before)
+            {
+                <h3>2. Inspect the trace</h3><p role="status">@(_prediction == DebugLabs.Prediction(_key) ? "Your prediction matched." : "The result differed from your prediction. Compare the trace with the code.")</p>
+                <p class="num">@before.Summary</p><ol class="lab-trace">@foreach (var line in before.Trace) { <li>@line</li> }</ol>
+                <fieldset class="lab-options"><legend>3. Choose a repair</legend>@for (var i = 0; i < current.Repairs.Count; i++) { var option = i; <label class="check-row"><input type="radio" name="lab-repair" value="@option" checked="@(_repair == option)" disabled="@_saving" @onchange="() => ChooseRepair(option)" />@current.Repairs[i]</label> }</fieldset>
+                <button type="button" class="btn" disabled="@(_repair is null || _saving)" @onclick="RunRepair">Test this repair</button>
+            }
+            @if (_after is { } after)
+            {
+                <h3>Checks</h3><p role="status">@after.Summary</p>
+                <ul class="home-list">@foreach (var check in after.Checks) { <li><strong>@(check.Passed ? "Pass" : "Fail"): @check.Name</strong></li> }</ul>
+                @if (after.Passed)
+                {
+                    <h3>4. Explain the change</h3><label class="field"><span>Why did this repair work? Use your own words.</span><textarea class="input" id="lab-explanation" @bind="_explanation" @bind:event="oninput" maxlength="4000" rows="4"></textarea></label>
+                    <details class="lab-explanation"><summary>Compare with the explanation</summary><p>@current.Explanation</p></details>
+                    <label class="field"><span>Minutes spent</span><input type="number" class="input" min="1" max="120" @bind="_minutes" /></label>
+                    <button type="button" class="btn btn-primary" disabled="@(_saving || _saved || _explanation.Trim().Length < 20)" @onclick="SaveAsync">@(_saved ? "Practice saved" : "Save lab practice")</button>
+                    <p class="subtle">The two-point score covers your first prediction and first repair. Your explanation is saved for reflection, not automatically graded.</p>
+                    <a class="btn btn-ghost" href="/lifeos/study?tab=progress">Learning progress</a>
+                }
+                else { <p>That choice doesn't repair this model. Inspect the failing checks and try another repair.</p> }
+            }
+            <div class="row"><button type="button" class="btn btn-ghost" disabled="@_saving" @onclick="Reset">Start again</button></div>
+            @if (_error is not null) { <p class="inline-problem" role="alert">@_error</p> }
+            @if (_saved) { <p role="status">Practice added to your learning history.</p> }
+        </section>
+    </ChildContent>
+</PageFrame>
+
+@code {
+    private string _key = DebugLabs.All[0].Key;
+    private int _samples = 8, _minutes = 10;
+    private int? _prediction, _repair, _firstRepair;
+    private DebugRun? _before, _after;
+    private string _explanation = "";
+    private string? _error;
+    private bool _saving, _saved;
+    private void ChangeLab(ChangeEventArgs e) { if (_saving) return; _key = e.Value?.ToString() ?? DebugLabs.All[0].Key; Reset(); }
+    private void Reset() { if (_saving) return; _prediction = _repair = _firstRepair = null; _before = _after = null; _explanation = ""; _saved = false; _error = null; }
+    private void RunBug() { if (_prediction is not null) _before = DebugLabs.Run(_key, false, _samples); }
+    private void ChooseRepair(int value) { if (_saving) return; _repair = value; _after = null; }
+    private void RunRepair() { if (_saving || _repair is null) return; _firstRepair ??= _repair; _after = DebugLabs.Run(_key, _repair == DebugLabs.Find(_key).Repair, _samples); }
+    private async Task SaveAsync()
+    {
+        if (_saving || _saved || _after?.Passed != true || _explanation.Trim().Length < 20) return;
+        if (_minutes is < 1 or > 120) { _error = "Choose 1 to 120 minutes."; return; }
+        _saving = true;
+        try
+        {
+            var lab = DebugLabs.Find(_key);
+            await Learning.LogAsync(LearningKind.Study, lab.Title, DebugLabs.Area, _minutes,
+                $"Lab: {lab.Key}. First prediction: {_prediction}; first repair: {_firstRepair}.\n" + _explanation.Trim(),
+                (_prediction == DebugLabs.Prediction(_key) ? 1 : 0) + (_firstRepair == lab.Repair ? 1 : 0), 2);
+            _saved = true;
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { _error = "Saving couldn't be confirmed. Check your learning history before retrying."; }
+        finally { _saving = false; }
+    }
+}

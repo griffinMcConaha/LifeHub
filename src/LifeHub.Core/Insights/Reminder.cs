@@ -20,6 +20,8 @@ public class Reminder
     /// <summary>Null means any time that day.</summary>
     public TimeOnly? Time { get; set; }
     public ReminderRepeat Repeat { get; set; }
+    public DateOnly? RepeatAnchor { get; set; }
+    public DateTime? StoppedAt { get; set; }
     /// <summary>Local wall-clock time it was pushed back to; cleared when the reminder moves on.</summary>
     public DateTime? SnoozedUntil { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -27,10 +29,10 @@ public class Reminder
     /// <summary>The local date and time last sent to an outside channel, so each occurrence goes out once.</summary>
     public DateTime? SentFor { get; set; }
 
-    public bool IsOpen => DoneAt is null;
+    public bool IsOpen => DoneAt is null && StoppedAt is null;
 }
 
-public enum ReminderStatus { Upcoming, Due, Snoozed, Done }
+public enum ReminderStatus { Upcoming, Due, Snoozed, Done, Stopped }
 
 /// <summary>An insight card the owner put away. Its key carries the period, so a new period can show it again.</summary>
 public class DismissedInsight
@@ -52,6 +54,7 @@ public static class ReminderRules
     public static ReminderStatus Status(Reminder r, DateTime nowLocal)
     {
         ArgumentNullException.ThrowIfNull(r);
+        if (r.StoppedAt is not null) return ReminderStatus.Stopped;
         if (!r.IsOpen) return ReminderStatus.Done;
         if (r.SnoozedUntil is { } s && s > nowLocal) return ReminderStatus.Snoozed;
         return When(r) <= nowLocal ? ReminderStatus.Due : ReminderStatus.Upcoming;
@@ -116,11 +119,11 @@ public static class ReminderRules
             if (d >= from && d <= to) yield return d;
             yield break;
         }
-        if (d < from) d = Next(r.Date, r.Repeat, from.AddDays(-1));
+        if (d < from) d = Next(r.RepeatAnchor ?? r.Date, r.Repeat, from.AddDays(-1));
         for (var i = 0; d <= to && i < 400; i++)
         {
             yield return d;
-            d = Next(r.Date, r.Repeat, d);
+            d = Next(r.RepeatAnchor ?? r.Date, r.Repeat, d);
         }
     }
 

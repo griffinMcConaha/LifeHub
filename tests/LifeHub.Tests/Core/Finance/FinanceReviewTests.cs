@@ -44,3 +44,21 @@ public class LongerForecastTests
         Assert.Single(f.Events, e => e.Date == new DateOnly(2027, 3, 1));
     }
 }
+
+public class StoppedForecastTests
+{
+    [Fact]
+    public void An_inactive_recurring_entry_prevents_past_charges_reintroducing_it_into_the_forecast()
+    {
+        var today = new DateOnly(2026, 12, 31);
+        var transactions = Enumerable.Range(0, 3).Select(i => new FinanceTransaction(i + 5, new DateOnly(2026, 10, 15).AddMonths(i), "Cloud storage", 10, "Expense", "Subscription", "Checking", null, true, true, null, 10, null, null)).ToList();
+        var snapshot = FinanceSnapshot.Empty("Sheet", DateTimeOffset.UtcNow) with
+        {
+            Transactions = transactions,
+            Accounts = [new("Checking", "Bank", "Checking", BalanceClass.Asset, 1000, today, null)],
+            RecurringCharges = [new("Cloud storage", 10, "Monthly", "Inactive", 10, new(2027, 1, 15))],
+        };
+        Assert.Empty(MoneyPatterns.RepeatingCharges(snapshot, today));
+        Assert.Empty(MoneyPatterns.Forecast(snapshot, today, 90).Events);
+    }
+}

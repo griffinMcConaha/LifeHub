@@ -361,10 +361,16 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateOnly?>("RepeatAnchor")
+                        .HasColumnType("date");
+
                     b.Property<DateTime?>("SentFor")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("SnoozedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("StoppedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<TimeOnly?>("Time")
@@ -783,6 +789,43 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.ToTable("lo_habit_logs", (string)null);
                 });
 
+            modelBuilder.Entity("LifeHub.Core.LifeOs.HomeStorage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Item")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Room")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Spot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Room");
+
+                    b.ToTable("lo_home_storage", (string)null);
+                });
+
             modelBuilder.Entity("LifeHub.Core.LifeOs.LearningSession", b =>
                 {
                     b.Property<int>("Id")
@@ -894,6 +937,15 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                     b.Property<int?>("GoalId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("HomeEffort")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<string>("HomeRoom")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<string>("ImportKey")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -928,6 +980,9 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)");
 
+                    b.Property<DateTime?>("RepeatStoppedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("RepeatUnit")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -935,6 +990,10 @@ namespace LifeHub.Infrastructure.Data.Migrations.Postgres
 
                     b.Property<int?>("RepeatedFromId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Responsibility")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<string>("State")
                         .IsRequired()

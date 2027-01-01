@@ -75,7 +75,7 @@ public static class BudgetSheet
 
         var recurring = Table(AccountsTab, ["Recurring charge", "Cadence", "Monthly equivalent"], "Recurring charge")
             .Select(r => new RecurringCharge(r["Recurring charge"]!, SheetValues.Money(r["Amount"]) ?? 0, r["Cadence"], r["Status"],
-                SheetValues.Money(r["Monthly equivalent"]), SheetValues.Date(r["Next date"])))
+                SheetValues.Money(r["Monthly equivalent"]), SheetValues.Date(r["Next date"])) { SheetRow = r.SheetRow, StatusColumn = r.ColumnLetter("Status") })
             .ToList();
 
         var goals = Table(AccountsTab, ["Goal", "Target", "Allocated / YTD"], "Goal")
@@ -85,7 +85,7 @@ public static class BudgetSheet
 
         var bills = Table(BillsTab, ["Name", "Due date", "Paid"], "Name")
             .Select(r => new UpcomingBill(r.SheetRow, r["Name"]!, SheetValues.Money(r["Amount"]), SheetValues.Date(r["Due date"]), r["Type"], r["Status"],
-                SheetValues.Bool(r["Paid"]), r.ColumnLetter("Paid")))
+                SheetValues.Bool(r["Paid"]), r.ColumnLetter("Paid")) { StatusColumn = r.ColumnLetter("Status") })
             .ToList();
         bills = CardBillsAtFullAmount(bills, accounts,
             Table(BillsTab, ["Day", "Bill"], "Bill")

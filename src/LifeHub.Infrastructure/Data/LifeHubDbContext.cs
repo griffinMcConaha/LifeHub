@@ -53,6 +53,7 @@ public abstract class LifeHubDbContext : IdentityDbContext<IdentityUser>
     public DbSet<CollectionTag> CollectionTags => Set<CollectionTag>();
 
     // LifeOS
+    public DbSet<HomeStorage> HomeStorage => Set<HomeStorage>();
     public DbSet<LifeTask> LifeTasks => Set<LifeTask>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<ProjectStep> ProjectSteps => Set<ProjectStep>();

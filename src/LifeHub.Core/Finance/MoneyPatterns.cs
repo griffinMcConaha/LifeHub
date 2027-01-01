@@ -169,6 +169,7 @@ public static class MoneyPatterns
         foreach (var g in rows.GroupBy(t => (Key: MerchantKey(t.Description), Account: t.Account ?? "")))
         {
             var list = g.OrderBy(t => t.Date).ThenBy(t => t.SheetRow).ToList();
+            if (snapshot.RecurringCharges.Any(r => string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase) && SameCharge(MerchantKey(r.Name), g.Key.Key))) continue;
             var cadence = CadenceOf(list.Select(t => t.Date).ToList());
             if (cadence is null) continue;
             var last = list[^1];
@@ -290,7 +291,7 @@ public static class MoneyPatterns
         // A bill covers one occurrence, not every future month in a longer forecast.
         // Include paid bills too: an occurrence already paid must not be projected again.
         bool CoveredByBill(string key, DateOnly date, Cadence? cadence) => snapshot.Bills.Any(b =>
-            b.DueDate is { } due && !string.Equals(b.Status, "Inactive", StringComparison.OrdinalIgnoreCase)
+            b.DueDate is { } due
             && SameCharge(MerchantKey(b.Name), key)
             && (cadence == Cadence.Monthly ? due.Year == date.Year && due.Month == date.Month : Math.Abs(due.DayNumber - date.DayNumber) <= 3));
 

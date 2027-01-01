@@ -36,6 +36,14 @@ public interface IFinanceSource
     /// <summary>Ticks the bill's Paid box.</summary>
     Task<WriteResult> MarkBillPaidAsync(UpcomingBill bill, CancellationToken cancellationToken);
 
+    /// <summary>Marks a recurring table row inactive. It does not cancel a service or move money.</summary>
+    Task<WriteResult> StopRecurringAsync(RecurringCharge charge, CancellationToken cancellationToken) =>
+        Task.FromResult(new WriteResult(WriteOutcome.ReadOnly, "This source can't update recurring status."));
+
+    /// <summary>Stops tracking an individual bill occurrence without changing its Paid box.</summary>
+    Task<WriteResult> StopBillAsync(UpcomingBill bill, CancellationToken cancellationToken) =>
+        Task.FromResult(new WriteResult(WriteOutcome.ReadOnly, "This source can't update bill status."));
+
     /// <summary>
     /// Adds rows under the last transaction (decision 080: rows found in the owner's mail). Only
     /// empty rows are written, the sheet's per-row formulas are carried down, and nothing above is touched.

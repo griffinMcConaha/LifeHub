@@ -64,6 +64,12 @@ public sealed class FinanceStore(IFinanceSource source, FinanceOptions options, 
     public Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken) =>
         WriteAsync(() => source.AppendTransactionsAsync(rows, cancellationToken), cancellationToken);
 
+    public Task<WriteResult> StopRecurringAsync(RecurringCharge charge, CancellationToken ct) =>
+        WriteAsync(() => source.StopRecurringAsync(charge, ct), ct);
+
+    public Task<WriteResult> StopBillAsync(UpcomingBill bill, CancellationToken ct) =>
+        WriteAsync(() => source.StopBillAsync(bill, ct), ct);
+
     // Reads and writes share a gate: a read started before a write must not publish its stale
     // snapshot after that write invalidates the cache. Appends also need to choose empty rows serially.
     private async Task<WriteResult> WriteAsync(Func<Task<WriteResult>> write, CancellationToken cancellationToken)
