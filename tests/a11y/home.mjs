@@ -5,7 +5,7 @@ const base = (process.env.BASE_URL ?? 'http://localhost:5249').replace(/\/$/, ''
 const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch();
 try {
  for (const width of [390, 1280]) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 600, hasTouch: true, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 600, hasTouch: true, colorScheme: width < 600 ? 'dark' : 'light', reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto(base + '/account/login');
   await page.waitForLoadState('networkidle');
@@ -93,7 +93,8 @@ try {
   await page.goto(base + '/insights/reminders');
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'New reminder', exact: true }).click();
-  const reminder = `Browser recurring reminder ${width}`;
+  await page.waitForFunction(() => document.activeElement?.id === 'rem-title');
+  const reminder = `Browser recurring reminder ${width} ${Date.now()}`;
   await page.fill('#rem-title', reminder); await page.getByRole('dialog').locator('select').selectOption('Monthly');
   await page.getByRole('button', { name: 'Add reminder', exact: true }).click();
   await page.locator('#rem-title').waitFor({ state: 'hidden' });

@@ -49,7 +49,7 @@
 
 <Sheet Open="_editing" Title="@(_id is null ? "New reminder" : "Edit reminder")" OnClose="Close">
     <form class="rem-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
-        <label class="field"><span>Remind me to</span><input id="rem-title" class="input" @bind="_title" @bind:event="oninput" maxlength="300" required autocomplete="off" /></label>
+        <label class="field"><span>Remind me to</span><input id="rem-title" class="input" autofocus @bind="_title" @bind:event="oninput" maxlength="300" required autocomplete="off" /></label>
         <div class="row rem-when">
             <label class="field"><span>Date</span><input type="date" class="input" @bind="_date" required /></label>
             <label class="field"><span>Time <span class="subtle">(optional)</span></span><input type="time" class="input" @bind="_time" /></label>
