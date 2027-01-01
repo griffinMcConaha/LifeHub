@@ -23,8 +23,10 @@ try {
   await bell.click(); await page.locator('#notifications-panel').waitFor();
   await page.locator('.btn-ask').click();
   await page.locator('#ask-panel-input').waitFor();
+  await page.waitForFunction(() => document.activeElement?.id === 'ask-panel-input');
   assert.equal(await page.locator('#notifications-panel').count(), 0, 'outside control still opens');
   await page.keyboard.press('Escape');
+  await page.locator('#ask-panel-input').waitFor({ state: 'hidden' });
   await bell.click(); await page.locator('#notifications-panel').waitFor();
   await page.keyboard.press('Escape'); await page.locator('#notifications-panel').waitFor({ state: 'hidden' });
   assert.equal(await bell.evaluate(el => el === document.activeElement), true, 'Escape restores bell focus');
