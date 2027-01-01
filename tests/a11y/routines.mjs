@@ -16,7 +16,7 @@ try { for(const width of [390,1280]) {
  await page.locator('#routine-group').selectOption('admin');
  const available=sheet.locator('.home-pack-item').filter({has:page.locator('.routine-select:not([disabled])')});
  const item=available.first();const key=await item.getAttribute('aria-labelledby');const title=await item.locator('.check-row').first().innerText();
- await item.locator('.routine-select').check();await item.locator('.routine-adjust summary').click();await item.getByLabel('First due date', {exact:true}).fill('2099-04-15');await item.getByLabel('Repeat unit', {exact:true}).focus();
+ await item.locator('.routine-select').check();await item.locator('.routine-adjust summary').click();await item.getByLabel('First due date', {exact:true}).fill('2099-04-15');await item.getByRole('combobox', {name:/^Repeat unit/}).focus();
  await item.filter({hasText:'2099'}).waitFor();
  await sheet.getByRole('button',{name:'Create selected routines',exact:true}).click();await sheet.waitFor({state:'hidden'});
  await page.getByRole('searchbox',{name:'Find a task',exact:true}).fill(title);
