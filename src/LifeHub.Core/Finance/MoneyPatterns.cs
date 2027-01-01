@@ -169,7 +169,6 @@ public static class MoneyPatterns
         foreach (var g in rows.GroupBy(t => (Key: MerchantKey(t.Description), Account: t.Account ?? "")))
         {
             var list = g.OrderBy(t => t.Date).ThenBy(t => t.SheetRow).ToList();
-            if (snapshot.RecurringCharges.Any(r => string.Equals(r.Status, "Inactive", StringComparison.OrdinalIgnoreCase) && SameCharge(MerchantKey(r.Name), g.Key.Key))) continue;
             var cadence = CadenceOf(list.Select(t => t.Date).ToList());
             if (cadence is null) continue;
             var last = list[^1];
@@ -186,7 +185,19 @@ public static class MoneyPatterns
                 last.Description, g.Key.Key, last.Category, last.Account, cadence.Value, last.Amount, changed,
                 last.Date, Next(last.Date, cadence.Value), list.Count, TrackedName(snapshot, g.Key.Key)));
         }
-        return found.OrderByDescending(c => c.YearlyCost).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        // A merchant word alone cannot identify a product/account. An unscoped sheet row can
+        // suppress only one exact-name, amount and cadence candidate; ambiguous rows stay visible.
+        bool Fits(RecurringCharge row, RepeatingCharge candidate) =>
+            string.Equals(MerchantKey(row.Name), candidate.Key, StringComparison.OrdinalIgnoreCase)
+            && row.Amount == candidate.Amount
+            && CadenceFor(row.Cadence) == candidate.Cadence
+            && (string.IsNullOrWhiteSpace(row.Account) || string.Equals(row.Account.Trim(), candidate.Account?.Trim(), StringComparison.OrdinalIgnoreCase));
+        bool Stopped(RepeatingCharge candidate) => snapshot.RecurringCharges.Any(row =>
+            string.Equals(row.Status, "Inactive", StringComparison.OrdinalIgnoreCase) && Fits(row, candidate)
+            && found.Count(c => Fits(row, c)) == 1
+            && !snapshot.RecurringCharges.Any(active => !string.Equals(active.Status, "Inactive", StringComparison.OrdinalIgnoreCase)
+                && Fits(active, candidate)));
+        return found.Where(c => !Stopped(c)).OrderByDescending(c => c.YearlyCost).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     // ---- Unusual charges ------------------------------------------------------------------
@@ -333,6 +344,14 @@ public static class MoneyPatterns
         }
         return new CashFlowForecast(checking.Count > 0, checking.Select(a => a.Name).ToList(), start, today, to, ordered, running, lowest, lowestOn, card, billsWithoutAmount);
     }
+
+    private static Cadence? CadenceFor(string? cadence) => cadence?.Trim().ToUpperInvariant() switch
+    {
+        "WEEKLY" => Cadence.Weekly,
+        "BIWEEKLY" or "EVERY 2 WEEKS" => Cadence.Biweekly,
+        "MONTHLY" => Cadence.Monthly,
+        _ => null,
+    };
 
     private static bool SameCharge(string a, string b) =>
         string.Equals(a, b, StringComparison.OrdinalIgnoreCase)

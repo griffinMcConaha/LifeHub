@@ -85,7 +85,7 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
                 _recurringHeaderRow = SheetTable.HeaderRow(accountsGrid, ["Recurring charge", "Cadence", "Monthly equivalent"])?.Index + 1;
                 var first = SheetTable.Read(accountsGrid, ["Recurring charge", "Cadence", "Monthly equivalent"], "Recurring charge").FirstOrDefault();
                 if (first is not null)
-                    _recurringColumns = new[] { "Recurring charge", "Amount", "Cadence", "Status" }
+                    _recurringColumns = new[] { "Recurring charge", "Amount", "Cadence", "Status", "Account" }
                         .Select(c => (c, letter: first.ColumnLetter(c))).Where(x => x.letter is not null)
                         .ToDictionary(x => x.c, x => x.letter!, StringComparer.OrdinalIgnoreCase);
             }
@@ -199,7 +199,9 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
             if (!await HeadersMatchAsync(tab, _recurringHeaderRow, _recurringColumns, cancellationToken)
                 || !string.Equals((await CellAsync($"{tab}!{name}{charge.SheetRow}", false, cancellationToken))?.Trim(), charge.Name, StringComparison.Ordinal)
                 || SheetValues.Money(await CellAsync($"{tab}!{amount}{charge.SheetRow}", false, cancellationToken)) != charge.Amount
-                || !string.Equals((await CellAsync($"{tab}!{cadence}{charge.SheetRow}", false, cancellationToken))?.Trim(), charge.Cadence, StringComparison.OrdinalIgnoreCase))
+                || !string.Equals((await CellAsync($"{tab}!{cadence}{charge.SheetRow}", false, cancellationToken))?.Trim(), charge.Cadence, StringComparison.OrdinalIgnoreCase)
+                || (_recurringColumns.TryGetValue("Account", out var account)
+                    && !string.Equals(SheetValues.Text(await CellAsync($"{tab}!{account}{charge.SheetRow}", false, cancellationToken)), charge.Account, StringComparison.OrdinalIgnoreCase)))
                 return new(WriteOutcome.RowChanged, "That recurring row changed. Read the sheet again; nothing was written.");
             return await SetInactiveAsync($"{tab}!{status}{charge.SheetRow}", charge.Name, cancellationToken);
         }
@@ -222,7 +224,7 @@ public sealed partial class SheetsFinanceSource(GoogleSheetsClient client, Finan
         {
             if (!await HeadersMatchAsync(tab, _billHeaderRow, _billColumns, cancellationToken)
                 || !string.Equals((await CellAsync($"{tab}!{name}{bill.SheetRow}", false, cancellationToken))?.Trim(), bill.Name, StringComparison.Ordinal)
-                || SheetValues.Money(await CellAsync($"{tab}!{amount}{bill.SheetRow}", false, cancellationToken)) != bill.Amount
+                || SheetValues.Money(await CellAsync($"{tab}!{amount}{bill.SheetRow}", false, cancellationToken)) != bill.SourceAmount
                 || SheetValues.Date(await CellAsync($"{tab}!{due}{bill.SheetRow}", false, cancellationToken)) != bill.DueDate)
                 return new(WriteOutcome.RowChanged, "That bill occurrence changed. Read the sheet again; nothing was written.");
             return await SetInactiveAsync($"{tab}!{status}{bill.SheetRow}", bill.Name, cancellationToken);

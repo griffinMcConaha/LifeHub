@@ -47,6 +47,10 @@ public static class LifeOsExport
         Converters = { new JsonStringEnumConverter() },
     };
 
+    private static bool IsHome(LifeTask task) => task.HomeRoom is not null
+        || string.Equals(task.Area, HomeCare.Area, StringComparison.OrdinalIgnoreCase)
+        || task.Area?.StartsWith("Home /", StringComparison.OrdinalIgnoreCase) == true;
+
     public static string Json(LifeOsExportData data, DateTime exportedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -55,7 +59,7 @@ public static class LifeOsExport
                 t.EstimateMinutes, t.WaitingOn, t.Link, t.Notes, t.CreatedAt, t.CompletedAt)
                 {
                     GoalId = t.GoalId,
-                    HomeRoom = t.HomeRoom, Responsibility = t.Responsibility, HomeEffort = t.HomeRoom is null ? null : t.HomeEffort, RepeatStoppedAt = t.RepeatStoppedAt,
+                    HomeRoom = t.HomeRoom, Responsibility = t.Responsibility, HomeEffort = IsHome(t) ? t.HomeEffort : null, RepeatStoppedAt = t.RepeatStoppedAt,
                     Repeat = t.RepeatUnit != RepeatUnit.None ? new RepeatDto(t.RepeatUnit, t.RepeatEvery, t.RepeatFrom, t.RepeatAnchor) : null,
                     RepeatedFromId = t.RepeatedFromId,
                 })],
@@ -103,8 +107,8 @@ public static class LifeOsExport
                 Day(t.DueDate), Day(t.PlannedFor), t.EstimateMinutes?.ToString(CultureInfo.InvariantCulture) ?? "", t.WaitingOn ?? "",
                 t.CreatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 t.CompletedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", t.Notes ?? "",
-                t.Repeats ? TaskRepeats.Describe(t) : "",
-                t.HomeRoom ?? "", t.Responsibility ?? "", t.HomeRoom is null ? "" : t.HomeEffort.ToString(),
+                t.RepeatUnit != RepeatUnit.None ? TaskRepeats.Describe(t) : "",
+                t.HomeRoom ?? "", t.Responsibility ?? "", IsHome(t) ? t.HomeEffort.ToString() : "",
                 t.RepeatStoppedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
             ]);
         }

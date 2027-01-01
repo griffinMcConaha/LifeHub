@@ -49,6 +49,7 @@ public sealed record FinanceAccount(string Name, string? Institution, string? Ac
 
 public sealed record RecurringCharge(string Name, decimal Amount, string? Cadence, string? Status, decimal? MonthlyEquivalent, DateOnly? NextDate)
 {
+    public string? Account { get; init; }
     public int SheetRow { get; init; }
     public string? StatusColumn { get; init; }
 }
@@ -61,6 +62,8 @@ public sealed record FinanceGoal(string Name, decimal Target, decimal Allocated,
 /// <summary>A row of the Recurring Bills "Upcoming calendar" table. <see cref="SheetRow"/> is where Paid is written.</summary>
 public sealed record UpcomingBill(int SheetRow, string Name, decimal? Amount, DateOnly? DueDate, string? Type, string? Status, bool Paid, string? PaidColumn)
 {
+    /// <summary>The sheet cell before display-only statement/balance substitution. Used for stale-row checks.</summary>
+    public decimal? SourceAmount { get; init; } = Amount;
     public string? StatusColumn { get; init; }
 }
 

@@ -1001,3 +1001,9 @@ Phone chrome uses the navy shell color instead of black. Notifications dismiss o
 The Dashboard's selected month is now read from its explicit Month label. A successful read in a new month does not establish the reporting period. Closed-month headings say complete, suppress a today pace marker and per-day allowances, and use that same month for category totals and transaction links. If the summary's month cannot be established, the app uses current dated transactions without a plan comparison and explains the missing period.
 
 The sheet's Left to spend tile measures the discretionary budget, while Spent so far and its plan note cover overall spending. These are displayed separately. Overall remaining/overspend comes only from the overall plan note. A plan inferred from a rounded note is approximate and is no longer presented as an exact total alongside the headline. Unit and rendered-page tests cover year rollover, a missing period and conflicting discretionary/overall measures. The workbook is read only for this correction.
+
+## 107. Stopped recurrence survives ordinary edits; financial writes use source identity
+
+A stop timestamp is lifecycle history, not a side effect of the repeat selector. Task/reminder edits preserve it and its recurrence/delivery history; a new item is the explicit way to start separately. Stopped recurrence and roomless Home effort remain exportable.
+
+Card-bill display projection keeps the raw nullable source amount for stale-row checks. Inactive recurring definitions suppress only one exact product/amount/cadence/account match; ambiguous matches stay visible. An optional Account column belongs to the recurring table, never its neighboring accounts table. Existing Sheets reads and positional writes still cannot isolate concurrent external editors. See [recurring lifecycle quality](recurring-lifecycle-quality.md).

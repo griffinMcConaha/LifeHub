@@ -158,7 +158,6 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         task.HomeRoom = TypedText.OrNull(edit.HomeRoom);
         task.Responsibility = TypedText.OrNull(edit.Responsibility);
         task.HomeEffort = edit.HomeEffort;
-        if (edit.RepeatUnit != RepeatUnit.None) task.RepeatStoppedAt = null;
         task.Priority = edit.Priority;
         task.EstimateMinutes = edit.EstimateMinutes;
         task.DueDate = edit.DueDate;
@@ -178,7 +177,7 @@ public sealed class LifeOsService(IDbContextFactory<LifeHubDbContext> dbFactory,
         task.RepeatUnit = edit.RepeatUnit;
         task.RepeatEvery = edit.RepeatUnit == RepeatUnit.None ? 1 : Math.Clamp(edit.RepeatEvery, 1, TaskRepeats.MaxEvery);
         task.RepeatFrom = edit.RepeatFrom;
-        if (task.Repeats)
+        if (task.RepeatUnit != RepeatUnit.None)
         {
             // A repeat needs a date to count from: the due date, else the planned day, else today.
             task.DueDate ??= task.PlannedFor ?? Today;

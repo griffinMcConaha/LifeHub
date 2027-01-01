@@ -39,7 +39,7 @@ public sealed record TaskEdit
             PlannedFor = task.PlannedFor,
             ProjectId = task.ProjectId,
             GoalId = task.GoalId,
-            RepeatUnit = task.Repeats ? task.RepeatUnit : RepeatUnit.None,
+            RepeatUnit = task.RepeatUnit,
             RepeatEvery = task.RepeatEvery,
             RepeatFrom = task.RepeatFrom,
         };

@@ -48,6 +48,7 @@
 </PageFrame>
 
 <Sheet Open="_editing" Title="@(_id is null ? "New reminder" : "Edit reminder")" OnClose="Close">
+    @if (_stopped) { <p role="status">This reminder is stopped. Saving edits keeps it stopped; add a new reminder to start separately.</p> }
     <form class="rem-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
         <label class="field"><span>Remind me to</span><input id="rem-title" class="input" autofocus @bind="_title" @bind:event="oninput" maxlength="300" required autocomplete="off" /></label>
         <div class="row rem-when">
@@ -88,7 +89,7 @@
     private List<Reminder>? _list;
     private string? _status;
 
-    private bool _editing, _confirmDelete;
+    private bool _editing, _confirmDelete, _stopped;
     private int? _id;
     private string? _title, _link, _notes, _error;
     private DateOnly _date;
@@ -117,6 +118,7 @@
 
     private void New()
     {
+        _stopped = false;
         _id = null; _title = null; _link = null; _notes = null; _error = null; _confirmDelete = false;
         _date = Reminders.Today; _time = null; _repeat = ReminderRepeat.None;
         _editing = true;
@@ -124,6 +126,7 @@
 
     private void Edit(Reminder r)
     {
+        _stopped = r.StoppedAt is not null;
         _id = r.Id; _title = r.Title; _link = r.Link; _notes = r.Notes; _error = null; _confirmDelete = false;
         _date = r.Date; _time = r.Time; _repeat = r.Repeat;
         _editing = true;
