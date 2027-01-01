@@ -10,7 +10,7 @@
 //   5. a few things only a real browser shows (once, at desktop size): shortcuts while typing, Escape on
 //      the bell's list, and a photo the browser can't open.
 // Exits 1 if anything fails, and prints each problem with the screen and element.
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 
 const BASE = (process.env.BASE_URL ?? 'http://localhost:5249').replace(/\/$/, '');
@@ -124,6 +124,8 @@ const screens = [
   { name: 'Finance spending', path: '/finance/spending' },
   { name: 'Finance cash flow', path: '/finance/cashflow' },
   { name: 'Finance recurring', path: '/finance/recurring' },
+  { name: 'Finance money review', path: '/finance/review' },
+  { name: 'Health trends', path: '/lifeos/health' },
   { name: 'Finance bill calendar', path: '/finance/recurring', then: async p => { await p.getByRole('button', { name: 'Calendar', exact: true }).click(); await settle(p); } },
   { name: 'Mark paid dialog', path: '/finance/recurring', then: async p => { await p.getByRole('button', { name: /^Mark paid/ }).first().click(); await p.locator('[role=dialog]').waitFor(); await settle(p, 400); }, scope: '[role=dialog]' },
   { name: 'LifeOS today', path: '/lifeos' },
@@ -284,7 +286,11 @@ async function keyboard(page, where) {
   const seen = new Set();
   for (let i = 0; i < MAX_TABS; i++) {
     await page.keyboard.press('Tab');
-    const info = await page.evaluate(() => {
+    const info = await page.evaluate(async waitForPaint => {
+      // WebKit can defer focus style recalculation until the next paint. Comparing focused and
+      // blurred styles in one synchronous task can therefore report the same style for both.
+      const painted = () => waitForPaint ? new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))) : Promise.resolve();
+      await painted();
       const el = document.activeElement;
       if (!el || el === document.body) return null;
       const key = el.id || el.outerHTML.slice(0, 120);
@@ -292,11 +298,12 @@ async function keyboard(page, where) {
       const focused = look(el);
       // Compare with the same element unfocused.
       el.blur();
+      await painted();
       const plain = look(el);
       el.focus({ preventScroll: true });
       const name = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
       return { key, visible: focused !== plain, label: `<${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}> "${name}"` };
-    });
+    }, process.env.BROWSER === 'webkit');
     if (!info) continue;
     if (seen.has(info.key)) break; // wrapped around
     seen.add(info.key);
@@ -341,7 +348,7 @@ const behaviours = [
   } },
 ];
 
-const browser = await chromium.launch();
+const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch();
 try {
   for (const theme of themes) for (const vp of viewports) {
     const options = { viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, colorScheme: theme };

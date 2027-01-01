@@ -55,24 +55,27 @@ public sealed class FinanceStore(IFinanceSource source, FinanceOptions options, 
         return money is { Problems.Count: > 0 } && money.Transactions.Count == 0 ? null : money;
     }
 
-    public async Task<WriteResult> CategorizeAsync(FinanceTransaction transaction, string category, string? needWant, CancellationToken cancellationToken)
-    {
-        var result = await source.CategorizeAsync(transaction, category, needWant, cancellationToken);
-        _current = null;
-        return result;
-    }
+    public Task<WriteResult> CategorizeAsync(FinanceTransaction transaction, string category, string? needWant, CancellationToken cancellationToken) =>
+        WriteAsync(() => source.CategorizeAsync(transaction, category, needWant, cancellationToken), cancellationToken);
 
-    public async Task<WriteResult> MarkBillPaidAsync(UpcomingBill bill, CancellationToken cancellationToken)
-    {
-        var result = await source.MarkBillPaidAsync(bill, cancellationToken);
-        _current = null;
-        return result;
-    }
+    public Task<WriteResult> MarkBillPaidAsync(UpcomingBill bill, CancellationToken cancellationToken) =>
+        WriteAsync(() => source.MarkBillPaidAsync(bill, cancellationToken), cancellationToken);
 
-    public async Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken)
+    public Task<WriteResult> AppendTransactionsAsync(IReadOnlyList<NewTransaction> rows, CancellationToken cancellationToken) =>
+        WriteAsync(() => source.AppendTransactionsAsync(rows, cancellationToken), cancellationToken);
+
+    // Reads and writes share a gate: a read started before a write must not publish its stale
+    // snapshot after that write invalidates the cache. Appends also need to choose empty rows serially.
+    private async Task<WriteResult> WriteAsync(Func<Task<WriteResult>> write, CancellationToken cancellationToken)
     {
-        var result = await source.AppendTransactionsAsync(rows, cancellationToken);
-        _current = null;
-        return result;
+        await _gate.WaitAsync(cancellationToken);
+        try { return await write(); }
+        finally
+        {
+            // Even a failed request can have reached Google. The next read must check the source.
+            _current = null;
+            _latest = null;
+            _gate.Release();
+        }
     }
 }

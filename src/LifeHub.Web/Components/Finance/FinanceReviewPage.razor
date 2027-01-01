@@ -1,0 +1,93 @@
+@page "/finance/review"
+@inject FinanceStore Store
+@inject LifeOsService Life
+@inject TimeProvider Clock
+@using LifeHub.Core.LifeOs
+@using LifeHub.Infrastructure.LifeOs
+
+<FinanceFrame Title="Money review" Snapshot="_snapshot" Busy="_busy" OnRefresh="() => LoadAsync(true)">
+    @if (_snapshot is { Failed: false } s)
+    {
+        var actions = FinanceReview.Actions(s, Cash.Today(Clock));
+        <section class="card" aria-labelledby="money-actions-title">
+            <h2 class="card-title" id="money-actions-title">Next actions</h2>
+            <p class="subtle">Findings from your current sheet and transaction history. A finding asks you to check; it doesn't establish that a payment failed or a charge is wrong.</p>
+            @if (actions.Count == 0) { <p>No review actions found in the available data.</p> }
+            <ul class="fin-review-list">
+                @foreach (var action in actions)
+                {
+                    <li @key="action.Key">
+                        <h3>@action.Title</h3>
+                        <p>@action.Detail</p>
+                        <div class="row">
+                            <a class="btn" href="@action.Href">Review<span class="visually-hidden">: @action.Title</span></a>
+                            @if (!Store.Source.IsSample)
+                            {
+                                <button class="btn" type="button" disabled="@(_adding || _tasks.Contains(action.TaskTitle))" @onclick="() => AddTaskAsync(action)">@(_tasks.Contains(action.TaskTitle) ? "Task added" : "Add task")<span class="visually-hidden">: @action.Title</span></button>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+            <p role="status">@_status</p>
+            @if (_problem is not null) { <p class="inline-problem" role="alert">@_problem</p> }
+            @if (Store.Source.IsSample) { <p class="subtle">Sample findings can be explored; they don't create personal tasks.</p> }
+        </section>
+        <section class="card" aria-labelledby="goal-runway-title">
+            <h2 class="card-title" id="goal-runway-title">Savings goal runway</h2>
+            <p class="subtle">At the monthly contributions in your sheet, with no assumed investment return or withdrawals.</p>
+            <ul class="fin-review-list">
+                @foreach (var goal in s.Goals.Where(g => !string.Equals(g.Status, "Inactive", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var runway = FinanceReview.Runway(goal);
+                    <li>
+                        <h3>@goal.Name</h3>
+                        <p class="num">@Cash.Amount(goal.Allocated) of @Cash.Amount(goal.Target) · @Cash.Amount(runway.Remaining) remaining</p>
+                        <p>@(runway.Months == 0 ? "Target allocated." : runway.Months is { } months ? $"About {months} months at {Cash.Amount(goal.MonthlyPlan!.Value)}/month." : "No timeframe: add a positive monthly plan (estimates are limited to 100 years).")</p>
+                    </li>
+                }
+            </ul>
+            @if (s.Goals.Count == 0) { <p class="muted">No savings goals in the sheet yet.</p> }
+        </section>
+    }
+</FinanceFrame>
+
+@code {
+    private FinanceSnapshot? _snapshot;
+    private bool _busy;
+    private bool _adding;
+    private readonly HashSet<string> _tasks = new(StringComparer.OrdinalIgnoreCase);
+    private string? _status;
+    private string? _problem;
+    protected override Task OnInitializedAsync() => LoadAsync(false);
+    private async Task LoadAsync(bool refresh)
+    {
+        _busy = true;
+        try
+        {
+            _snapshot = await Store.GetAsync(default, refresh);
+            _tasks.Clear();
+            foreach (var t in (await Life.TasksAsync()).Where(t => t.IsOpen && t.Area == "Finance")) _tasks.Add(t.Title);
+        }
+        finally { _busy = false; }
+    }
+    private async Task AddTaskAsync(FinanceAction action)
+    {
+        if (_adding || Store.Source.IsSample || _tasks.Contains(action.TaskTitle)) return;
+        _adding = true;
+        _problem = null;
+        try
+        {
+            // Recheck on click too, so reopening this page doesn't duplicate an open review task.
+            if (!(await Life.TasksAsync()).Any(t => t.IsOpen && t.Area == "Finance" && string.Equals(t.Title, action.TaskTitle, StringComparison.OrdinalIgnoreCase)))
+                await Life.AddTaskAsync(action.TaskTitle, 10, null, "Finance");
+            _tasks.Add(action.TaskTitle);
+            _status = "Added to your LifeOS inbox.";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _problem = "The task couldn't be added. Check your LifeOS inbox before trying again.";
+        }
+        finally { _adding = false; }
+    }
+}

@@ -18,9 +18,10 @@ public static class NavRegistry
     public static readonly NavItem FinanceSpending = new("Spending", "/finance/spending", Icons.Material.Rounded.QueryStats, FinanceModule, Keywords: "usual compare category savings rate unusual charges");
     public static readonly NavItem FinanceCashFlow = new("Cash flow", "/finance/cashflow", Icons.Material.Rounded.ShowChart, FinanceModule, Keywords: "forecast balance checking low payday");
     public static readonly NavItem FinanceRecurring = new("Recurring", "/finance/recurring", Icons.Material.Rounded.EventRepeat, FinanceModule, Keywords: "bills subscriptions due paid");
+    public static readonly NavItem FinanceReview = new("Money review", "/finance/review", Icons.Material.Rounded.FactCheck, FinanceModule, Keywords: "next actions review savings goals runway balances");
 
     public static readonly NavItem Finance = new("Finance", "/finance", Icons.Material.Rounded.AccountBalanceWallet, FinanceModule,
-        [FinanceDashboard, FinanceTransactions, FinanceSpending, FinanceCashFlow, FinanceRecurring], "money budget");
+        [FinanceDashboard, FinanceTransactions, FinanceSpending, FinanceCashFlow, FinanceRecurring, FinanceReview], "money budget");
     public static readonly NavItem LifeOsToday = new("Today", "/lifeos", Icons.Material.Rounded.Today, LifeOsModule, Keywords: "tasks plan capacity check-in");
     public static readonly NavItem LifeOsWeek = new("Week", "/lifeos/week", Icons.Material.Rounded.CalendarViewWeek, LifeOsModule, Keywords: "schedule plan week days repeat routine gym");
     public static readonly NavItem LifeOsTimeline = new("Timeline", "/lifeos/timeline", Icons.Material.Rounded.Schedule, LifeOsModule, Keywords: "schedule blocks day");
@@ -28,12 +29,13 @@ public static class NavRegistry
     public static readonly NavItem LifeOsHabits = new("Habits", "/lifeos/habits", Icons.Material.Rounded.Repeat, LifeOsModule, Keywords: "routines rates");
     public static readonly NavItem LifeOsGoals = new("Goals", "/lifeos/goals", Icons.Material.Rounded.Flag, LifeOsModule, Keywords: "projects milestones steps");
     public static readonly NavItem LifeOsReview = new("Weekly review", "/lifeos/review", Icons.Material.Rounded.EventNote, LifeOsModule, Keywords: "week slipped top three");
+    public static readonly NavItem LifeOsHealth = new("Health trends", "/lifeos/health", Icons.Material.Rounded.MonitorHeart, LifeOsModule, Keywords: "sleep movement health heart rate hrv energy mood trends");
     public static readonly NavItem LifeOsPeople = new("People", "/lifeos/people", Icons.Material.Rounded.People, LifeOsModule, Keywords: "waiting on connections keep in touch follow up");
     public static readonly NavItem LifeOsJournal = new("Journal", "/lifeos/journal", Icons.Material.Rounded.MenuBook, LifeOsModule, Keywords: "decision log work wins brag");
     public static readonly NavItem LifeOsStudy = new("Study", "/lifeos/study", Icons.Material.Rounded.School, LifeOsModule, Keywords: "flashcards cards spaced repetition learn quiz daily skill embedded progress");
 
     public static readonly NavItem LifeOs = new("LifeOS", "/lifeos", Icons.Material.Rounded.TaskAlt, LifeOsModule,
-        [LifeOsToday, LifeOsWeek, LifeOsTimeline, LifeOsBoard, LifeOsHabits, LifeOsGoals, LifeOsReview, LifeOsPeople, LifeOsJournal, LifeOsStudy], "tasks habits");
+        [LifeOsToday, LifeOsWeek, LifeOsTimeline, LifeOsBoard, LifeOsHabits, LifeOsGoals, LifeOsHealth, LifeOsReview, LifeOsPeople, LifeOsJournal, LifeOsStudy], "tasks habits");
 
     public static readonly NavItem MediaLibrary = new("Library", "/media", Icons.Material.Rounded.LibraryMusic, MediaModule, Keywords: "records vinyl collection albums")
     {
