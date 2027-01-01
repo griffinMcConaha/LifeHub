@@ -6,7 +6,7 @@
 <PageFrame Title="Home care" Lead="A place for each thing, and a manageable reset for each room." Class="lifeos home-care">
     <Actions>
         <button type="button" class="btn btn-primary" @onclick="NewChore">Add chore</button>
-        <button type="button" class="btn" @onclick="() => _startersOpen = true">Choose starter chores</button>
+        <button type="button" class="btn" @onclick="() => _startersOpen = true">Choose task pack</button>
     </Actions>
     <ChildContent>
     <p role="status">@_status</p>
@@ -78,14 +78,7 @@
 </PageFrame>
 
 <TaskEditor Open="_editing" TaskId="_taskId" Draft="_draft" OnClose="() => _editing = false" OnSaved="SavedAsync" />
-<Sheet Open="_startersOpen" Title="Choose starter chores" OnClose="() => _startersOpen = false">
-    <p>Choose only what fits your home. These repeat from completion and start today.</p>
-    @foreach (var starter in HomeCare.Starters)
-    {
-        <label class="check-row"><input class="checkbox" type="checkbox" checked="@_selected.Contains(starter.Key)" @onchange="e => SelectStarter(starter.Key, e.Value is true)" />@starter.Title · @starter.Room · @starter.Minutes min</label>
-    }
-    <div class="row"><button type="button" class="btn btn-primary" disabled="@(_busy || _selected.Count == 0)" @onclick="AddStartersAsync">Add selected chores</button><button type="button" class="btn btn-ghost" @onclick="() => _startersOpen = false">Cancel</button></div>
-</Sheet>
+<HomeTaskPacksSheet Open="_startersOpen" OnClose="() => _startersOpen = false" OnSaved="PackSavedAsync" OnEditExisting="Edit" />
 <Sheet Open="_storageOpen" Title="Storage note" OnClose="() => _storageOpen = false">
     <form @onsubmit="SaveStorageAsync" @onsubmit:preventDefault>
         <label class="field"><span>Item or category</span><input class="input" id="home-item" maxlength="140" @bind="_item" required /></label>
@@ -113,19 +106,17 @@
     private TaskEdit? _draft;
     private string _item = "", _storageRoom = "", _spot = "";
     private string? _storageNotes;
-    private readonly HashSet<string> _selected = [];
     private IEnumerable<string> Rooms => HomeCare.Rooms.Concat(_tasks?.Select(t => t.HomeRoom).OfType<string>() ?? []).Distinct().Order();
     protected override async Task OnInitializedAsync() { await LoadAsync(); _easy = (await Life.CheckInAsync(Life.Today))?.Energy is <= 2; }
     private async Task LoadAsync() { _tasks = await Home.TasksAsync(); _storage = await Home.StorageAsync(); }
     private void NewChore() { _taskId = null; _draft = new TaskEdit { Area = HomeCare.Area, HomeRoom = string.IsNullOrEmpty(_room) ? "Kitchen" : _room, EstimateMinutes = 10, DueDate = Life.Today, RepeatUnit = RepeatUnit.Week, RepeatFrom = RepeatFrom.Completion }; _editing = true; }
     private void Edit(int id) { _taskId = id; _draft = null; _editing = true; }
+    private async Task PackSavedAsync(string status) { _room = null; await SavedAsync(status); }
     private async Task SavedAsync(string status) { _status = status; await LoadAsync(); }
     private async Task RunAsync(Func<Task> action, string status) { if (_busy) return; _busy = true; _error = null; try { await action(); _status = status; await LoadAsync(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { _error = "That change couldn't be completed. Refresh and try again."; } finally { _busy = false; } }
     private Task DoneAsync(LifeTask task) => RunAsync(() => Life.SetTaskStateAsync(task.Id, TaskState.Done), task.Title + " completed.");
     private Task LaterAsync(LifeTask task) => RunAsync(() => Life.PlanTaskAsync(task.Id, Life.Today.AddDays(1)), task.Title + " planned for tomorrow.");
     private Task PlanResetAsync(IReadOnlyList<LifeTask> reset) => RunAsync(async () => { foreach (var task in reset) await Life.PlanTaskAsync(task.Id, Life.Today); }, "Reset planned for today.");
-    private void SelectStarter(string key, bool selected) { if (selected) _selected.Add(key); else _selected.Remove(key); }
-    private Task AddStartersAsync() => RunAsync(async () => { await Home.AddStartersAsync(_selected); _startersOpen = false; _selected.Clear(); }, "Selected chores added.");
     private void EditStorage(HomeStorage? s) { _storageId = s?.Id; _item = s?.Item ?? ""; _storageRoom = s?.Room ?? ""; _spot = s?.Spot ?? ""; _storageNotes = s?.Notes; _storageError = null; _deleteStorage = false; _storageOpen = true; }
     private async Task SaveStorageAsync() { if (_busy) return; _busy = true; try { await Home.SaveStorageAsync(_storageId, _item, _storageRoom, _spot, _storageNotes); _storageOpen = false; _status = "Storage note saved."; await LoadAsync(); } catch (ArgumentException e) { _storageError = e.Message; } finally { _busy = false; } }
     private Task DeleteStorageAsync() => RunAsync(async () => { if (_storageId is { } id) await Home.DeleteStorageAsync(id); _storageOpen = false; }, "Storage note removed.");

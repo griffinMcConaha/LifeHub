@@ -62,10 +62,10 @@ try {
   assert.equal(await page.locator('.home-list li', { hasText: title }).filter({ has: page.getByRole('button', { name: /^Edit/ }) }).count(), 0);
   await page.getByText('Completed and stopped chores', { exact: true }).click();
   assert.ok((await page.locator('.home-history').innerText()).includes('Stopped'));
-  await page.getByRole('button', { name: 'Choose starter chores', exact: true }).click();
+  await page.getByRole('button', { name: 'Choose task pack', exact: true }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.locator('input[type=checkbox]').first().check();
-  await sheet.getByRole('button', { name: 'Add selected chores', exact: true }).click();
+  await sheet.locator('.home-pack-select:not([disabled])').first().check();
+  await sheet.getByRole('button', { name: 'Add selected tasks', exact: true }).click();
   await sheet.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Add storage note', exact: true }).click();
   const item = `Spare cables ${width}`;

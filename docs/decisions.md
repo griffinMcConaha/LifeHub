@@ -1002,7 +1002,15 @@ The Dashboard's selected month is now read from its explicit Month label. A succ
 
 The sheet's Left to spend tile measures the discretionary budget, while Spent so far and its plan note cover overall spending. These are displayed separately. Overall remaining/overspend comes only from the overall plan note. A plan inferred from a rounded note is approximate and is no longer presented as an exact total alongside the headline. Unit and rendered-page tests cover year rollover, a missing period and conflicting discretionary/overall measures. The workbook is read only for this correction.
 
-## 107. Stopped recurrence survives ordinary edits; financial writes use source identity
+## 106 · Previewable home packs with existing-work checks
+
+Home care now offers organization, everyday care and one-time room-reset packs. They start unselected; drafts can be adjusted before adding. Repeating tasks reuse the task engine and one-time resets have no default deadline. The Home room filter clears after adding a pack so its newly added work is visible.
+
+Existing open/stopped LifeOS tasks and saved linked-calendar occurrences are matched by normalized names and known aliases. Room labels distinguish separate rooms when both are known. Calendar intervals are inferred only from at least three regular saved occurrences; bounded coverage, stale readings and unknown cadence are explicit. Existing upkeep calendars are read only. Possible overlaps require acknowledgement, and a changed overlap refreshes the preview without a partial add.
+
+Pack markers reuse the task ImportKey namespace and persist through home-task successors, renames, completion and stopping. Replays skip existing markers instead of reviving work; the owner uses Add chore for an intentional extra copy. PCC successor behavior is unchanged. New packs use an atomic serializable transaction and share field application with the existing task editor, with no model migration.
+
+## 107 · Stopped recurrence survives ordinary edits; financial writes use source identity
 
 A stop timestamp is lifecycle history, not a side effect of the repeat selector. Task/reminder edits preserve it and its recurrence/delivery history; a new item is the explicit way to start separately. Stopped recurrence and roomless Home effort remain exportable.
 
