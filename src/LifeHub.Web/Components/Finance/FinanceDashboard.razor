@@ -19,7 +19,7 @@
         var s = _snapshot;
         var today = Cash.Today(Clock);
         var head = MonthHeadline.For(s, today);
-        var monthName = head.Month.ToString("MMMM", Us);
+        var monthName = head.Month.ToString("MMMM yyyy", Us);
         var bills = FinanceViews.BillsDue(s, today, 30);
         var mailBills = (Mail.Last?.Bills ?? []).Where(b => b.DueDate is null || b.DueDate <= today.AddDays(30)).ToList();
         var soon = bills.Where(b => b.DueDate <= today.AddDays(7)).ToList();
@@ -31,17 +31,17 @@
         var cash = FinanceViews.CashOnHand(s);
 
         <header class="fin-hero" aria-labelledby="hero-title">
-            <p class="fin-hero-kicker">@monthName so far</p>
+            <p class="fin-hero-kicker">@monthName · @(head.IsComplete ? "complete" : head.IsCurrentMonth ? "so far" : "selected month")</p>
             @if (head.LeftToSpend is { } left)
             {
                 <h2 class="fin-hero-line" id="hero-title">
                     @if (left >= 0)
                     {
-                        <span class="num">@Cash.Whole(left)</span> <text>left to spend</text>
+                        <span class="num">@Cash.Whole(left)</span> <text>left in the overall spending plan</text>
                     }
                     else
                     {
-                        <span class="num">@Cash.Whole(-left)</span> <text>over this month's plan</text>
+                        <span class="num">@Cash.Whole(-left)</span> <text>over the overall spending plan</text>
                     }
                 </h2>
                 <p class="fin-hero-sub">
@@ -49,7 +49,7 @@
                     {
                         <text>About <span class="num">@Cash.Whole(perDay)</span> a day for the @head.DaysLeft @(head.DaysLeft == 1 ? "day" : "days") left. </text>
                     }
-                    You've spent <span class="num">@Cash.Whole(head.Spent)</span>@if (head.Plan is { } plan) { <text> of your <span class="num">@Cash.Whole(plan)</span> plan</text> }.
+                    Recorded spending: <span class="num">@Cash.Whole(head.Spent)</span>. The comparison uses the sheet's overall spending-plan summary.
                 </p>
             }
             else
@@ -63,14 +63,22 @@
                 var pacePct = Pct(head.EvenPace ?? 0, p);
                 <div class="fin-pace" role="img" aria-label="@PaceLabel(head)">
                     <span class="fin-pace-fill fin-pace-@head.Status.ToString().ToLowerInvariant()" style="width:@spentPct%"></span>
-                    <span class="fin-pace-mark" style="left:@pacePct%" title="Where an even pace would be today"></span>
+                    @if (head.IsCurrentMonth) { <span class="fin-pace-mark" style="left:@pacePct%" title="Where an even pace would be today"></span> }
                 </div>
                 <p class="fin-pace-key">
                     <span class="fin-status fin-status-@head.Status.ToString().ToLowerInvariant()">
                         <Icon Path="@(head.Status switch { PaceStatus.OnTrack => Icons.Material.Rounded.CheckCircle, PaceStatus.Ahead => Icons.Material.Rounded.Schedule, _ => Icons.Material.Rounded.ErrorOutline })" />@StatusWord(head.Status)
                     </span>
-                    <span class="subtle">The line marks where an even pace would put you today.</span>
+                    <span class="subtle">@(head.IsCurrentMonth ? "The line marks an even pace through this month. The plan is estimated from the rounded sheet summary." : head.IsComplete ? "Complete-month comparison. The plan is estimated from the rounded sheet summary." : "Selected-month comparison. The plan is estimated from the rounded sheet summary.")</span>
                 </p>
+            }
+            @if (head.DiscretionaryLeft is { } discretionary)
+            {
+                <p class="subtle">Separate discretionary budget: <span class="num">@Cash.Whole(Math.Abs(discretionary))</span> @(discretionary < 0 ? "over its plan" : "remaining").</p>
+            }
+            @if (head.PeriodUnknown)
+            {
+                <p class="subtle">The sheet summary's reporting month is unavailable. Showing dated transactions for @monthName, without a spending-plan comparison.</p>
             }
         </header>
 
@@ -225,11 +233,11 @@
         <div class="fin-grid">
             <section class="card" aria-labelledby="month-title">
                 <h2 class="card-title" id="month-title"><Icon Path="@Icons.Material.Rounded.DonutSmall" />Where it went</h2>
-                @{ var month = FinanceViews.Month(s, today); }
+                @{ var month = FinanceViews.Month(s, head.Month); }
                 @{ var lines = month.ByCategory.Where(l => l.Amount > 0).ToList(); }
                 @if (lines.Count == 0)
                 {
-                    <p class="muted">No spending yet this month.</p>
+                    <p class="muted">No recorded spending for @monthName.</p>
                 }
                 else
                 {
@@ -316,7 +324,8 @@
     };
 
     private static string PaceLabel(MonthHeadline h) =>
-        $"{Cash.Whole(h.Spent)} spent of a {Cash.Whole(h.Plan ?? 0)} plan. An even pace would be {Cash.Whole(h.EvenPace ?? 0)} by today. {StatusWord(h.Status)}.";
+        $"{Cash.Whole(h.Spent)} recorded spending in {h.Month.ToString("MMMM yyyy", Us)} against an approximate {Cash.Whole(h.Plan ?? 0)} overall plan. "
+        + (h.IsCurrentMonth ? $"An even pace would be {Cash.Whole(h.EvenPace ?? 0)} by today. " : "") + StatusWord(h.Status) + ".";
 
     private static string Pct(decimal value, decimal max) =>
         (max <= 0 ? 0 : Math.Clamp(value / max * 100, 0, 100)).ToString("0.#", Us);

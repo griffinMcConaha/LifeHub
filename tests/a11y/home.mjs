@@ -8,8 +8,10 @@ try {
   const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: width < 600, hasTouch: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   await page.goto(base + '/account/login');
+  await page.waitForLoadState('networkidle');
   await page.fill('#email', 'demo@lifehub.example'); await page.fill('#password', 'vinyl-demo-2026');
   await page.click('button[type=submit]'); await page.waitForURL(u => !u.pathname.startsWith('/account/login'));
+  await page.waitForLoadState('networkidle');
   const bell = page.locator('[aria-controls="notifications-panel"]');
   await bell.click(); await page.locator('#notifications-panel').waitFor();
   await page.locator('#notifications-panel h2').click();
@@ -29,7 +31,18 @@ try {
   await bell.click(); await page.locator('#notifications-panel').waitFor(); await bell.click();
   await page.locator('#notifications-panel').waitFor({ state: 'hidden' });
   console.log(`${width}: notification inside/outside/control/Escape/toggle passed`);
+  await page.goto(base + '/lifeos/week');
+  await page.waitForLoadState('networkidle');
+  const suggestion = page.getByRole('button', { name: /^Make recurring/ }).first();
+  await suggestion.waitFor(); await suggestion.click();
+  await page.locator('#te-repeat').waitFor();
+  assert.equal(await page.locator('#te-repeat').inputValue(), 'Week', 'suggestion preselects weekly recurrence');
+  assert.ok((await page.locator('#te-title').inputValue()).length > 0, 'suggestion keeps its title');
+  await page.keyboard.press('Escape');
+  await page.locator('#te-title').waitFor({ state: 'hidden' });
+  console.log(`${width}: suggested recurrence opens for explicit review`);
   await page.goto(base + '/lifeos/home');
+  await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'Add chore', exact: true }).click();
   const title = `Browser chore ${width} ${Date.now()}`;
   await page.fill('#te-title', title);
@@ -67,6 +80,7 @@ try {
   assert.equal(await page.locator('.home-list li', { hasText: item }).count(), 0);
   console.log(`${width}: Home chore recurrence, stop history, opt-in starter and storage CRUD passed`);
   await page.goto(base + '/lifeos/study/labs');
+  await page.waitForLoadState('networkidle');
   await page.locator('input[name=lab-prediction]').first().check();
   await page.getByRole('button', { name: 'Run the simulation', exact: true }).click();
   await page.locator('input[name=lab-repair]').nth(1).check();
@@ -77,6 +91,7 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Practice saved', exact: true }).isDisabled(), true);
   console.log(`${width}: predict, trace, repair, explain and save passed`);
   await page.goto(base + '/insights/reminders');
+  await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'New reminder', exact: true }).click();
   const reminder = `Browser recurring reminder ${width}`;
   await page.fill('#rem-title', reminder); await page.getByRole('dialog').locator('select').selectOption('Monthly');
@@ -88,6 +103,7 @@ try {
   await page.locator('.rem-stopped', { hasText: reminder }).waitFor();
   console.log(`${width}: stop recurring reminder passed`);
   await page.goto(base + '/finance/recurring');
+  await page.waitForLoadState('networkidle');
   const stop = page.getByRole('button', { name: /^Mark stopped/ }).first();
   await stop.waitFor(); await stop.click();
   await page.getByRole('button', { name: 'Mark stopped in the tracker', exact: true }).click();

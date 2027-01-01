@@ -19,3 +19,7 @@ Notifications close on an outside tap or click, preserve inside actions and allo
 The repository's deployment is pull based. Green main-branch CI publishes `ghcr.io/griffinmcconaha/lifehub:main` and the backup image for amd64 and arm64. The existing opt-in `lifehub-update` systemd timer runs `deploy/update.sh` at 04:30 in the server's configured timezone. That script backs up, pulls, restarts, checks health and rolls back on failure. From an existing server checkout, run `deploy/update.sh` to update immediately. See [deployment setup](../deploy/README.md).
 
 Publishing an image does not verify that a particular server pulled it. The repository intentionally contains no SSH private key or live host address. Verify the timer and deployed image revision on the server. This release includes additive SQLite and PostgreSQL migrations; keep the pre-update backup when rolling back an image.
+
+## Finance dashboard periods
+
+Finance honors the reporting month explicitly selected in the sheet. A closed month is labeled complete and does not use today's day-of-month for its pace marker. Category totals and transaction links follow that reporting month. Without a verifiable summary month, LifeHub falls back to current dated transactions and omits the plan comparison. Discretionary budget remainder is shown separately from the overall spending-plan comparison; neither is substituted for the other. Rounded summary notes do not establish an exact plan total.

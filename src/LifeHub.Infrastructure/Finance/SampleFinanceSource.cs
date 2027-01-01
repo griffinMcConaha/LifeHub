@@ -28,7 +28,7 @@ public sealed class SampleFinanceSource(TimeProvider clock) : IFinanceSource
             var snapshot = new FinanceSnapshot(
                 [.. _transactions], Accounts(today), [.. _recurring], Goals(), [.. _bills], NetWorth(today), Review(), Rules(),
                 clock.GetUtcNow(), Name, []);
-            return Task.FromResult(snapshot with { Figures = Figures(snapshot, today) });
+            return Task.FromResult(snapshot with { Figures = Figures(snapshot, today), DashboardMonth = new DateOnly(today.Year, today.Month, 1) });
         }
     }
 

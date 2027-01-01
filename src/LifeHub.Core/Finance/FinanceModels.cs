@@ -93,6 +93,9 @@ public sealed record FinanceSnapshot(
     /// </summary>
     public IReadOnlyList<SheetFigure> Figures { get; init; } = [];
 
+    /// <summary>The Dashboard's explicitly selected month. Read time is not a reporting period.</summary>
+    public DateOnly? DashboardMonth { get; init; }
+
     /// <summary>A Dashboard figure by its label, ignoring case ("Left to spend").</summary>
     public SheetFigure? Figure(string label) =>
         Figures.FirstOrDefault(f => f.Label.StartsWith(label, StringComparison.OrdinalIgnoreCase));

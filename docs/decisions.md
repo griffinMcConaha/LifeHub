@@ -995,3 +995,9 @@ Stopping a task marks the selected occurrence and descendants stopped, retaining
 Debugging practice uses bounded deterministic models and the existing Learning history. It never compiles submitted code; scoring reflects first choices and explanations remain ungraded. SQLite/PostgreSQL migrations add the metadata, reminder lifecycle fields and storage table. Existing task effort starts at Normal.
 
 Phone chrome uses the navy shell color instead of black. Notifications dismiss on outside pointer/click events without blocking the outside action, ignore inside events and keep Escape focus behavior. `tests/a11y/home.mjs` exercises the flows in desktop/phone browsers; new screens and dialogs join the accessibility audit.
+
+## 105 · Finance reporting periods and separate budget measures
+
+The Dashboard's selected month is now read from its explicit Month label. A successful read in a new month does not establish the reporting period. Closed-month headings say complete, suppress a today pace marker and per-day allowances, and use that same month for category totals and transaction links. If the summary's month cannot be established, the app uses current dated transactions without a plan comparison and explains the missing period.
+
+The sheet's Left to spend tile measures the discretionary budget, while Spent so far and its plan note cover overall spending. These are displayed separately. Overall remaining/overspend comes only from the overall plan note. A plan inferred from a rounded note is approximate and is no longer presented as an exact total alongside the headline. Unit and rendered-page tests cover year rollover, a missing period and conflicting discretionary/overall measures. The workbook is read only for this correction.
